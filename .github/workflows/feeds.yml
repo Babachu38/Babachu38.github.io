@@ -71,7 +71,15 @@ jobs:
                 while (box && !box.querySelector('a[href^="/games/"]')) box = box.parentElement;
                 if (!box) continue;
                 const spiel = box.querySelector('a[href^="/games/"]');
-                const titel = [...box.querySelectorAll('a[href^="/games/"]')].map(a => a.textContent.trim()).filter(Boolean)
+                // Nur den Spielnamen nehmen, nicht die Beschreibung
+                const kandidaten = [];
+                for (const a of box.querySelectorAll('a[href^="/games/"]')) {
+                  kandidaten.push(a.getAttribute("aria-label"), a.getAttribute("title"),
+                    a.querySelector("img")?.alt, a.firstElementChild?.textContent);
+                  for (const el of a.querySelectorAll("*")) if (!el.children.length) kandidaten.push(el.textContent);
+                }
+                const titel = kandidaten.map(t => (t || "").replace(/\s+/g, " ").trim())
+                  .filter(t => t.length > 1 && t.length < 120)
                   .sort((a, b) => a.length - b.length)[0] || "";
                 const datum = [...box.querySelectorAll("*")].map(e => e.textContent.trim()).find(t => monat.test(t)) || "";
                 // Cover: erstes Bild, das nicht im Profil-Link steckt
