@@ -1760,20 +1760,26 @@ function gAlbumZeigen() {
 const codeBauen = k => { const a = hash(k.id).toString(36), b = Math.random().toString(36).slice(2, 7); return `BG-${a}-${b}-${(hash(a + b) % 1296).toString(36).padStart(2, "0")}`.toUpperCase(); };
 function gTauschZeigen() {
   const s = gStand();
-  const doppelte = g.karten.filter(k => normal(s, k.id) > 1);
+  const tauschbar = g.karten.filter(k => normal(s, k.id) > 0).sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
   g.inhalt.innerHTML = `<div class="g-tausch">
-    <section><h3>Karte verschenken</h3><p>Du kannst doppelte Karten an Freunde verschenken. Du bekommst einen Code, den du ihnen schickst – die Karte verschwindet dann aus deinem Album.</p>
-      ${doppelte.length ? `<div class="zeile"><select id="gtKarte" aria-label="Karte zum Verschenken">${doppelte.map(k => `<option value="${esc(k.id)}">${esc(k.titel)} (${R[k.r].n}, ×${s.karten[k.id]})</option>`).join("")}</select>
-      <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtGeben">Code erstellen</button></div></div>` : '<p class="info">Du hast noch keine doppelten Karten.</p>'}
+    <section><h3>Karte verschenken</h3><p>Du kannst jede deiner Karten an Freunde verschenken. Du bekommst einen Code, den du ihnen schickst – die Karte verschwindet dann aus deinem Album. Ist es deine letzte, ist sie danach weg. Shiny-Karten kann man nicht verschenken.</p>
+      ${tauschbar.length ? `<div class="zeile"><select id="gtKarte" aria-label="Karte zum Verschenken">${tauschbar.map(k => `<option value="${esc(k.id)}">${esc(k.titel)} (${R[k.r].n}, ${normal(s, k.id) > 1 ? "×" + normal(s, k.id) : "deine letzte!"})</option>`).join("")}</select>
+      <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtGeben">Code erstellen</button></div></div>
+      <p id="gtWarnung" class="info" style="margin:8px 0 0"></p>` : '<p class="info">Du hast noch keine Karten.</p>'}
       <div id="gtAus"></div></section>
     <section><h3>Code einlösen</h3><p>Hast du von jemandem einen Code bekommen? Hier eingeben.</p>
       <div class="zeile"><input id="gtCode" placeholder="BG-…" autocomplete="off" aria-label="Tauschcode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtNehmen">Einlösen</button></div></div>
       <div id="gtNehmenAus" class="g-ergebnis" style="margin-top:10px"></div></section>
   </div>`;
+  const warnung = () => { const sel = document.getElementById("gtKarte"), w = document.getElementById("gtWarnung"); if (!sel || !w) return;
+    w.textContent = normal(gStand(), sel.value) === 1 ? "⚠ Das ist deine einzige – nach dem Verschenken fehlt sie in deinem Album." : ""; };
+  document.getElementById("gtKarte")?.addEventListener("change", warnung); warnung();
   document.getElementById("gtGeben")?.addEventListener("click", () => {
     const st = gStand(), k = g.nachId[document.getElementById("gtKarte").value];
-    if (!k || normal(st, k.id) < 2) return;
-    st.karten[k.id]--; gSpeichern(st);
+    if (!k || normal(st, k.id) < 1) return;
+    st.karten[k.id]--;
+    if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); }
+    gSpeichern(st);
     const code = codeBauen(k);
     gTauschZeigen();
     document.getElementById("gtAus").innerHTML = `<div class="g-code">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">„${esc(k.titel)}“ wurde aus deinem Album genommen.</p>`;

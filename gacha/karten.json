@@ -609,6 +609,76 @@
       "bild": "gacha/SpongeBob.webp",
       "seltenheit": "selten",
       "text": "Er ist der beste Pfannenwender in ganz Bikini Bottom"
+    },
+    {
+      "id": "kahraman",
+      "titel": "Der Held der Wüste",
+      "bild": "gacha/kahraman.webp",
+      "seltenheit": "legendaer",
+      "text": "Er ist ein Paladin, der nach seiner Familie sucht und seinen Entführern es heimzahlen will"
+    },
+    {
+      "id": "Skelett",
+      "titel": "Das Skelett",
+      "bild": "gacha/skelett.webp",
+      "seltenheit": "episch",
+      "text": "Er kommt in einem der besten Musikvideos vor"
+    },
+    {
+      "id": "auge",
+      "titel": "Das Auge",
+      "bild": "gacha/auge.webp",
+      "seltenheit": "selten",
+      "text": "Es sah nicht gut aus"
+    },
+    {
+      "id": "abelagree",
+      "titel": "Der Zustimmende",
+      "bild": "gacha/abel_agree.webp",
+      "seltenheit": "episch",
+      "text": "Er stimmt zu"
+    },
+    {
+      "id": "abelagree",
+      "titel": "Der Zustimmende",
+      "bild": "gacha/abel_agree.webp",
+      "seltenheit": "episch",
+      "text": "Er stimmt zu"
+    },
+    {
+      "id": "abelagree",
+      "titel": "Der Zustimmende",
+      "bild": "gacha/abel_agree.webp",
+      "seltenheit": "episch",
+      "text": "Er stimmt zu"
+    },
+    {
+      "id": "opa",
+      "titel": "Der Verkäufer",
+      "bild": "gacha/abel_agree.webp",
+      "seltenheit": "selten",
+      "text": "Vielleicht besitzt er auch eine Kopie von Handball 16"
+    },
+    {
+      "id": "memoma",
+      "titel": "Die Oma",
+      "bild": "gacha/memoma.webp",
+      "seltenheit": "selten",
+      "text": "Sie wurden angefahren im doof"
+    },
+    {
+      "id": "buzzcutschwein",
+      "titel": "Der Buzzcut",
+      "bild": "gacha/buzzcutschwein.webp",
+      "seltenheit": "selten",
+      "text": "Warum hat er so viel drip man"
+    },
+    {
+      "id": "jumboschreiner",
+      "titel": "Der Schreiner",
+      "bild": "gacha/Jumbo_Schreiner.webp",
+      "seltenheit": "selten",
+      "text": "Jumbo sein Name, Schreiner sein Name"
     }
   ]
 }
