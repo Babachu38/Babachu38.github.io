@@ -1,0 +1,17 @@
+{
+ "artists": {
+  "Muse": {
+   "bild": "https://cdn-images.dzcdn.net/images/artist/cd7c5861be0009d3b75d4d3c069317a7/500x500-000000-80-0-0.jpg"
+  },
+  "Slayyyter": {
+   "bild": "https://cdn-images.dzcdn.net/images/artist/8f57c870d83e676aaecbbad6aec08acc/500x500-000000-80-0-0.jpg"
+  },
+  "leftovers": {
+   "bild": "https://cdn-images.dzcdn.net/images/artist/e7a197142fb78e0cc7644c57677c2fea/500x500-000000-80-0-0.jpg"
+  },
+  "mor ve ötesi": {
+   "bild": "https://cdn-images.dzcdn.net/images/artist/aee2502f3565318f12a5b90e9fb3d67c/500x500-000000-80-0-0.jpg"
+  }
+ },
+ "filme": {}
+}
