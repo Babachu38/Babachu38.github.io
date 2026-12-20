@@ -84,6 +84,20 @@ h2 a{color:inherit}
 .menu h3 + p + button[data-dle]{margin-top:0}
 .menu .abschnitt{margin-top:22px}
 .dle-box{width:100%;max-width:980px}
+.u-box{width:100%;max-width:620px}
+.u-karte{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;margin-bottom:14px}
+.u-karte h3{margin:0 0 4px;font-size:18px}
+.u-karte .u-meta{color:#9aa;font-size:13px;margin-bottom:12px}
+.u-opt{position:relative;width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#eee;font:600 15px system-ui;text-align:left;overflow:hidden;cursor:pointer}
+.u-opt:hover:not(:disabled){border-color:#8fa0ff;background:rgba(143,160,255,.12)}
+.u-opt:disabled{cursor:default}
+.u-opt .u-balken{position:absolute;inset:0 auto 0 0;background:rgba(143,160,255,.22);transition:width .6s ease;z-index:0}
+.u-opt.meine{border-color:#8fa0ff}
+.u-opt span{position:relative;z-index:1}
+.u-opt .u-zahl{color:#cfd6ff;font-variant-numeric:tabular-nums;white-space:nowrap}
+body[data-design=ff7] .u-opt .u-balken{background:rgba(125,255,158,.2)}
+body[data-design=smt] .u-opt .u-balken{background:rgba(77,255,166,.16)}
+body[data-design=smt] .u-karte,body[data-design=smt] .u-opt{border-radius:2px}
 .dle-info{color:#aab;margin:0 0 12px;text-align:center}
 .dle-hinweis{display:flex;justify-content:center;margin:0 0 12px}
 .dle-hinweis img{width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;transition:filter .4s;border:2px solid rgba(255,255,255,.15)}
@@ -377,6 +391,11 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
     <button type="button" data-gacha="album"><i style="background:#2a2f55">📖</i>Mein Album</button>
   </div>
   <div class="abschnitt">
+    <h3>Abstimmungen</h3>
+    <p>Stimm ab und sieh, was die anderen gewählt haben.</p>
+    <button type="button" id="umfrageKnopf"><i style="background:#3a2f6b">🗳</i>Abstimmen</button>
+  </div>
+  <div class="abschnitt">
     <h3>Design</h3>
     <p>Wähle einen Look für die Seite.</p>
     <button type="button" data-design="weltall"><i style="background:#2a2f55">✦</i>Weltall</button>
@@ -384,6 +403,10 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
     <button type="button" data-design="smt"><i style="background:#0d0f12;border:1px solid #ddd;color:#4dffa6">III</i>SMT III Nocturne</button>
   </div>
 </aside>
+<div class="spiel" id="umf" role="dialog" aria-modal="true" aria-labelledby="umfTitel">
+  <div class="spiel-kopf u-box"><h2 id="umfTitel">Abstimmungen</h2><button class="zu" id="umfZu" aria-label="Schließen">×</button></div>
+  <div class="u-box" id="umfInhalt"></div>
+</div>
 <div class="spiel" id="spiel" role="dialog" aria-modal="true" aria-labelledby="spielTitel">
   <div class="spiel-kopf"><h2 id="spielTitel">Higher or Lower</h2><button class="zu" id="spielZu" aria-label="Schließen">×</button></div>
   <div class="punkte"><span>Serie <b id="serie">0</b></span><span>Rekord <b id="rekord">0</b></span></div>
@@ -456,6 +479,10 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
   <section>
     <h2><a href="https://ggapp.io/babachu/activity" target="_blank" rel="noopener">Zuletzt gespielt</a></h2>
     <div class="liste" id="gg"><p class="info">Lädt …</p></div>
+  </section>
+  <section>
+    <h2><a href="https://stats.fm/m1edzmgfqgp5cq3cvlrealmab" target="_blank" rel="noopener">Zuletzt gehört</a></h2>
+    <div class="liste" id="musik"><p class="info">Lädt …</p></div>
   </section>
   <section>
     <h2>Zuletzt auf der Switch</h2>
@@ -591,6 +618,33 @@ fetch("data/ggapp.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return 
 }).catch(() => {
   document.getElementById("gg").innerHTML = '<p class="info">Noch keine Daten – die GitHub Action muss erst einmal laufen.</p>';
 });
+
+// Zuletzt gehört (stats.fm): erst live versuchen, sonst die Datei der Action
+const STATSFM_USER = "m1edzmgfqgp5cq3cvlrealmab";
+const vorZeit = d => {
+  const min = Math.round((Date.now() - new Date(d)) / 60000);
+  if (min < 1) return "gerade eben";
+  if (min < 60) return `vor ${min} Min.`;
+  if (min < 24 * 60) return `vor ${Math.floor(min / 60)} Std.`;
+  return datum(d);
+};
+function musikZeigen(liste) {
+  const gesehen = new Set(), items = [];
+  for (const s of liste) {           // dasselbe Lied mehrmals hintereinander nur einmal zeigen
+    const key = s.titel + "|" + s.kuenstler;
+    if (gesehen.has(key)) continue; gesehen.add(key); items.push(s);
+    if (items.length === ANZAHL) break;
+  }
+  if (!items.length) throw 0;
+  document.getElementById("musik").innerHTML = items.map(s => `<a href="${s.spotify ? "https://open.spotify.com/track/" + esc(s.spotify) : "https://stats.fm/" + STATSFM_USER}" target="_blank" rel="noopener">
+      ${bild(s.bild)}<span><b>${esc(s.titel)}</b><small>${esc(s.kuenstler)}<br>${esc(vorZeit(s.zeit))}</small></span></a>`).join("");
+}
+fetch(`https://api.stats.fm/api/v1/users/${STATSFM_USER}/streams/recent?limit=30`)
+  .then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(d => musikZeigen((d.items || []).map(s => ({ titel: s.track?.name, kuenstler: (s.track?.artists || []).map(a => a.name).join(", "),
+    bild: s.track?.albums?.[0]?.image || "", zeit: s.endTime, spotify: s.track?.externalIds?.spotify?.[0] || "" }))))
+  .catch(() => fetch("data/statsfm.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.json(); }).then(musikZeigen))
+  .catch(() => { document.getElementById("musik").innerHTML = '<p class="info">Noch keine Daten.</p>'; });
 
 // Nintendo
 const spielzeit = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
@@ -1489,6 +1543,58 @@ function zeichne() {
   requestAnimationFrame(zeichne);
 }
 addEventListener("resize", groesse); groesse(); zeichne();
+
+// Abstimmungen: Fragen stehen in umfragen.json, die Stimmen zählt abacus (kostenlos, ohne Konto)
+const UMF_NS = "babachu38-umfragen", UMF_API = "https://abacus.jasoncameron.dev";
+const umf = document.getElementById("umf"), umfInhalt = document.getElementById("umfInhalt");
+const umfSchluessel = (u, i) => `${u.id}-${i}`.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
+const umfGewaehlt = () => lsGet("umfragen", {});
+async function umfZaehlen(u) {
+  return Promise.all(u.optionen.map((_, i) => fetch(`${UMF_API}/get/${UMF_NS}/${umfSchluessel(u, i)}`)
+    .then(r => r.ok ? r.json() : {value: 0}).then(d => Math.max(0, d.value || 0)).catch(() => 0)));
+}
+function umfKarte(u, zahlen) {
+  const meine = umfGewaehlt()[u.id], zu = u.ende && new Date(u.ende + "T23:59:59") < new Date();
+  const zeigen = meine !== undefined || zu, summe = zahlen.reduce((a, b) => a + b, 0);
+  const max = Math.max(...zahlen);
+  return `<div class="u-karte" data-umfrage="${esc(u.id)}">
+    <h3>${esc(u.frage)}</h3>
+    <div class="u-meta">${zeigen ? `${summe} ${summe === 1 ? "Stimme" : "Stimmen"}` : "Tipp eine Antwort an, danach siehst du das Ergebnis."}${zu ? " · beendet" : u.ende ? ` · läuft bis ${esc(datum(u.ende))}` : ""}</div>
+    ${u.optionen.map((o, i) => {
+      const p = summe ? Math.round(zahlen[i] / summe * 100) : 0;
+      return `<button type="button" class="u-opt${meine === i ? " meine" : ""}" data-i="${i}" ${zeigen ? "disabled" : ""}>
+        ${zeigen ? `<i class="u-balken" style="width:${p}%"></i>` : ""}
+        <span>${zeigen && zahlen[i] === max && max > 0 ? "👑 " : ""}${esc(o)}${meine === i ? " ✓" : ""}</span>
+        ${zeigen ? `<span class="u-zahl">${p}% · ${zahlen[i]}</span>` : ""}</button>`;
+    }).join("")}
+  </div>`;
+}
+let umfListe = [];
+async function umfOeffnen() {
+  menuZu();
+  umf.classList.add("offen"); document.body.style.overflow = "hidden";
+  umfInhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  try { umfListe = (await (await fetch("umfragen.json?t=" + Date.now())).json()).filter(u => u.id && u.frage && (u.optionen || []).length >= 2); }
+  catch { umfListe = []; }
+  if (!umfListe.length) { umfInhalt.innerHTML = '<p class="info" style="text-align:center">Gerade gibt es keine Abstimmung.</p>'; return; }
+  const zahlen = await Promise.all(umfListe.map(umfZaehlen));
+  umfInhalt.innerHTML = umfListe.map((u, n) => umfKarte(u, zahlen[n])).join("");
+  document.getElementById("umfZu").focus();
+}
+umfInhalt.addEventListener("click", async e => {
+  const b = e.target.closest(".u-opt:not(:disabled)"); if (!b) return;
+  const box = b.closest(".u-karte"), u = umfListe.find(x => x.id === box.dataset.umfrage), i = +b.dataset.i;
+  if (!u || umfGewaehlt()[u.id] !== undefined) return;
+  box.querySelectorAll(".u-opt").forEach(x => x.disabled = true);
+  try { const r = await fetch(`${UMF_API}/hit/${UMF_NS}/${umfSchluessel(u, i)}`); if (!r.ok) throw 0; }
+  catch { box.querySelectorAll(".u-opt").forEach(x => x.disabled = false); box.querySelector(".u-meta").textContent = "Stimme konnte nicht gezählt werden – versuch es gleich nochmal."; return; }
+  lsSet("umfragen", {...umfGewaehlt(), [u.id]: i});
+  box.outerHTML = umfKarte(u, await umfZaehlen(u));
+});
+const umfSchliessen = () => { umf.classList.remove("offen"); document.body.style.overflow = ""; burger.focus(); };
+document.getElementById("umfrageKnopf").addEventListener("click", umfOeffnen);
+document.getElementById("umfZu").addEventListener("click", umfSchliessen);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && umf.classList.contains("offen")) umfSchliessen(); });
 }
 </script>
 </body>

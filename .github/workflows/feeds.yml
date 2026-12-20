@@ -442,6 +442,25 @@ jobs:
           if __name__ == "__main__":
               main()
 
+      - name: Zuletzt gehört (stats.fm)
+        shell: python
+        run: |
+          import json, urllib.request
+          url = "https://api.stats.fm/api/v1/users/m1edzmgfqgp5cq3cvlrealmab/streams/recent?limit=50"
+          try:
+              d = json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "BabachuProfilseite/1.0"}), timeout=30))
+              raus = []
+              for s in d.get("items", []):
+                  t = s.get("track") or {}
+                  raus.append({"titel": t.get("name"), "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])),
+                               "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
+                               "zeit": s.get("endTime"), "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0]})
+              if raus:
+                  json.dump(raus, open("data/statsfm.json", "w"), ensure_ascii=False)
+                  print("stats.fm:", len(raus), "Streams")
+          except Exception as e:
+              print("stats.fm fehlgeschlagen:", e)
+
       - name: Tägliches Babachu-dle festlegen
         shell: python
         run: |

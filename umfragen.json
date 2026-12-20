@@ -1,0 +1,14 @@
+[
+  {
+    "id": "lieblings-ff",
+    "frage": "Welches Final Fantasy ist das beste?",
+    "optionen": ["Final Fantasy VII", "Final Fantasy X", "Final Fantasy IX", "Final Fantasy XVI"],
+    "ende": ""
+  },
+  {
+    "id": "naechster-anime",
+    "frage": "Welchen Anime soll ich als Nächstes schauen?",
+    "optionen": ["Frieren", "Vinland Saga", "Monster"],
+    "ende": "2027-01-31"
+  }
+]
