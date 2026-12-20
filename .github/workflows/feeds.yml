@@ -14,13 +14,104 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Feeds herunterladen
+      - name: MAL und Letterboxd herunterladen
         run: |
           mkdir -p data
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
           # Nur ersetzen, wenn der Download geklappt hat – sonst bleibt die alte Datei
           curl -fsSL -A "$UA" "https://myanimelist.net/rss.php?type=rw&u=Babachu" -o mal.tmp && mv mal.tmp data/mal.xml || echo "MAL fehlgeschlagen"
           curl -fsSL -A "$UA" "https://letterboxd.com/babachu/rss/" -o lb.tmp && mv lb.tmp data/letterboxd.xml || echo "Letterboxd fehlgeschlagen"
+
+      - name: MAL-Cover holen
+        shell: python
+        run: |
+          import json, os, re, time, urllib.request
+          import xml.etree.ElementTree as ET
+          UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"}
+          datei = "data/mal-covers.json"
+          covers = json.load(open(datei)) if os.path.exists(datei) else {}
+          if os.path.exists("data/mal.xml"):
+              links = [i.findtext("link") for i in ET.parse("data/mal.xml").getroot().iter("item")][:10]
+              for link in links:
+                  if not link or link in covers:
+                      continue
+                  try:
+                      html = urllib.request.urlopen(urllib.request.Request(link, headers=UA), timeout=20).read().decode("utf-8", "ignore")
+                      m = re.search(r'<meta property="og:image" content="([^"]+)"', html)
+                      if m:
+                          covers[link] = m.group(1)
+                  except Exception as e:
+                      print("Cover fehlgeschlagen:", link, e)
+                  time.sleep(2)
+              json.dump(covers, open(datei, "w"), indent=1)
+
+      - name: ggapp-Aktivität holen
+        run: |
+          npm install --no-save playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          cat > gg.js <<'EOF'
+          const { chromium } = require("playwright");
+          const fs = require("fs");
+          (async () => {
+            const browser = await chromium.launch();
+            const page = await browser.newPage();
+            await page.goto("https://ggapp.io/babachu/activity", { waitUntil: "networkidle", timeout: 60000 });
+            await page.waitForSelector('a[href^="/games/"]', { timeout: 30000 });
+            // Ein bisschen scrollen, damit Bilder nachladen
+            for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 1500); await page.waitForTimeout(800); }
+            const eintraege = await page.evaluate(() => {
+              const raus = [];
+              const monat = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, \d{4}$/;
+              for (const p of document.querySelectorAll("p")) {
+                const text = p.textContent.replace(/\s+/g, " ").trim();
+                const m = text.match(/^Babachu (.+)$/i);
+                if (!m) continue;
+                // Container suchen, der auch das Spiel enthält
+                let box = p;
+                while (box && !box.querySelector('a[href^="/games/"]')) box = box.parentElement;
+                if (!box) continue;
+                const spiel = box.querySelector('a[href^="/games/"]');
+                const titel = [...box.querySelectorAll('a[href^="/games/"]')].map(a => a.textContent.trim()).filter(Boolean)
+                  .sort((a, b) => a.length - b.length)[0] || "";
+                const datum = [...box.querySelectorAll("*")].map(e => e.textContent.trim()).find(t => monat.test(t)) || "";
+                // Cover: erstes Bild, das nicht im Profil-Link steckt
+                let cover = "";
+                for (const img of box.querySelectorAll("img")) {
+                  if (img.closest('a[href="/babachu"]')) continue;
+                  cover = img.currentSrc || img.src; break;
+                }
+                if (!cover) {
+                  for (const el of box.querySelectorAll("*")) {
+                    const bg = getComputedStyle(el).backgroundImage;
+                    const u = bg && bg.match(/url\("?([^")]+)"?\)/);
+                    if (u && !el.closest('a[href="/babachu"]')) { cover = u[1]; break; }
+                  }
+                }
+                // Bewertung, falls angezeigt (z. B. "8/10" oder Sterne)
+                const rtext = box.textContent.match(/(\d+(?:\.\d+)?)\s*\/\s*(10|5|100)\b/);
+                const sterne = box.textContent.match(/[★]+½?/);
+                raus.push({
+                  aktion: m[1], datum, titel,
+                  url: new URL(spiel.getAttribute("href"), location.origin).href,
+                  cover,
+                  bewertung: rtext ? rtext[0].replace(/\s/g, "") : (sterne ? sterne[0] : "")
+                });
+              }
+              return raus;
+            });
+            if (eintraege.length) {
+              fs.writeFileSync("data/ggapp.json", JSON.stringify(eintraege.slice(0, 10), null, 1));
+              console.log("ggapp:", eintraege.length, "Einträge");
+            } else {
+              // Zum Nachschauen, falls sich die Seite geändert hat
+              fs.writeFileSync("data/ggapp-debug.html", await page.content());
+              console.log("ggapp: keine Einträge gefunden");
+            }
+            await browser.close();
+          })().catch(e => { console.log("ggapp fehlgeschlagen:", e.message); process.exit(0); });
+          EOF
+          node gg.js
+          rm -f gg.js
 
       - name: Speichern, falls sich etwas geändert hat
         run: |
