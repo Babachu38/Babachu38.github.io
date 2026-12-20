@@ -396,7 +396,7 @@
     {
       "id": "robin",
       "titel": "Der GommeSMP",
-      "bild": "gacha/simba.webp",
+      "bild": "gacha/robin.webp",
       "seltenheit": "mythisch",
       "text": "Es ist seine stärkste Form"
     },
@@ -511,8 +511,104 @@
       "bild": "gacha/Staatsanwalt.webp",
       "seltenheit": "episch",
       "text": "Er tut alles um die Todesstrafe auszuteilen"
+    },
+    {
+      "id": "gurke",
+      "titel": "Die Big 2: Gurke",
+      "bild": "gacha/gurke.webp",
+      "seltenheit": "episch",
+      "text": "Teil der Big 2"
+    },
+    {
+      "id": "tzaziki",
+      "titel": "Der Tzaziki",
+      "bild": "gacha/tzaziki.webp",
+      "seltenheit": "mythisch",
+      "text": "Er ist eine Ikone"
+    },
+    {
+      "id": "bienetouhou",
+      "titel": "Der Interdimensionale Feind",
+      "bild": "gacha/bienetouhou.webp",
+      "seltenheit": "legendaer",
+      "text": "Wenn er doch nur unseren polnischen Freund in Ruhe lassen koennte"
+    },
+    {
+      "id": "wetterapp",
+      "titel": "Das Hinderniss",
+      "bild": "gacha/Wetterappkiller.webp",
+      "seltenheit": "legendaer",
+      "text": "Der nicht aufhaltbare Gegner"
+    },
+    {
+      "id": "chef",
+      "titel": "Der Chef",
+      "bild": "gacha/chefhappy.webp",
+      "seltenheit": "selten",
+      "text": "Der Wichser"
+    },
+    {
+      "id": "happy",
+      "titel": "Der Fröhliche",
+      "bild": "gacha/0026.webp",
+      "seltenheit": "mythisch",
+      "text": "Er spielt gerne Dead By Daylight"
+    },
+    {
+      "id": "ableton",
+      "titel": "Der Androgyne",
+      "bild": "gacha/0005.webp",
+      "seltenheit": "mythisch",
+      "text": "Er steht es drauf wenn man nicht erkennt ob jemand männlcih oder weiblich ist"
+    },
+    {
+      "id": "siemens",
+      "titel": "Der Jacuzzi-Owner",
+      "bild": "gacha/0001.webp",
+      "seltenheit": "mythisch",
+      "text": "Man sagt ihm gehört der beste Jacuzzi Deutschlands"
+    },
+    {
+      "id": "klebebär",
+      "titel": "Der Klebebär",
+      "bild": "gacha/0030.webp",
+      "seltenheit": "mythisch",
+      "text": "Er fliegt extra international um an seine Geliebten zu kleben"
+    },
+    {
+      "id": "matt",
+      "titel": "Der Mikuismus",
+      "bild": "gacha/0031.webp",
+      "seltenheit": "mythisch",
+      "text": "Niemand übertrifft seine Obsession"
+    },
+    {
+      "id": "nickel",
+      "titel": "Der Exhibitionist",
+      "bild": "gacha/nick.webp",
+      "seltenheit": "mythisch",
+      "text": "Man weiß nie was als nächstes gezeigt wird"
+    },
+    {
+      "id": "heavencat",
+      "titel": "Die Himmliche",
+      "bild": "gacha/heavencat.webp",
+      "seltenheit": "episch",
+      "text": "Sie hat eine Rivalin"
+    },
+    {
+      "id": "hellcat",
+      "titel": "Die Hölliche",
+      "bild": "gacha/hellcat.webp",
+      "seltenheit": "mythisch",
+      "text": "Sie hat keine Rivalin"
+    },
+    {
+      "id": "bob",
+      "titel": "Der Schwamm",
+      "bild": "gacha/SpongeBob.webp",
+      "seltenheit": "selten",
+      "text": "Er ist der beste Pfannenwender in ganz Bikini Bottom"
     }
-    
-    
   ]
 }
