@@ -281,6 +281,28 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 .g-album .gk:not(.fehlt),.g-slot.offen .gk{cursor:zoom-in}
 @media(max-width:600px){.g-gross .gk{transform:scale(1.3);margin:40px 20px}}
 @media (prefers-reduced-motion:reduce){.gk.r-mythisch{animation:none}}
+
+/* Katze füttern */
+.g-futter{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px;align-items:start}
+.g-kater{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.g-kater img{width:200px;height:200px;object-fit:cover;border-radius:50%;border:4px solid #ffd34d;box-shadow:0 0 30px rgba(255,211,77,.35);transition:transform .2s}
+.g-kater img.mampf{animation:mampf .6s ease-in-out 2}
+@keyframes mampf{25%{transform:scale(1.08) rotate(-4deg)}50%{transform:scale(.96)}75%{transform:scale(1.06) rotate(4deg)}}
+.g-blase{position:relative;background:#fff;color:#111;border-radius:14px;padding:10px 14px;font-weight:600;max-width:240px;min-height:44px}
+.g-blase::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-top-color:#fff;border-bottom:0}
+.g-kater .g-satt{color:#aab;font-size:13px}
+.g-plus{position:fixed;z-index:11;font:900 26px system-ui;color:#ffd34d;text-shadow:0 2px 8px rgba(0,0,0,.7);pointer-events:none;animation:plus 1.2s ease-out forwards}
+@keyframes plus{to{transform:translateY(-70px);opacity:0}}
+.gk.flieg{position:fixed;z-index:11;margin:0;transition:all .6s cubic-bezier(.5,-.3,.7,1);pointer-events:none}
+.g-futter-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;justify-items:center}
+.g-futter-liste .gk{cursor:pointer}
+.g-futter-liste .gk:hover{transform:translateY(-3px)}
+.g-futter-kopf{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.g-futter-kopf label{display:flex;gap:8px;align-items:center;min-height:44px;color:#ccd}
+.g-futter-kopf input{width:20px;height:20px;accent-color:#5865F2}
+.gk .gk-futter{position:absolute;left:6px;right:6px;bottom:44px;text-align:center;font:800 13px system-ui;background:rgba(0,0,0,.75);color:#ffd34d;border-radius:8px;padding:3px}
+@media(max-width:640px){.g-futter{grid-template-columns:1fr}.g-kater{position:static}.g-kater img{width:150px;height:150px}}
+@media (prefers-reduced-motion:reduce){.g-kater img.mampf,.g-plus{animation:none}.gk.flieg{transition:none}}
 </style>
 </head>
 <body>
@@ -359,6 +381,7 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
       <button type="button" role="tab" data-tab="pack" aria-selected="true">Booster</button>
       <button type="button" role="tab" data-tab="album" aria-selected="false">Album</button>
       <button type="button" role="tab" data-tab="tausch" aria-selected="false">Tauschen</button>
+      <button type="button" role="tab" data-tab="futter" aria-selected="false">Katze füttern</button>
     </div>
     <div class="g-leiste" id="gLeiste"></div>
     <div id="gInhalt"></div>
@@ -963,7 +986,7 @@ function gPackZeigen() {
     ${gratis || s.staub >= PACK_PREIS ? `<button class="g-pack" id="gPack" aria-label="Booster-Pack öffnen"><span>BABACHU<small>BOOSTER · ${PACK_KARTEN} KARTEN</small></span></button>` : ""}
     <p class="g-ergebnis">${gratis ? "Dein tägliches Gratis-Pack wartet! Klick drauf." : s.staub >= PACK_PREIS
       ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
-      : `Das nächste Gratis-Pack gibt es in ${Math.floor(bis / 60)} Std. ${bis % 60} Min. Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten.`}</p>
+      : `Das nächste Gratis-Pack gibt es in ${Math.floor(bis / 60)} Std. ${bis % 60} Min. Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
     <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
     <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
   </div>`;
@@ -1074,13 +1097,94 @@ function gTab(tab) {
   g.tab = tab;
   g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   gLeisteZeigen();
-  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen})[tab]();
+  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen})[tab]();
 }
 g.el.querySelector(".g-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab); });
 menu.addEventListener("click", e => { const b = e.target.closest("button[data-gacha]"); if (b) gachaOeffnen(b.dataset.gacha); });
 const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow = ""; };
 document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
+// Katze füttern: Karten gegen Sternenstaub
+const FUTTER = {mythisch: 200, legendaer: 80, episch: 40, selten: 20, ungewoehnlich: 10, gewoehnlich: 5, muell: 15};
+const KATZE_SAGT = {
+  mythisch: ["…!!! Die Katze starrt dich an, als hättest du ihr ein Heiligtum geopfert.", "Die Katze wird kurz zu einer Göttin."],
+  legendaer: ["Die Katze schnurrt so laut, dass der Bildschirm vibriert.", "Ein Festmahl! Die Katze rollt sich zufrieden zusammen."],
+  episch: ["Mrrrp! Die Katze ist sehr zufrieden.", "Die Katze leckt sich genüsslich die Pfote."],
+  selten: ["Die Katze nickt anerkennend.", "Nom nom. Gar nicht schlecht."],
+  ungewoehnlich: ["Die Katze frisst es. Ohne große Begeisterung.", "Mhm. Geht so."],
+  gewoehnlich: ["Die Katze gähnt und frisst es trotzdem.", "…mampf."],
+  muell: ["Die Katze LIEBT Müll! Bonus-Sternenstaub! 🗑️", "Endlich etwas Ehrliches. Die Katze ist begeistert."]
+};
+const KATZE_BILD = "katze.png";
+function gFutterZeigen(nachricht) {
+  const s = gStand();
+  const nurDoppelt = g.nurDoppelt ?? true;
+  const besitz = g.karten.filter(k => (s.karten[k.id] || 0) > (nurDoppelt ? 1 : 0));
+  const doppeltWert = g.karten.reduce((a, k) => a + Math.max(0, (s.karten[k.id] || 0) - 1) * (k.id === "ORIG:katze" ? 0 : FUTTER[k.r]), 0);
+  g.inhalt.innerHTML = `<div class="g-futter">
+    <div class="g-kater"><div class="g-blase" id="gBlase" role="status">${esc(nachricht || "Miau? (Die Katze hat Hunger auf Karten.)")}</div>
+      <img src="${KATZE_BILD}" alt="Die Katze" id="gKater">
+      <div class="g-satt">Schon ${s.gefuettert || 0} ${(s.gefuettert || 0) === 1 ? "Karte" : "Karten"} gefressen</div>
+      <div class="g-knoepfe"><button type="button" id="gAlleDoppelt"${doppeltWert ? "" : " disabled"}>Alle Doppelten verfüttern${doppeltWert ? ` (+${doppeltWert} ✨)` : ""}</button></div>
+    </div>
+    <div>
+      <div class="g-futter-kopf"><label><input type="checkbox" id="gNurDoppelt"${nurDoppelt ? " checked" : ""}> Nur doppelte Karten zeigen</label>
+        <span style="color:#99a;font-size:13px">Karte antippen = an die Katze verfüttern</span></div>
+      <div class="g-futter-liste">${besitz.map(k => karteHTML(k, {anzahl: s.karten[k.id]}).replace('<b>', `<span class="gk-futter">+${k.id === "ORIG:katze" ? "?" : FUTTER[k.r]} ✨</span><b>`)).join("")
+        || `<p class="info">${nurDoppelt ? "Keine doppelten Karten – öffne mehr Booster!" : "Du hast noch keine Karten."}</p>`}</div>
+    </div></div>`;
+  document.getElementById("gNurDoppelt").addEventListener("change", e => { g.nurDoppelt = e.target.checked; gFutterZeigen(); });
+  document.getElementById("gAlleDoppelt").addEventListener("click", () => {
+    const st = gStand(); let plus = 0, n = 0;
+    for (const k of g.karten) {
+      const zuviel = (st.karten[k.id] || 0) - 1;
+      if (zuviel > 0 && k.id !== "ORIG:katze") { plus += zuviel * FUTTER[k.r]; n += zuviel; st.karten[k.id] = 1; }
+    }
+    st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; gSpeichern(st);
+    gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`);
+    plusZeigen(plus); gLeisteZeigen();
+  });
+  g.inhalt.querySelector(".g-futter-liste").addEventListener("click", e => {
+    const el = e.target.closest(".gk"); if (!el) return;
+    e.stopPropagation();
+    const k = g.nachId[el.dataset.id], st = gStand(); if (!k || !st.karten[k.id]) return;
+    if (k.id === "ORIG:katze") { document.getElementById("gBlase").textContent = "Die Katze schaut dich entsetzt an. Sie frisst sich doch nicht selbst!"; return; }
+    if (st.karten[k.id] === 1 && !confirmLetzte(el)) return;
+    // Karte fliegt zur Katze
+    const kater = document.getElementById("gKater"), von = el.getBoundingClientRect(), nach = kater.getBoundingClientRect();
+    const flug = el.cloneNode(true); flug.classList.add("flieg");
+    Object.assign(flug.style, {left: von.left + "px", top: von.top + "px"});
+    document.body.appendChild(flug);
+    requestAnimationFrame(() => Object.assign(flug.style, {left: (nach.left + nach.width / 2 - 75) + "px", top: (nach.top + nach.height / 2 - 113) + "px", transform: "scale(.15) rotate(25deg)", opacity: ".2"}));
+    st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
+    st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; gSpeichern(st);
+    const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
+    setTimeout(() => {
+      flug.remove();
+      gFutterZeigen(`${satz} (+${FUTTER[k.r]} ✨)`);
+      document.getElementById("gKater").classList.add("mampf");
+      plusZeigen(FUTTER[k.r]); gLeisteZeigen();
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
+  });
+}
+// Letzte Karte: einmal nachfragen (Knopf auf der Karte statt Browser-Dialog)
+function confirmLetzte(el) {
+  if (el.dataset.sicher) return true;
+  el.dataset.sicher = "1";
+  const hinweis = el.querySelector(".gk-futter");
+  hinweis.textContent = "Letzte! Nochmal tippen"; hinweis.style.color = "#ff8a8a";
+  setTimeout(() => { delete el.dataset.sicher; if (hinweis.isConnected) { hinweis.style.color = ""; } }, 3000);
+  return false;
+}
+function plusZeigen(n) {
+  if (!n) return;
+  const kater = document.getElementById("gKater"); if (!kater) return;
+  const r = kater.getBoundingClientRect(), p = document.createElement("div");
+  p.className = "g-plus"; p.textContent = `+${n} ✨`;
+  Object.assign(p.style, {left: (r.left + r.width / 2 - 40) + "px", top: (r.top + 10) + "px"});
+  document.body.appendChild(p); setTimeout(() => p.remove(), 1300);
+}
+
 // Karte groß ansehen (Album und aufgedeckte Karten)
 const gGross = document.getElementById("gGross");
 g.el.addEventListener("click", e => {
