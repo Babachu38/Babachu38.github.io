@@ -559,7 +559,7 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
   </div>
   <div class="abschnitt">
     <h3>Babachu-Gacha</h3>
-    <p>Jeden Tag ein Booster-Pack mit Karten aus meinen Listen.</p>
+    <p>Alle 2 Stunden (0, 2, 4 … Uhr) ein Gratis-Booster mit Karten aus meinen Listen.</p>
     <button type="button" data-gacha="pack"><i style="background:linear-gradient(135deg,#2b1055,#7597de,#f0c3ff)">🃏</i>Booster öffnen</button>
     <button type="button" data-gacha="album"><i style="background:#2a2f55">📖</i>Mein Album</button>
   </div>
@@ -1445,8 +1445,7 @@ document.addEventListener("click", e => { if (!dle.suche.contains(e.target)) dle
 const MUSIK = {
   weltall: [ {titel: "Rooms 144 amin", kuenstler: "@Blunt", datei: "musik/Rooms144aminBlunt.mp3"}, {titel: "Surreal 151 151 ", kuenstler: "@Blunt", datei: "musik/Surreal151151dminBlunt.mp3"} ],
   ff7:     [ {spotify: "https://open.spotify.com/playlist/2NcC3QhbmsY6ISVila9uwp?si=953e2887e9034902"}],
-  smt:     [ {spotify: "https://open.spotify.com/playlist/2Tvb4stfHjmDYf6IjNk2sI?si=245910ca44d34c98"}],
-  aa: [{spotify: "https://open.spotify.com/playlist/0lHluJny1Q5Rq5IIG0benK?si=1c82f31c85614da0"}]
+  smt:     [ {spotify: "https://open.spotify.com/playlist/2Tvb4stfHjmDYf6IjNk2sI?si=245910ca44d34c98"}]
 };
 
 // ===== Design =====
@@ -1669,23 +1668,35 @@ function ziehen(mindestens) {
   return g.karten[Math.floor(Math.random() * g.karten.length)];
 }
 
+// Gratis-Pack zu festen Uhrzeiten: alle 2 Stunden (0, 2, 4 … 22 Uhr, deutsche Zeit)
+const GRATIS_STUNDEN = 2;
+function berlinJetzt() {
+  const t = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"}).formatToParts(new Date()).map(p => [p.type, p.value]));
+  return {tag: `${t.year}-${t.month}-${t.day}`, h: +t.hour, m: +t.minute, s: +t.second};
+}
+const gratisFenster = () => { const b = berlinJetzt(); return `${b.tag}#${Math.floor(b.h / GRATIS_STUNDEN)}`; };
+const gratisDa = s => s.gratisFenster !== gratisFenster();
+const bisNaechstesFenster = () => { const b = berlinJetzt(); return (GRATIS_STUNDEN - b.h % GRATIS_STUNDEN) * 3600 - b.m * 60 - b.s; };   // Sekunden
 function gPackZeigen() {
-  const s = gStand(), tag = heute();
-  const gratis = s.letzterPack !== tag;
+  const s = gStand();
+  const gratis = gratisDa(s);
   if (g.zug) return gZugZeigen();
-  const teile = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date()).map(p => [p.type, p.value]));
-  const bis = 24 * 60 - (+teile.hour * 60 + +teile.minute);
+  const sek = bisNaechstesFenster(), bis = Math.max(1, Math.ceil(sek / 60));
+  const naechste = (berlinJetzt().h - berlinJetzt().h % GRATIS_STUNDEN + GRATIS_STUNDEN) % 24;
+  clearTimeout(g.gratisTimer);
+  if (!gratis) g.gratisTimer = setTimeout(() => { if (g.tab === "pack" && g.el.classList.contains("offen")) gPackZeigen(); }, Math.min(sek * 1000 + 500, 60000));
   g.inhalt.innerHTML = `<div class="g-pack-bereich">
     ${gratis || s.staub >= PACK_PREIS ? `<button class="g-pack" id="gPack" aria-label="Booster-Pack öffnen"><span>BABACHU<small>BOOSTER · ${PACK_KARTEN} KARTEN</small></span></button>` : ""}
-    <p class="g-ergebnis">${gratis ? "Dein tägliches Gratis-Pack wartet! Klick drauf." : s.staub >= PACK_PREIS
+    <p class="g-ergebnis">${gratis ? "Dein Gratis-Pack wartet! Klick drauf. (Neue gibt es um 0, 2, 4 … 22 Uhr.)" : s.staub >= PACK_PREIS
       ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
-      : `Das nächste Gratis-Pack gibt es in ${Math.floor(bis / 60)} Std. ${bis % 60} Min. Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
+      : `Das nächste Gratis-Pack gibt es um ${naechste} Uhr (in ${Math.floor(bis / 60)} Std. ${bis % 60} Min.). Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
     <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
     <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
   </div>`;
   document.getElementById("gPack")?.addEventListener("click", e => {
     const st = gStand();
-    if (st.letzterPack === heute()) { if (st.staub < PACK_PREIS) return; st.staub -= PACK_PREIS; } else st.letzterPack = heute();
+    if (!gratisDa(st)) { if (st.staub < PACK_PREIS) return; st.staub -= PACK_PREIS; } else st.gratisFenster = gratisFenster();
     const zug = Array.from({length: PACK_KARTEN}, (_, i) => ziehen(i === PACK_KARTEN - 1 ? "selten" : null));
     let staubNeu = 0;
     const shiny = zug.map(() => Math.random() < SHINY_CHANCE);
