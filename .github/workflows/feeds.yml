@@ -11,6 +11,8 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    env:
+      NINTENDO_SESSION_TOKEN: ${{ secrets.NINTENDO_SESSION_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +46,34 @@ jobs:
                       print("Cover fehlgeschlagen:", link, e)
                   time.sleep(2)
               json.dump(covers, open(datei, "w"), indent=1)
+
+      - name: Bewertungen für Higher or Lower holen (MAL)
+        shell: python
+        run: |
+          import json, os, time, urllib.request
+          from datetime import datetime, timezone
+          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and datetime.now(timezone.utc).hour != 3 and os.path.exists("data/hl-mal.json"):
+              raise SystemExit(0)  # nur einmal am Tag
+          UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"}
+          raus, offset = [], 0
+          try:
+              while True:
+                  url = f"https://myanimelist.net/animelist/Babachu/load.json?status=7&offset={offset}"
+                  teil = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
+                  if not teil:
+                      break
+                  for a in teil:
+                      if a.get("score"):
+                          bild = (a.get("anime_image_path") or "").replace("/r/192x272", "").split("?")[0]
+                          raus.append({"titel": a.get("anime_title"), "bild": bild, "wert": a["score"],
+                                       "anzeige": f"{a['score']}/10", "url": "https://myanimelist.net" + (a.get("anime_url") or "")})
+                  offset += len(teil)
+                  time.sleep(2)
+          except Exception as e:
+              print("MAL-Liste fehlgeschlagen:", e)
+          if len(raus) >= 2:
+              json.dump(raus, open("data/hl-mal.json", "w"), ensure_ascii=False)
+              print("MAL:", len(raus), "bewertete Anime")
 
       - name: ggapp-Aktivität holen
         run: |
@@ -120,6 +150,118 @@ jobs:
           EOF
           node gg.js
           rm -f gg.js
+
+          cat > hl.js <<'EOF'
+          const { chromium } = require("playwright");
+          const fs = require("fs");
+          const sterneText = w => "★".repeat(Math.floor(w)) + (w % 1 ? "½" : "");
+          (async () => {
+            const browser = await chromium.launch();
+            const page = await browser.newPage({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" });
+            const runter = async (n = 6) => { for (let i = 0; i < n; i++) { await page.mouse.wheel(0, 2500); await page.waitForTimeout(700); } };
+
+            // ---- Letterboxd: alle bewerteten Filme, sortiert nach Bewertung ----
+            try {
+              const filme = [];
+              for (let p = 1; p <= 40; p++) {
+                await page.goto(`https://letterboxd.com/babachu/films/by/entry-rating/page/${p}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+                await page.waitForTimeout(1500); await runter(4);
+                const teil = await page.evaluate(() => [...document.querySelectorAll("li")].map(li => {
+                  const img = li.querySelector('img[alt^="Poster for"]');
+                  const st = [...li.querySelectorAll("*")].map(e => e.textContent.trim()).find(t => /^[★½]+$/.test(t));
+                  const a = li.querySelector('a[href^="/film/"]');
+                  if (!img || !st || !a) return null;
+                  const wert = (st.match(/★/g) || []).length + (st.includes("½") ? 0.5 : 0);
+                  return { titel: img.alt.replace(/^Poster for /, "").replace(/ \(\d{4}\)$/, ""),
+                           bild: /empty-poster/.test(img.currentSrc || img.src) ? "" : (img.currentSrc || img.src).replace(/-0-\d+-0-\d+-crop/, "-0-500-0-750-crop"),
+                           wert, anzeige: st, url: "https://letterboxd.com" + a.getAttribute("href") };
+                }).filter(Boolean));
+                filme.push(...teil);
+                if (!teil.length) break;
+              }
+              if (filme.length >= 2) { fs.writeFileSync("data/hl-letterboxd.json", JSON.stringify(filme)); console.log("Letterboxd:", filme.length); }
+            } catch (e) { console.log("Letterboxd-Bewertungen fehlgeschlagen:", e.message); }
+
+            // ---- ggapp: Bewertungsseite ----
+            try {
+              await page.goto("https://ggapp.io/babachu/ratings", { waitUntil: "networkidle", timeout: 60000 });
+              await page.waitForSelector('a[href^="/games/"]', { timeout: 30000 });
+              let vorher = -1;
+              for (let i = 0; i < 60; i++) {
+                await runter(2);
+                const mehr = page.locator("button", { hasText: /load more|show more|mehr/i });
+                if (await mehr.count()) await mehr.first().click().catch(() => {});
+                const n = await page.locator('a[href^="/games/"]').count();
+                if (n === vorher) break; vorher = n;
+              }
+              const roh = await page.evaluate(() => {
+                const raus = [];
+                const gesehen = new Set();
+                for (const el of document.querySelectorAll("*")) {
+                  const btns = [...el.children].filter(c => c.tagName === "BUTTON");
+                  if (btns.length !== 5 || gesehen.has(el)) continue;
+                  gesehen.add(el);
+                  let karte = el.parentElement;
+                  while (karte && !karte.querySelector('a[href^="/games/"]')) karte = karte.parentElement;
+                  if (!karte) continue;
+                  const a = karte.querySelector('a[href^="/games/"]');
+                  const texte = [a.getAttribute("aria-label"), a.querySelector("img")?.alt,
+                    ...[...a.querySelectorAll("*")].filter(e => !e.children.length).map(e => e.textContent)]
+                    .map(t => (t || "").replace(/\s+/g, " ").trim()).filter(t => t.length > 1 && t.length < 120);
+                  // Titel steht oft doppelt hintereinander im Linktext -> kürzester Text
+                  const titel = texte.sort((x, y) => x.length - y.length)[0] || "";
+                  const img = karte.querySelector("img");
+                  raus.push({ titel, bild: img ? (img.currentSrc || img.src) : "",
+                    url: new URL(a.getAttribute("href"), location.origin).href,
+                    glyphen: btns.map(b => b.textContent.trim()) });
+                }
+                return raus;
+              });
+              // Welches Zeichen ist ein voller, halber, leerer Stern? -> aus den Daten ableiten
+              const modus = arr => { const z = {}; arr.forEach(x => z[x] = (z[x] || 0) + 1); return Object.entries(z).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+              const VOLL = modus(roh.map(r => r.glyphen[0]));
+              const LEER = modus(roh.map(r => r.glyphen[4]).filter(g => g !== VOLL));
+              const spiele = roh.map(r => {
+                const wert = r.glyphen.reduce((s, g) => s + (g === VOLL ? 1 : g === LEER ? 0 : 0.5), 0);
+                return { titel: r.titel, bild: r.bild, url: r.url, wert, anzeige: sterneText(wert) };
+              }).filter(s => s.titel && s.wert > 0);
+              if (spiele.length >= 2) { fs.writeFileSync("data/hl-ggapp.json", JSON.stringify(spiele)); console.log("ggapp-Bewertungen:", spiele.length); }
+              else fs.writeFileSync("data/ggapp-ratings-debug.html", await page.content());
+            } catch (e) { console.log("ggapp-Bewertungen fehlgeschlagen:", e.message); }
+
+            await browser.close();
+          })();
+          EOF
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/hl-letterboxd.json ]; then
+            node hl.js
+          fi
+          rm -f hl.js
+
+      - name: Nintendo-Spielverlauf holen
+        if: ${{ env.NINTENDO_SESSION_TOKEN != '' }}
+        shell: python
+        run: |
+          import json, os, urllib.request
+          UA = "com.nintendo.znej/1.13.0 (Android/7.1.2)"
+          try:
+              req = urllib.request.Request("https://accounts.nintendo.com/connect/1.0.0/api/token",
+                  data=json.dumps({"client_id": "5c38e31cd085304b",
+                                   "session_token": os.environ["NINTENDO_SESSION_TOKEN"],
+                                   "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token"}).encode(),
+                  headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": UA})
+              token = json.load(urllib.request.urlopen(req, timeout=30))["access_token"]
+              req = urllib.request.Request("https://mypage-api.entry.nintendo.co.jp/api/v1/users/me/play_histories",
+                  headers={"Authorization": "Bearer " + token, "User-Agent": UA})
+              daten = json.load(urllib.request.urlopen(req, timeout=30))
+              spiele = sorted(daten.get("playHistories", []), key=lambda s: s.get("lastPlayedAt") or "", reverse=True)[:10]
+              # Nur öffentliche Spieldaten speichern, keine Konto-Infos
+              raus = [{k: s.get(k) for k in ("titleName", "imageUrl", "lastPlayedAt", "firstPlayedAt",
+                                              "totalPlayedMinutes", "totalPlayedDays")} for s in spiele]
+              if raus:
+                  json.dump(raus, open("data/nintendo.json", "w"), indent=1, ensure_ascii=False)
+                  print("Nintendo:", len(raus), "Spiele")
+          except Exception as e:
+              print("Nintendo fehlgeschlagen:", type(e).__name__)
 
       - name: Speichern, falls sich etwas geändert hat
         run: |

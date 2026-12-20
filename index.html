@@ -17,7 +17,7 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
 .spalten{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
 h2{font-size:18px;margin:0 0 12px;color:#bbb;font-weight:600}
 h2 a{color:inherit}
-.liste a{display:flex;gap:12px;align-items:center;padding:8px;margin-bottom:8px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border-radius:10px;color:inherit;text-decoration:none}
+.liste a,.liste .eintrag{display:flex;gap:12px;align-items:center;padding:8px;margin-bottom:8px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border-radius:10px;color:inherit;text-decoration:none}
 .liste a:hover{background:rgba(35,38,70,.8)}
 .liste img{width:46px;height:68px;object-fit:cover;border-radius:6px;flex:none}
 .liste b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -32,13 +32,71 @@ h2 a{color:inherit}
 .socials .txt{font:800 15px system-ui;letter-spacing:-.5px}
 .toast{position:fixed;top:120px;right:12px;z-index:6;background:#1c1e33;border:1px solid #3a3d66;border-radius:10px;padding:8px 12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.an{opacity:1}
-@media(max-width:1000px){body{padding-top:120px}.socials{left:12px;right:12px;margin:0 auto;max-width:340px;grid-template-columns:repeat(6,minmax(0,1fr));justify-items:center}}
+@media(max-width:1000px){body{padding-top:120px}.socials{left:64px;right:12px;margin:0 auto;max-width:340px;grid-template-columns:repeat(6,minmax(0,1fr));justify-items:center}}
 @media (prefers-reduced-motion:reduce){#weltall{display:none}}
+
+/* Menü */
+.burger{position:fixed;top:12px;left:12px;z-index:8;width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.8);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-content:center;gap:5px;padding:0}
+.burger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:transform .2s,opacity .2s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.burger:focus-visible,.menu button:focus-visible,.spiel button:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px}
+.menu{position:fixed;top:0;left:0;bottom:0;z-index:7;width:min(300px,85vw);padding:72px 16px 16px;background:rgba(12,13,28,.96);backdrop-filter:blur(10px);border-right:1px solid rgba(255,255,255,.1);transform:translateX(-105%);transition:transform .25s;overflow-y:auto}
+.menu.offen{transform:none}
+.menu h3{margin:0 0 4px;font-size:18px}
+.menu p{margin:0 0 12px;color:#9aa;font-size:14px}
+.menu button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;margin-bottom:8px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#eee;font:600 15px system-ui;cursor:pointer;text-align:left}
+.menu button:hover{background:rgba(255,255,255,.12)}
+.menu button i{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;flex:none}
+/* Spiel */
+.spiel{position:fixed;inset:0;z-index:9;background:rgba(5,6,15,.94);backdrop-filter:blur(8px);display:none;flex-direction:column;align-items:center;padding:20px 16px;overflow-y:auto}
+.spiel.offen{display:flex}
+.spiel-kopf{width:100%;max-width:760px;display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.spiel-kopf h2{margin:0;font-size:20px;flex:1}
+.spiel-kopf .zu{width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-size:22px;cursor:pointer}
+.punkte{display:flex;gap:16px;color:#bbb;font-size:15px;margin-bottom:12px}
+.punkte b{color:#fff;font-size:20px}
+.frage{font-size:clamp(18px,3vw,24px);font-weight:700;margin:4px 0 16px;text-align:center}
+.paar{width:100%;max-width:600px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.vs{font:800 18px system-ui;color:#8fa0ff}
+.karte{border:2px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(20,22,40,.85);padding:10px;cursor:pointer;color:#eee;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .15s,border-color .15s;font:inherit}
+.karte:hover:not(:disabled){transform:translateY(-3px);border-color:#8fa0ff}
+.karte:disabled{cursor:default}
+.karte img,.karte .ohne{width:100%;aspect-ratio:2/3;max-height:42vh;object-fit:cover;border-radius:9px;background:rgba(255,255,255,.06)}
+.karte .t{font-weight:700;text-align:center;font-size:15px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.karte .w{font:800 22px system-ui;min-height:30px;color:#ffd34d;opacity:0;transition:opacity .3s}
+.karte.zeigen .w{opacity:1}
+.karte.richtig{border-color:#2ecc71;box-shadow:0 0 24px rgba(46,204,113,.35)}
+.karte.falsch{border-color:#e74c3c;box-shadow:0 0 24px rgba(231,76,60,.35)}
+.ergebnis{min-height:28px;margin:14px 0 8px;font-weight:700;font-size:18px;text-align:center}
+.weiter{min-height:48px;padding:0 28px;border-radius:12px;border:0;background:#5865F2;color:#fff;font:700 16px system-ui;cursor:pointer;visibility:hidden}
+.weiter.da{visibility:visible}
+.spiel .hinweis{color:#888;font-size:13px;margin-top:12px;text-align:center}
+@media(max-width:1000px){.burger{top:12px}}
+@media(max-width:520px){.paar{gap:8px}.vs{font-size:14px}.karte{padding:6px}.karte .t{font-size:13px}}
 </style>
 </head>
 <body>
 <div class="nebel"></div>
 <canvas id="weltall"></canvas>
+<button class="burger" id="burger" aria-label="Menü öffnen" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+<aside class="menu" id="menu" aria-label="Menü">
+  <h3>Higher or Lower</h3>
+  <p>Zwei zufällige Titel – welchen habe ich besser bewertet?</p>
+  <button type="button" data-modus="mal"><i style="background:#2E51A2">MAL</i>MyAnimeList</button>
+  <button type="button" data-modus="letterboxd"><i style="background:#202830;color:#00E054">●●●</i>Letterboxd</button>
+  <button type="button" data-modus="ggapp"><i style="background:#151a2b">GG|</i>ggapp</button>
+</aside>
+<div class="spiel" id="spiel" role="dialog" aria-modal="true" aria-labelledby="spielTitel">
+  <div class="spiel-kopf"><h2 id="spielTitel">Higher or Lower</h2><button class="zu" id="spielZu" aria-label="Schließen">×</button></div>
+  <div class="punkte"><span>Serie <b id="serie">0</b></span><span>Rekord <b id="rekord">0</b></span></div>
+  <div class="frage">Was habe ich besser bewertet?</div>
+  <div class="paar" id="paar"></div>
+  <div class="ergebnis" id="ergebnis" role="status"></div>
+  <button class="weiter" id="weiter">Weiter</button>
+  <div class="hinweis">Tastatur: ← / → zum Wählen, Enter für weiter, Esc zum Schließen</div>
+</div>
 <nav class="socials" id="socials" aria-label="Meine Socials"></nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -56,6 +114,10 @@ h2 a{color:inherit}
   <section>
     <h2><a href="https://ggapp.io/babachu/activity" target="_blank" rel="noopener">Zuletzt gespielt</a></h2>
     <div class="liste" id="gg"><p class="info">Lädt …</p></div>
+  </section>
+  <section>
+    <h2>Zuletzt auf der Switch</h2>
+    <div class="liste" id="ns"><p class="info">Lädt …</p></div>
   </section>
 </div>
 
@@ -186,6 +248,113 @@ fetch("data/ggapp.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return 
   }).join("");
 }).catch(() => {
   document.getElementById("gg").innerHTML = '<p class="info">Noch keine Daten – die GitHub Action muss erst einmal laufen.</p>';
+});
+
+// Nintendo
+const spielzeit = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
+fetch("data/nintendo.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.json(); }).then(liste => {
+  const items = liste.slice(0, ANZAHL);
+  if (!items.length) throw 0;
+  document.getElementById("ns").innerHTML = items.map(e => `<div class="eintrag">
+      ${bild(e.imageUrl)}
+      <span><b>${esc(e.titleName)}</b><small>Gesamt ${esc(spielzeit(e.totalPlayedMinutes || 0))}<br>Zuletzt gespielt am ${esc(datum(e.lastPlayedAt))}</small></span></div>`).join("");
+}).catch(() => {
+  document.getElementById("ns").innerHTML = '<p class="info">Noch keine Daten.</p>';
+});
+
+// ===== Menü + Higher or Lower =====
+const burger = document.getElementById("burger"), menu = document.getElementById("menu");
+const menuZu = () => { menu.classList.remove("offen"); burger.setAttribute("aria-expanded", "false"); burger.setAttribute("aria-label", "Menü öffnen"); };
+burger.addEventListener("click", () => {
+  const auf = !menu.classList.contains("offen");
+  menu.classList.toggle("offen", auf);
+  burger.setAttribute("aria-expanded", String(auf));
+  burger.setAttribute("aria-label", auf ? "Menü schließen" : "Menü öffnen");
+});
+document.addEventListener("click", e => { if (menu.classList.contains("offen") && !menu.contains(e.target) && !burger.contains(e.target)) menuZu(); });
+
+const MODI = {mal: "MyAnimeList", letterboxd: "Letterboxd", ggapp: "ggapp"};
+const spiel = document.getElementById("spiel"), paarEl = document.getElementById("paar");
+const serieEl = document.getElementById("serie"), rekordEl = document.getElementById("rekord");
+const ergebnisEl = document.getElementById("ergebnis"), weiterBtn = document.getElementById("weiter");
+const daten = {};
+let modus = null, paar = [], serie = 0, beantwortet = false, zuletzt = [];
+const rekordLesen = m => { try { return +localStorage.getItem("hl-rekord-" + m) || 0; } catch { return 0; } };
+const rekordSchreiben = (m, n) => { try { localStorage.setItem("hl-rekord-" + m, n); } catch {} };
+
+async function spielStarten(m) {
+  menuZu();
+  modus = m; serie = 0; zuletzt = [];
+  document.getElementById("spielTitel").textContent = "Higher or Lower · " + MODI[m];
+  serieEl.textContent = 0; rekordEl.textContent = rekordLesen(m);
+  spiel.classList.add("offen");
+  document.body.style.overflow = "hidden";
+  if (!daten[m]) {
+    paarEl.innerHTML = '<p class="info" style="grid-column:1/-1;text-align:center">Lädt …</p>';
+    try {
+      const r = await fetch(`data/hl-${m}.json?t=${Date.now()}`);
+      if (!r.ok) throw 0;
+      daten[m] = (await r.json()).filter(x => x.titel && x.wert);
+    } catch { daten[m] = []; }
+  }
+  if (new Set(daten[m].map(x => x.wert)).size < 2) {
+    paarEl.innerHTML = '<p class="info" style="grid-column:1/-1;text-align:center">Noch keine Bewertungen geladen – die GitHub Action muss erst einmal laufen.</p>';
+    weiterBtn.classList.remove("da"); ergebnisEl.textContent = "";
+    return;
+  }
+  neueRunde();
+  spielZuBtn.focus();
+}
+
+function neueRunde() {
+  const liste = daten[modus];
+  const zufall = () => liste[Math.floor(Math.random() * liste.length)];
+  let a, b, versuche = 0;
+  do { a = zufall(); b = zufall(); versuche++; }
+  while ((a === b || a.wert === b.wert || (versuche < 50 && (zuletzt.includes(a.url) || zuletzt.includes(b.url)))) && versuche < 500);
+  zuletzt = [...zuletzt, a.url, b.url].slice(-20);
+  paar = [a, b]; beantwortet = false;
+  ergebnisEl.textContent = ""; weiterBtn.classList.remove("da");
+  paarEl.innerHTML = paar.map((x, i) => `${i ? '<div class="vs">VS</div>' : ""}
+    <button class="karte" data-i="${i}" aria-label="${esc(x.titel)}">
+      ${x.bild ? `<img src="${esc(x.bild)}" alt="" referrerpolicy="no-referrer">` : '<div class="ohne"></div>'}
+      <span class="t">${esc(x.titel)}</span><span class="w">${esc(x.anzeige)}</span>
+    </button>`).join("");
+}
+
+function waehlen(i) {
+  if (beantwortet || paar.length < 2) return;
+  beantwortet = true;
+  const besser = paar[0].wert > paar[1].wert ? 0 : 1;
+  const karten = paarEl.querySelectorAll(".karte");
+  karten.forEach((k, j) => { k.classList.add("zeigen"); k.disabled = true; if (j === besser) k.classList.add("richtig"); });
+  if (i === besser) {
+    serie++;
+    ergebnisEl.textContent = "Richtig! 🎉";
+    weiterBtn.textContent = "Weiter";
+    if (serie > rekordLesen(modus)) rekordSchreiben(modus, serie);
+  } else {
+    karten[i].classList.add("falsch");
+    ergebnisEl.textContent = `Falsch – Serie vorbei bei ${serie}.`;
+    serie = 0;
+    weiterBtn.textContent = "Nochmal";
+  }
+  serieEl.textContent = serie; rekordEl.textContent = rekordLesen(modus);
+  weiterBtn.classList.add("da"); weiterBtn.focus();
+}
+
+function spielSchliessen() { spiel.classList.remove("offen"); document.body.style.overflow = ""; burger.focus(); }
+const spielZuBtn = document.getElementById("spielZu");
+menu.addEventListener("click", e => { const b = e.target.closest("button[data-modus]"); if (b) spielStarten(b.dataset.modus); });
+paarEl.addEventListener("click", e => { const k = e.target.closest(".karte"); if (k) waehlen(+k.dataset.i); });
+weiterBtn.addEventListener("click", neueRunde);
+spielZuBtn.addEventListener("click", spielSchliessen);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (spiel.classList.contains("offen")) spielSchliessen(); else menuZu(); return; }
+  if (!spiel.classList.contains("offen")) return;
+  if (e.key === "ArrowLeft") waehlen(0);
+  else if (e.key === "ArrowRight") waehlen(1);
+  else if (e.key === "Enter" && beantwortet && document.activeElement !== weiterBtn) neueRunde();
 });
 
 // Sternenhimmel
