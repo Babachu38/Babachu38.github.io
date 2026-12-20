@@ -1,0 +1,41 @@
+[
+  {
+    "name": "Cloud Strife",
+    "aliase": ["Cloud"],
+    "serie": "Final Fantasy VII",
+    "bild": "",
+    "hinweise": [
+      "Ich behaupte gern, dass mich das alles nicht interessiert.",
+      "Ich war angeblich mal bei einer Eliteeinheit.",
+      "Meine Kindheitsfreundin betreibt eine Bar in den Slums.",
+      "Mein Schwert ist fast so groß wie ich.",
+      "Ich bin Söldner und habe stachelige blonde Haare."
+    ]
+  },
+  {
+    "name": "Rintarou Okabe",
+    "aliase": ["Okabe", "Hououin Kyouma", "Okarin"],
+    "serie": "Steins;Gate",
+    "bild": "",
+    "hinweise": [
+      "Ich halte mich für einen verrückten Wissenschaftler.",
+      "Ich führe gern Telefonate mit niemandem.",
+      "Meine Erfindung hat etwas mit einer Mikrowelle zu tun.",
+      "Ich kann mich an Zeitlinien erinnern, die andere vergessen.",
+      "Mein selbst gewählter Name ist Hououin Kyouma."
+    ]
+  },
+  {
+    "name": "Jotaro Kujo",
+    "aliase": ["Jotaro"],
+    "serie": "JoJo's Bizarre Adventure",
+    "bild": "",
+    "hinweise": [
+      "Ich rede nicht viel.",
+      "Meine Familie hat eine sehr lange und seltsame Geschichte.",
+      "Mein Hut und mein Mantel gehören irgendwie zusammen.",
+      "Mein Stand kann die Zeit anhalten.",
+      "Yare yare daze."
+    ]
+  }
+]

@@ -116,6 +116,40 @@ body[data-design=ff7] .projekte li a:hover{border-color:#7dff9e}
 body[data-design=smt] .projekte li a{border-radius:2px}
 body[data-design=smt] .projekte li a:hover{border-color:#4dffa6}
 
+/* Rätsel: Cover-Rätsel + Wer bin ich + Gacha-Rangliste */
+.r-modus{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px}
+.r-kopf{display:flex;justify-content:center;gap:18px;color:#aab;font-size:14px;margin-bottom:12px}
+.r-kopf b{color:#fff}
+.cover-box{display:flex;justify-content:center;margin-bottom:12px}
+.cover-box canvas{width:min(260px,60vw);aspect-ratio:300/440;border-radius:12px;background:#111;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.r-versuche{display:flex;justify-content:center;gap:6px;margin-bottom:12px}
+.r-versuche i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.15)}
+.r-versuche i.falsch{background:#ff5d7a}.r-versuche i.richtig{background:#5dffa0}
+.r-tipps{list-style:none;margin:0 auto 14px;padding:0;max-width:520px;display:flex;flex-direction:column;gap:6px}
+.r-tipps li{padding:10px 14px;border-radius:10px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.08);animation:auftauchen .35s}
+.r-tipps li b{color:#8fa0ff;margin-right:6px}
+.r-falsch{text-align:center;color:#ff8fa8;font-size:14px;min-height:20px;margin:-6px 0 8px}
+.r-loesung{text-align:center;animation:auftauchen .4s}
+.r-loesung h3{margin:0 0 4px;font-size:20px}
+.r-loesung p{margin:0 0 12px;color:#aab}
+.r-loesung img{width:140px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.r-knoepfe{display:flex;gap:8px;justify-content:center;max-width:520px;margin:0 auto}
+.r-knoepfe button{flex:1}
+.g-rang{max-width:620px;margin:0 auto;display:grid;gap:16px}
+.g-rang section{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px}
+.g-rang h3{margin:0 0 6px;font-size:16px}
+.g-rang p{margin:0 0 10px;color:#aab;font-size:14px}
+.g-rang table{width:100%;border-collapse:collapse;font-size:14px}
+.g-rang th,.g-rang td{padding:7px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07)}
+.g-rang th{color:#99a;font-weight:600;font-size:12px}
+.g-rang td.zahl,.g-rang th.zahl{text-align:right;font-variant-numeric:tabular-nums}
+.g-rang tr.ich td{background:rgba(88,101,242,.18)}
+.g-rang input{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}
+.g-rang .zeile{display:flex;gap:8px;flex-wrap:wrap}
+.g-rang .zeile > *{flex:1 1 200px}
+.r-modus button[aria-pressed=true]{border-color:#8fa0ff;background:rgba(143,160,255,.2);color:#fff}
+.g-rang td button{background:none;border:0;color:#ff8fa8;cursor:pointer;font-size:15px}
+
 /* Menü */
 .burger{position:fixed;top:12px;left:12px;z-index:8;width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.8);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-content:center;gap:5px;padding:0}
 .burger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:transform .2s,opacity .2s}
@@ -470,6 +504,12 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
     <button type="button" data-gacha="album"><i style="background:#2a2f55">📖</i>Mein Album</button>
   </div>
   <div class="abschnitt">
+    <h3>Rätsel</h3>
+    <p>Wie gut kennst du meine Listen?</p>
+    <button type="button" data-raetsel="coverFenster"><i style="background:#2b3a6b">🖼</i>Cover-Rätsel</button>
+    <button type="button" data-raetsel="werFenster"><i style="background:#5a2b6b">?</i>Wer bin ich?</button>
+  </div>
+  <div class="abschnitt">
     <h3>Abstimmungen</h3>
     <p>Stimm ab und sieh, was die anderen gewählt haben.</p>
     <button type="button" id="umfrageKnopf"><i style="background:#3a2f6b">🗳</i>Abstimmen</button>
@@ -494,6 +534,27 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 <div class="spiel" id="matchFenster" role="dialog" aria-modal="true" aria-labelledby="matchTitel">
   <div class="spiel-kopf fenster-box breit"><h2 id="matchTitel">Match-Test: Wie gut passen wir zusammen?</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
   <div class="fenster-box breit" id="matchInhalt"></div>
+</div>
+<div class="spiel" id="coverFenster" role="dialog" aria-modal="true" aria-labelledby="coverTitel">
+  <div class="spiel-kopf fenster-box"><h2 id="coverTitel">Cover-Rätsel</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="fenster-box">
+    <div class="r-modus" id="coverModus">
+      <button type="button" class="match-knopf" data-m="anime" aria-pressed="true">Anime</button>
+      <button type="button" class="match-knopf" data-m="spiele" aria-pressed="false">Spiele</button>
+      <button type="button" class="match-knopf" data-m="beides" aria-pressed="false">Beides</button>
+    </div>
+    <div class="r-kopf"><span>Serie <b id="coverSerie">0</b></span><span>Rekord <b id="coverRekord">0</b></span></div>
+    <div class="cover-box"><canvas id="coverCanvas" width="300" height="440" role="img" aria-label="Verpixeltes Cover"></canvas></div>
+    <div class="r-versuche" id="coverVersuche"></div>
+    <div id="coverUnten"></div>
+  </div>
+</div>
+<div class="spiel" id="werFenster" role="dialog" aria-modal="true" aria-labelledby="werTitel">
+  <div class="spiel-kopf fenster-box"><h2 id="werTitel">Wer bin ich?</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="fenster-box">
+    <div class="r-kopf"><span>Serie <b id="werSerie">0</b></span><span>Rekord <b id="werRekord">0</b></span></div>
+    <div id="werInhalt"></div>
+  </div>
 </div>
 <div class="spiel" id="umf" role="dialog" aria-modal="true" aria-labelledby="umfTitel">
   <div class="spiel-kopf u-box"><h2 id="umfTitel">Abstimmungen</h2><button class="zu" id="umfZu" aria-label="Schließen">×</button></div>
@@ -548,6 +609,7 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
       <button type="button" role="tab" data-tab="futter" aria-selected="false">Katze füttern</button>
       <button type="button" role="tab" data-tab="sets" aria-selected="false">Sets</button>
       <button type="button" role="tab" data-tab="vitrine" aria-selected="false">Vitrine</button>
+      <button type="button" role="tab" data-tab="rang" aria-selected="false">Rangliste</button>
     </div>
     <div class="g-leiste" id="gLeiste"></div>
     <div id="gInhalt"></div>
@@ -1679,6 +1741,66 @@ function gSetsZeigen() {
   }));
 }
 
+// ===== Rangliste per Code (ohne Server) =====
+const RANG_PUNKTE = {muell: 1, gewoehnlich: 2, ungewoehnlich: 3, selten: 5, episch: 10, legendaer: 25, mythisch: 60};
+function rangWerte(s) {
+  const r = Object.fromEntries(SELTENHEIT.map(([k]) => [k, 0]));
+  let punkte = 0, einzig = 0;
+  for (const id of Object.keys(s.karten)) { const k = g.nachId[id]; if (!k || !s.karten[id]) continue; einzig++; r[k.r]++; punkte += RANG_PUNKTE[k.r] || 1; }
+  const shiny = Object.keys(s.shiny).filter(id => s.shiny[id] > 0 && g.nachId[id]).length;
+  const sets = (g.sets || []).filter(x => s.sets[x.name]).length;
+  punkte += shiny * 100 + sets * 50;
+  return {p: punkte, u: einzig, t: g.karten.length, r: SELTENHEIT.map(([k]) => r[k]), sh: shiny, se: sets};
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+const rangPruef = s => (hash("rang:" + s) % 1296).toString(36).padStart(2, "0").toUpperCase();
+function rangCode(name, w) { const d = b64(JSON.stringify({n: name, ...w, d: new Date().toISOString().slice(0, 10)})); return `BR-${d}-${rangPruef(d)}`; }
+function rangLesen(code) {
+  const m = code.trim().match(/^BR-([A-Za-z0-9_-]+)-([0-9A-Z]{2})$/i);
+  if (!m || rangPruef(m[1]) !== m[2].toUpperCase()) return null;
+  try { const x = JSON.parse(unb64(m[1])); return x && typeof x.n === "string" && Number.isFinite(x.p) ? x : null; } catch { return null; }
+}
+function gRangZeigen() {
+  const s = gStand(), name = lsGet("gachaName", ""), ich = {n: name || "Ich", ...rangWerte(s), ich: true};
+  const freunde = lsGet("gachaRangliste", []).filter(x => x.n !== name);
+  const alle = [ich, ...freunde].sort((a, b) => b.p - a.p);
+  g.inhalt.innerHTML = `<div class="g-rang">
+    <section><h3>Deine Punkte: ${ich.p}</h3>
+      <p>Jede Karte zählt nach Seltenheit (Müll 1 … Mythisch 60), jede Shiny +100, jedes Set +50. Erstell deinen Code und schick ihn Freunden – sie fügen ihn bei sich ein.</p>
+      <div class="zeile"><input id="grName" maxlength="20" placeholder="Dein Name" value="${esc(name)}" aria-label="Dein Name"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="grCode">Code erstellen</button></div></div>
+      <div id="grAus" style="margin-top:10px"></div></section>
+    <section><h3>Code von Freunden einfügen</h3>
+      <div class="zeile"><input id="grRein" placeholder="BR-…" autocomplete="off" aria-label="Ranglisten-Code"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="grAdd">Hinzufügen</button></div></div>
+      <div id="grReinAus" class="g-ergebnis" style="margin-top:8px"></div></section>
+    <section><h3>Rangliste</h3>
+      <table><thead><tr><th>#</th><th>Name</th><th class="zahl">Karten</th><th class="zahl">✦</th><th class="zahl">Sets</th><th class="zahl">Punkte</th><th></th></tr></thead>
+      <tbody>${alle.map((x, i) => `<tr class="${x.ich ? "ich" : ""}"><td>${i + 1}</td><td>${esc(x.n)}${x.ich ? " (du)" : x.d ? ` <small style="color:#889">${esc(datumDE(x.d))}</small>` : ""}</td>
+        <td class="zahl">${x.u}/${x.t}</td><td class="zahl">${x.sh}</td><td class="zahl">${x.se}</td><td class="zahl"><b>${x.p}</b></td>
+        <td>${x.ich ? "" : `<button type="button" data-weg="${esc(x.n)}" aria-label="${esc(x.n)} entfernen">✕</button>`}</td></tr>`).join("")}</tbody></table>
+      ${freunde.length ? "" : '<p style="margin:10px 0 0">Noch keine Freunde in deiner Liste.</p>'}</section>
+  </div>`;
+  document.getElementById("grCode").addEventListener("click", () => {
+    const n = document.getElementById("grName").value.trim().slice(0, 20);
+    if (!n) { document.getElementById("grName").focus(); return; }
+    lsSet("gachaName", n);
+    const code = rangCode(n, rangWerte(gStand()));
+    gRangZeigen();
+    document.getElementById("grAus").innerHTML = `<div class="g-code" style="word-break:break-all">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="grKopie">Code kopieren</button></div>`;
+    document.getElementById("grKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
+  });
+  document.getElementById("grAdd").addEventListener("click", () => {
+    const x = rangLesen(document.getElementById("grRein").value), aus = document.getElementById("grReinAus");
+    if (!x) { aus.textContent = "Dieser Code ist ungültig – Tippfehler?"; return; }
+    if (x.n === lsGet("gachaName", "")) { aus.textContent = "Das ist dein eigener Code."; return; }
+    lsSet("gachaRangliste", [...lsGet("gachaRangliste", []).filter(y => y.n !== x.n), x]);
+    gRangZeigen(); document.getElementById("grReinAus").textContent = `${x.n} ist jetzt in deiner Rangliste.`;
+  });
+  g.inhalt.querySelectorAll("button[data-weg]").forEach(b => b.addEventListener("click", () => {
+    lsSet("gachaRangliste", lsGet("gachaRangliste", []).filter(y => y.n !== b.dataset.weg)); gRangZeigen();
+  }));
+}
+
 // ===== Vitrine =====
 const VITRINE_MAX = 5;
 function vitrineLink(s, name) {
@@ -1759,7 +1881,7 @@ function gTab(tab) {
   g.tab = tab;
   g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   gLeisteZeigen();
-  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen})[tab]();
+  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen})[tab]();
 }
 if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen");
 addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen"); });
@@ -1963,6 +2085,173 @@ const umfSchliessen = () => { umf.classList.remove("offen"); document.body.style
 document.getElementById("umfrageKnopf").addEventListener("click", umfOeffnen);
 document.getElementById("umfZu").addEventListener("click", umfSchliessen);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && umf.classList.contains("offen")) umfSchliessen(); });
+
+
+// ===== Rätsel: gemeinsame Teile =====
+function suchFeld(eingabe, liste, quelle, wahl) {
+  let aktiv = -1, treffer = [];
+  const zeigen = () => {
+    const q = eingabe.value.trim().toLowerCase();
+    treffer = q.length < 1 ? [] : quelle().filter(x => x.titel.toLowerCase().includes(q)).slice(0, 8);
+    aktiv = -1;
+    liste.innerHTML = treffer.map((x, i) => `<li role="option" id="${liste.id}-${i}" aria-selected="false" data-i="${i}">${x.bild ? `<img src="${esc(x.bild)}" alt="">` : ""}<span>${esc(x.titel)}${x.info ? `<small>${esc(x.info)}</small>` : ""}</span></li>`).join("");
+    liste.classList.toggle("da", treffer.length > 0); eingabe.setAttribute("aria-expanded", String(treffer.length > 0));
+  };
+  const markieren = i => { aktiv = i; [...liste.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i))); eingabe.setAttribute("aria-activedescendant", i >= 0 ? `${liste.id}-${i}` : ""); };
+  const nehmen = x => { eingabe.value = ""; liste.classList.remove("da"); liste.innerHTML = ""; wahl(x); };
+  eingabe.addEventListener("input", zeigen);
+  eingabe.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" && treffer.length) { e.preventDefault(); markieren((aktiv + 1) % treffer.length); }
+    else if (e.key === "ArrowUp" && treffer.length) { e.preventDefault(); markieren((aktiv - 1 + treffer.length) % treffer.length); }
+    else if (e.key === "Enter") { e.preventDefault(); if (treffer[aktiv >= 0 ? aktiv : 0]) nehmen(treffer[aktiv >= 0 ? aktiv : 0]); }
+    else if (e.key === "Escape" && treffer.length) { e.stopPropagation(); liste.classList.remove("da"); treffer = []; }
+  });
+  liste.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); nehmen(treffer[+li.dataset.i]); } });
+}
+{
+  const auf = id => { const f = document.getElementById(id); f.classList.add("offen"); document.body.style.overflow = "hidden"; menuZu(); (id === "coverFenster" ? coverStart : werStart)(); };
+  const zu = f => { f.classList.remove("offen"); document.body.style.overflow = ""; };
+  menu.addEventListener("click", e => { const b = e.target.closest("[data-raetsel]"); if (b) auf(b.dataset.raetsel); });
+  for (const id of ["coverFenster", "werFenster"]) {
+    const f = document.getElementById(id);
+    f.querySelector("[data-schliessen]").addEventListener("click", () => zu(f));
+    f.addEventListener("click", e => { if (e.target === f) zu(f); });
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#coverFenster.offen,#werFenster.offen").forEach(zu); });
+}
+
+// ===== Cover-Rätsel =====
+const COVER_STUFEN = [7, 11, 17, 26, 42, 70], COVER_VERSUCHE = COVER_STUFEN.length;
+const cover = {modus: "anime", runde: null, serie: 0, bereit: false, kaputt: 0};
+async function coverStart() {
+  if (!cover.bereit) { await TOP.fertig; cover.bereit = true; document.getElementById("coverRekord").textContent = lsGet("coverRekord", 0); }
+  if (!cover.runde) coverNeu();
+}
+const coverPool = () => {
+  const a = TOP.mal.filter(x => x.bild).map(x => ({...x, info: "Anime"})), s = TOP.gg.filter(x => x.bild).map(x => ({...x, info: "Spiel"}));
+  return cover.modus === "anime" ? a : cover.modus === "spiele" ? s : [...a, ...s];
+};
+function coverNeu() {
+  const pool = coverPool();
+  if (!pool.length) { document.getElementById("coverUnten").innerHTML = '<p class="info" style="text-align:center">Noch keine Daten.</p>'; return; }
+  const ziel = pool[Math.floor(Math.random() * pool.length)];
+  cover.runde = {ziel, fehler: 0, fertig: false, bild: null};
+  const img = new Image();
+  img.onload = () => { if (cover.runde?.ziel === ziel) { cover.kaputt = 0; cover.runde.bild = img; coverZeichnen(); } };
+  img.onerror = () => {   // Bild kaputt -> anderes nehmen (aber nicht endlos)
+    if (cover.runde?.ziel !== ziel) return;
+    if (++cover.kaputt < 6) coverNeu();
+    else document.getElementById("coverUnten").innerHTML = '<p class="info" style="text-align:center">Die Cover lassen sich gerade nicht laden.</p>';
+  };
+  img.src = ziel.bild;
+  coverZeichnen(); coverUnten();
+}
+function coverZeichnen() {
+  const c = document.getElementById("coverCanvas"), x = c.getContext("2d"), r = cover.runde;
+  x.fillStyle = "#111"; x.fillRect(0, 0, c.width, c.height);
+  if (!r?.bild) { x.fillStyle = "#555"; x.font = "16px system-ui"; x.textAlign = "center"; x.fillText("Lädt …", c.width / 2, c.height / 2); return; }
+  // Cover zuschneiden wie object-fit: cover
+  const ib = r.bild, ziel = c.width / c.height, quelle = ib.width / ib.height;
+  let sx = 0, sy = 0, sw = ib.width, sh = ib.height;
+  if (quelle > ziel) { sw = ib.height * ziel; sx = (ib.width - sw) / 2; } else { sh = ib.width / ziel; sy = (ib.height - sh) / 2; }
+  if (r.fertig) { x.imageSmoothingEnabled = true; x.drawImage(ib, sx, sy, sw, sh, 0, 0, c.width, c.height); return; }
+  const breite = COVER_STUFEN[Math.min(r.fehler, COVER_STUFEN.length - 1)], hoehe = Math.round(breite / ziel);
+  const klein = document.createElement("canvas"); klein.width = breite; klein.height = hoehe;
+  klein.getContext("2d").drawImage(ib, sx, sy, sw, sh, 0, 0, breite, hoehe);
+  x.imageSmoothingEnabled = false; x.drawImage(klein, 0, 0, c.width, c.height);
+}
+function coverUnten() {
+  const r = cover.runde, unten = document.getElementById("coverUnten");
+  document.getElementById("coverVersuche").innerHTML = Array.from({length: COVER_VERSUCHE}, (_, i) =>
+    `<i class="${i < r.fehler ? "falsch" : r.fertig && r.gewonnen && i === r.fehler ? "richtig" : ""}"></i>`).join("");
+  document.getElementById("coverSerie").textContent = cover.serie;
+  if (r.fertig) {
+    unten.innerHTML = `<div class="r-loesung"><h3>${r.gewonnen ? "Richtig! 🎉" : "Leider nicht …"}</h3>
+      <p><a href="${esc(r.ziel.url)}" target="_blank" rel="noopener">${esc(r.ziel.titel)}</a> · meine Wertung: ${esc(r.ziel.anzeige || r.ziel.wert)}</p>
+      <div class="r-knoepfe"><button type="button" class="rad-drehen" id="coverWeiter">Nächstes Cover</button></div></div>`;
+    document.getElementById("coverWeiter").addEventListener("click", coverNeu); document.getElementById("coverWeiter").focus();
+    return;
+  }
+  unten.innerHTML = `<div class="r-falsch" id="coverFalsch" role="status"></div>
+    <div class="dle-suche"><input id="coverEingabe" type="text" autocomplete="off" placeholder="Titel eingeben …" role="combobox" aria-expanded="false" aria-controls="coverListe" aria-autocomplete="list" aria-label="Titel raten">
+    <ul class="dle-vorschlaege" id="coverListe" role="listbox"></ul></div>
+    <div class="r-knoepfe"><button type="button" class="match-knopf" id="coverSkip">Schärfer machen (kostet einen Versuch)</button></div>`;
+  suchFeld(document.getElementById("coverEingabe"), document.getElementById("coverListe"), () => coverPool().map(x => ({...x, bild: ""})), coverRaten);
+  document.getElementById("coverSkip").addEventListener("click", () => coverRaten(null));
+}
+function coverRaten(x) {
+  const r = cover.runde; if (!r || r.fertig) return;
+  const gleich = x && (x.url === r.ziel.url || (x.info === "Anime" && r.ziel.info === "Anime" && fSchluessel(franchiseName(x.titel)) === fSchluessel(franchiseName(r.ziel.titel))));
+  if (gleich) { r.fertig = r.gewonnen = true; cover.serie++; }
+  else {
+    r.fehler++;
+    if (r.fehler >= COVER_VERSUCHE) { r.fertig = true; cover.serie = 0; }
+  }
+  if (cover.serie > lsGet("coverRekord", 0)) lsSet("coverRekord", cover.serie);
+  document.getElementById("coverRekord").textContent = lsGet("coverRekord", 0);
+  coverZeichnen(); coverUnten();
+  if (!r.fertig) { document.getElementById("coverFalsch").textContent = x ? `„${x.titel}“ ist es nicht.` : "Etwas schärfer …"; document.getElementById("coverEingabe").focus(); }
+}
+document.getElementById("coverModus").addEventListener("click", e => {
+  const b = e.target.closest("button[data-m]"); if (!b) return;
+  cover.modus = b.dataset.m; cover.serie = 0;
+  document.querySelectorAll("#coverModus button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  coverNeu();
+});
+
+// ===== Wer bin ich? (Figuren in wer-bin-ich.json) =====
+const wer = {liste: null, runde: null, serie: 0};
+async function werStart() {
+  if (!wer.liste) {
+    wer.liste = (await fetch("wer-bin-ich.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []))
+      .filter(f => f.name && (f.hinweise || []).length);
+    document.getElementById("werRekord").textContent = lsGet("werRekord", 0);
+  }
+  if (wer.liste.length < 2) { document.getElementById("werInhalt").innerHTML = '<p class="info" style="text-align:center">Noch keine Figuren eingetragen.</p>'; return; }
+  if (!wer.runde) werNeu();
+}
+function werNeu() {
+  let gesehen = lsGet("werGesehen", []).filter(n => wer.liste.some(f => f.name === n));
+  let offen = wer.liste.filter(f => !gesehen.includes(f.name) && f !== wer.runde?.ziel);
+  if (!offen.length) { gesehen = []; offen = wer.liste.filter(f => f !== wer.runde?.ziel); }
+  const ziel = offen[Math.floor(Math.random() * offen.length)];
+  lsSet("werGesehen", [...gesehen, ziel.name]);
+  wer.runde = {ziel, stufe: 1, fertig: false, falsch: []};
+  werZeigen();
+}
+const werPasst = (f, x) => [f.name, ...(f.aliase || [])].some(n => fSchluessel(n) === fSchluessel(x.titel));
+function werZeigen() {
+  const r = wer.runde, f = r.ziel, box = document.getElementById("werInhalt"), n = f.hinweise.length;
+  document.getElementById("werSerie").textContent = wer.serie;
+  const tipps = `<ol class="r-tipps">${f.hinweise.slice(0, r.fertig ? n : r.stufe).map((t, i) => `<li><b>${i + 1}.</b>${esc(t)}</li>`).join("")}</ol>`;
+  if (r.fertig) {
+    box.innerHTML = `<div class="r-loesung">${f.bild ? `<img src="${esc(f.bild)}" alt="">` : ""}<h3>${r.gewonnen ? "Richtig! 🎉" : "Leider nicht …"}</h3>
+      <p>Ich bin <b>${esc(f.name)}</b>${f.serie ? ` aus <i>${esc(f.serie)}</i>` : ""}.</p></div>${tipps}
+      <div class="r-knoepfe"><button type="button" class="rad-drehen" id="werWeiter">Nächste Figur</button></div>`;
+    document.getElementById("werWeiter").addEventListener("click", werNeu); document.getElementById("werWeiter").focus();
+    return;
+  }
+  box.innerHTML = `<div class="r-versuche">${f.hinweise.map((_, i) => `<i class="${i < r.stufe - 1 ? "falsch" : ""}"></i>`).join("")}</div>${tipps}
+    <div class="r-falsch" id="werFalsch" role="status">${r.falsch.length ? `Nicht ${r.falsch.map(esc).join(", nicht ")}.` : ""}</div>
+    <div class="dle-suche"><input id="werEingabe" type="text" autocomplete="off" placeholder="Name der Figur …" role="combobox" aria-expanded="false" aria-controls="werListe" aria-autocomplete="list" aria-label="Figur raten">
+    <ul class="dle-vorschlaege" id="werListe" role="listbox"></ul></div>
+    <div class="r-knoepfe"><button type="button" class="match-knopf" id="werTipp">${r.stufe < n ? "Nächster Hinweis" : "Aufgeben"}</button></div>`;
+  suchFeld(document.getElementById("werEingabe"), document.getElementById("werListe"),
+    () => wer.liste.map(x => ({titel: x.name, info: x.serie || ""})), werRaten);
+  document.getElementById("werTipp").addEventListener("click", () => werRaten(null));
+}
+function werRaten(x) {
+  const r = wer.runde; if (!r || r.fertig) return;
+  if (x && werPasst(r.ziel, x)) { r.fertig = r.gewonnen = true; wer.serie++; }
+  else {
+    if (x) r.falsch.push(x.titel);
+    if (r.stufe >= r.ziel.hinweise.length) { r.fertig = true; wer.serie = 0; } else r.stufe++;
+  }
+  if (wer.serie > lsGet("werRekord", 0)) lsSet("werRekord", wer.serie);
+  document.getElementById("werRekord").textContent = lsGet("werRekord", 0);
+  werZeigen();
+  document.getElementById("werEingabe")?.focus();
+}
 
 }
 </script>
