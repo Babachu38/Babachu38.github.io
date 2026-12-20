@@ -132,6 +132,9 @@ body[data-design=smt] .projekte li a:hover{border-color:#4dffa6}
 .r-loesung{text-align:center;animation:auftauchen .4s}
 .r-loesung h3{margin:0 0 4px;font-size:20px}
 .r-loesung p{margin:0 0 12px;color:#aab}
+.wer-bild{display:flex;justify-content:center;margin-bottom:12px}
+.wer-bild div{width:150px;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:#14162b;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.wer-bild img{width:100%;height:100%;object-fit:cover;transform:scale(1.15);transition:filter .5s}
 .r-loesung img{width:140px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .r-knoepfe{display:flex;gap:8px;justify-content:center;max-width:520px;margin:0 auto}
 .r-knoepfe button{flex:1}
@@ -2211,11 +2214,21 @@ document.getElementById("coverModus").addEventListener("click", e => {
 });
 
 // ===== Wer bin ich? (Figuren in wer-bin-ich.json) =====
-const wer = {liste: null, runde: null, serie: 0};
+const wer = {liste: null, runde: null, serie: 0, pool: []};
 async function werStart() {
   if (!wer.liste) {
-    wer.liste = (await fetch("wer-bin-ich.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []))
-      .filter(f => f.name && (f.hinweise || []).length);
+    const [eigen, pool] = await Promise.all(["wer-bin-ich.json", "data/figuren.json"].map(u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])));
+    wer.liste = (eigen || []).filter(f => f.name && (f.hinweise || []).length);
+    wer.pool = pool || [];
+    // Bild automatisch aus AniList, wenn in wer-bin-ich.json keins steht
+    const index = new Map();
+    for (const p of wer.pool) for (const n of werNamen({name: p.name, aliase: p.alt})) if (!index.has(fSchluessel(n))) index.set(fSchluessel(n), p);
+    for (const f of wer.liste) if (!f.bild) { const p = werNamen(f).map(n => index.get(fSchluessel(n))).find(Boolean); if (p) f.bild = p.bild; }
+    // Suchliste: eigene Figuren + alle Figuren aus meinen Anime
+    const eigeneNamen = new Set(wer.liste.flatMap(f => werNamen(f).map(fSchluessel)));
+    wer.suche = [...wer.liste.map(x => ({titel: x.name, f: x, alt: werNamen(x), info: x.serie || "", bild: ""})),
+      ...wer.pool.filter(p => !werNamen({name: p.name, aliase: p.alt}).some(n => eigeneNamen.has(fSchluessel(n))))
+        .map(p => ({titel: p.name, alt: p.alt, info: p.serie || "", bild: ""}))];
     document.getElementById("werRekord").textContent = lsGet("werRekord", 0);
   }
   if (wer.liste.length < 2) { document.getElementById("werInhalt").innerHTML = '<p class="info" style="text-align:center">Noch keine Figuren eingetragen.</p>'; return; }
@@ -2243,13 +2256,15 @@ function werZeigen() {
     document.getElementById("werWeiter").addEventListener("click", werNeu); document.getElementById("werWeiter").focus();
     return;
   }
-  box.innerHTML = `<div class="r-versuche">${f.hinweise.map((_, i) => `<i class="${i < r.stufe - 1 ? "falsch" : ""}"></i>`).join("")}</div>${tipps}
+  const unschaerfe = Math.round(26 * (1 - (r.stufe - 1) / n));   // wird mit jedem Hinweis schärfer
+  box.innerHTML = `${f.bild ? `<div class="wer-bild"><div><img src="${esc(f.bild)}" alt="Verschwommenes Bild der Figur" style="filter:blur(${unschaerfe}px) saturate(.6)"></div></div>` : ""}
+    <div class="r-versuche">${f.hinweise.map((_, i) => `<i class="${i < r.stufe - 1 ? "falsch" : ""}"></i>`).join("")}</div>${tipps}
     <div class="r-falsch" id="werFalsch" role="status">${r.falsch.length ? `Nicht ${r.falsch.map(esc).join(", nicht ")}.` : ""}</div>
-    <div class="dle-suche"><input id="werEingabe" type="text" autocomplete="off" placeholder="Name der Figur …" role="combobox" aria-expanded="false" aria-controls="werListe" aria-autocomplete="list" aria-label="Figur raten">
+    <div class="dle-suche"><input id="werEingabe" type="text" autocomplete="off" placeholder="Name der Figur (alle Figuren aus meinen Anime) …" role="combobox" aria-expanded="false" aria-controls="werListe" aria-autocomplete="list" aria-label="Figur raten">
     <ul class="dle-vorschlaege" id="werListe" role="listbox"></ul></div>
     <div class="r-knoepfe"><button type="button" class="match-knopf" id="werTipp">${r.stufe < n ? "Nächster Hinweis" : "Aufgeben"}</button></div>`;
   suchFeld(document.getElementById("werEingabe"), document.getElementById("werListe"),
-    () => wer.liste.map(x => ({titel: x.name, f: x, alt: werNamen(x), info: x.serie || ""})), werRaten);
+    () => wer.suche, werRaten);
   document.getElementById("werTipp").addEventListener("click", () => werRaten(null));
 }
 function werRaten(x) {
