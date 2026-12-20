@@ -1,0 +1,135 @@
+{
+  "_anleitung": [
+    "Eigene Sets. 'karten' = IDs aus gacha/karten.json ODER genaue Kartentitel (auch Anime/Games, z. B. \"Persona 5 Royal\").",
+    "belohnung = Sternenstaub fürs Vervollständigen (weglassen = automatisch 25 pro Karte, mindestens 100).",
+    "Spielreihen (Mega Man, Kirby, Persona …) erkennt die Seite automatisch, die musst du hier nicht eintragen."
+  ],
+  "sets": [
+    {
+      "name": "Die Katzen",
+      "text": "Alle Gesichter der wahren Herrscherin",
+      "belohnung": 500,
+      "karten": [
+        "katze",
+        "katzeaugegross",
+        "katzeboden",
+        "katzegenervt",
+        "katze gezeichnet",
+        "katze kanacke",
+        "katzeloaf",
+        "katzemuede",
+        "katzemundauf",
+        "katzesehrgenervt",
+        "katzeklein"
+      ]
+    },
+    {
+      "name": "Mehmet",
+      "text": "Die Mem-Kollektion",
+      "karten": [
+        "memetcomic",
+        "memetcomicafd",
+        "memamogus",
+        "memcloud",
+        "memdevil",
+        "memengel",
+        "memgiorno",
+        "memhaare",
+        "memlehrer",
+        "memmii",
+        "memseph",
+        "moench"
+      ]
+    },
+    {
+      "name": "Die Freundschafts-Miis",
+      "karten": [
+        "memmii",
+        "richmii",
+        "happmii",
+        "matmii",
+        "miimii"
+      ]
+    },
+    {
+      "name": "Die Todsünden",
+      "karten": [
+        "katzesehrgenervt",
+        "salamburger"
+      ],
+      "belohnung": 150
+    },
+    {
+      "name": "Die Big 2",
+      "karten": [
+        "tomate",
+        "gurke"
+      ],
+      "belohnung": 150
+    },
+    {
+      "name": "Vor Gericht",
+      "karten": [
+        "anwalt",
+        "staatsanwalt",
+        "tzaziki",
+        "chef"
+      ],
+      "belohnung": 150
+    },
+    {
+      "name": "Himmel und Hölle",
+      "karten": [
+        "hellcat",
+        "heavencat"
+      ],
+      "belohnung": 150
+    },
+    {
+      "name": "Zeichnungen",
+      "karten": [
+        "miimii",
+        "robal",
+        "clemmot",
+        "mainy",
+        "richpilot",
+        "memseph",
+        "die3tittige",
+        "richardlebt",
+        "happyschafftdas",
+        "scammer"
+      ],
+      "belohnung": 350
+    },
+    {
+      "name": "Villains",
+      "karten": [
+        "heavencat",
+        "tankstellenfrau",
+        "mainy",
+        "annaigitt",
+        "maid",
+        "scammer",
+        "staatsanwalt",
+        "bienetouhou",
+        "wetterapp"
+      ],
+      "belohnung": 350
+    },
+    {
+      "name": "Heroes",
+      "karten": [
+        "bob",
+        "hellcat",
+        "anwalt",
+        "bonnie",
+        "gooner",
+        "chrislind",
+        "matpistole",
+        "maivalentine",
+        "mort"
+      ],
+      "belohnung": 350
+    }
+  ]
+}
