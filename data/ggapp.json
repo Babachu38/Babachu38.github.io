@@ -1,5 +1,21 @@
 [
  {
+  "aktion": "has beaten",
+  "datum": "",
+  "titel": "MONSTER HUNTER RISE",
+  "url": "https://ggapp.io/games/xfbYY7/monster-hunter-rise",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL3hmYllZNy9mYmI2NDBhYy02MGZmLTQwYWUtYTMyOC1lNzRjMjA0ZTAyZTIucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "bewertung": ""
+ },
+ {
+  "aktion": "has shelved",
+  "datum": "",
+  "titel": "Danganronpa 2: Goodbye Despair",
+  "url": "https://ggapp.io/games/OcciqD/danganronpa-2-goodbye-despair",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL09jY2lxRC9mOWYxZDI3Ni1hMmY5LTQ5MDktYTJjMy1hMmZlMTYyMGY2NjIuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "bewertung": ""
+ },
+ {
   "aktion": "is playing",
   "datum": "",
   "titel": "FINAL FANTASY VII REBIRTH",
@@ -10,73 +26,57 @@
  {
   "aktion": "has beaten",
   "datum": "",
-  "titel": "The Legend of Zelda: Twilight Princess",
-  "url": "https://ggapp.io/games/iq17j0/the-legend-of-zelda-twilight-princess",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2lxMTdqMC82NmQ1MWUxMi0yN2U5LTQwMjktYjM0Yi1hYzhkZjA2MTBiZGUucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "titel": "FINAL FANTASY VII REBIRTH",
+  "url": "https://ggapp.io/games/oSPowN/final-fantasy-vii-rebirth",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL29TUG93Ti83YWE3MDNjMi1lYWRkLTRiZjMtYmE0Zi0xOWQ2YTA2MzdlNjguanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "bewertung": ""
+ },
+ {
+  "aktion": "has abandoned",
+  "datum": "",
+  "titel": "Terraria",
+  "url": "https://ggapp.io/games/00oE9f/terraria",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzLzAwb0U5Zi8wNTJkZTE0OC01YzViLTRiZTYtYjhlMi01ZDFlMjZjOWExNzguanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "bewertung": ""
+ },
+ {
+  "aktion": "has shelved",
+  "datum": "",
+  "titel": "Pokémon Mystery Dungeon: Blue Rescue Team",
+  "url": "https://ggapp.io/games/mxrxvf/pokemon-mystery-dungeon-blue-rescue-team",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL214cnh2Zi80ODYzYjhmYi1mMjgxLTQ5MmUtYWVkYi1lYzkxY2IzNjZjZjUucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
   "bewertung": ""
  },
  {
   "aktion": "has beaten",
   "datum": "",
-  "titel": "Final Fantasy II",
-  "url": "https://ggapp.io/games/WMeqdq/final-fantasy-ii",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL1dNZXFkcS9kYWIyNzY2OS1kYjI5LTRhYzUtOGRiMS1mNDExYTAxMzUzMWIuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "titel": "Brain Exercises With Dr. Kawashima",
+  "url": "https://ggapp.io/games/7Z6Phm/brain-exercises-with-dr-kawashima",
+  "cover": "",
   "bewertung": ""
  },
  {
-  "aktion": "has beaten",
+  "aktion": "has shelved",
   "datum": "",
-  "titel": "CiniCross",
-  "url": "https://ggapp.io/games/unFraR/cinicross",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL3VuRnJhUi83ZTc5NTQwZi02NzhlLTQxZjEtYmY2My04MzJiZTkxMmU1NDUuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "titel": "Shadow the Hedgehog",
+  "url": "https://ggapp.io/games/U6pFdp/shadow-the-hedgehog",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL1U2cEZkcC82N2FmOGMwZi1lNjY5LTRiYjgtODAwYi02Yjk0MGFkMDU2MzgucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
   "bewertung": ""
  },
  {
-  "aktion": "has completed",
+  "aktion": "has abandoned",
   "datum": "",
-  "titel": "PUKEY GODDES SHOT TRICK",
-  "url": "https://ggapp.io/games/KlPF8r/pukey-goddes-shot-trick",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0tsUEY4ci80ZjUwMDQwMy00ODVjLTRhN2UtOGUyYy1iNTg1MWZiMjYxMTkuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "titel": "Yu-Gi-Oh! BAM",
+  "url": "https://ggapp.io/games/ilcaQc/yu-gi-oh-bam",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2lsY2FRYy80YTYyZGQ2Ny03YjcxLTQwMGMtODQzYy0zNTVmYTBjZmZmMGQuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
   "bewertung": ""
  },
  {
-  "aktion": "is playing",
-  "datum": "Nov 23, 2026",
-  "titel": "Deltarune: Chapter 5",
-  "url": "https://ggapp.io/games/GImqDZ/deltarune-chapter-5",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0dJbXFEWi9jZjM0MjQyNy1mYTdlLTQxNzYtYTBhOC0xNjExMDBkOTg5MjAucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
-  "bewertung": ""
- },
- {
-  "aktion": "has beaten",
-  "datum": "Oct 30, 2026",
-  "titel": "Super Mario Sunshine",
-  "url": "https://ggapp.io/games/VyRjfY/super-mario-sunshine",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL1Z5UmpmWS82YmJjZmJhMy1kNzJmLTQ2ZWEtYjAyYi0zNmRkMzBiZDE3MzAucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
-  "bewertung": ""
- },
- {
-  "aktion": "has beaten",
-  "datum": "Oct 18, 2026",
-  "titel": "Shin Megami Tensei III: Nocturne",
-  "url": "https://ggapp.io/games/vaowVF/shin-megami-tensei-iii-nocturne",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL3Zhb3dWRi9iZDI0YTkyZS0wYzczLTQ3NjctOTU3My00NGEwNmUwMjVlYWQucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
-  "bewertung": ""
- },
- {
-  "aktion": "has completed",
-  "datum": "Oct 13, 2026",
-  "titel": "Fire Emblem: Path of Radiance",
-  "url": "https://ggapp.io/games/IYzAaB/fire-emblem-path-of-radiance",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0lZekFhQi9jN2U1ZDVmNC1kYWQwLTQ5MzEtOTUyNi0xOTY5Y2VlZmU1MDAuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
-  "bewertung": ""
- },
- {
-  "aktion": "has beaten",
-  "datum": "Sep 17, 2026",
-  "titel": "Mega Man 11",
-  "url": "https://ggapp.io/games/0CNL9Y/mega-man-11",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzLzBDTkw5WS9lNTIyYmE3Zi0xOGU1LTRhZmItYTBkMS1jNTIxNTVmNjNjOWEuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "aktion": "has abandoned",
+  "datum": "",
+  "titel": "Dragon City",
+  "url": "https://ggapp.io/games/0ghw7Q/dragon-city",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzLzBnaHc3US8yNzMxNzAxMy1jMDY4LTQ4MTQtYTFkZS0zMzI3MmJmMjkwM2EuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
   "bewertung": ""
  }
 ]
