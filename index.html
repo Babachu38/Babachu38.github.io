@@ -156,6 +156,12 @@ body[data-design=smt] .projekte li a:hover{border-color:#4dffa6}
 /* Song-Quiz */
 .song-start{text-align:center;color:#ccd;max-width:460px;margin:0 auto}
 .song-start p{margin:0 0 16px;line-height:1.5}
+.song-modi{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:460px;margin:0 auto}
+.song-modi button{min-height:74px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(20,22,40,.9);color:#fff;font:700 16px system-ui;cursor:pointer}
+.song-modi button small{display:block;font-weight:400;color:#99a;font-size:12px;margin-top:4px}
+.song-modi button:hover{border-color:#8fa0ff}
+.song-modi button.lo{background:linear-gradient(135deg,rgba(60,20,20,.95),rgba(20,20,20,.95));border-color:rgba(255,120,90,.5)}
+.song-modi button.lo:hover{border-color:#ff785a}
 .song-buehne{display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:16px}
 .song-platte{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#ddd 0 6%,#222 7% 30%,#111 31% 33%,#1b1b1b 34% 60%,#111 61% 63%,#1b1b1b 64%);box-shadow:0 10px 30px rgba(0,0,0,.6);display:grid;place-items:center;overflow:hidden}
 .song-platte.dreht{animation:drehen 2.4s linear infinite}
@@ -2342,30 +2348,40 @@ function werRaten(x) {
 
 // ===== Song-Quiz (Hörproben aus stats.fm) =====
 const SONG_RUNDEN = 10, SONG_ZEIT = 15;
-const song = {liste: null, runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
+const song = {listen: null, liste: [], modus: "alle", runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
 const songAudio = document.getElementById("songAudio"), songBox = document.getElementById("songInhalt");
+const songRekordKey = () => song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord";
 async function songStart() {
-  if (!song.liste) song.liste = await fetch("data/songquiz.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
-  if (song.liste.length < 4) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
+  if (!song.listen) {
+    const [alle, lo] = await Promise.all(["data/songquiz.json", "data/songquiz-leftovers.json"].map(u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])));
+    song.listen = {alle: alle || [], leftovers: lo || []};
+  }
+  songStopp();
+  if (song.listen.alle.length < 4 && song.listen.leftovers.length < 4) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
   songBox.innerHTML = `<div class="song-start"><div class="song-buehne"><div class="song-platte"></div></div>
-    <p>${SONG_RUNDEN} Hörproben aus meinen meistgehörten Songs. Welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
-    <p>Rekord: <b>${lsGet("songRekord", 0)}</b> Punkte</p>
-    <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songLos">Los geht's ▶</button></div></div>`;
-  document.getElementById("songLos").addEventListener("click", () => { song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
+    <p>${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
+    <div class="song-modi">
+      <button type="button" data-modus="alle" ${song.listen.alle.length < 4 ? "disabled" : ""}>Alle Songs<small>meine meistgehörten · Rekord ${lsGet("songRekord", 0)}</small></button>
+      <button type="button" class="lo" data-modus="leftovers" ${song.listen.leftovers.length < 4 ? "disabled" : ""}>Leftovers<small>nur Leftovers-Songs · Rekord ${lsGet("songRekordLeftovers", 0)}</small></button>
+    </div></div>`;
+  songBox.querySelectorAll(".song-modi button").forEach(b => b.addEventListener("click", () => {
+    song.modus = b.dataset.modus; song.liste = [...song.listen[song.modus]];
+    song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde();
+  }));
 }
 function songStopp() { clearInterval(song.timer); songAudio.pause(); songAudio.removeAttribute("src"); }
 function songRunde() {
   songStopp();
-  if (song.runde >= SONG_RUNDEN) return songEnde();
+  if (song.runde >= SONG_RUNDEN || song.gespielt.size >= song.liste.length) return songEnde();
   try { pl.audio.pause(); } catch {}
   const frei = song.liste.filter(s => !song.gespielt.has(s.titel + s.kuenstler));
   const ziel = frei[Math.floor(Math.random() * frei.length)];
   song.gespielt.add(ziel.titel + ziel.kuenstler);
   const andere = mischen(song.liste.filter(s => s !== ziel && s.titel !== ziel.titel)).slice(0, 3);
   song.aktuell = {ziel, optionen: mischen([ziel, ...andere]), quelle: 0, fertig: false};
-  songBox.innerHTML = `<div class="r-kopf"><span>Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
+  songBox.innerHTML = `<div class="r-kopf"><span>${song.modus === "leftovers" ? "Leftovers · " : ""}Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
     <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
-    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}<small>${esc(s.kuenstler)}</small></button>`).join("")}</div>
+    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "leftovers" ? "" : `<small>${esc(s.kuenstler)}</small>`}</button>`).join("")}</div>
     <div class="song-info" id="songInfo" role="status">Hör genau hin …</div>`;
   songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
   songAudio.src = ziel.vorschau[0];
@@ -2401,11 +2417,12 @@ function songAntwort(i) {
 }
 function songEnde() {
   songStopp();
-  const rekord = song.punkte > lsGet("songRekord", 0);
-  if (rekord) lsSet("songRekord", song.punkte);
-  songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${SONG_RUNDEN * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
-    <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button></div></div>`;
-  document.getElementById("songNochmal").addEventListener("click", () => { song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
+  const rekord = song.punkte > lsGet(songRekordKey(), 0);
+  if (rekord) lsSet(songRekordKey(), song.punkte);
+  songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${Math.min(SONG_RUNDEN, song.gespielt.size) * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
+    <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button><button type="button" class="match-knopf" id="songModus">Modus wechseln</button></div></div>`;
+  document.getElementById("songNochmal").addEventListener("click", () => { song.liste = [...song.listen[song.modus]]; song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
+  document.getElementById("songModus").addEventListener("click", songStart);
 }
 songBox.addEventListener("click", e => { const b = e.target.closest(".song-antworten button[data-i]"); if (b) songAntwort(+b.dataset.i); });
 document.addEventListener("keydown", e => {
@@ -2416,13 +2433,16 @@ document.addEventListener("keydown", e => {
 // ===== Ace Attorney: „Einspruch!“ =====
 {
   let zuletzt = 0;
-  const RUFE = ["Einspruch!", "Moment mal!", "Nimm das!"];
+  // Soundeffekte: lege die MP3s in den Ordner sounds/ (fehlt eine Datei, bleibt es einfach still)
+  const RUFE = [["Einspruch!", "sounds/einspruch.mp3"], ["Moment mal!", "sounds/moment-mal.mp3"], ["Nimm das!", "sounds/nimm-das.mp3"]];
   document.addEventListener("click", e => {
     if (document.body.dataset.design !== "aa" || !e.target.closest("a,button") || Date.now() - zuletzt < 7000 || Math.random() > .35) return;
     zuletzt = Date.now();
     const el = document.createElement("div");
     el.className = "einspruch"; el.setAttribute("aria-hidden", "true");
-    el.textContent = RUFE[Math.floor(Math.random() * RUFE.length)];
+    const [text, ton] = RUFE[Math.floor(Math.random() * RUFE.length)];
+    el.textContent = text;
+    try { const a = new Audio(ton); a.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5)); a.play().catch(() => {}); } catch {}
     document.body.append(el); document.body.classList.add("wackeln");
     setTimeout(() => document.body.classList.remove("wackeln"), 400);
     setTimeout(() => el.remove(), 1200);

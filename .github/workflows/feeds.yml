@@ -550,6 +550,24 @@ jobs:
           if len(songs) >= 8:
               json.dump(list(songs.values()), open("data/songquiz.json", "w", encoding="utf-8"), ensure_ascii=False)
           print("Song-Quiz:", len(songs), "Songs mit Hörprobe")
+          # Extra-Modus: nur Leftovers (stats.fm-Artist 2975712), aus meinen eigenen Streams
+          lo = {}
+          try:
+              d = json.load(urllib.request.urlopen(urllib.request.Request(
+                  "https://api.stats.fm/api/v1/users/m1edzmgfqgp5cq3cvlrealmab/top/artists/2975712/tracks?range=lifetime&limit=200",
+                  headers={"User-Agent": "BabachuProfilseite/1.0"}), timeout=30))
+              for it in d.get("items", []):
+                  t = it.get("track") or {}
+                  vorschau = [u for u in (t.get("spotifyPreview"), t.get("appleMusicPreview")) if u]
+                  name = (t.get("name") or "").split(" - ")[0].strip()
+                  if not vorschau or not name or name.lower() in lo: continue   # Live-Versionen usw. nur einmal
+                  lo[name.lower()] = {"titel": name, "kuenstler": "Leftovers", "bild": ((t.get("albums") or [{}])[0]).get("image", ""),
+                                      "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau}
+          except Exception as e:
+              print("Leftovers:", e)
+          if len(lo) >= 4:
+              json.dump(list(lo.values()), open("data/songquiz-leftovers.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print("Song-Quiz Leftovers:", len(lo), "Songs")
 
       - name: Bilder und Links für meine Top 4 (Artists + Filme)
         shell: python
