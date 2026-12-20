@@ -294,25 +294,38 @@ jobs:
         if: ${{ env.NINTENDO_SESSION_TOKEN != '' }}
         shell: python
         run: |
-          import json, os, urllib.request
+          import json, os, time, urllib.request, urllib.error
           UA = "com.nintendo.znej/1.13.0 (Android/7.1.2)"
+          def laden(schritt, req):
+              for versuch in (1, 2, 3):
+                  try:
+                      return json.load(urllib.request.urlopen(req, timeout=30))
+                  except urllib.error.HTTPError as e:
+                      raise SystemExit(f"Nintendo fehlgeschlagen bei {schritt}: HTTP {e.code}")
+                  except Exception as e:
+                      grund = getattr(e, "reason", e)
+                      print(f"{schritt}, Versuch {versuch}: {type(e).__name__} – {grund}")
+                      time.sleep(5)
+              raise SystemExit(f"Nintendo fehlgeschlagen bei {schritt}: keine Verbindung")
           try:
-              req = urllib.request.Request("https://accounts.nintendo.com/connect/1.0.0/api/token",
+              token = laden("Anmeldung (accounts.nintendo.com)", urllib.request.Request("https://accounts.nintendo.com/connect/1.0.0/api/token",
                   data=json.dumps({"client_id": "5c38e31cd085304b",
-                                   "session_token": os.environ["NINTENDO_SESSION_TOKEN"],
+                                   "session_token": os.environ["NINTENDO_SESSION_TOKEN"].strip(),
                                    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token"}).encode(),
-                  headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": UA})
-              token = json.load(urllib.request.urlopen(req, timeout=30))["access_token"]
-              req = urllib.request.Request("https://mypage-api.entry.nintendo.co.jp/api/v1/users/me/play_histories",
-                  headers={"Authorization": "Bearer " + token, "User-Agent": UA})
-              daten = json.load(urllib.request.urlopen(req, timeout=30))
+                  headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": UA}))["access_token"]
+              print("Anmeldung ok")
+              daten = laden("Spielverlauf (mypage-api.entry.nintendo.co.jp)", urllib.request.Request(
+                  "https://mypage-api.entry.nintendo.co.jp/api/v1/users/me/play_histories",
+                  headers={"Authorization": "Bearer " + token, "User-Agent": UA}))
               spiele = sorted(daten.get("playHistories", []), key=lambda s: s.get("lastPlayedAt") or "", reverse=True)[:10]
               # Nur öffentliche Spieldaten speichern, keine Konto-Infos
               raus = [{k: s.get(k) for k in ("titleName", "imageUrl", "lastPlayedAt", "firstPlayedAt",
                                               "totalPlayedMinutes", "totalPlayedDays")} for s in spiele]
               if raus:
                   json.dump(raus, open("data/nintendo.json", "w"), indent=1, ensure_ascii=False)
-                  print("Nintendo:", len(raus), "Spiele")
+              print("Nintendo:", len(raus), "Spiele")
+          except SystemExit as e:
+              print(e)            # Fehler melden, aber die restlichen Schritte laufen weiter
           except Exception as e:
               print("Nintendo fehlgeschlagen:", type(e).__name__)
 
