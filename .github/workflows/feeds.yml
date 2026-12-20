@@ -216,11 +216,30 @@ jobs:
 
               // ---- Details pro Spiel für Babachu-dle (zwischengespeichert, max. 150 neue pro Lauf) ----
               if (spiele.length >= 2) {
+                // Alle Spiele aus dem Profil (auch unbewertete) zum Raten dazunehmen
+                const alle = new Map(spiele.map(sp => [sp.url, sp]));
+                try {
+                  await page.goto("https://ggapp.io/babachu/games", { waitUntil: "networkidle", timeout: 60000 });
+                  await page.waitForSelector('a[href^="/games/"]', { timeout: 30000 });
+                  let vorher2 = -1;
+                  for (let i = 0; i < 60; i++) {
+                    await runter(2);
+                    const n = await page.locator('a[href^="/games/"]').count();
+                    if (n === vorher2) break; vorher2 = n;
+                  }
+                  const profil = await page.evaluate(() => [...document.querySelectorAll('a[href^="/games/"][title]')].map(a => {
+                    let box = a; while (box && !box.querySelector("img")) box = box.parentElement;
+                    const img = box && box.querySelector("img");
+                    return { titel: a.getAttribute("title").trim(), url: new URL(a.getAttribute("href"), location.origin).href, bild: img ? (img.currentSrc || img.src) : "" };
+                  }));
+                  for (const g of profil) if (g.titel && !alle.has(g.url)) alle.set(g.url, { ...g, wert: 0 });
+                  console.log("Spiele im Profil:", profil.length, "-> zum Raten:", alle.size);
+                } catch (e) { console.log("Spieleliste fehlgeschlagen:", e.message); }
                 const cacheDatei = "data/dle-gg-cache.json";
                 const cache = fs.existsSync(cacheDatei) ? JSON.parse(fs.readFileSync(cacheDatei, "utf8")) : {};
                 let neu = 0, debugGespeichert = false;
-                for (const sp of spiele) {
-                  if (cache[sp.url] || neu >= 150) continue;
+                for (const sp of alle.values()) {
+                  if (cache[sp.url] || neu >= 400) continue;
                   try {
                     await page.goto(sp.url, { waitUntil: "networkidle", timeout: 45000 });
                     await page.waitForTimeout(800);
@@ -253,7 +272,7 @@ jobs:
                   } catch (e) { console.log("Spielseite fehlgeschlagen:", sp.titel, e.message); }
                 }
                 fs.writeFileSync(cacheDatei, JSON.stringify(cache));
-                const dleGg = spiele.filter(sp => cache[sp.url]).map(sp => ({ id: sp.url, titel: sp.titel, bild: sp.bild, url: sp.url,
+                const dleGg = [...alle.values()].filter(sp => cache[sp.url]).map(sp => ({ id: sp.url, titel: sp.titel, bild: sp.bild, url: sp.url,
                   ...cache[sp.url], wertung: sp.wert }));
                 if (dleGg.length >= 2) fs.writeFileSync("data/dle-gg.json", JSON.stringify(dleGg));
                 console.log("Babachu-dle ggapp:", dleGg.length, "Spiele (", neu, "neu geladen )");
@@ -263,7 +282,7 @@ jobs:
             await browser.close();
           })();
           EOF
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/dle-gg.json ] || [ "$(python3 -c "import json;print(len(json.load(open('data/dle-gg.json')))<len(json.load(open('data/hl-ggapp.json'))))" 2>/dev/null)" = "True" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/dle-gg.json ] || [ "$(python3 -c "import json;d=json.load(open('data/dle-gg.json'));print(sum(1 for a in d if a.get('wertung'))<len(json.load(open('data/hl-ggapp.json'))))" 2>/dev/null)" = "True" ]; then
             rm -f data/ggapp-ratings-debug.html data/ggapp-spiel-debug.html
             node hl.js
           fi
@@ -294,6 +313,156 @@ jobs:
                   print("Nintendo:", len(raus), "Spiele")
           except Exception as e:
               print("Nintendo fehlgeschlagen:", type(e).__name__)
+
+      - name: Fehlende Spieldaten von Wikidata ergänzen
+        shell: python
+        run: |
+          import json, os, re, time, urllib.parse, urllib.request
+
+          UA = {"User-Agent": "BabachuProfilseite/1.0 (https://babachu38.github.io; GitHub Action)"}
+          API = "https://www.wikidata.org/w/api.php?"
+
+          def hole(params):
+              url = API + urllib.parse.urlencode({**params, "format": "json"})
+              for versuch in range(3):
+                  try:
+                      return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
+                  except Exception as e:
+                      fehler = e
+                      time.sleep(3)
+              raise fehler
+
+          # ---------- Vereinheitlichen (ggapp und Wikidata benutzen unterschiedliche Namen) ----------
+          DATUM = re.compile(r"^((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*( \d{1,2},)? |Q[1-4] |H[12] )?(\d{4})$")
+          PLATTFORM = {
+              "microsoft windows": "PC", "windows": "PC", "pc": "PC", "macos": "Mac", "classic mac os": "Mac", "mac": "Mac",
+              "gamecube": "Nintendo GameCube", "nintendo gamecube": "Nintendo GameCube", "switch": "Nintendo Switch",
+              "nintendo switch 2": "Nintendo Switch 2", "wii": "Wii", "wii u": "Wii U", "sega mega drive": "Sega Genesis",
+              "mega drive": "Sega Genesis", "sega genesis": "Sega Genesis", "family computer": "Nintendo Entertainment System",
+              "nes": "Nintendo Entertainment System", "snes": "Super Nintendo Entertainment System",
+              "xbox series x and series s": "Xbox Series X", "xbox series x/s": "Xbox Series X", "playstation 1": "PlayStation",
+              "ms-dos": "DOS", "arcade game": "Arcade", "arcade video game": "Arcade",
+          }
+          GENRE = [  # (Stichwort im Wikidata-Genre, ggapp-Genres)
+              ("massively multiplayer", ["Massively Multiplayer"]), ("tactical role-playing", ["RPG", "Strategy"]),
+              ("action role-playing", ["Action", "RPG"]), ("role-playing", ["RPG"]), ("action-adventure", ["Action", "Adventure"]),
+              ("platform", ["Action"]), ("shooter", ["Action"]), ("fighting", ["Action"]), ("hack and slash", ["Action"]),
+              ("beat 'em up", ["Action"]), ("metroidvania", ["Action", "Adventure"]), ("roguelike", ["Action"]), ("roguelite", ["Action"]),
+              ("action", ["Action"]), ("survival horror", ["Action", "Adventure"]), ("horror", ["Adventure"]),
+              ("visual novel", ["Adventure"]), ("adventure", ["Adventure"]), ("puzzle", ["Casual"]), ("party", ["Casual"]),
+              ("rhythm", ["Casual"]), ("strategy", ["Strategy"]), ("tower defense", ["Strategy"]), ("simulation", ["Simulation"]),
+              ("sim", ["Simulation"]), ("sports", ["Sports"]), ("racing", ["Racing"]), ("kart", ["Racing"]), ("indie", ["Indie"]),
+          ]
+
+          def plattform(name):
+              n = name.strip()
+              return PLATTFORM.get(n.lower(), n)
+
+          def genres_aus_wikidata(namen):
+              raus = []
+              for n in namen:
+                  for stich, g in GENRE:
+                      if stich in n.lower():
+                          raus += g
+                          break
+              return sorted(set(raus))
+
+          def saeubern(info):
+              """Repariert alte Einträge: Daten wie 'Mar 2021' standen bei den Plattformen, Genres hatten ', ' davor."""
+              jahre, plattformen = ([info["jahr"]] if info.get("jahr") else []), []
+              for p in info.get("plattformen", []):
+                  m = DATUM.match(p.strip())
+                  if m:
+                      jahre.append(int(m.group(4)))
+                  elif p.strip() and not re.match(r"^(TBA|TBD)", p, re.I):
+                      plattformen.append(plattform(p))
+              info["jahr"] = min(jahre) if jahre else 0
+              info["plattformen"] = sorted(set(plattformen))
+              for feld in ("genres", "entwickler"):
+                  teile = [t.strip() for x in info.get(feld, []) for t in x.split(",")]
+                  info[feld] = sorted(set(t for t in teile if t and t not in ("N/A", "Early Access", "Free To Play")))
+              return info
+
+          # ---------- Wikidata ----------
+          def suche(titel):
+              sauber = re.sub(r"[™®©]", "", titel).strip()
+              for q in (sauber, re.sub(r"\s*[-–−:]\s*(Definitive|Remaster|Remastered|HD|Deluxe|Royal|Golden|Complete).*$", "", sauber)):
+                  treffer = hole({"action": "wbsearchentities", "search": q, "language": "en", "type": "item", "limit": 7}).get("search", [])
+                  for t in treffer:
+                      b = (t.get("description") or "").lower()
+                      if "game" in b and not any(w in b for w in ("series", "franchise", "character", "soundtrack", "album", "film", "episode", "manga", "anime", "novel by")):
+                          return t["id"]
+                  time.sleep(0.3)
+              return None
+
+          def wikidata_info(qid):
+              ent = hole({"action": "wbgetentities", "ids": qid, "props": "claims"})["entities"][qid]["claims"]
+              def ids(p):
+                  return [c["mainsnak"]["datavalue"]["value"]["id"] for c in ent.get(p, []) if c["mainsnak"].get("datavalue")]
+              jahre = [int(c["mainsnak"]["datavalue"]["value"]["time"][1:5]) for c in ent.get("P577", []) if c["mainsnak"].get("datavalue")]
+              alle = ids("P400") + ids("P136") + ids("P178")
+              namen = {}
+              for i in range(0, len(alle), 50):
+                  teil = hole({"action": "wbgetentities", "ids": "|".join(alle[i:i + 50]), "props": "labels", "languages": "en"})["entities"]
+                  namen.update({k: v.get("labels", {}).get("en", {}).get("value", "") for k, v in teil.items()})
+              return {"jahr": min(jahre) if jahre else 0,
+                      "plattformen": sorted(set(plattform(namen[i]) for i in ids("P400") if namen.get(i))),
+                      "genres": genres_aus_wikidata([namen[i] for i in ids("P136") if namen.get(i)]),
+                      "entwickler": sorted(set(namen[i] for i in ids("P178") if namen.get(i)))}
+
+          def main():
+              if not os.path.exists("data/dle-gg.json") or not os.path.exists("data/dle-gg-cache.json"):
+                  return
+              spiele = json.load(open("data/dle-gg.json"))
+              gg = json.load(open("data/dle-gg-cache.json"))
+              wd_datei = "data/dle-gg-wikidata.json"
+              wd = json.load(open(wd_datei)) if os.path.exists(wd_datei) else {}
+              neu = 0
+              for sp in spiele:
+                  info = saeubern(dict(gg.get(sp["id"], {})))
+                  fehlt = not info["jahr"] or not info["plattformen"] or not info["genres"] or not info["entwickler"]
+                  if fehlt and sp["id"] not in wd and neu < 400:
+                      try:
+                          qid = suche(sp["titel"])
+                          wd[sp["id"]] = dict(wikidata_info(qid), qid=qid) if qid else None
+                      except Exception as e:
+                          print("Wikidata fehlgeschlagen:", sp["titel"], e)
+                      neu += 1
+                      time.sleep(0.5)
+                  w = wd.get(sp["id"]) or {}
+                  for feld in ("jahr", "plattformen", "genres", "entwickler"):
+                      if not info[feld] and w.get(feld):
+                          info[feld] = w[feld]
+                  sp.update({k: info[k] for k in ("jahr", "plattformen", "genres", "entwickler")})
+              json.dump(wd, open(wd_datei, "w"), ensure_ascii=False)
+              json.dump(spiele, open("data/dle-gg.json", "w"), ensure_ascii=False)
+              leer = {f: sum(1 for s in spiele if not s[f]) for f in ("jahr", "plattformen", "genres", "entwickler")}
+              print(f"Wikidata: {neu} neu nachgeschlagen. Noch ohne Angabe: {leer}")
+
+          if __name__ == "__main__":
+              main()
+
+      - name: Tägliches Babachu-dle festlegen
+        shell: python
+        run: |
+          import json, os, random
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          heute = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%Y-%m-%d")
+          datei = "data/dle-heute.json"
+          stand = json.load(open(datei)) if os.path.exists(datei) else {}
+          if stand.get("datum") != heute:
+              stand = {"datum": heute}
+          for kat in ("mal", "gg"):
+              pfad = f"data/dle-{kat}.json"
+              if not os.path.exists(pfad):
+                  continue
+              ids = [a["id"] for a in json.load(open(pfad)) if a.get("wertung")]   # Ziel nur aus bewerteten Titeln
+              # Einmal pro Tag festlegen und dann nicht mehr ändern
+              if ids and stand.get(kat) not in ids:
+                  stand[kat] = random.Random(f"babachu-{kat}-{heute}").choice(ids)
+          json.dump(stand, open(datei, "w"))
+          print("Rätsel heute:", stand)
 
       - name: Speichern, falls sich etwas geändert hat
         run: |

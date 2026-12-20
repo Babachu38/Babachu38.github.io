@@ -455,7 +455,7 @@ const KATEGORIEN = {
     ["Genres", (t, z) => mengeVgl(t.genres, z.genres)],
     ["Entwickler", (t, z) => mengeVgl(t.entwickler, z.entwickler)],
     ["Ø Community", (t, z) => zahlVgl(t.schnitt, z.schnitt, 0.3, t.schnitt ? t.schnitt.toFixed(1) + " ★" : "?")],
-    ["Meine Wertung", (t, z) => zahlVgl(t.wertung, z.wertung, 0.5, "★".repeat(Math.floor(t.wertung)) + (t.wertung % 1 ? "½" : ""))]
+    ["Meine Wertung", (t, z) => zahlVgl(t.wertung, z.wertung, 0.5, t.wertung ? "★".repeat(Math.floor(t.wertung)) + (t.wertung % 1 ? "½" : "") : "nicht bewertet")]
   ]}
 };
 const dle = {
@@ -485,19 +485,25 @@ async function dleStarten(kat, modus = "taeglich") {
     try { const r = await fetch(K().datei + "?t=" + Date.now()); if (!r.ok) throw 0; dle.daten[kat] = (await r.json()).filter(a => a.titel); }
     catch { dle.daten[kat] = []; }
   }
-  if (dleListe().length < 2) {
+  if (dleListe().filter(a => a.wertung).length < 2) {
     dle.info.textContent = "Noch keine Daten – die GitHub Action muss erst einmal laufen.";
     dle.suche.hidden = dle.aufgeben.hidden = dle.modusBtn.hidden = true; dle.zeilen.innerHTML = ""; dle.ende.innerHTML = ""; return;
   }
   dle.modusBtn.hidden = false;
   if (modus === "taeglich") {
     const tag = heute();
-    dle.ziel = dleListe()[hash(`babachu-${kat}-${tag}`) % dleListe().length];
     const st = lsGet(`dle-${kat}-${tag}`, {tipps: [], fertig: false, gewonnen: false});
+    // Ziel: 1. schon begonnenes Rätsel behalten, 2. von der Action festgelegt, 3. aus dem Datum berechnet
+    let festgelegt = null;
+    try { const r = await fetch("data/dle-heute.json?t=" + Date.now()); if (r.ok) { const j = await r.json(); if (j.datum === tag) festgelegt = j[kat]; } } catch {}
+    const finde = id => dleListe().find(a => a.id === id);
+    const bewertet = dleListe().filter(a => a.wertung);
+    dle.ziel = finde(st.ziel) || finde(festgelegt) || bewertet[hash(`babachu-${kat}-${tag}`) % bewertet.length];
     dle.tipps = st.tipps.map(id => dleListe().find(a => a.id === id)).filter(Boolean);
     dle.fertig = st.fertig; dle.gewonnen = st.gewonnen;
   } else {
-    dle.ziel = dleListe()[Math.floor(Math.random() * dleListe().length)];
+    const bewertet = dleListe().filter(a => a.wertung);
+    dle.ziel = bewertet[Math.floor(Math.random() * bewertet.length)];
     dle.tipps = []; dle.fertig = false; dle.gewonnen = false;
   }
   dle.modusBtn.textContent = modus === "taeglich" ? "Übungsrunde" : "Zum täglichen Rätsel";
@@ -539,7 +545,7 @@ function dleSpeichern() {
   if (dle.modus !== "taeglich") return;
   const tag = heute(), key = `dle-${dle.kat}-${tag}`;
   const vorher = lsGet(key, {fertig: false});
-  lsSet(key, {tipps: dle.tipps.map(t => t.id), fertig: dle.fertig, gewonnen: dle.gewonnen});
+  lsSet(key, {ziel: dle.ziel.id, tipps: dle.tipps.map(t => t.id), fertig: dle.fertig, gewonnen: dle.gewonnen});
   if (dle.fertig && !vorher.fertig) {
     const sk = `dle-statistik-${dle.kat}`;
     const s = lsGet(sk, {gespielt: 0, gewonnen: 0, serie: 0, beste: 0, letzter: ""});
