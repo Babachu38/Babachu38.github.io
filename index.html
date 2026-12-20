@@ -37,6 +37,19 @@ h2 a{color:inherit}
 @media(max-width:1000px){body{padding-top:120px}.socials{left:64px;right:12px;margin:0 auto;max-width:340px;grid-template-columns:repeat(6,minmax(0,1fr));justify-items:center}}
 @media (prefers-reduced-motion:reduce){#weltall{display:none}}
 
+/* Meine Top 4 */
+.top{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px 24px}
+.top h2{margin-bottom:8px}
+.top-reihe{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.top-reihe a,.top-reihe div{display:flex;flex-direction:column;gap:4px;color:inherit;text-decoration:none;font-size:12px;line-height:1.25}
+.top-reihe img,.top-reihe .leer{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:rgba(255,255,255,.06);box-shadow:0 4px 14px rgba(0,0,0,.4);transition:transform .15s}
+.top-reihe.rund img,.top-reihe.rund .leer{aspect-ratio:1;border-radius:50%}
+.top-reihe a:hover img{transform:translateY(-3px)}
+.top-reihe span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#ccd;text-align:center}
+@media(min-width:1560px){.top{position:fixed;top:72px;left:16px;width:290px;max-height:calc(100vh - 90px);overflow-y:auto;grid-template-columns:1fr;padding:14px;border-radius:14px;background:rgba(12,13,28,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);scrollbar-width:thin}}
+body[data-design=smt] .top-reihe img,body[data-design=smt] .top-reihe .leer{border-radius:2px}
+body[data-design=smt] .top-reihe.rund img,body[data-design=smt] .top-reihe.rund .leer{border-radius:50%}
+
 /* Menü */
 .burger{position:fixed;top:12px;left:12px;z-index:8;width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.8);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-content:center;gap:5px;padding:0}
 .burger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:transform .2s,opacity .2s}
@@ -467,6 +480,13 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 
 <img class="katze" src="katze.png" alt="Getigerte Katze, die auf einer Decke liegt">
 
+<aside class="top" id="top" aria-label="Meine Top 4">
+  <section><h2>Top 4 Artists</h2><div class="top-reihe rund" id="topArtists"></div></section>
+  <section><h2>Top 4 Games</h2><div class="top-reihe" id="topGames"></div></section>
+  <section><h2>Top 4 Filme</h2><div class="top-reihe" id="topFilme"></div></section>
+  <section><h2>Top 4 Anime</h2><div class="top-reihe" id="topAnime"></div></section>
+</aside>
+
 <div class="spalten">
   <section>
     <h2><a href="https://myanimelist.net/profile/Babachu" target="_blank" rel="noopener">Zuletzt auf MyAnimeList</a></h2>
@@ -657,6 +677,36 @@ fetch("data/nintendo.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; retu
 }).catch(() => {
   document.getElementById("ns").innerHTML = '<p class="info">Noch keine Daten.</p>';
 });
+
+// Meine Top 4 (selbst ausgesucht in top.json)
+{
+  const norm = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+  const holen = u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null);
+  const finden = (liste, titel) => {
+    const n = norm(titel); if (!n || !liste) return null;
+    return liste.find(x => norm(x.titel) === n) || liste.find(x => norm(x.titel).startsWith(n)) || liste.find(x => norm(x.titel).includes(n));
+  };
+  Promise.all(["top.json", "data/hl-mal.json", "data/hl-ggapp.json", "data/top-bilder.json"].map(holen)).then(([top, mal, gg, extra]) => {
+    if (!top) { document.getElementById("top").hidden = true; return; }
+    extra = extra || {};
+    const teile = {
+      topArtists: [top.artists, n => ({...extra.artists?.[n], url: extra.artists?.[n]?.url || "https://open.spotify.com/search/" + encodeURIComponent(n)})],
+      topGames: [top.games, n => finden(gg, n) || {url: "https://ggapp.io/search?q=" + encodeURIComponent(n)}],
+      topFilme: [top.filme, n => ({...extra.filme?.[n], url: "https://letterboxd.com/search/films/" + encodeURIComponent(n) + "/"})],
+      topAnime: [top.anime, n => finden(mal, n) || {url: "https://myanimelist.net/anime.php?q=" + encodeURIComponent(n)}],
+    };
+    for (const [id, [liste, auto]] of Object.entries(teile)) {
+      const el = document.getElementById(id);
+      const items = (liste || []).slice(0, 4).map(e => typeof e === "string" ? {name: e} : {...e, name: e.name || e.titel});
+      if (!items.length) { el.closest("section").hidden = true; continue; }
+      el.innerHTML = items.map(e => {
+        const a = {...auto(e.name), ...Object.fromEntries(Object.entries(e).filter(([, v]) => v))};
+        const inhalt = `${a.bild ? `<img src="${esc(a.bild)}" alt="" loading="lazy">` : '<i class="leer"></i>'}<span>${esc(e.name)}</span>`;
+        return a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(e.name)}">${inhalt}</a>` : `<div title="${esc(e.name)}">${inhalt}</div>`;
+      }).join("");
+    }
+  });
+}
 
 // ===== Menü + Higher or Lower =====
 const burger = document.getElementById("burger"), menu = document.getElementById("menu");
