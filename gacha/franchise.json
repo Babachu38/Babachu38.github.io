@@ -1,0 +1,18 @@
+{
+  "_anleitung": [
+    "Anime-Staffeln, Filme und OVAs werden automatisch zu einer Franchise-Karte zusammengefasst (anhand der Titel).",
+    "Falls etwas falsch zusammengefasst wird oder getrennt bleibt, hier korrigieren. Titel genau so schreiben wie auf MyAnimeList.",
+    "zusammen: eigener Name -> Liste von Titeln, die auf jeden Fall eine Karte bilden sollen.",
+    "einzeln: Titel, die immer eine eigene Karte bleiben sollen.",
+    "aktiv: auf false setzen, um die Zusammenfassung komplett auszuschalten."
+  ],
+  "aktiv": true,
+  "zusammen": {
+    "Boku no Hero Academia": [
+      "Boku no Hero Academia the Movie 1: Futari no Hero",
+      "Boku no Hero Academia the Movie 2: Heroes:Rising",
+      "Boku no Hero Academia the Movie 3: World Heroes' Mission"
+    ]
+  },
+  "einzeln": []
+}
