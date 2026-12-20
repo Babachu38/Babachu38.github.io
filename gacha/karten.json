@@ -14,6 +14,223 @@
       "bild": "gacha/katze.webp",
       "seltenheit": "mythisch",
       "text": "Die wahre Herrscherin dieser Seite. Schläft 20 Stunden am Tag und bereut nichts."
+    },
+    {
+      "id": "annalena baerbock",
+      "titel": "Die Grüne",
+      "bild": "gacha/annalenabaerbock.webp",
+      "seltenheit": "gewoehnlch",
+      "text": "die anna und die lena"
+    },
+     {
+      "id": "bclb",
+      "titel": "Das schwarze glueckspiel",
+      "bild": "gacha/blackcloverluckybag.webp",
+      "seltenheit": "ungewoehnlch",
+      "text": "Das Ergebnis war profit"
+    },
+     {
+      "id": "dango",
+      "titel": "Vorbereitung auf die Jagd",
+      "bild": "gacha/dango.webp",
+      "seltenheit": "selten",
+      "text": "lecker schmecker dango esser"
+    },
+     {
+      "id": "detektiv pikachu plueschtier",
+      "titel": "Der Detektiv",
+      "bild": "gacha/detektivbabachu.webp",
+      "seltenheit": "episch",
+      "text": "er ist so knuffig"
+    },
+     {
+      "id": "mort",
+      "titel": "Die Tasche",
+      "bild": "gacha/figgtasche.webp",
+      "seltenheit": "episch",
+      "text": "Sein Schicksal ist sehr tragisch"
+    },
+     {
+      "id": "happyschafftdas",
+      "titel": "Der Allesschaffende",
+      "bild": "gacha/happyschafft.webp",
+      "seltenheit": "episch",
+      "text": "Nein, er kriegts schon hin"
+    },
+     {
+      "id": "katzeaugegross",
+      "titel": "Die Guckende",
+      "bild": "gacha/katzeaugegross.webp",
+      "seltenheit": "episch",
+      "text": "warum schaut sie so"
+    },
+     {
+      "id": "katzeboden",
+      "titel": "Die Liegende",
+      "bild": "gacha/katzeboden.webp",
+      "seltenheit": "legendaer",
+      "text": "Sie denkt man merkt ihre Tarnung nicht"
+    },
+     {
+      "id": "katzegenervt",
+      "titel": "Die Genervte",
+      "bild": "gacha/katzegenervt.webp",
+      "seltenheit": "episch",
+      "text": "Sie wurde vom Schönheitsschlaf geweckt"
+    },
+     {
+      "id": "katze gezeichnet",
+      "titel": "Die Gezeichnete",
+      "bild": "gacha/katzegezeichnet.webp",
+      "seltenheit": "legendaer",
+      "text": "von einer netten Dame gemalt"
+    },
+     {
+      "id": "katze kanacke",
+      "titel": "Der Pissende",
+      "bild": "gacha/katzekanacke.webp",
+      "seltenheit": "mythisch",
+      "text": "Er ist ein Kanacke"
+    },
+     {
+      "id": "katzeloaf",
+      "titel": "Die Brötchen Nachahmende",
+      "bild": "gacha/katzeloaf.webp",
+      "seltenheit": "episch",
+      "text": "Sie sitzt wie ein loaf"
+    },
+     {
+      "id": "katzemuede",
+      "titel": "Die Verschlossene",
+      "bild": "gacha/katzemuede.webp",
+      "seltenheit": "selten",
+      "text": "Sie pennt so halb"
+    },
+    {
+      "id": "katzemundauf",
+      "titel": "Die Gähnende",
+      "bild": "gacha/katzemundauf.webp",
+      "seltenheit": "legendaer",
+      "text": "aaaaaaaahh"
+    },
+     {
+      "id": "katzesehrgenervt",
+      "titel": "Die Todsünde der Wut",
+      "bild": "gacha/katzesehrgenervt.webp",
+      "seltenheit": "mythisch",
+      "text": "Ihre Stärkste Form"
+    },
+     {
+      "id": "kompassguy",
+      "titel": "Der Gefangene im Albtraum",
+      "bild": "gacha/kompass.webp",
+      "seltenheit": "episch",
+      "text": "Er versucht in einem endlos wirkendem Albtraum zu entkommen..."
+    },
+     {
+      "id": "memetcomic",
+      "titel": "Der Originale",
+      "bild": "gacha/mem.webp",
+      "seltenheit": "mythisch",
+      "text": "Er war die erste Schöpfung"
+    }, 
+    {
+      "id": "memetcomicafd",
+      "titel": "Der taktische Heimreisende",
+      "bild": "gacha/memaf.webp",
+      "seltenheit": "selten",
+      "text": "Er weiß ganz genau was er da tut"
+    },
+    {
+      "id": "memamogus",
+      "titel": "Der WeltAll Kompane",
+      "bild": "gacha/memamogus.webp",
+      "seltenheit": "selten",
+      "text": "Er wird vielleicht nicht gewählt"
+    },
+     {
+      "id": "memcloud",
+      "titel": "Der Klimaterrorist",
+      "bild": "gacha/memcloud.webp",
+      "seltenheit": "legendaer",
+      "text": "Er hat seine Erinnerungen verloren und wird von seinem homoerotischen Langhaarkumpel psychisch terrorisiert"
+    },
+     {
+      "id": "memdevil",
+      "titel": "Der Moloch",
+      "bild": "gacha/memdevil.webp",
+      "seltenheit": "selten",
+      "text": "Er ist böse"
+    },
+     {
+      "id": "memengel",
+      "titel": "Der Engel",
+      "bild": "gacha/memengel.webp",
+      "seltenheit": "selten",
+      "text": "Er ist gut"
+    },
+     {
+      "id": "memgiorno",
+      "titel": "Der Mafia Boss",
+      "bild": "gacha/memgiorno.webp",
+      "seltenheit": "episch",
+      "text": "Er muss einen pinkhaarigen Twink besiegen"
+    },
+     {
+      "id": "memhaare",
+      "titel": "Der Obdachlose",
+      "bild": "gacha/memhaare.webp",
+      "seltenheit": "selten",
+      "text": "Er war seit langem nicht mehr beim Friseur"
+    },
+     {
+      "id": "memlehrer",
+      "titel": "Der Lehrende",
+      "bild": "gacha/memlehrer.webp",
+      "seltenheit": "selten",
+      "text": "Er hat sich doch nicht für das Informatik Studium entschieden"
+    },
+     {
+      "id": "panne",
+      "titel": "Die Panne",
+      "bild": "gacha/panne.webp",
+      "seltenheit": "legendaer",
+      "text": "Sie haben 8 Stunden gelitten"
+    },
+     {
+      "id": "patrickversifft",
+      "titel": "Der Verwesene Stern",
+      "bild": "gacha/patrick.webp",
+      "seltenheit": "episch",
+      "text": "NIEMAND weiß was mit ihm passiert ist"
+    },
+     {
+      "id": "richardlebt",
+      "titel": "Der Nach Leben schreiende",
+      "bild": "gacha/richardlebt.webp",
+      "seltenheit": "episch",
+      "text": "Er will leben"
+    },
+     {
+      "id": "salamburger",
+      "titel": "Die Todsünde der Völlerei",
+      "bild": "gacha/salamburger.webp",
+      "seltenheit": "mythisch",
+      "text": "Der Verlockendste seiner Art"
+    },
+     {
+      "id": "scatplaylp",
+      "titel": "Der Lets Player seines Toilletengangs",
+      "bild": "gacha/scatti.webp",
+      "seltenheit": "selten",
+      "text": "Man weiß nicht warum er das tut"
+    },
+     {
+      "id": "simba",
+      "titel": "Der Simba",
+      "bild": "gacha/simba.webp",
+      "seltenheit": "gewoehnlch",
+      "text": "Es ist Simba"
     }
   ]
 }
