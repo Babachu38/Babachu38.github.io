@@ -1,0 +1,19 @@
+{
+  "_anleitung": [
+    "Eigene Gacha-Karten. Bilder in den Ordner 'gacha' hochladen (am besten 300x450 Pixel als .webp, z. B. mit squoosh.app).",
+    "Pro Karte einen Eintrag in 'karten' anlegen. Wichtig: zwischen zwei Einträgen ein Komma, nach dem letzten keins.",
+    "id: eindeutiger Name ohne Leerzeichen, NIE mehr ändern (sonst verlieren Besucher die Karte aus ihrem Album).",
+    "titel: Name auf der Karte. bild: Pfad zum Bild (leer lassen = Titel statt Bild). text: kurze Beschreibung, erscheint beim Antippen.",
+    "seltenheit: mythisch, legendaer, episch, selten, ungewoehnlich, gewoehnlich oder muell. 'mythisch' ist die Stufe über legendär (1 % Ziehchance)."
+  ],
+  "set": "Babachu Originals",
+  "karten": [
+    {
+      "id": "katze",
+      "titel": "Die Katze",
+      "bild": "gacha/katze.webp",
+      "seltenheit": "mythisch",
+      "text": "Die wahre Herrscherin dieser Seite. Schläft 20 Stunden am Tag und bereut nichts."
+    }
+  ]
+}

@@ -237,9 +237,9 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 .gk.r-selten{--rc:#b05cff}
 .gk.r-episch{--rc:#ffab2e;box-shadow:0 0 18px rgba(255,171,46,.45)}
 .gk.r-legendaer{--rc:#ffe27a;box-shadow:0 0 26px rgba(255,226,122,.6)}
-.gk.r-legendaer::after,.gk.r-episch::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:9px;mix-blend-mode:color-dodge;opacity:.45;
+.gk.r-legendaer::after,.gk.r-episch::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:9px;mix-blend-mode:soft-light;opacity:.55;
  background:linear-gradient(115deg,transparent 20%,#ff7ad9 35%,#7afcff 45%,#fff67a 55%,#7aff9b 65%,transparent 80%);background-size:250% 250%;background-position:var(--mx,50%) var(--my,50%);transition:background-position .1s}
-.gk.r-episch::after{opacity:.2}
+.gk.r-episch::after{opacity:.3}
 .gk.fehlt{filter:grayscale(1) brightness(.35);border-style:dashed}
 .gk.fehlt b{visibility:hidden}
 .g-ergebnis{color:#bbb;text-align:center;min-height:22px}
@@ -260,6 +260,27 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 .g-tabelle{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:12px;color:#aab;margin-top:14px}
 .g-tabelle span{padding:3px 8px;border-radius:6px;border:1px solid var(--c)}
 @media (prefers-reduced-motion:reduce){.g-pack,.g-slot,.g-rueck{animation:none!important}.g-dreh{transition:none}}
+.gk.r-mythisch{--rc:#ff4fd8;border:3px solid transparent;background:linear-gradient(160deg,#2a1240,#12081f) padding-box,conic-gradient(from var(--w,0deg),#ff4fd8,#7afcff,#fff67a,#7aff9b,#ff4fd8) border-box;
+ box-shadow:0 0 30px rgba(255,79,216,.6),0 0 60px rgba(122,252,255,.3);animation:mythRand 3s linear infinite}
+.gk.r-mythisch .gk-r{background:linear-gradient(90deg,#ff4fd8,#7afcff,#fff67a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gk.r-mythisch::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:9px;mix-blend-mode:soft-light;opacity:.75;
+ background:linear-gradient(115deg,transparent 15%,#ff7ad9 30%,#7afcff 42%,#fff67a 54%,#7aff9b 66%,#ff7ad9 78%,transparent 90%);background-size:250% 250%;background-position:var(--mx,50%) var(--my,50%)}
+@property --w{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes mythRand{to{--w:360deg}}
+.gk.orig .gk-q{background:linear-gradient(90deg,#ff4fd8,#7a5cff);color:#fff}
+.g-slot[data-r=mythisch]:not(.offen) .g-rueck{border-color:#ff4fd8;box-shadow:0 0 34px 8px rgba(255,79,216,.85),0 0 60px 10px rgba(122,252,255,.45);animation:pochen .7s infinite}
+.g-gross{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:20px;cursor:pointer}
+.g-gross[hidden]{display:none}
+.g-gross-inhalt{display:flex;gap:28px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:720px}
+.g-gross .gk{transform:scale(1.6);transform-origin:center;margin:70px 50px}
+.g-gross-text{max-width:320px;display:flex;flex-direction:column;gap:6px}
+.g-gross-text b{font-size:22px}
+.g-gross-text p{margin:4px 0;color:#ccd;line-height:1.5}
+.g-gross-text a{color:#8fa0ff}
+.g-gross-text small{color:#778;margin-top:8px}
+.g-album .gk:not(.fehlt),.g-slot.offen .gk{cursor:zoom-in}
+@media(max-width:600px){.g-gross .gk{transform:scale(1.3);margin:40px 20px}}
+@media (prefers-reduced-motion:reduce){.gk.r-mythisch{animation:none}}
 </style>
 </head>
 <body>
@@ -342,6 +363,7 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
     <div class="g-leiste" id="gLeiste"></div>
     <div id="gInhalt"></div>
   </div>
+  <div class="g-gross" id="gGross" hidden></div>
 </div>
 <nav class="socials" id="socials" aria-label="Meine Socials"></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -861,8 +883,9 @@ designSetzen(design);
 
 // ===== Babachu-Gacha =====
 const SELTENHEIT = [   // [Schlüssel, Name, Farbe, Ziehchance %, Staub für Doppelte]
+  ["mythisch", "Mythisch", "#ff4fd8", 1, 120],
   ["legendaer", "Legendär", "#ffe27a", 3, 50], ["episch", "Episch", "#ffab2e", 8, 25], ["selten", "Selten", "#b05cff", 15, 12],
-  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 30, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 34, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
+  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 29, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 34, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
 ];
 const R = Object.fromEntries(SELTENHEIT.map(([k, n, c, p, s], i) => [k, {n, c, p, s, i}]));
 const PACK_KARTEN = 5, PACK_PREIS = 100;
@@ -881,16 +904,29 @@ async function gLaden() {
   };
   const alle = [...await hol("data/hl-mal.json", "MAL", 1), ...await hol("data/hl-ggapp.json", "GG", 2)];
   alle.forEach(k => { k.r = seltenheit(k.note); k.id = k.quelle + ":" + k.url; });
+  // Eigene Karten aus gacha/karten.json
+  try {
+    const r = await fetch("gacha/karten.json?t=" + Date.now());
+    if (r.ok) {
+      const j = await r.json();
+      g.setName = j.set || "Babachu Originals";
+      for (const o of j.karten || []) {
+        if (!o.id || !o.titel) continue;
+        alle.push({ quelle: "ORIG", id: "ORIG:" + o.id, titel: String(o.titel), bild: o.bild || "", text: o.text || "",
+          r: R[o.seltenheit] ? o.seltenheit : "selten" });
+      }
+    }
+  } catch {}
   alle.sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
   alle.forEach((k, i) => { k.nr = i + 1; g.nachId[k.id] = k; g.nachHash[hash(k.id).toString(36)] = k; });
   g.karten = alle;
 }
 
 function karteHTML(k, {anzahl = 0, fehlt = false} = {}) {
-  const wert = k.quelle === "MAL" ? k.wert + "/10" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
-  return `<div class="gk r-${k.r}${fehlt ? " fehlt" : ""}" title="${esc(fehlt ? "Noch nicht gesammelt" : k.titel)}">
+  const wert = k.quelle === "ORIG" ? "Original" : k.quelle === "MAL" ? k.wert + "/10" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
+  return `<div class="gk r-${k.r}${k.quelle === "ORIG" ? " orig" : ""}${fehlt ? " fehlt" : ""}" data-id="${esc(k.id)}" title="${esc(fehlt ? "Noch nicht gesammelt" : k.titel)}">
     ${k.bild && !fehlt ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : `<div class="gk-ohne">${fehlt ? "?" : esc(k.titel)}</div>`}
-    <span class="gk-q">${k.quelle}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
+    <span class="gk-q">${k.quelle === "ORIG" ? "★ ORIGINAL" : k.quelle === "MAL" ? "ANIME" : "GAME"}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
     <b>${esc(k.titel)}</b>
     <div class="gk-fuss"><span class="gk-r">${R[k.r].n}</span><span>${fehlt ? "" : esc(wert)}</span></div>
     <div class="gk-fuss" style="margin-top:0;color:#889"><span>#${String(k.nr).padStart(3, "0")}</span><span>/${g.karten.length}</span></div>
@@ -929,7 +965,7 @@ function gPackZeigen() {
       ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
       : `Das nächste Gratis-Pack gibt es in ${Math.floor(bis / 60)} Std. ${bis % 60} Min. Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten.`}</p>
     <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
-    <p class="g-ergebnis" style="font-size:13px">Seltenheit = meine Bewertung: 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
+    <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
   </div>`;
   document.getElementById("gPack")?.addEventListener("click", e => {
     const st = gStand();
@@ -978,7 +1014,7 @@ function gAlbumZeigen() {
   const f = g.filter || {r: "", q: "", nur: ""};
   g.inhalt.innerHTML = `<div class="g-filter">
       <select id="gfR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${f.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
-      <select id="gfQ" aria-label="Quelle"><option value="">MAL + ggapp</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime (MAL)</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Spiele (ggapp)</option></select>
+      <select id="gfQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Games</option>${g.karten.some(k => k.quelle === "ORIG") ? `<option value="ORIG"${f.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName)}</option>` : ""}</select>
       <select id="gfN" aria-label="Anzeige"><option value="">Alle Karten</option><option value="ja"${f.nur === "ja" ? " selected" : ""}>Nur gesammelte</option><option value="nein"${f.nur === "nein" ? " selected" : ""}>Nur fehlende</option></select>
     </div><div class="g-album">${g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
       (!f.nur || (f.nur === "ja") === !!s.karten[k.id])).map(k => karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id]})).join("") || '<p class="info">Keine Karten für diesen Filter.</p>'}</div>`;
@@ -1045,9 +1081,25 @@ menu.addEventListener("click", e => { const b = e.target.closest("button[data-ga
 const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow = ""; };
 document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
+// Karte groß ansehen (Album und aufgedeckte Karten)
+const gGross = document.getElementById("gGross");
+g.el.addEventListener("click", e => {
+  if (e.target.closest(".g-gross")) { gGross.hidden = true; return; }
+  const karte = e.target.closest(".g-album .gk:not(.fehlt), .g-slot.offen .gk");
+  if (!karte) return;
+  const k = g.nachId[karte.dataset.id]; if (!k) return;
+  e.stopPropagation();
+  gGross.innerHTML = `<div class="g-gross-inhalt" role="dialog" aria-label="${esc(k.titel)}">${karteHTML(k)}
+    <div class="g-gross-text"><b>${esc(k.titel)}</b><span style="color:${R[k.r].c}">${R[k.r].n}</span>
+    ${k.text ? `<p>${esc(k.text)}</p>` : ""}${k.url ? `<a href="${esc(k.url)}" target="_blank" rel="noopener">Ansehen ↗</a>` : ""}
+    <small>Tippen zum Schließen</small></div></div>`;
+  gGross.hidden = false;
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !gGross.hidden) { gGross.hidden = true; e.stopImmediatePropagation(); } }, true);
+
 // Holo-Glanz folgt der Maus
 g.el.addEventListener("pointermove", e => {
-  const k = e.target.closest(".gk.r-legendaer,.gk.r-episch"); if (!k) return;
+  const k = e.target.closest(".gk.r-mythisch,.gk.r-legendaer,.gk.r-episch"); if (!k) return;
   const r = k.getBoundingClientRect();
   k.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
   k.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
