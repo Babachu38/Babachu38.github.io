@@ -1,7 +1,9 @@
 [
   {
     "name": "Cloud Strife",
-    "aliase": ["Cloud"],
+    "aliase": [
+      "Cloud"
+    ],
     "serie": "Final Fantasy VII",
     "bild": "",
     "hinweise": [
@@ -14,7 +16,13 @@
   },
   {
     "name": "Rintarou Okabe",
-    "aliase": ["Okabe", "Hououin Kyouma", "Okarin"],
+    "aliase": [
+      "Okabe",
+      "Rintaro Okabe",
+      "Hououin Kyouma",
+      "Hououin Kyoma",
+      "Okarin"
+    ],
     "serie": "Steins;Gate",
     "bild": "",
     "hinweise": [
@@ -27,7 +35,10 @@
   },
   {
     "name": "Jotaro Kujo",
-    "aliase": ["Jotaro"],
+    "aliase": [
+      "Jotaro",
+      "JoJo"
+    ],
     "serie": "JoJo's Bizarre Adventure",
     "bild": "",
     "hinweise": [
