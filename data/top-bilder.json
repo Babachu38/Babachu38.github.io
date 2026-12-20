@@ -1,17 +1,38 @@
 {
  "artists": {
   "Muse": {
-   "bild": "https://cdn-images.dzcdn.net/images/artist/cd7c5861be0009d3b75d4d3c069317a7/500x500-000000-80-0-0.jpg"
+   "bild": "https://i.scdn.co/image/ab67616100005174ccb215d769112ec422a59ce6",
+   "url": "https://open.spotify.com/artist/12Chz98pHFMPJEknJQMWvI"
   },
   "Slayyyter": {
-   "bild": "https://cdn-images.dzcdn.net/images/artist/8f57c870d83e676aaecbbad6aec08acc/500x500-000000-80-0-0.jpg"
+   "bild": "https://i.scdn.co/image/ab67616100005174d475efee7c254f7e77a2d306",
+   "url": "https://open.spotify.com/artist/4QM5QCHicznALtX885CnZC"
   },
   "leftovers": {
-   "bild": "https://cdn-images.dzcdn.net/images/artist/e7a197142fb78e0cc7644c57677c2fea/500x500-000000-80-0-0.jpg"
+   "bild": "https://i.scdn.co/image/ab67616100005174838e8fa1bc7ee1b4071190d8",
+   "url": "https://open.spotify.com/artist/05iAz0MsD0BryYptGXyzqI"
   },
   "mor ve ötesi": {
-   "bild": "https://cdn-images.dzcdn.net/images/artist/aee2502f3565318f12a5b90e9fb3d67c/500x500-000000-80-0-0.jpg"
+   "bild": "https://i.scdn.co/image/ab6761610000517432c198a198e8efe489b8948a",
+   "url": "https://open.spotify.com/artist/5ixQSDvAMa5O758xG8MWXT"
   }
  },
- "filme": {}
+ "filme": {
+  "Parasite": {
+   "bild": "https://upload.wikimedia.org/wikipedia/en/5/53/Parasite_%282019_film%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+   "url": "https://letterboxd.com/film/parasite-2019/"
+  },
+  "Perfect Blue": {
+   "bild": "https://upload.wikimedia.org/wikipedia/en/2/2a/Perfectblueposter.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+   "url": "https://letterboxd.com/film/perfect-blue/"
+  },
+  "Scott Pilgrim vs. the World": {
+   "bild": "https://upload.wikimedia.org/wikipedia/en/1/14/Scott_Pilgrim_vs._the_World_teaser.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+   "url": "https://letterboxd.com/film/scott-pilgrim-vs-the-world/"
+  },
+  "The Disappearance of Haruhi Suzumiya": {
+   "bild": "https://upload.wikimedia.org/wikipedia/en/9/9c/The_Disappearance_of_Haruhi_Suzumiya_film_poster.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+   "url": "https://letterboxd.com/film/the-disappearance-of-haruhi-suzumiya/"
+  }
+ }
 }
