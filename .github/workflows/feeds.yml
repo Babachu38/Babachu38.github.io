@@ -156,31 +156,62 @@ jobs:
           const fs = require("fs");
           const sterneText = w => "★".repeat(Math.floor(w)) + (w % 1 ? "½" : "");
           (async () => {
-            const browser = await chromium.launch();
-            const page = await browser.newPage({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" });
+            const browser = await chromium.launch({ args: ["--disable-blink-features=AutomationControlled"] });
+            const page = await browser.newPage({ locale: "en-US", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" });
             const runter = async (n = 6) => { for (let i = 0; i < n; i++) { await page.mouse.wheel(0, 2500); await page.waitForTimeout(700); } };
 
             // ---- Letterboxd: alle bewerteten Filme, sortiert nach Bewertung ----
+            const LB = p => `https://letterboxd.com/babachu/films/by/entry-rating/page/${p}/`;
+            let filme = [];
             try {
-              const filme = [];
               for (let p = 1; p <= 40; p++) {
-                await page.goto(`https://letterboxd.com/babachu/films/by/entry-rating/page/${p}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
-                await page.waitForTimeout(1500); await runter(4);
+                await page.goto(LB(p), { waitUntil: "domcontentloaded", timeout: 60000 });
+                await page.waitForSelector('img[alt^="Poster for"]', { timeout: 30000 }).catch(() => {});
+                await runter(4); await page.waitForTimeout(1500);
                 const teil = await page.evaluate(() => [...document.querySelectorAll("li")].map(li => {
                   const img = li.querySelector('img[alt^="Poster for"]');
                   const st = [...li.querySelectorAll("*")].map(e => e.textContent.trim()).find(t => /^[★½]+$/.test(t));
                   const a = li.querySelector('a[href^="/film/"]');
                   if (!img || !st || !a) return null;
                   const wert = (st.match(/★/g) || []).length + (st.includes("½") ? 0.5 : 0);
+                  const src = img.currentSrc || img.src || "";
                   return { titel: img.alt.replace(/^Poster for /, "").replace(/ \(\d{4}\)$/, ""),
-                           bild: /empty-poster/.test(img.currentSrc || img.src) ? "" : (img.currentSrc || img.src).replace(/-0-\d+-0-\d+-crop/, "-0-500-0-750-crop"),
+                           bild: /empty-poster|^data:/.test(src) ? "" : src.replace(/-0-\d+-0-\d+-crop/, "-0-500-0-750-crop"),
                            wert, anzeige: st, url: "https://letterboxd.com" + a.getAttribute("href") };
                 }).filter(Boolean));
+                if (p === 1 && !teil.length) {
+                  console.log("Letterboxd Seite 1 leer, Titel:", await page.title());
+                  fs.writeFileSync("data/letterboxd-debug.html", await page.content());
+                }
                 filme.push(...teil);
                 if (!teil.length) break;
               }
-              if (filme.length >= 2) { fs.writeFileSync("data/hl-letterboxd.json", JSON.stringify(filme)); console.log("Letterboxd:", filme.length); }
-            } catch (e) { console.log("Letterboxd-Bewertungen fehlgeschlagen:", e.message); }
+            } catch (e) { console.log("Letterboxd (Browser) fehlgeschlagen:", e.message); }
+
+            // Notlösung ohne Browser: HTML direkt laden (dann ohne Poster)
+            if (filme.length < 2) {
+              try {
+                const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
+                for (let p = 1; p <= 40; p++) {
+                  const html = await (await fetch(LB(p), { headers: UA })).text();
+                  const teil = [];
+                  for (const block of html.split(/<li[\s>]/).slice(1)) {
+                    const r = block.match(/rated-(\d+)/);
+                    const name = block.match(/data-(?:item|film)-name="([^"]+)"/) || block.match(/alt="Poster for ([^"]+)"/);
+                    const link = block.match(/data-(?:item|target)-link="(\/film\/[^"]+)"/) || block.match(/href="(\/film\/[^"]+)"/);
+                    if (!r || !name || !link) continue;
+                    const wert = +r[1] / 2;
+                    teil.push({ titel: name[1].replace(/&amp;/g, "&").replace(/&#039;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/ \(\d{4}\)$/, ""),
+                      bild: "", wert, anzeige: sterneText(wert), url: "https://letterboxd.com" + link[1] });
+                  }
+                  if (p === 1 && !teil.length) { fs.writeFileSync("data/letterboxd-debug-roh.html", html); console.log("Letterboxd roh: nichts gefunden"); }
+                  filme.push(...teil);
+                  if (!teil.length) break;
+                  await new Promise(r => setTimeout(r, 1500));
+                }
+              } catch (e) { console.log("Letterboxd (direkt) fehlgeschlagen:", e.message); }
+            }
+            if (filme.length >= 2) { fs.writeFileSync("data/hl-letterboxd.json", JSON.stringify(filme)); console.log("Letterboxd:", filme.length); }
 
             // ---- ggapp: Bewertungsseite ----
             try {
@@ -196,24 +227,19 @@ jobs:
               }
               const roh = await page.evaluate(() => {
                 const raus = [];
-                const gesehen = new Set();
-                for (const el of document.querySelectorAll("*")) {
-                  const btns = [...el.children].filter(c => c.tagName === "BUTTON");
-                  if (btns.length !== 5 || gesehen.has(el)) continue;
-                  gesehen.add(el);
-                  let karte = el.parentElement;
+                // Eine Sternreihe = Element mit 5 Kindern, die je genau einen Button enthalten
+                for (const row of document.querySelectorAll("div")) {
+                  const kids = [...row.children];
+                  if (kids.length !== 5 || !kids.every(k => k.querySelectorAll("button").length === 1)) continue;
+                  let karte = row.parentElement;
                   while (karte && !karte.querySelector('a[href^="/games/"]')) karte = karte.parentElement;
                   if (!karte) continue;
                   const a = karte.querySelector('a[href^="/games/"]');
-                  const texte = [a.getAttribute("aria-label"), a.querySelector("img")?.alt,
-                    ...[...a.querySelectorAll("*")].filter(e => !e.children.length).map(e => e.textContent)]
-                    .map(t => (t || "").replace(/\s+/g, " ").trim()).filter(t => t.length > 1 && t.length < 120);
-                  // Titel steht oft doppelt hintereinander im Linktext -> kürzester Text
-                  const titel = texte.sort((x, y) => x.length - y.length)[0] || "";
                   const img = karte.querySelector("img");
-                  raus.push({ titel, bild: img ? (img.currentSrc || img.src) : "",
+                  raus.push({ titel: (a.getAttribute("title") || a.textContent || "").replace(/\s+/g, " ").trim(),
+                    bild: img ? (img.currentSrc || img.src) : "",
                     url: new URL(a.getAttribute("href"), location.origin).href,
-                    glyphen: btns.map(b => b.textContent.trim()) });
+                    glyphen: kids.map(k => k.querySelector("button").textContent.trim()) });
                 }
                 return raus;
               });
@@ -233,6 +259,7 @@ jobs:
           })();
           EOF
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/hl-letterboxd.json ]; then
+            rm -f data/ggapp-ratings-debug.html data/letterboxd-debug.html data/letterboxd-debug-roh.html
             node hl.js
           fi
           rm -f hl.js
