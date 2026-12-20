@@ -1,14 +1,14 @@
 [
   {
-    "id": "lieblings-ff",
-    "frage": "Welches Final Fantasy ist das beste?",
-    "optionen": ["Final Fantasy VII", "Final Fantasy X", "Final Fantasy IX", "Final Fantasy XVI"],
+    "id": "Best RE",
+    "frage": "Bestes Resident Evil?",
+    "optionen": ["RE1","RE2","RE4","RE5","RE6","RE7","RE9"],
     "ende": ""
   },
   {
-    "id": "naechster-anime",
-    "frage": "Welchen Anime soll ich als Nächstes schauen?",
-    "optionen": ["Frieren", "Vinland Saga", "Monster"],
-    "ende": "2027-01-31"
+    "id": "whattogame001",
+    "frage": "Was soll ich als nächstes Spiel?",
+    "optionen": ["Ocarina of Time","Cyberpunk 2077","Metaphor Rephantazio","Catherine"],
+    "ende": ""
   }
 ]
