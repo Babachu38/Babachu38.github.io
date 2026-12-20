@@ -692,7 +692,7 @@ fetch("data/nintendo.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; retu
     const teile = {
       topArtists: [top.artists, n => ({...extra.artists?.[n], url: extra.artists?.[n]?.url || "https://open.spotify.com/search/" + encodeURIComponent(n)})],
       topGames: [top.games, n => finden(gg, n) || {url: "https://ggapp.io/search?q=" + encodeURIComponent(n)}],
-      topFilme: [top.filme, n => ({...extra.filme?.[n], url: "https://letterboxd.com/search/films/" + encodeURIComponent(n) + "/"})],
+      topFilme: [top.filme, n => ({...extra.filme?.[n], url: extra.filme?.[n]?.url || "https://letterboxd.com/search/films/" + encodeURIComponent(n) + "/"})],
       topAnime: [top.anime, n => finden(mal, n) || {url: "https://myanimelist.net/anime.php?q=" + encodeURIComponent(n)}],
     };
     for (const [id, [liste, auto]] of Object.entries(teile)) {
