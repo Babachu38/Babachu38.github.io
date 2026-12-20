@@ -55,7 +55,7 @@ jobs:
           if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and datetime.now(timezone.utc).hour != 3 and os.path.exists("data/hl-mal.json"):
               raise SystemExit(0)  # nur einmal am Tag
           UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"}
-          raus, offset = [], 0
+          raus, dle, offset = [], [], 0
           try:
               while True:
                   url = f"https://myanimelist.net/animelist/Babachu/load.json?status=7&offset={offset}"
@@ -65,8 +65,18 @@ jobs:
                   for a in teil:
                       if a.get("score"):
                           bild = (a.get("anime_image_path") or "").replace("/r/192x272", "").split("?")[0]
-                          raus.append({"titel": a.get("anime_title"), "bild": bild, "wert": a["score"],
-                                       "anzeige": f"{a['score']}/10", "url": "https://myanimelist.net" + (a.get("anime_url") or "")})
+                          url = "https://myanimelist.net" + (a.get("anime_url") or "")
+                          raus.append({"titel": str(a.get("anime_title")), "bild": bild, "wert": a["score"],
+                                       "anzeige": f"{a['score']}/10", "url": url})
+                          saison = a.get("anime_season") or {}
+                          dle.append({"id": a.get("anime_id"), "titel": str(a.get("anime_title")),
+                                      "titel_en": str(a.get("anime_title_eng") or ""), "bild": bild, "url": url,
+                                      "typ": a.get("anime_media_type_string") or "?",
+                                      "folgen": a.get("anime_num_episodes") or 0,
+                                      "jahr": saison.get("year") or 0,
+                                      "studios": [x["name"] for x in a.get("anime_studios") or []],
+                                      "genres": [x["name"] for x in (a.get("genres") or []) + (a.get("demographics") or [])],
+                                      "wertung": a["score"]})
                   offset += len(teil)
                   time.sleep(2)
           except Exception as e:
@@ -74,6 +84,9 @@ jobs:
           if len(raus) >= 2:
               json.dump(raus, open("data/hl-mal.json", "w"), ensure_ascii=False)
               print("MAL:", len(raus), "bewertete Anime")
+          if len(dle) >= 2:
+              dle.sort(key=lambda x: x["id"] or 0)
+              json.dump(dle, open("data/dle-mal.json", "w"), ensure_ascii=False)
 
       - name: ggapp-Aktivität holen
         run: |
@@ -156,62 +169,9 @@ jobs:
           const fs = require("fs");
           const sterneText = w => "★".repeat(Math.floor(w)) + (w % 1 ? "½" : "");
           (async () => {
-            const browser = await chromium.launch({ args: ["--disable-blink-features=AutomationControlled"] });
+            const browser = await chromium.launch();
             const page = await browser.newPage({ locale: "en-US", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" });
             const runter = async (n = 6) => { for (let i = 0; i < n; i++) { await page.mouse.wheel(0, 2500); await page.waitForTimeout(700); } };
-
-            // ---- Letterboxd: alle bewerteten Filme, sortiert nach Bewertung ----
-            const LB = p => `https://letterboxd.com/babachu/films/by/entry-rating/page/${p}/`;
-            let filme = [];
-            try {
-              for (let p = 1; p <= 40; p++) {
-                await page.goto(LB(p), { waitUntil: "domcontentloaded", timeout: 60000 });
-                await page.waitForSelector('img[alt^="Poster for"]', { timeout: 30000 }).catch(() => {});
-                await runter(4); await page.waitForTimeout(1500);
-                const teil = await page.evaluate(() => [...document.querySelectorAll("li")].map(li => {
-                  const img = li.querySelector('img[alt^="Poster for"]');
-                  const st = [...li.querySelectorAll("*")].map(e => e.textContent.trim()).find(t => /^[★½]+$/.test(t));
-                  const a = li.querySelector('a[href^="/film/"]');
-                  if (!img || !st || !a) return null;
-                  const wert = (st.match(/★/g) || []).length + (st.includes("½") ? 0.5 : 0);
-                  const src = img.currentSrc || img.src || "";
-                  return { titel: img.alt.replace(/^Poster for /, "").replace(/ \(\d{4}\)$/, ""),
-                           bild: /empty-poster|^data:/.test(src) ? "" : src.replace(/-0-\d+-0-\d+-crop/, "-0-500-0-750-crop"),
-                           wert, anzeige: st, url: "https://letterboxd.com" + a.getAttribute("href") };
-                }).filter(Boolean));
-                if (p === 1 && !teil.length) {
-                  console.log("Letterboxd Seite 1 leer, Titel:", await page.title());
-                  fs.writeFileSync("data/letterboxd-debug.html", await page.content());
-                }
-                filme.push(...teil);
-                if (!teil.length) break;
-              }
-            } catch (e) { console.log("Letterboxd (Browser) fehlgeschlagen:", e.message); }
-
-            // Notlösung ohne Browser: HTML direkt laden (dann ohne Poster)
-            if (filme.length < 2) {
-              try {
-                const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
-                for (let p = 1; p <= 40; p++) {
-                  const html = await (await fetch(LB(p), { headers: UA })).text();
-                  const teil = [];
-                  for (const block of html.split(/<li[\s>]/).slice(1)) {
-                    const r = block.match(/rated-(\d+)/);
-                    const name = block.match(/data-(?:item|film)-name="([^"]+)"/) || block.match(/alt="Poster for ([^"]+)"/);
-                    const link = block.match(/data-(?:item|target)-link="(\/film\/[^"]+)"/) || block.match(/href="(\/film\/[^"]+)"/);
-                    if (!r || !name || !link) continue;
-                    const wert = +r[1] / 2;
-                    teil.push({ titel: name[1].replace(/&amp;/g, "&").replace(/&#039;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/ \(\d{4}\)$/, ""),
-                      bild: "", wert, anzeige: sterneText(wert), url: "https://letterboxd.com" + link[1] });
-                  }
-                  if (p === 1 && !teil.length) { fs.writeFileSync("data/letterboxd-debug-roh.html", html); console.log("Letterboxd roh: nichts gefunden"); }
-                  filme.push(...teil);
-                  if (!teil.length) break;
-                  await new Promise(r => setTimeout(r, 1500));
-                }
-              } catch (e) { console.log("Letterboxd (direkt) fehlgeschlagen:", e.message); }
-            }
-            if (filme.length >= 2) { fs.writeFileSync("data/hl-letterboxd.json", JSON.stringify(filme)); console.log("Letterboxd:", filme.length); }
 
             // ---- ggapp: Bewertungsseite ----
             try {
@@ -253,13 +213,58 @@ jobs:
               }).filter(s => s.titel && s.wert > 0);
               if (spiele.length >= 2) { fs.writeFileSync("data/hl-ggapp.json", JSON.stringify(spiele)); console.log("ggapp-Bewertungen:", spiele.length); }
               else fs.writeFileSync("data/ggapp-ratings-debug.html", await page.content());
+
+              // ---- Details pro Spiel für Babachu-dle (zwischengespeichert, max. 150 neue pro Lauf) ----
+              if (spiele.length >= 2) {
+                const cacheDatei = "data/dle-gg-cache.json";
+                const cache = fs.existsSync(cacheDatei) ? JSON.parse(fs.readFileSync(cacheDatei, "utf8")) : {};
+                let neu = 0, debugGespeichert = false;
+                for (const sp of spiele) {
+                  if (cache[sp.url] || neu >= 150) continue;
+                  try {
+                    await page.goto(sp.url, { waitUntil: "networkidle", timeout: 45000 });
+                    await page.waitForTimeout(800);
+                    const info = await page.evaluate(() => {
+                      const blatt = el => [...el.querySelectorAll("*")].filter(e => !e.children.length).map(e => e.textContent.replace(/\s+/g, " ").trim()).filter(Boolean);
+                      const feld = name => {
+                        const lab = [...document.querySelectorAll("*")].find(e => !e.children.length && e.textContent.trim() === name);
+                        if (!lab) return [];
+                        return blatt(lab.parentElement).filter(t => t !== name && t !== "N/A");
+                      };
+                      const rel = feld("Release Dates");
+                      const datum = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, (\d{4})$|^(\d{4})$/;
+                      const jahre = rel.map(t => t.match(datum)).filter(Boolean).map(m => +(m[2] || m[3]));
+                      const plattformen = [...new Set(rel.filter(t => !datum.test(t) && !/^\(.*\)$/.test(t) && !/^TBA|^TBD/i.test(t)))];
+                      // Ø Community: Zahl neben der ersten Sternreihe oben auf der Seite
+                      let schnitt = 0;
+                      for (const row of document.querySelectorAll("div")) {
+                        const kids = [...row.children];
+                        if (kids.length !== 5 || !kids.every(k => k.querySelectorAll("button").length === 1)) continue;
+                        const z = blatt(row.parentElement).find(t => /^[0-5](\.\d+)?$/.test(t));
+                        if (z) schnitt = +z;
+                        break;
+                      }
+                      return { jahr: jahre.length ? Math.min(...jahre) : 0, plattformen, genres: feld("Genres"), entwickler: feld("Developers"), schnitt };
+                    });
+                    if (!info.jahr && !info.plattformen.length && !debugGespeichert) {
+                      fs.writeFileSync("data/ggapp-spiel-debug.html", await page.content()); debugGespeichert = true;
+                    }
+                    cache[sp.url] = info; neu++;
+                  } catch (e) { console.log("Spielseite fehlgeschlagen:", sp.titel, e.message); }
+                }
+                fs.writeFileSync(cacheDatei, JSON.stringify(cache));
+                const dleGg = spiele.filter(sp => cache[sp.url]).map(sp => ({ id: sp.url, titel: sp.titel, bild: sp.bild, url: sp.url,
+                  ...cache[sp.url], wertung: sp.wert }));
+                if (dleGg.length >= 2) fs.writeFileSync("data/dle-gg.json", JSON.stringify(dleGg));
+                console.log("Babachu-dle ggapp:", dleGg.length, "Spiele (", neu, "neu geladen )");
+              }
             } catch (e) { console.log("ggapp-Bewertungen fehlgeschlagen:", e.message); }
 
             await browser.close();
           })();
           EOF
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/hl-letterboxd.json ]; then
-            rm -f data/ggapp-ratings-debug.html data/letterboxd-debug.html data/letterboxd-debug-roh.html
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "03" ] || [ ! -f data/hl-ggapp.json ] || [ ! -f data/dle-gg.json ] || [ "$(python3 -c "import json;print(len(json.load(open('data/dle-gg.json')))<len(json.load(open('data/hl-ggapp.json'))))" 2>/dev/null)" = "True" ]; then
+            rm -f data/ggapp-ratings-debug.html data/ggapp-spiel-debug.html
             node hl.js
           fi
           rm -f hl.js
@@ -294,5 +299,6 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add data
+          rm -f data/letterboxd-debug.html data/letterboxd-debug-roh.html data/hl-letterboxd.json
+          git add -A data
           git diff --cached --quiet || (git commit -m "Feeds aktualisiert" && git push)

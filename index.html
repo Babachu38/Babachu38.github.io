@@ -64,6 +64,7 @@ h2 a{color:inherit}
 .karte:hover:not(:disabled){transform:translateY(-3px);border-color:#8fa0ff}
 .karte:disabled{cursor:default}
 .karte img,.karte .ohne{width:100%;aspect-ratio:2/3;max-height:42vh;object-fit:cover;border-radius:9px;background:rgba(255,255,255,.06)}
+.karte .ohne{display:grid;place-items:center;padding:12px;background:linear-gradient(160deg,#2a2f55,#14162b);font:800 clamp(16px,2.4vw,22px)/1.2 system-ui;text-align:center;color:#cfd6ff}
 .karte .t{font-weight:700;text-align:center;font-size:15px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .karte .w{font:800 22px system-ui;min-height:30px;color:#ffd34d;opacity:0;transition:opacity .3s}
 .karte.zeigen .w{opacity:1}
@@ -74,7 +75,51 @@ h2 a{color:inherit}
 .weiter.da{visibility:visible}
 .spiel .hinweis{color:#888;font-size:13px;margin-top:12px;text-align:center}
 @media(max-width:1000px){.burger{top:12px}}
-@media(max-width:520px){.paar{gap:8px}.vs{font-size:14px}.karte{padding:6px}.karte .t{font-size:13px}}
+@media(max-width:520px){.paar{gap:8px}.vs{font-size:14px}.karte{padding:6px}.karte .ohne{display:grid;place-items:center;padding:12px;background:linear-gradient(160deg,#2a2f55,#14162b);font:800 clamp(16px,2.4vw,22px)/1.2 system-ui;text-align:center;color:#cfd6ff}
+.karte .t{font-size:13px}}
+
+/* Babachu-dle */
+.menu h3 + p + button[data-dle]{margin-top:0}
+.menu .abschnitt{margin-top:22px}
+.dle-box{width:100%;max-width:980px}
+.dle-info{color:#aab;margin:0 0 12px;text-align:center}
+.dle-hinweis{display:flex;justify-content:center;margin:0 0 12px}
+.dle-hinweis img{width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;transition:filter .4s;border:2px solid rgba(255,255,255,.15)}
+.dle-hinweis small{display:block;text-align:center;color:#99a;margin-top:4px}
+.dle-suche{position:relative;max-width:520px;margin:0 auto 16px}
+.dle-suche input{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:rgba(20,22,40,.9);color:#fff;font:16px system-ui}
+.dle-suche input:focus{outline:none;border-color:#8fa0ff}
+.dle-vorschlaege{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2;list-style:none;margin:0;padding:4px;background:#14162b;border:1px solid rgba(255,255,255,.15);border-radius:12px;max-height:280px;overflow-y:auto;display:none}
+.dle-vorschlaege.da{display:block}
+.dle-vorschlaege li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer}
+.dle-vorschlaege li[aria-selected=true],.dle-vorschlaege li:hover{background:rgba(143,160,255,.2)}
+.dle-vorschlaege img{width:30px;height:44px;object-fit:cover;border-radius:4px;flex:none}
+.dle-vorschlaege small{color:#99a;display:block}
+.dle-tabelle{overflow-x:auto;padding-bottom:6px}
+.dle-zeile{display:grid;grid-template-columns:minmax(150px,1.6fr) repeat(6,minmax(78px,1fr));gap:6px;min-width:640px;margin-bottom:6px}
+.dle-kopf div{font-size:12px;color:#99a;text-align:center;font-weight:600}
+.dle-kopf div:first-child{text-align:left}
+.dle-zeile .z{min-height:64px;border-radius:10px;display:grid;place-items:center;text-align:center;padding:6px;font-size:13px;font-weight:600;line-height:1.25;animation:aufdecken .35s both}
+.dle-zeile .z:nth-child(2){animation-delay:.05s}.dle-zeile .z:nth-child(3){animation-delay:.1s}.dle-zeile .z:nth-child(4){animation-delay:.15s}.dle-zeile .z:nth-child(5){animation-delay:.2s}.dle-zeile .z:nth-child(6){animation-delay:.25s}.dle-zeile .z:nth-child(7){animation-delay:.3s}
+@keyframes aufdecken{from{transform:rotateX(90deg);opacity:0}to{transform:none;opacity:1}}
+.z.name{display:flex;gap:8px;align-items:center;justify-items:start;text-align:left;background:rgba(255,255,255,.06)}
+.z.name img{width:36px;height:52px;object-fit:cover;border-radius:5px;flex:none}
+.z.grau{background:rgba(255,255,255,.1);color:#aab}.z.gruen{background:#1f9d55}.z.gelb{background:#c9a227;color:#111}.z.rot{background:#b03a3a}
+.z .pf{display:block;font-size:18px;line-height:1}
+.dle-ende{max-width:520px;margin:6px auto 16px;padding:16px;border-radius:14px;background:rgba(20,22,40,.9);border:2px solid #2ecc71;text-align:center}
+.dle-ende.verloren{border-color:#e74c3c}
+.dle-ende img{width:120px;aspect-ratio:2/3;object-fit:cover;border-radius:10px}
+.dle-ende h3{margin:8px 0 4px;font-size:22px}
+.dle-ende a{color:#8fa0ff}
+.dle-statistik{display:flex;justify-content:center;gap:18px;margin:12px 0;color:#bbb;font-size:13px}
+.dle-statistik b{display:block;color:#fff;font-size:22px}
+.dle-knoepfe{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.dle-knoepfe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#5865F2;color:#fff;font:700 15px system-ui;cursor:pointer}
+.dle-knoepfe button.grau{background:rgba(255,255,255,.12)}
+.dle-wisch{display:none;text-align:center;color:#778;font-size:12px;margin:0 0 6px}
+@media(max-width:700px){.dle-wisch{display:block}}
+.dle-legende{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;color:#99a;font-size:12px;margin-top:10px}
+.dle-legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
 </style>
 </head>
 <body>
@@ -85,8 +130,13 @@ h2 a{color:inherit}
   <h3>Higher or Lower</h3>
   <p>Zwei zufällige Titel – welchen habe ich besser bewertet?</p>
   <button type="button" data-modus="mal"><i style="background:#2E51A2">MAL</i>MyAnimeList</button>
-  <button type="button" data-modus="letterboxd"><i style="background:#202830;color:#00E054">●●●</i>Letterboxd</button>
   <button type="button" data-modus="ggapp"><i style="background:#151a2b">GG|</i>ggapp</button>
+  <div class="abschnitt">
+    <h3>Babachu-dle</h3>
+    <p>Jeden Tag ein neues Rätsel aus meinen Listen – errate es mit Hinweisen.</p>
+    <button type="button" data-dle="mal"><i style="background:#2E51A2">MAL</i>Anime-Rätsel</button>
+    <button type="button" data-dle="gg"><i style="background:#151a2b">GG|</i>Spiele-Rätsel</button>
+  </div>
 </aside>
 <div class="spiel" id="spiel" role="dialog" aria-modal="true" aria-labelledby="spielTitel">
   <div class="spiel-kopf"><h2 id="spielTitel">Higher or Lower</h2><button class="zu" id="spielZu" aria-label="Schließen">×</button></div>
@@ -96,6 +146,26 @@ h2 a{color:inherit}
   <div class="ergebnis" id="ergebnis" role="status"></div>
   <button class="weiter" id="weiter">Weiter</button>
   <div class="hinweis">Tastatur: ← / → zum Wählen, Enter für weiter, Esc zum Schließen</div>
+</div>
+<div class="spiel" id="dle" role="dialog" aria-modal="true" aria-labelledby="dleTitel">
+  <div class="spiel-kopf dle-box"><h2 id="dleTitel">Babachu-dle</h2><button class="zu" id="dleZu" aria-label="Schließen">×</button></div>
+  <div class="dle-box">
+    <p class="dle-info" id="dleInfo"></p>
+    <div class="dle-hinweis" id="dleHinweis"></div>
+    <div id="dleEnde"></div>
+    <div class="dle-suche" id="dleSuche">
+      <input id="dleEingabe" type="text" autocomplete="off" placeholder="Anime aus meiner Liste eingeben …"
+        role="combobox" aria-expanded="false" aria-controls="dleListe" aria-autocomplete="list" aria-label="Anime raten">
+      <ul class="dle-vorschlaege" id="dleListe" role="listbox"></ul>
+    </div>
+    <p class="dle-wisch">← zur Seite wischen für alle Hinweise →</p>
+    <div class="dle-tabelle">
+      <div class="dle-zeile dle-kopf" id="dleKopf"></div>
+      <div id="dleZeilen"></div>
+    </div>
+    <div class="dle-legende"><span style="--c:#1f9d55">richtig</span><span style="--c:#c9a227">nah dran / teilweise</span><span style="--c:#b03a3a">falsch</span><span style="--c:rgba(255,255,255,.2)">unbekannt</span><span>↑ höher · ↓ niedriger</span></div>
+    <div class="dle-knoepfe" style="margin-top:14px"><button type="button" class="grau" id="dleModus">Übungsrunde</button><button type="button" class="grau" id="dleAufgeben">Aufgeben</button></div>
+  </div>
 </div>
 <nav class="socials" id="socials" aria-label="Meine Socials"></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -150,6 +220,8 @@ const LOGO = {
  "spotify": "M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"
 };
 
+// ===== Socials – hier deine Links eintragen =====
+// url: Link zum Profil. Ohne url kopiert ein Klick den Text bei "kopieren" (z. B. Freundescodes).
 const SOCIALS = [
   {name: "Discord",     logo: "discord",    farbe: "#5865F2", url: "https://discord.com/users/babachu"},
   {name: "GitHub",      logo: "github",     farbe: "#24292f", url: "https://github.com/Babachu38"},
@@ -271,7 +343,7 @@ burger.addEventListener("click", () => {
 });
 document.addEventListener("click", e => { if (menu.classList.contains("offen") && !menu.contains(e.target) && !burger.contains(e.target)) menuZu(); });
 
-const MODI = {mal: "MyAnimeList", letterboxd: "Letterboxd", ggapp: "ggapp"};
+const MODI = {mal: "MyAnimeList", ggapp: "ggapp"};
 const spiel = document.getElementById("spiel"), paarEl = document.getElementById("paar");
 const serieEl = document.getElementById("serie"), rekordEl = document.getElementById("rekord");
 const ergebnisEl = document.getElementById("ergebnis"), weiterBtn = document.getElementById("weiter");
@@ -319,7 +391,7 @@ function neueRunde() {
   ergebnisEl.textContent = ""; weiterBtn.classList.remove("da");
   paarEl.innerHTML = paar.map((x, i) => `${i ? '<div class="vs">VS</div>' : ""}
     <button class="karte${i === 0 && links ? " zeigen" : ""}" data-i="${i}" aria-label="${esc(x.titel)}">
-      ${x.bild ? `<img src="${esc(x.bild)}" alt="" referrerpolicy="no-referrer">` : '<div class="ohne"></div>'}
+      ${x.bild ? `<img src="${esc(x.bild)}" alt="" referrerpolicy="no-referrer">` : `<div class="ohne"><span>${esc(x.titel)}</span></div>`}
       <span class="t">${esc(x.titel)}</span><span class="w">${esc(x.anzeige)}</span>
     </button>`).join("");
 }
@@ -360,6 +432,183 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") waehlen(1);
   else if (e.key === "Enter" && beantwortet && document.activeElement !== weiterBtn) neueRunde();
 });
+
+// ===== Babachu-dle =====
+const zahlVgl = (a, b, nah, text) => !a || !b ? ["grau", text || "?", ""] : a === b ? ["gruen", text, ""] : [Math.abs(a - b) <= nah ? "gelb" : "rot", text, b > a ? "↑" : "↓"];
+const mengeVgl = (a, b) => {
+  if (!a.length || !b.length) return ["grau", a.join(", ") || "?", ""];
+  const gleich = a.filter(x => b.includes(x)).length;
+  return [gleich === a.length && gleich === b.length ? "gruen" : gleich ? "gelb" : "rot", a.join(", "), ""];
+};
+const KATEGORIEN = {
+  mal: { name: "Anime", datei: "data/dle-mal.json", platzhalter: "Anime aus meiner Liste eingeben …", spalten: [
+    ["Typ", (t, z) => [t.typ === z.typ ? "gruen" : "rot", t.typ, ""]],
+    ["Jahr", (t, z) => zahlVgl(t.jahr, z.jahr, 2, t.jahr)],
+    ["Folgen", (t, z) => zahlVgl(t.folgen, z.folgen, 3, t.folgen)],
+    ["Studio", (t, z) => mengeVgl(t.studios, z.studios)],
+    ["Genres", (t, z) => mengeVgl(t.genres, z.genres)],
+    ["Meine Wertung", (t, z) => zahlVgl(t.wertung, z.wertung, 1, t.wertung + "/10")]
+  ]},
+  gg: { name: "Spiel", datei: "data/dle-gg.json", platzhalter: "Spiel aus meiner Liste eingeben …", spalten: [
+    ["Plattform", (t, z) => mengeVgl(t.plattformen, z.plattformen)],
+    ["Jahr", (t, z) => zahlVgl(t.jahr, z.jahr, 2, t.jahr)],
+    ["Genres", (t, z) => mengeVgl(t.genres, z.genres)],
+    ["Entwickler", (t, z) => mengeVgl(t.entwickler, z.entwickler)],
+    ["Ø Community", (t, z) => zahlVgl(t.schnitt, z.schnitt, 0.3, t.schnitt ? t.schnitt.toFixed(1) + " ★" : "?")],
+    ["Meine Wertung", (t, z) => zahlVgl(t.wertung, z.wertung, 0.5, "★".repeat(Math.floor(t.wertung)) + (t.wertung % 1 ? "½" : ""))]
+  ]}
+};
+const dle = {
+  el: document.getElementById("dle"), info: document.getElementById("dleInfo"), hinweis: document.getElementById("dleHinweis"),
+  ende: document.getElementById("dleEnde"), eingabe: document.getElementById("dleEingabe"), listeEl: document.getElementById("dleListe"),
+  zeilen: document.getElementById("dleZeilen"), suche: document.getElementById("dleSuche"), aufgeben: document.getElementById("dleAufgeben"),
+  kopf: document.getElementById("dleKopf"), modusBtn: document.getElementById("dleModus"),
+  daten: {}, kat: "mal", ziel: null, tipps: [], modus: "taeglich", fertig: false, gewonnen: false, auswahl: -1, treffer: []
+};
+const heute = () => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Berlin"}).format(new Date());   // JJJJ-MM-TT
+const datumDE = s => s.split("-").reverse().join(".");
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+function hash(s) { let x = 2166136261; for (const c of s) { x ^= c.codePointAt(0); x = Math.imul(x, 16777619); } return x >>> 0; }
+const K = () => KATEGORIEN[dle.kat];
+const dleListe = () => dle.daten[dle.kat] || [];
+
+async function dleStarten(kat, modus = "taeglich") {
+  menuZu();
+  dle.kat = kat; dle.modus = modus;
+  document.getElementById("dleTitel").textContent = `Babachu-dle · ${K().name}`;
+  dle.eingabe.placeholder = K().platzhalter;
+  dle.kopf.innerHTML = `<div>${K().name}</div>` + K().spalten.map(s => `<div>${s[0]}</div>`).join("");
+  dle.el.classList.add("offen"); document.body.style.overflow = "hidden";
+  if (!dle.daten[kat]) {
+    dle.info.textContent = "Lädt …"; dle.zeilen.innerHTML = ""; dle.ende.innerHTML = ""; dle.hinweis.innerHTML = "";
+    try { const r = await fetch(K().datei + "?t=" + Date.now()); if (!r.ok) throw 0; dle.daten[kat] = (await r.json()).filter(a => a.titel); }
+    catch { dle.daten[kat] = []; }
+  }
+  if (dleListe().length < 2) {
+    dle.info.textContent = "Noch keine Daten – die GitHub Action muss erst einmal laufen.";
+    dle.suche.hidden = dle.aufgeben.hidden = dle.modusBtn.hidden = true; dle.zeilen.innerHTML = ""; dle.ende.innerHTML = ""; return;
+  }
+  dle.modusBtn.hidden = false;
+  if (modus === "taeglich") {
+    const tag = heute();
+    dle.ziel = dleListe()[hash(`babachu-${kat}-${tag}`) % dleListe().length];
+    const st = lsGet(`dle-${kat}-${tag}`, {tipps: [], fertig: false, gewonnen: false});
+    dle.tipps = st.tipps.map(id => dleListe().find(a => a.id === id)).filter(Boolean);
+    dle.fertig = st.fertig; dle.gewonnen = st.gewonnen;
+  } else {
+    dle.ziel = dleListe()[Math.floor(Math.random() * dleListe().length)];
+    dle.tipps = []; dle.fertig = false; dle.gewonnen = false;
+  }
+  dle.modusBtn.textContent = modus === "taeglich" ? "Übungsrunde" : "Zum täglichen Rätsel";
+  dleZeichnen();
+  if (!dle.fertig) dle.eingabe.focus();
+}
+
+const vergleich = (t, z) => K().spalten.map(s => s[1](t, z));
+
+function dleZeichnen() {
+  const n = dle.tipps.length;
+  dle.info.textContent = (dle.modus === "taeglich" ? `Rätsel vom ${datumDE(heute())}` : "Übungsrunde") + ` · ${n} ${n === 1 ? "Versuch" : "Versuche"}`;
+  const blur = n >= 9 ? 6 : n >= 6 ? 14 : 24;   // Cover ab 3 Versuchen, wird schärfer
+  dle.hinweis.innerHTML = n >= 3 && !dle.fertig && dle.ziel.bild
+    ? `<div><img src="${esc(dle.ziel.bild)}" alt="Cover-Hinweis" style="filter:blur(${blur}px)"><small>Cover-Hinweis</small></div>` : "";
+  dle.zeilen.innerHTML = [...dle.tipps].reverse().map(t => {
+    const richtig = t.id === dle.ziel.id;
+    return `<div class="dle-zeile"><div class="z name${richtig ? " gruen" : ""}">${t.bild ? `<img src="${esc(t.bild)}" alt="">` : ""}<span>${esc(t.titel)}</span></div>` +
+      vergleich(t, dle.ziel).map(([farbe, text, pfeil]) => `<div class="z ${farbe}"><span>${pfeil ? `<span class="pf">${pfeil}</span>` : ""}${esc(text)}</span></div>`).join("") + "</div>";
+  }).join("");
+  dle.suche.hidden = dle.fertig; dle.aufgeben.hidden = dle.fertig;
+  if (dle.fertig) {
+    const s = lsGet(`dle-statistik-${dle.kat}`, {gespielt: 0, gewonnen: 0, serie: 0, beste: 0});
+    const z = dle.ziel;
+    const wertung = dle.kat === "mal" ? z.wertung + "/10" : "★".repeat(Math.floor(z.wertung)) + (z.wertung % 1 ? "½" : "");
+    dle.ende.innerHTML = `<div class="dle-ende${dle.gewonnen ? "" : " verloren"}">
+      ${z.bild ? `<img src="${esc(z.bild)}" alt="">` : ""}
+      <h3>${dle.gewonnen ? `Geschafft in ${n} ${n === 1 ? "Versuch" : "Versuchen"}! 🎉` : "Leider nicht erraten"}</h3>
+      <div>Gesucht war <a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.titel)}</a>${z.titel_en && z.titel_en !== z.titel ? ` (${esc(z.titel_en)})` : ""} – meine Wertung: <b>${esc(wertung)}</b></div>
+      ${dle.modus === "taeglich" ? `<div class="dle-statistik"><span><b>${s.gespielt}</b>gespielt</span><span><b>${s.gespielt ? Math.round(s.gewonnen / s.gespielt * 100) : 0}%</b>gewonnen</span><span><b>${s.serie}</b>Serie</span><span><b>${s.beste}</b>Rekord</span></div>
+        <p style="color:#99a;margin:0 0 10px">Morgen gibt es ein neues Rätsel.</p>` : ""}
+      <div class="dle-knoepfe">${dle.modus === "taeglich" ? '<button type="button" id="dleTeilen">Ergebnis kopieren</button>' : ""}
+        <button type="button" class="grau" id="dleUeben">${dle.modus === "taeglich" ? "Übungsrunde spielen" : "Neue Übungsrunde"}</button></div>
+    </div>`;
+  } else dle.ende.innerHTML = "";
+}
+
+function dleSpeichern() {
+  if (dle.modus !== "taeglich") return;
+  const tag = heute(), key = `dle-${dle.kat}-${tag}`;
+  const vorher = lsGet(key, {fertig: false});
+  lsSet(key, {tipps: dle.tipps.map(t => t.id), fertig: dle.fertig, gewonnen: dle.gewonnen});
+  if (dle.fertig && !vorher.fertig) {
+    const sk = `dle-statistik-${dle.kat}`;
+    const s = lsGet(sk, {gespielt: 0, gewonnen: 0, serie: 0, beste: 0, letzter: ""});
+    const gestern = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Berlin"}).format(new Date(Date.now() - 864e5));
+    s.gespielt++;
+    if (dle.gewonnen) { s.gewonnen++; s.serie = s.letzter === gestern ? s.serie + 1 : 1; s.beste = Math.max(s.beste, s.serie); }
+    else s.serie = 0;
+    s.letzter = dle.gewonnen ? tag : "";
+    lsSet(sk, s);
+  }
+}
+
+function dleRaten(eintrag) {
+  if (dle.fertig || !eintrag || dle.tipps.some(t => t.id === eintrag.id)) return;
+  dle.tipps.push(eintrag);
+  if (eintrag.id === dle.ziel.id) { dle.fertig = true; dle.gewonnen = true; }
+  dle.eingabe.value = ""; dleVorschlaege();
+  dleSpeichern(); dleZeichnen();
+  if (!dle.fertig) dle.eingabe.focus();
+}
+
+function dleVorschlaege() {
+  const q = dle.eingabe.value.trim().toLowerCase();
+  const geraten = new Set(dle.tipps.map(t => t.id));
+  dle.treffer = q ? dleListe().filter(a => !geraten.has(a.id) &&
+    (a.titel.toLowerCase().includes(q) || (a.titel_en || "").toLowerCase().includes(q))).slice(0, 8) : [];
+  dle.auswahl = dle.treffer.length ? 0 : -1;
+  dle.listeEl.innerHTML = dle.treffer.map((a, i) => `<li role="option" id="dleOpt${i}" data-i="${i}" aria-selected="${i === dle.auswahl}">
+    ${a.bild ? `<img src="${esc(a.bild)}" alt="">` : ""}<span>${esc(a.titel)}${a.titel_en && a.titel_en !== a.titel ? `<small>${esc(a.titel_en)}</small>` : ""}</span></li>`).join("");
+  const offen = dle.treffer.length > 0;
+  dle.listeEl.classList.toggle("da", offen);
+  dle.eingabe.setAttribute("aria-expanded", String(offen));
+  dle.eingabe.setAttribute("aria-activedescendant", offen ? "dleOpt0" : "");
+}
+function dleMarkieren(i) {
+  dle.auswahl = i;
+  dle.listeEl.querySelectorAll("li").forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+  dle.eingabe.setAttribute("aria-activedescendant", "dleOpt" + i);
+  dle.listeEl.children[i]?.scrollIntoView({block: "nearest"});
+}
+
+dle.eingabe.addEventListener("input", dleVorschlaege);
+dle.eingabe.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" && dle.treffer.length) { e.preventDefault(); dleMarkieren((dle.auswahl + 1) % dle.treffer.length); }
+  else if (e.key === "ArrowUp" && dle.treffer.length) { e.preventDefault(); dleMarkieren((dle.auswahl - 1 + dle.treffer.length) % dle.treffer.length); }
+  else if (e.key === "Enter" && dle.auswahl >= 0) { e.preventDefault(); dleRaten(dle.treffer[dle.auswahl]); }
+});
+dle.listeEl.addEventListener("click", e => { const li = e.target.closest("li"); if (li) dleRaten(dle.treffer[+li.dataset.i]); });
+dle.aufgeben.addEventListener("click", () => { if (dle.fertig) return; dle.fertig = true; dle.gewonnen = false; dleSpeichern(); dleZeichnen(); });
+dle.modusBtn.addEventListener("click", () => dleStarten(dle.kat, dle.modus === "taeglich" ? "ueben" : "taeglich"));
+dle.ende.addEventListener("click", async e => {
+  if (e.target.id === "dleUeben") dleStarten(dle.kat, "ueben");
+  if (e.target.id === "dleTeilen") {
+    const emo = {gruen: "🟩", gelb: "🟨", rot: "🟥", grau: "⬜"};
+    const text = `Babachu-dle ${K().name} ${datumDE(heute())} – ${dle.gewonnen ? dle.tipps.length + " Versuche" : "nicht geschafft"}\n` +
+      dle.tipps.map(t => vergleich(t, dle.ziel).map(v => emo[v[0]]).join("")).join("\n") + "\n" + location.href.split("#")[0];
+    try { await navigator.clipboard.writeText(text); e.target.textContent = "Kopiert ✓"; }
+    catch { e.target.textContent = "Kopieren nicht möglich"; }
+  }
+});
+document.getElementById("dleZu").addEventListener("click", () => { dle.el.classList.remove("offen"); document.body.style.overflow = ""; burger.focus(); });
+menu.addEventListener("click", e => { const b = e.target.closest("button[data-dle]"); if (b) dleStarten(b.dataset.dle); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && dle.el.classList.contains("offen")) {
+    if (dle.listeEl.classList.contains("da")) { dle.listeEl.classList.remove("da"); return; }
+    dle.el.classList.remove("offen"); document.body.style.overflow = "";
+  }
+});
+document.addEventListener("click", e => { if (!dle.suche.contains(e.target)) dle.listeEl.classList.remove("da"); });
 
 // Sternenhimmel
 const c = document.getElementById("weltall"), x = c.getContext("2d");
