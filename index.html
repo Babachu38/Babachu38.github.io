@@ -3,101 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Babachu38</title>
+<title>Babachu</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:32px 16px;background:#05060f;color:#eee;font:15px/1.4 system-ui,sans-serif}
-.katze{max-width:min(90vw,500px);max-height:60vh;border-radius:12px}
-.mal{width:100%;max-width:560px}
-.mal h2{font-size:18px;margin:0 0 12px;color:#aaa;font-weight:600}
-.mal a{display:flex;gap:12px;align-items:center;padding:8px;margin-bottom:8px;background:#1c1c1c;border-radius:10px;color:inherit;text-decoration:none}
-.mal a:hover{background:#262626}
-.mal img{width:48px;height:68px;object-fit:cover;border-radius:6px;flex:none}
-.mal b{display:block}
-.mal small{color:#999}
-.info{color:#999}
-#weltall{position:fixed;inset:0;z-index:-1;width:100%;height:100%;display:block}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:32px;padding:40px 16px;background:#05060f;color:#eee;font:15px/1.4 system-ui,sans-serif}
 .nebel{position:fixed;inset:0;z-index:-2;background:
  radial-gradient(60% 50% at 20% 25%,rgba(70,40,160,.45),transparent 70%),
  radial-gradient(50% 45% at 85% 70%,rgba(20,90,170,.40),transparent 70%),
  radial-gradient(40% 35% at 60% 15%,rgba(170,40,110,.25),transparent 70%),
  #05060f}
-.mal a{background:rgba(20,22,40,.7);backdrop-filter:blur(6px)}
-.mal a:hover{background:rgba(35,38,70,.8)}
-.katze{box-shadow:0 0 40px rgba(120,140,255,.35)}
+#weltall{position:fixed;inset:0;z-index:-1;width:100%;height:100%;display:block}
+.katze{max-width:min(90vw,500px);max-height:60vh;border-radius:12px;box-shadow:0 0 40px rgba(120,140,255,.35)}
+.spalten{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px}
+h2{font-size:18px;margin:0 0 12px;color:#bbb;font-weight:600}
+h2 a{color:inherit}
+.liste a{display:flex;gap:12px;align-items:center;padding:8px;margin-bottom:8px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border-radius:10px;color:inherit;text-decoration:none}
+.liste a:hover{background:rgba(35,38,70,.8)}
+.liste img{width:46px;height:68px;object-fit:cover;border-radius:6px;flex:none}
+.liste b{display:block}
+.liste small{color:#9aa}
+.info{color:#999}
 @media (prefers-reduced-motion:reduce){#weltall{display:none}}
 </style>
 </head>
 <body>
 <div class="nebel"></div>
 <canvas id="weltall"></canvas>
-<img class="katze" src="katze.png" alt="NazlI">
 
-<div class="mal">
-  <h2>Zuletzt auf MyAnimeList</h2>
-  <div id="liste"><p class="info">Lädt …</p></div>
+<img class="katze" src="katze.png" alt="Getigerte Katze, die auf einer Decke liegt">
+
+<div class="spalten">
+  <section>
+    <h2><a href="https://myanimelist.net/profile/Babachu" target="_blank" rel="noopener">Zuletzt auf MyAnimeList</a></h2>
+    <div class="liste" id="mal"><p class="info">Lädt …</p></div>
+  </section>
+  <section>
+    <h2><a href="https://letterboxd.com/babachu/" target="_blank" rel="noopener">Zuletzt auf Letterboxd</a></h2>
+    <div class="liste" id="lb"><p class="info">Lädt …</p></div>
+  </section>
 </div>
 
 <script>
-// Hier deinen MyAnimeList-Benutzernamen eintragen:
-const MAL_USER = "Babachu";
-
-const STATUS = {
-  "Watching":"Schaut gerade","Completed":"Abgeschlossen","On-Hold":"Pausiert",
-  "Dropped":"Abgebrochen","Plan to Watch":"Geplant",
-  "Reading":"Liest gerade","Plan to Read":"Geplant"
-};
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-
-fetch("https://api.jikan.moe/v4/users/" + encodeURIComponent(MAL_USER) + "/userupdates")
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(({data}) => {
-    const eintraege = [
-      ...(data.anime || []).map(e => ({...e, typ:"Anime", fort: e.episodes_seen, ges: e.episodes_total, einheit:"Ep."})),
-      ...(data.manga || []).map(e => ({...e, typ:"Manga", fort: e.chapters_read, ges: e.chapters_total, einheit:"Kap."}))
-    ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
-
-    if (!eintraege.length) {
-      document.getElementById("liste").innerHTML = '<p class="info">Noch keine Einträge.</p>';
-      return;
-    }
-    document.getElementById("liste").innerHTML = eintraege.map(e => {
-      const teile = [e.typ, STATUS[e.status] || e.status];
-      if (e.fort != null) teile.push(e.einheit + " " + e.fort + (e.ges ? " / " + e.ges : ""));
-      if (e.score) teile.push("★ " + e.score);
-      const datum = new Date(e.date).toLocaleDateString("de-DE");
-      return `<a href="${esc(e.entry.url)}" target="_blank" rel="noopener">
-        <img src="${esc(e.entry.images?.jpg?.image_url)}" alt="" loading="lazy">
-        <span><b>${esc(e.entry.title)}</b><small>${esc(teile.join(" · "))}<br>${esc(datum)}</small></span>
-      </a>`;
-    }).join("");
-  })
-  .catch(() => {
-    document.getElementById("liste").innerHTML = '<p class="info">MyAnimeList konnte gerade nicht geladen werden.</p>';
-  });
-</script>
-<script>
 {
-const c=document.getElementById("weltall"),x=c.getContext("2d");
-let sterne=[],w,h;
-function groesse(){
-  const d=devicePixelRatio||1;
-  w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);
-  sterne=Array.from({length:Math.round(w*h/2500)},()=>({
-    x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.4+.2,
-    t:Math.random()*6.28,s:Math.random()*.02+.005,v:Math.random()*.15+.02
+const ANZAHL = 5;
+const STATUS = {"Watching":"Schaut gerade","Completed":"Abgeschlossen","On-Hold":"Pausiert",
+  "Dropped":"Abgebrochen","Plan to Watch":"Geplant"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const datum = d => new Date(d).toLocaleDateString("de-DE");
+const sterne = r => { r = parseFloat(r); if (!r) return ""; return "★".repeat(Math.floor(r)) + (r % 1 ? "½" : ""); };
+
+async function ladeXml(datei) {
+  const r = await fetch(datei + "?t=" + Date.now());
+  if (!r.ok) throw new Error(r.status);
+  return new DOMParser().parseFromString(await r.text(), "text/xml");
+}
+const feld = (el, name) => el.getElementsByTagName(name)[0]?.textContent.trim() ?? "";
+
+// MyAnimeList
+ladeXml("data/mal.xml").then(xml => {
+  const items = [...xml.getElementsByTagName("item")].slice(0, ANZAHL);
+  if (!items.length) throw 0;
+  document.getElementById("mal").innerHTML = items.map(it => {
+    const voll = feld(it, "title");
+    const i = voll.lastIndexOf(" - ");
+    const titel = i > 0 ? voll.slice(0, i) : voll;
+    const typ = i > 0 ? voll.slice(i + 3) : "";
+    // Beschreibung sieht so aus: "Watching - 11 of ? episodes"
+    const [status, fort] = feld(it, "description").split(" - ");
+    const ep = fort ? fort.replace(" of ", " / ").replace(" episodes", "").replace(" episode", "") : "";
+    const teile = [typ, STATUS[status] || status, ep && "Ep. " + ep].filter(Boolean);
+    return `<a href="${esc(feld(it, "link"))}" target="_blank" rel="noopener">
+      <span><b>${esc(titel)}</b><small>${esc(teile.join(" · "))}<br>${esc(datum(feld(it, "pubDate")))}</small></span></a>`;
+  }).join("");
+}).catch(() => {
+  document.getElementById("mal").innerHTML = '<p class="info">Noch keine Daten – die GitHub Action muss erst einmal laufen.</p>';
+});
+
+// Letterboxd
+ladeXml("data/letterboxd.xml").then(xml => {
+  const items = [...xml.getElementsByTagName("item")]
+    .filter(it => feld(it, "letterboxd:filmTitle"))   // Listen überspringen, nur Filme
+    .slice(0, ANZAHL);
+  if (!items.length) throw 0;
+  document.getElementById("lb").innerHTML = items.map(it => {
+    const poster = (feld(it, "description").match(/<img src="([^"]+)"/) || [])[1] || "";
+    const teile = [feld(it, "letterboxd:filmYear"), sterne(feld(it, "letterboxd:memberRating"))];
+    if (feld(it, "letterboxd:rewatch") === "Yes") teile.push("Rewatch");
+    return `<a href="${esc(feld(it, "link"))}" target="_blank" rel="noopener">
+      ${poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : ""}
+      <span><b>${esc(feld(it, "letterboxd:filmTitle"))}</b><small>${esc(teile.filter(Boolean).join(" · "))}<br>Gesehen am ${esc(datum(feld(it, "letterboxd:watchedDate")))}</small></span></a>`;
+  }).join("");
+}).catch(() => {
+  document.getElementById("lb").innerHTML = '<p class="info">Noch keine Daten – die GitHub Action muss erst einmal laufen.</p>';
+});
+
+// Sternenhimmel
+const c = document.getElementById("weltall"), x = c.getContext("2d");
+let liste = [], w, h;
+function groesse() {
+  const d = devicePixelRatio || 1;
+  w = innerWidth; h = innerHeight; c.width = w * d; c.height = h * d; x.setTransform(d, 0, 0, d, 0, 0);
+  liste = Array.from({length: Math.round(w * h / 2500)}, () => ({
+    x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + .2,
+    t: Math.random() * 6.28, s: Math.random() * .02 + .005, v: Math.random() * .15 + .02
   }));
 }
-function zeichne(){
-  x.clearRect(0,0,w,h);
-  for(const s of sterne){
-    s.t+=s.s;s.y+=s.v;if(s.y>h){s.y=0;s.x=Math.random()*w}
-    x.globalAlpha=.4+.6*Math.abs(Math.sin(s.t));
-    x.fillStyle="#fff";x.beginPath();x.arc(s.x,s.y,s.r,0,6.28);x.fill();
+function zeichne() {
+  x.clearRect(0, 0, w, h);
+  for (const s of liste) {
+    s.t += s.s; s.y += s.v; if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+    x.globalAlpha = .4 + .6 * Math.abs(Math.sin(s.t));
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.28); x.fill();
   }
   requestAnimationFrame(zeichne);
 }
-addEventListener("resize",groesse);groesse();zeichne();
+addEventListener("resize", groesse); groesse(); zeichne();
 }
 </script>
 </body>
