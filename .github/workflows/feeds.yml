@@ -54,7 +54,7 @@ jobs:
         run: |
           import json, os, time, urllib.request
           from datetime import datetime, timezone
-          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and datetime.now(timezone.utc).hour != 3 and os.path.exists("data/hl-mal.json"):
+          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and datetime.now(timezone.utc).hour != 3 and os.path.exists("data/hl-mal.json") and os.path.exists("data/mal-geplant.json"):
               raise SystemExit(0)  # nur einmal am Tag
           UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"}
           raus, dle, geplant, offset = [], [], [], 0

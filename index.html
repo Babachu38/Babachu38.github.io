@@ -47,7 +47,7 @@ h2 a{color:inherit}
 .top-extra button:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px}
 .top-extra i{font-style:normal}
 .fenster-box{width:100%;max-width:520px}
-.fenster-box.breit{max-width:860px}
+.fenster-box.breit{max-width:760px}
 .rad-wahl{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:14px}
 .rad-wahl button,.match-knopf{min-height:38px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#dde;font:600 14px system-ui;cursor:pointer}
 .rad-wahl button[aria-pressed=true]{border-color:#8fa0ff;background:rgba(143,160,255,.18);color:#fff}
@@ -62,13 +62,29 @@ h2 a{color:inherit}
 .rad-ergebnis small{display:block;color:#9aa}
 @keyframes auftauchen{from{opacity:0;transform:scale(.9)}}
 .match-info{color:#9aa;font-size:14px;margin:0 0 14px}
-.match-gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
-.match-gitter button{position:relative;display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;color:#ccd;font:12px/1.25 system-ui;cursor:pointer;text-align:center}
-.match-gitter img,.match-gitter .leer{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:7px;background:rgba(255,255,255,.06);border:2px solid transparent;transition:transform .15s,border-color .15s,filter .15s;filter:saturate(.6) brightness(.8)}
-.match-gitter span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.match-gitter button[aria-pressed=true] img,.match-gitter button[aria-pressed=true] .leer{border-color:#ff6b9a;filter:none;transform:scale(1.04)}
-.match-gitter button[aria-pressed=true]::after{content:"❤";position:absolute;top:4px;right:6px;color:#ff6b9a;font-size:16px;text-shadow:0 1px 3px #000}
-.match-gitter button:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px;border-radius:7px}
+.match-schritte{display:flex;gap:6px;margin-bottom:14px}
+.match-schritte span{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.12)}
+.match-schritte span.an{background:linear-gradient(90deg,#ff6b9a,#8f6bff)}
+.rang-liste{list-style:none;margin:0 auto;padding:0;max-width:560px;display:flex;flex-direction:column;gap:6px}
+.rang-liste li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.08);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transition:background .15s,box-shadow .15s}
+.rang-liste li.zieht{cursor:grabbing;background:rgba(60,55,120,.95);box-shadow:0 8px 24px rgba(0,0,0,.5);border-color:#8f6bff;position:relative;z-index:2}
+.rang-liste .nr{width:26px;text-align:center;font:800 16px system-ui;color:#8fa0ff;flex:none}
+.rang-liste img,.rang-liste .leer{width:34px;height:50px;object-fit:cover;border-radius:5px;flex:none;background:rgba(255,255,255,.06);pointer-events:none}
+.rang-liste .titel{flex:1;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.rang-liste .griff{color:#667;font-size:18px;flex:none;padding:0 2px}
+.rang-liste button{width:32px;height:32px;flex:none;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#ccd;font:600 14px system-ui;cursor:pointer}
+.rang-liste button:hover{background:rgba(255,255,255,.12)}
+.rang-liste button:focus-visible{outline:2px solid #8fa0ff}
+.rang-liste .weg{color:#ff8fa8}
+.rang-ende{margin:10px auto 0;max-width:560px;color:#9aa;font-size:13px;text-align:center}
+.rang-ende button{background:none;border:0;color:#8fa0ff;font:inherit;text-decoration:underline;cursor:pointer}
+.match-vergleich{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px;text-align:left}
+.match-vergleich h3{margin:0 0 8px;font-size:15px;color:#ccd}
+.match-vergleich ol{margin:0;padding-left:22px;color:#ccd;font-size:13px;line-height:1.6}
+.match-vergleich ol small{color:#8fa0ff}
+.match-teil{display:flex;justify-content:center;gap:24px;margin:4px 0 6px;color:#aab;font-size:14px}
+.match-teil b{color:#fff}
+@media(max-width:600px){.match-vergleich{grid-template-columns:1fr}}
 .match-unten{display:flex;gap:8px;margin:18px auto 0;max-width:420px}
 .match-unten .rad-drehen{margin:0;flex:1}
 .match-ergebnis{text-align:center;padding:16px 8px;animation:auftauchen .4s}
@@ -476,7 +492,7 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
   </div>
 </div>
 <div class="spiel" id="matchFenster" role="dialog" aria-modal="true" aria-labelledby="matchTitel">
-  <div class="spiel-kopf fenster-box breit"><h2 id="matchTitel">Wie gut passen wir zusammen?</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="spiel-kopf fenster-box breit"><h2 id="matchTitel">Match-Test: Wie gut passen wir zusammen?</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
   <div class="fenster-box breit" id="matchInhalt"></div>
 </div>
 <div class="spiel" id="umf" role="dialog" aria-modal="true" aria-labelledby="umfTitel">
@@ -876,50 +892,127 @@ document.getElementById("radDrehen").addEventListener("click", () => {
   requestAnimationFrame(schritt);
 });
 
-// Match-Test: Besucher markieren, was sie auch mögen
-let matchItems = null;
+// Match-Test: Besucher sortieren je 8 zufällige Anime und Spiele (Drag & Drop), verglichen mit meinen Wertungen
+const MATCH_ANZAHL = 8;
+let match = null;
+const mischen = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function matchZiehen(liste) {
+  // Möglichst verschiedene Wertungen (auch schlechte!), damit das Ranking aussagekräftig ist
+  const gruppen = {};
+  for (const x of liste) (gruppen[x.wert] ??= []).push(x);
+  const raus = [], schon = new Set();                     // keine zwei Teile derselben Reihe
+  const nehmen = x => { const k = fSchluessel(franchiseName(x.titel)); if (schon.has(k)) return false; schon.add(k); raus.push(x); return true; };
+  for (const w of mischen(Object.keys(gruppen))) { if (raus.length >= MATCH_ANZAHL) break; mischen(gruppen[w]).some(nehmen); }
+  for (const x of mischen(liste)) { if (raus.length >= MATCH_ANZAHL) break; if (!raus.includes(x)) nehmen(x); }
+  return mischen(raus);
+}
 async function matchStart() {
-  if (matchItems) return;
+  if (match) return;
   await TOP.fertig;
-  const top = Object.values(TOP.listen).flat();
-  const schon = new Set(top.map(t => t.titel.toLowerCase()));
-  const extra = [...TOP.mal.filter(a => a.wert >= 9), ...TOP.gg.filter(g => g.wert >= 5)]
-    .filter(a => !schon.has(a.titel.toLowerCase()))
-    .sort((a, b) => (b.wert / (b.anzeige?.includes("/10") ? 10 : 5)) - (a.wert / (a.anzeige?.includes("/10") ? 10 : 5)) || a.titel.localeCompare(b.titel))
-    .slice(0, Math.max(0, 24 - top.length));
-  matchItems = [...top, ...extra];
-  matchListe();
+  match = {runden: [
+    {name: "Anime", liste: matchZiehen(TOP.mal)},
+    {name: "Spiele", liste: matchZiehen(TOP.gg)},
+  ].filter(r => r.liste.length >= 3), schritt: 0, ergebnisse: []};
+  matchRunde();
 }
-function matchListe() {
+function matchRunde() {
+  const box = document.getElementById("matchInhalt"), r = match.runden[match.schritt];
+  if (!r) return matchAuswerten();
+  box.innerHTML = `<div class="match-schritte">${match.runden.map((_, i) => `<span class="${i <= match.schritt ? "an" : ""}"></span>`).join("")}</div>
+    <p class="match-info"><b>Runde ${match.schritt + 1}: ${esc(r.name)}.</b> Zieh die Titel in deine Reihenfolge – ganz oben das, was du am besten findest.
+    Kennst du etwas nicht, nimm es mit ✕ raus.</p>
+    <ol class="rang-liste" id="rangListe">${r.liste.map((x, i) => `<li data-i="${i}">
+      <span class="nr"></span><span class="griff" aria-hidden="true">⠿</span>
+      ${x.bild ? `<img src="${esc(x.bild)}" alt="" loading="lazy" draggable="false">` : '<i class="leer"></i>'}
+      <span class="titel">${esc(x.titel)}</span>
+      <button type="button" data-hoch aria-label="${esc(x.titel)} nach oben">↑</button>
+      <button type="button" data-runter aria-label="${esc(x.titel)} nach unten">↓</button>
+      <button type="button" class="weg" data-weg aria-label="${esc(x.titel)} kenne ich nicht">✕</button></li>`).join("")}</ol>
+    <div class="rang-ende" id="rangWeg"></div>
+    <div class="match-unten"><button type="button" class="rad-drehen" id="matchWeiter">${match.schritt + 1 < match.runden.length ? "Weiter zu " + esc(match.runden[match.schritt + 1].name) : "Auswerten"}</button></div>`;
+  rangNummern();
+}
+function rangNummern() {
+  const lis = [...document.querySelectorAll("#rangListe li")];
+  lis.forEach((li, i) => li.querySelector(".nr").textContent = i + 1);
+  const weg = match.runden[match.schritt].weg || [];
+  document.getElementById("rangWeg").innerHTML = weg.length ? `Rausgenommen: ${weg.map(i => `<button type="button" data-zurueck="${i}">${esc(match.runden[match.schritt].liste[i].titel)}</button>`).join(", ")}` : "";
+  document.getElementById("matchWeiter").disabled = lis.length < 3;
+  document.getElementById("matchWeiter").title = lis.length < 3 ? "Mindestens 3 Titel müssen drin bleiben" : "";
+}
+// Spearman-Rangkorrelation: deine Reihenfolge gegen meine Wertungen
+function rangPassung(werte) {
+  const n = werte.length;
+  const sortiert = werte.map((w, i) => ({w, i})).sort((a, b) => b.w - a.w);
+  const meinRang = Array(n);
+  for (let i = 0; i < n;) { let j = i; while (j + 1 < n && sortiert[j + 1].w === sortiert[i].w) j++; for (let k = i; k <= j; k++) meinRang[sortiert[k].i] = (i + j) / 2 + 1; i = j + 1; }
+  const deinRang = werte.map((_, i) => i + 1);
+  const m = (n + 1) / 2, mm = meinRang.reduce((s, x) => s + x, 0) / n;
+  let z = 0, a = 0, b = 0;
+  for (let i = 0; i < n; i++) { z += (deinRang[i] - m) * (meinRang[i] - mm); a += (deinRang[i] - m) ** 2; b += (meinRang[i] - mm) ** 2; }
+  const rho = a && b ? z / Math.sqrt(a * b) : 0;
+  return Math.round((rho + 1) / 2 * 100);
+}
+function matchAuswerten() {
+  const gesamt = Math.round(match.ergebnisse.reduce((s, e) => s + e.prozent, 0) / match.ergebnisse.length);
+  const text = gesamt >= 90 ? "Seelenverwandt! Wir müssen dringend zusammen was schauen. 🐱"
+    : gesamt >= 70 ? "Richtig gute Übereinstimmung – du hast Geschmack."
+    : gesamt >= 50 ? "Solide! Wir sehen vieles ähnlich, aber nicht alles."
+    : gesamt >= 30 ? "Hmm … wir sind uns oft uneinig. Gesprächsstoff gibt's genug."
+    : "Komplett gegensätzlich – was du liebst, finde ich schlimm (und umgekehrt).";
+  document.getElementById("matchInhalt").innerHTML = `<div class="match-ergebnis"><div class="prozent">${gesamt} %</div>
+    <div class="match-teil">${match.ergebnisse.map(e => `<span>${esc(e.name)}: <b>${e.prozent} %</b></span>`).join("")}</div>
+    <p>${esc(text)}</p>
+    <div class="match-unten"><button type="button" class="match-knopf" id="matchTeilen" style="flex:1">Ergebnis kopieren</button><button type="button" class="match-knopf" id="matchNochmal" style="flex:1">Neue Runde</button></div>
+    <div class="match-vergleich">${match.ergebnisse.map(e => `<div><h3>${esc(e.name)} – deine Reihenfolge</h3><ol>${e.deine.map(x => `<li>${esc(x.titel)}</li>`).join("")}</ol></div>
+      <div><h3>${esc(e.name)} – meine Wertungen</h3><ol>${[...e.deine].sort((a, b) => b.wert - a.wert).map(x => `<li>${esc(x.titel)} <small>${esc(x.anzeige || x.wert)}</small></li>`).join("")}</ol></div>`).join("")}</div></div>`;
+  document.getElementById("matchInhalt").dataset.prozent = gesamt;
+}
+{
   const box = document.getElementById("matchInhalt");
-  if (matchItems.length < 4) { box.innerHTML = '<p class="info">Noch nicht genug Daten.</p>'; return; }
-  box.innerHTML = `<p class="match-info">Tippe alles an, was du auch magst – dann siehst du, wie gut wir zusammenpassen.</p>
-    <div class="match-gitter" id="matchGitter">${matchItems.map((m, i) => `<button type="button" data-i="${i}" aria-pressed="false" title="${esc(m.titel)}">
-      ${m.bild ? `<img src="${esc(m.bild)}" alt="" loading="lazy">` : '<i class="leer"></i>'}<span>${esc(m.titel)}</span></button>`).join("")}</div>
-    <div class="match-unten"><button type="button" class="rad-drehen" id="matchAuswerten">Auswerten (<b id="matchZahl">0</b>)</button></div>`;
+  box.addEventListener("click", e => {
+    const li = e.target.closest("#rangListe li"), r = match?.runden[match.schritt];
+    if (e.target.closest("[data-hoch]") && li.previousElementSibling) { li.parentNode.insertBefore(li, li.previousElementSibling); rangNummern(); e.target.focus(); return; }
+    if (e.target.closest("[data-runter]") && li.nextElementSibling) { li.parentNode.insertBefore(li.nextElementSibling, li); rangNummern(); e.target.focus(); return; }
+    if (e.target.closest("[data-weg]")) { (r.weg ??= []).push(+li.dataset.i); li.remove(); rangNummern(); return; }
+    const z = e.target.closest("[data-zurueck]");
+    if (z) {
+      const i = +z.dataset.zurueck; r.weg = r.weg.filter(x => x !== i);
+      const x = r.liste[i], tmp = document.createElement("div");
+      tmp.innerHTML = `<li data-i="${i}"><span class="nr"></span><span class="griff" aria-hidden="true">⠿</span>${x.bild ? `<img src="${esc(x.bild)}" alt="" draggable="false">` : '<i class="leer"></i>'}<span class="titel">${esc(x.titel)}</span><button type="button" data-hoch aria-label="${esc(x.titel)} nach oben">↑</button><button type="button" data-runter aria-label="${esc(x.titel)} nach unten">↓</button><button type="button" class="weg" data-weg aria-label="${esc(x.titel)} kenne ich nicht">✕</button></li>`;
+      document.getElementById("rangListe").append(tmp.firstElementChild); rangNummern(); return;
+    }
+    if (e.target.closest("#matchWeiter")) {
+      const deine = [...document.querySelectorAll("#rangListe li")].map(l => r.liste[+l.dataset.i]);
+      match.ergebnisse.push({name: r.name, prozent: rangPassung(deine.map(x => x.wert)), deine});
+      match.schritt++; matchRunde(); box.closest(".spiel").scrollTop = 0; return;
+    }
+    if (e.target.closest("#matchNochmal")) { match = null; matchStart(); return; }
+    if (e.target.closest("#matchTeilen")) {
+      const t = `Ich passe zu ${box.dataset.prozent} % zu Babachu! Teste dich: ${location.origin}${location.pathname}`;
+      navigator.clipboard?.writeText(t).then(() => { e.target.textContent = "Kopiert!"; }).catch(() => { e.target.textContent = "Ging nicht"; });
+    }
+  });
+  // Drag & Drop mit Maus und Finger (Pointer Events)
+  let zieh = null;
+  box.addEventListener("pointerdown", e => {
+    const li = e.target.closest("#rangListe li");
+    if (!li || e.target.closest("button") || e.button > 0) return;
+    zieh = {li, y: e.clientY, dy: 0}; li.classList.add("zieht"); li.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  box.addEventListener("pointermove", e => {
+    if (!zieh) return;
+    const {li} = zieh;
+    zieh.dy = e.clientY - zieh.y; li.style.transform = `translateY(${zieh.dy}px)`;
+    const vor = li.previousElementSibling, nach = li.nextElementSibling;
+    const mitte = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const eigen = li.getBoundingClientRect(), meineMitte = eigen.top + eigen.height / 2;
+    if (nach && meineMitte > mitte(nach)) { const h = nach.getBoundingClientRect().height + 6; li.parentNode.insertBefore(nach, li); zieh.y += h; zieh.dy -= h; li.style.transform = `translateY(${zieh.dy}px)`; rangNummern(); }
+    else if (vor && meineMitte < mitte(vor)) { const h = vor.getBoundingClientRect().height + 6; li.parentNode.insertBefore(vor, li.nextSibling); zieh.y -= h; zieh.dy += h; li.style.transform = `translateY(${zieh.dy}px)`; rangNummern(); }
+  });
+  const loslassen = () => { if (!zieh) return; zieh.li.classList.remove("zieht"); zieh.li.style.transform = ""; zieh = null; };
+  box.addEventListener("pointerup", loslassen); box.addEventListener("pointercancel", loslassen);
 }
-document.getElementById("matchInhalt").addEventListener("click", e => {
-  const b = e.target.closest(".match-gitter button");
-  if (b) { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); document.getElementById("matchZahl").textContent = document.querySelectorAll('.match-gitter [aria-pressed=true]').length; return; }
-  if (e.target.closest("#matchAuswerten")) {
-    const zahl = document.querySelectorAll('.match-gitter [aria-pressed=true]').length;
-    const prozent = Math.round(Math.min(1, zahl / (matchItems.length * .6)) * 100);   // 60 % der Liste = 100 % Match
-    const text = prozent >= 90 ? "Seelenverwandt! Wir müssen dringend zusammen was schauen. 🐱"
-      : prozent >= 70 ? "Richtig gute Übereinstimmung – du hast Geschmack."
-      : prozent >= 45 ? "Solide! Ein paar Gemeinsamkeiten, genug Gesprächsstoff."
-      : prozent >= 20 ? "Ein bisschen was haben wir gemeinsam … ausbaufähig."
-      : "Fast nichts gemeinsam – Zeit für Empfehlungen!";
-    document.getElementById("matchInhalt").innerHTML = `<div class="match-ergebnis"><div class="prozent">${prozent} %</div><p>${esc(text)}</p>
-      <div class="match-unten"><button type="button" class="match-knopf" id="matchTeilen" style="flex:1">Ergebnis kopieren</button><button type="button" class="match-knopf" id="matchNochmal" style="flex:1">Nochmal</button></div></div>`;
-    document.getElementById("matchInhalt").dataset.prozent = prozent;
-    return;
-  }
-  if (e.target.closest("#matchNochmal")) { matchListe(); return; }
-  if (e.target.closest("#matchTeilen")) {
-    const t = `Ich passe zu ${document.getElementById("matchInhalt").dataset.prozent} % zu Babachu! Teste dich: ${location.origin}${location.pathname}`;
-    navigator.clipboard?.writeText(t).then(() => { e.target.textContent = "Kopiert!"; }).catch(() => { e.target.textContent = "Ging nicht"; });
-  }
-});
 
 // Projekte (aus projekte.json)
 fetch("projekte.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).then(liste => {
