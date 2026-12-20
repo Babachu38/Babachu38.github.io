@@ -189,6 +189,77 @@ body[data-design=smt] .menu button.aktiv,body[data-design=smt] .menu button:hove
 body[data-design=smt] .karte.richtig{border-color:#4dffa6;box-shadow:0 0 20px rgba(77,255,166,.4)}
 body[data-design=smt] .karte.falsch{border-color:#d33}
 @media (prefers-reduced-motion:reduce){.kagutsuchi{animation:none}}
+
+/* ===== Babachu-Gacha ===== */
+.g-box{width:100%;max-width:980px}
+.g-tabs{display:flex;gap:6px;justify-content:center;margin:0 0 10px;flex-wrap:wrap}
+.g-tabs button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:700 15px system-ui;cursor:pointer}
+.g-tabs button[aria-selected=true]{background:#5865F2;border-color:#5865F2}
+.g-leiste{display:flex;gap:16px;justify-content:center;color:#bbb;font-size:14px;margin-bottom:14px;flex-wrap:wrap}
+.g-leiste b{color:#fff}
+.g-pack-bereich{display:flex;flex-direction:column;align-items:center;gap:14px;min-height:340px}
+.g-pack{width:190px;height:270px;border-radius:14px;position:relative;cursor:pointer;border:0;padding:0;
+ background:linear-gradient(135deg,#2b1055,#7597de 40%,#f0c3ff 55%,#2b1055 80%);background-size:250% 250%;animation:glanz 4s linear infinite;
+ box-shadow:0 10px 40px rgba(117,151,222,.45);color:#fff;font:900 26px system-ui;display:grid;place-items:center;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.g-pack::before{content:"";position:absolute;left:0;right:0;top:18px;height:10px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 6px,transparent 6px 12px)}
+.g-pack small{display:block;font-size:13px;font-weight:600;letter-spacing:.05em;opacity:.9}
+.g-pack.wackeln{animation:wackeln .5s ease-in-out 2,glanz 4s linear infinite}
+.g-pack.reissen{animation:reissen .45s ease-in forwards}
+@keyframes glanz{to{background-position:250% 250%}}
+@keyframes wackeln{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg) scale(1.03)}75%{transform:rotate(6deg) scale(1.03)}}
+@keyframes reissen{to{transform:scale(1.4) rotate(8deg);opacity:0;filter:blur(6px) brightness(2)}}
+.g-reihe{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.g-slot{width:150px;height:226px;perspective:900px;border:0;padding:0;background:none;cursor:pointer;animation:reinfliegen .4s both}
+.g-slot:nth-child(2){animation-delay:.08s}.g-slot:nth-child(3){animation-delay:.16s}.g-slot:nth-child(4){animation-delay:.24s}.g-slot:nth-child(5){animation-delay:.32s}
+@keyframes reinfliegen{from{transform:translateY(40px) scale(.8);opacity:0}}
+.g-dreh{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d}
+.g-slot.offen .g-dreh{transform:rotateY(180deg)}
+.g-rueck,.g-slot .gk{position:absolute;inset:0;backface-visibility:hidden}
+.g-slot .gk{transform:rotateY(180deg)}
+.g-rueck{border-radius:12px;background:repeating-linear-gradient(45deg,#1b1f3a 0 10px,#232850 10px 20px);border:3px solid #3a4180;display:grid;place-items:center;font:900 22px system-ui;color:#8fa0ff}
+.g-slot[data-r=legendaer]:not(.offen) .g-rueck{box-shadow:0 0 30px 6px rgba(255,215,90,.8);animation:pochen 1s infinite}
+.g-slot[data-r=episch]:not(.offen) .g-rueck{box-shadow:0 0 24px 4px rgba(255,170,40,.6)}
+.g-slot[data-r=selten]:not(.offen) .g-rueck{box-shadow:0 0 20px 3px rgba(180,90,255,.6)}
+@keyframes pochen{50%{transform:scale(1.04)}}
+/* Karte */
+.gk{--rc:#8a8f99;width:150px;height:226px;border-radius:12px;padding:6px;background:linear-gradient(160deg,#20243f,#12142a);border:3px solid var(--rc);
+ display:flex;flex-direction:column;gap:4px;color:#fff;text-align:left;position:relative;overflow:hidden;font:12px/1.2 system-ui;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.gk img,.gk .gk-ohne{width:100%;height:132px;object-fit:cover;border-radius:7px;background:#2a2f55;display:block}
+.gk .gk-ohne{display:grid;place-items:center;padding:6px;text-align:center;font-weight:800;color:#cfd6ff}
+.gk b{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em}
+.gk .gk-fuss{display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:11px}
+.gk .gk-r{font-weight:800;color:var(--rc);text-transform:none}
+.gk .gk-q{position:absolute;top:10px;left:10px;font:800 10px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.65)}
+.gk .gk-anz{position:absolute;top:10px;right:10px;font:800 11px system-ui;padding:2px 7px;border-radius:9px;background:#5865F2}
+.gk.r-muell{--rc:#7a6a3a;background:linear-gradient(160deg,#2a2614,#16140a)}
+.gk.r-gewoehnlich{--rc:#9aa3ad}
+.gk.r-ungewoehnlich{--rc:#4aa3ff}
+.gk.r-selten{--rc:#b05cff}
+.gk.r-episch{--rc:#ffab2e;box-shadow:0 0 18px rgba(255,171,46,.45)}
+.gk.r-legendaer{--rc:#ffe27a;box-shadow:0 0 26px rgba(255,226,122,.6)}
+.gk.r-legendaer::after,.gk.r-episch::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:9px;mix-blend-mode:color-dodge;opacity:.45;
+ background:linear-gradient(115deg,transparent 20%,#ff7ad9 35%,#7afcff 45%,#fff67a 55%,#7aff9b 65%,transparent 80%);background-size:250% 250%;background-position:var(--mx,50%) var(--my,50%);transition:background-position .1s}
+.gk.r-episch::after{opacity:.2}
+.gk.fehlt{filter:grayscale(1) brightness(.35);border-style:dashed}
+.gk.fehlt b{visibility:hidden}
+.g-ergebnis{color:#bbb;text-align:center;min-height:22px}
+.g-knoepfe{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.g-knoepfe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#5865F2;color:#fff;font:700 15px system-ui;cursor:pointer}
+.g-knoepfe button.grau{background:rgba(255,255,255,.12)}
+.g-knoepfe button:disabled{opacity:.45;cursor:default}
+.g-filter{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.g-filter select,.g-tausch input,.g-tausch select{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}
+.g-album{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;justify-items:center}
+.g-tausch{max-width:520px;margin:0 auto;display:grid;gap:18px}
+.g-tausch section{background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:16px}
+.g-tausch h3{margin:0 0 6px}
+.g-tausch p{margin:0 0 10px;color:#aab;font-size:14px}
+.g-tausch .zeile{display:flex;gap:8px;flex-wrap:wrap}
+.g-tausch .zeile > *{flex:1 1 200px}
+.g-code{font:700 18px ui-monospace,monospace;letter-spacing:.08em;background:#0b0c18;border-radius:8px;padding:10px;margin-top:10px;text-align:center;word-break:break-all}
+.g-tabelle{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:12px;color:#aab;margin-top:14px}
+.g-tabelle span{padding:3px 8px;border-radius:6px;border:1px solid var(--c)}
+@media (prefers-reduced-motion:reduce){.g-pack,.g-slot,.g-rueck{animation:none!important}.g-dreh{transition:none}}
 </style>
 </head>
 <body>
@@ -206,6 +277,12 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
     <p>Jeden Tag ein neues Rätsel aus meinen Listen – errate es mit Hinweisen.</p>
     <button type="button" data-dle="mal"><i style="background:#2E51A2">MAL</i>Anime-Rätsel</button>
     <button type="button" data-dle="gg"><i style="background:#151a2b">GG|</i>Spiele-Rätsel</button>
+  </div>
+  <div class="abschnitt">
+    <h3>Babachu-Gacha</h3>
+    <p>Jeden Tag ein Booster-Pack mit Karten aus meinen Listen.</p>
+    <button type="button" data-gacha="pack"><i style="background:linear-gradient(135deg,#2b1055,#7597de,#f0c3ff)">🃏</i>Booster öffnen</button>
+    <button type="button" data-gacha="album"><i style="background:#2a2f55">📖</i>Mein Album</button>
   </div>
   <div class="abschnitt">
     <h3>Design</h3>
@@ -253,6 +330,18 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
   </div>
   <iframe class="spotify" id="mSpotify" title="Spotify-Player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
   <audio id="mAudio" preload="none"></audio>
+</div>
+<div class="spiel" id="gacha" role="dialog" aria-modal="true" aria-labelledby="gTitel">
+  <div class="spiel-kopf g-box"><h2 id="gTitel">Babachu-Gacha</h2><button class="zu" id="gZu" aria-label="Schließen">×</button></div>
+  <div class="g-box">
+    <div class="g-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="pack" aria-selected="true">Booster</button>
+      <button type="button" role="tab" data-tab="album" aria-selected="false">Album</button>
+      <button type="button" role="tab" data-tab="tausch" aria-selected="false">Tauschen</button>
+    </div>
+    <div class="g-leiste" id="gLeiste"></div>
+    <div id="gInhalt"></div>
+  </div>
 </div>
 <nav class="socials" id="socials" aria-label="Meine Socials"></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -769,6 +858,200 @@ pl.weiter.addEventListener("click", () => { pl.i = (pl.i + 1) % pl.liste.length;
 pl.audio.addEventListener("ended", () => { pl.i = (pl.i + 1) % pl.liste.length; abspielen(); });
 pl.laut.addEventListener("input", () => { pl.audio.volume = +pl.laut.value; lsSet("lautstaerke", +pl.laut.value); });
 designSetzen(design);
+
+// ===== Babachu-Gacha =====
+const SELTENHEIT = [   // [Schlüssel, Name, Farbe, Ziehchance %, Staub für Doppelte]
+  ["legendaer", "Legendär", "#ffe27a", 3, 50], ["episch", "Episch", "#ffab2e", 8, 25], ["selten", "Selten", "#b05cff", 15, 12],
+  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 30, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 34, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
+];
+const R = Object.fromEntries(SELTENHEIT.map(([k, n, c, p, s], i) => [k, {n, c, p, s, i}]));
+const PACK_KARTEN = 5, PACK_PREIS = 100;
+const seltenheit = z => z >= 10 ? "legendaer" : z >= 9 ? "episch" : z >= 8 ? "selten" : z >= 6 ? "ungewoehnlich" : z >= 4 ? "gewoehnlich" : "muell";
+const g = { el: document.getElementById("gacha"), inhalt: document.getElementById("gInhalt"), leiste: document.getElementById("gLeiste"),
+  karten: null, nachId: {}, nachHash: {}, tab: "pack", zug: null };
+const gStand = () => lsGet("gacha", {karten: {}, staub: 0, letzterPack: "", eingeloest: []});
+const gSpeichern = s => lsSet("gacha", s);
+
+async function gLaden() {
+  if (g.karten) return;
+  const hol = async (datei, quelle, faktor) => {
+    try { const r = await fetch(datei + "?t=" + Date.now()); if (!r.ok) return [];
+      return (await r.json()).filter(x => x.titel && x.wert).map(x => ({ ...x, quelle, note: x.wert * faktor })); }
+    catch { return []; }
+  };
+  const alle = [...await hol("data/hl-mal.json", "MAL", 1), ...await hol("data/hl-ggapp.json", "GG", 2)];
+  alle.forEach(k => { k.r = seltenheit(k.note); k.id = k.quelle + ":" + k.url; });
+  alle.sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  alle.forEach((k, i) => { k.nr = i + 1; g.nachId[k.id] = k; g.nachHash[hash(k.id).toString(36)] = k; });
+  g.karten = alle;
+}
+
+function karteHTML(k, {anzahl = 0, fehlt = false} = {}) {
+  const wert = k.quelle === "MAL" ? k.wert + "/10" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
+  return `<div class="gk r-${k.r}${fehlt ? " fehlt" : ""}" title="${esc(fehlt ? "Noch nicht gesammelt" : k.titel)}">
+    ${k.bild && !fehlt ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : `<div class="gk-ohne">${fehlt ? "?" : esc(k.titel)}</div>`}
+    <span class="gk-q">${k.quelle}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
+    <b>${esc(k.titel)}</b>
+    <div class="gk-fuss"><span class="gk-r">${R[k.r].n}</span><span>${fehlt ? "" : esc(wert)}</span></div>
+    <div class="gk-fuss" style="margin-top:0;color:#889"><span>#${String(k.nr).padStart(3, "0")}</span><span>/${g.karten.length}</span></div>
+  </div>`;
+}
+
+function gLeisteZeigen() {
+  const s = gStand();
+  const gesammelt = Object.keys(s.karten).filter(id => g.nachId[id]).length;
+  g.leiste.innerHTML = `<span>Gesammelt <b>${gesammelt}/${g.karten.length}</b> (${g.karten.length ? Math.floor(gesammelt / g.karten.length * 100) : 0} %)</span><span>Sternenstaub <b>${s.staub}</b> ✨</span>`;
+}
+
+function ziehen(mindestens) {
+  const topf = SELTENHEIT.filter(([k]) => !mindestens || R[k].i <= R[mindestens].i);
+  let wurf = Math.random() * topf.reduce((a, r) => a + r[3], 0), r = topf[0][0];
+  for (const [k, , , p] of topf) { if ((wurf -= p) < 0) { r = k; break; } }
+  // gibt es in dieser Seltenheit keine Karten, nimm die nächstgelegene
+  const reihen = [...SELTENHEIT].sort((a, b) => Math.abs(R[a[0]].i - R[r].i) - Math.abs(R[b[0]].i - R[r].i));
+  for (const [k] of reihen) {
+    if (mindestens && R[k].i > R[mindestens].i) continue;
+    const pool = g.karten.filter(c => c.r === k);
+    if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+  }
+  return g.karten[Math.floor(Math.random() * g.karten.length)];
+}
+
+function gPackZeigen() {
+  const s = gStand(), tag = heute();
+  const gratis = s.letzterPack !== tag;
+  if (g.zug) return gZugZeigen();
+  const teile = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const bis = 24 * 60 - (+teile.hour * 60 + +teile.minute);
+  g.inhalt.innerHTML = `<div class="g-pack-bereich">
+    ${gratis || s.staub >= PACK_PREIS ? `<button class="g-pack" id="gPack" aria-label="Booster-Pack öffnen"><span>BABACHU<small>BOOSTER · ${PACK_KARTEN} KARTEN</small></span></button>` : ""}
+    <p class="g-ergebnis">${gratis ? "Dein tägliches Gratis-Pack wartet! Klick drauf." : s.staub >= PACK_PREIS
+      ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
+      : `Das nächste Gratis-Pack gibt es in ${Math.floor(bis / 60)} Std. ${bis % 60} Min. Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten.`}</p>
+    <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
+    <p class="g-ergebnis" style="font-size:13px">Seltenheit = meine Bewertung: 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
+  </div>`;
+  document.getElementById("gPack")?.addEventListener("click", e => {
+    const st = gStand();
+    if (st.letzterPack === heute()) { if (st.staub < PACK_PREIS) return; st.staub -= PACK_PREIS; } else st.letzterPack = heute();
+    const zug = Array.from({length: PACK_KARTEN}, (_, i) => ziehen(i === PACK_KARTEN - 1 ? "selten" : null));
+    let staubNeu = 0;
+    zug.forEach(k => { if (st.karten[k.id]) staubNeu += R[k.r].s; st.karten[k.id] = (st.karten[k.id] || 0) + 1; });
+    st.staub += staubNeu; gSpeichern(st);
+    g.zug = {karten: zug, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
+    const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
+    const weiter = () => { pack.classList.remove("wackeln"); pack.classList.add("reissen"); setTimeout(gZugZeigen, 430); };
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? gZugZeigen() : setTimeout(weiter, 1000);
+  });
+}
+
+function gZugZeigen() {
+  const z = g.zug;
+  g.inhalt.innerHTML = `<div class="g-pack-bereich">
+    <div class="g-reihe">${z.karten.map((k, i) => `<button class="g-slot${z.offen[i] ? " offen" : ""}" data-i="${i}" data-r="${k.r}" aria-label="${z.offen[i] ? esc(k.titel) : "Karte " + (i + 1) + " aufdecken"}">
+      <div class="g-dreh"><div class="g-rueck">?</div>${karteHTML(k)}</div></button>`).join("")}</div>
+    <p class="g-ergebnis" id="gErg"></p>
+    <div class="g-knoepfe"><button type="button" id="gAlle">Alle aufdecken</button><button type="button" class="grau" id="gFertig" hidden>Weiter</button></div>
+  </div>`;
+  const pruefen = () => {
+    const fertig = z.offen.filter(Boolean).length === z.karten.length;
+    document.getElementById("gAlle").hidden = fertig; document.getElementById("gFertig").hidden = !fertig;
+    if (fertig) {
+      const neu = z.neu.filter(Boolean).length;
+      document.getElementById("gErg").textContent = `${neu} neue ${neu === 1 ? "Karte" : "Karten"}` + (z.staub ? ` · Doppelte → +${z.staub} ✨ Sternenstaub` : "");
+    }
+    gLeisteZeigen();
+  };
+  g.inhalt.querySelectorAll(".g-slot").forEach(b => b.addEventListener("click", () => {
+    const i = +b.dataset.i; if (z.offen[i]) return;
+    z.offen[i] = true; b.classList.add("offen"); b.setAttribute("aria-label", z.karten[i].titel); pruefen();
+  }));
+  document.getElementById("gAlle").addEventListener("click", () => {
+    g.inhalt.querySelectorAll(".g-slot:not(.offen)").forEach((b, n) => setTimeout(() => b.click(), n * 250));
+  });
+  document.getElementById("gFertig").addEventListener("click", () => { g.zug = null; gPackZeigen(); });
+  pruefen();
+}
+
+function gAlbumZeigen() {
+  const s = gStand();
+  const f = g.filter || {r: "", q: "", nur: ""};
+  g.inhalt.innerHTML = `<div class="g-filter">
+      <select id="gfR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${f.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <select id="gfQ" aria-label="Quelle"><option value="">MAL + ggapp</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime (MAL)</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Spiele (ggapp)</option></select>
+      <select id="gfN" aria-label="Anzeige"><option value="">Alle Karten</option><option value="ja"${f.nur === "ja" ? " selected" : ""}>Nur gesammelte</option><option value="nein"${f.nur === "nein" ? " selected" : ""}>Nur fehlende</option></select>
+    </div><div class="g-album">${g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
+      (!f.nur || (f.nur === "ja") === !!s.karten[k.id])).map(k => karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id]})).join("") || '<p class="info">Keine Karten für diesen Filter.</p>'}</div>`;
+  ["gfR", "gfQ", "gfN"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+    g.filter = {r: document.getElementById("gfR").value, q: document.getElementById("gfQ").value, nur: document.getElementById("gfN").value}; gAlbumZeigen();
+  }));
+}
+
+// Tauschcode: BG-<Karte>-<Zufall>-<Prüfziffer>
+const codeBauen = k => { const a = hash(k.id).toString(36), b = Math.random().toString(36).slice(2, 7); return `BG-${a}-${b}-${(hash(a + b) % 1296).toString(36).padStart(2, "0")}`.toUpperCase(); };
+function gTauschZeigen() {
+  const s = gStand();
+  const doppelte = g.karten.filter(k => (s.karten[k.id] || 0) > 1);
+  g.inhalt.innerHTML = `<div class="g-tausch">
+    <section><h3>Karte verschenken</h3><p>Du kannst doppelte Karten an Freunde verschenken. Du bekommst einen Code, den du ihnen schickst – die Karte verschwindet dann aus deinem Album.</p>
+      ${doppelte.length ? `<div class="zeile"><select id="gtKarte" aria-label="Karte zum Verschenken">${doppelte.map(k => `<option value="${esc(k.id)}">${esc(k.titel)} (${R[k.r].n}, ×${s.karten[k.id]})</option>`).join("")}</select>
+      <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtGeben">Code erstellen</button></div></div>` : '<p class="info">Du hast noch keine doppelten Karten.</p>'}
+      <div id="gtAus"></div></section>
+    <section><h3>Code einlösen</h3><p>Hast du von jemandem einen Code bekommen? Hier eingeben.</p>
+      <div class="zeile"><input id="gtCode" placeholder="BG-…" autocomplete="off" aria-label="Tauschcode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtNehmen">Einlösen</button></div></div>
+      <div id="gtNehmenAus" class="g-ergebnis" style="margin-top:10px"></div></section>
+  </div>`;
+  document.getElementById("gtGeben")?.addEventListener("click", () => {
+    const st = gStand(), k = g.nachId[document.getElementById("gtKarte").value];
+    if (!k || (st.karten[k.id] || 0) < 2) return;
+    st.karten[k.id]--; gSpeichern(st);
+    const code = codeBauen(k);
+    gTauschZeigen();
+    document.getElementById("gtAus").innerHTML = `<div class="g-code">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">„${esc(k.titel)}“ wurde aus deinem Album genommen.</p>`;
+    document.getElementById("gtKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
+    gLeisteZeigen();
+  });
+  document.getElementById("gtNehmen").addEventListener("click", () => {
+    const aus = document.getElementById("gtNehmenAus");
+    const eingabe = document.getElementById("gtCode"), code = eingabe.value.trim().toUpperCase();
+    const m = code.match(/^BG-([0-9A-Z]+)-([0-9A-Z]+)-([0-9A-Z]{2})$/);
+    if (!m || (hash(m[1].toLowerCase() + m[2].toLowerCase()) % 1296).toString(36).padStart(2, "0").toUpperCase() !== m[3]) { aus.textContent = "Dieser Code ist ungültig – Tippfehler?"; return; }
+    const k = g.nachHash[m[1].toLowerCase()];
+    const st = gStand();
+    if (!k) { aus.textContent = "Diese Karte gibt es nicht (mehr)."; return; }
+    if (st.eingeloest.includes(code)) { aus.textContent = "Diesen Code hast du schon eingelöst."; return; }
+    st.karten[k.id] = (st.karten[k.id] || 0) + 1; st.eingeloest.push(code); gSpeichern(st);
+    aus.innerHTML = ""; aus.insertAdjacentHTML("beforeend", `<div style="display:flex;justify-content:center;margin-bottom:8px">${karteHTML(k)}</div>Du hast „${esc(k.titel)}“ bekommen!`);
+    eingabe.value = ""; gLeisteZeigen();
+  });
+}
+
+async function gachaOeffnen(tab) {
+  menuZu();
+  g.el.classList.add("offen"); document.body.style.overflow = "hidden";
+  g.inhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  await gLaden();
+  if (g.karten.length < PACK_KARTEN) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Noch keine Karten – die GitHub Action muss erst einmal laufen.</p>'; g.leiste.innerHTML = ""; return; }
+  gTab(tab);
+}
+function gTab(tab) {
+  g.tab = tab;
+  g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  gLeisteZeigen();
+  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen})[tab]();
+}
+g.el.querySelector(".g-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab); });
+menu.addEventListener("click", e => { const b = e.target.closest("button[data-gacha]"); if (b) gachaOeffnen(b.dataset.gacha); });
+const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow = ""; };
+document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
+// Holo-Glanz folgt der Maus
+g.el.addEventListener("pointermove", e => {
+  const k = e.target.closest(".gk.r-legendaer,.gk.r-episch"); if (!k) return;
+  const r = k.getBoundingClientRect();
+  k.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
+  k.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
+});
 
 // Sternenhimmel
 const c = document.getElementById("weltall"), x = c.getContext("2d");
