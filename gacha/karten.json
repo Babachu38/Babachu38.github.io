@@ -229,8 +229,290 @@
       "id": "simba",
       "titel": "Der Simba",
       "bild": "gacha/simba.webp",
-      "seltenheit": "gewoehnlch",
+      "seltenheit": "mythisch",
       "text": "Es ist Simba"
+    },
+    {
+      "id": "die3tittige",
+      "titel": "Die fröhlich Attraktive",
+      "bild": "gacha/die3tittige.webp",
+      "seltenheit": "episch",
+      "text": "Sie hat 3 besondere Merkmale"
+    },
+    {
+      "id": "memmii",
+      "titel": "Der Magier der Freundschaft",
+      "bild": "gacha/memmii.webp",
+      "seltenheit": "selten",
+      "text": "Was hat man sich bei der Erstellung gedacht?"
+    },
+    {
+      "id": "richmii",
+      "titel": "Der Dieb der Freundschaft",
+      "bild": "gacha/richmii.webp",
+      "seltenheit": "selten",
+      "text": "Er ist so ein guter Abenteurer"
+    },
+    {
+      "id": "maivalentine",
+      "titel": "Die Karten Diva",
+      "bild": "gacha/mai.webp",
+      "seltenheit": "selten",
+      "text": "Sie ist sehr schlau und schön"
+    },
+    {
+      "id": "katzeklein",
+      "titel": "Die Kindheit",
+      "bild": "gacha/katzeklein.webp",
+      "seltenheit": "legendaer",
+      "text": "Wie schnell die Zeit vergeht..."
+    },
+    {
+      "id": "memseph",
+      "titel": "Die Feuerdrohung",
+      "bild": "gacha/memseph.webp",
+      "seltenheit": "selten",
+      "text": "Man wird es ihm nicht verzeihen"
+    },
+    {
+      "id": "richpilot",
+      "titel": "Der Pilot",
+      "bild": "gacha/richpilot.webp",
+      "seltenheit": "episch",
+      "text": "Er steuert den Meccha der die Welt retten wird"
+    },
+    {
+      "id": "tankstellenfrau",
+      "titel": "Die Pong Expertin",
+      "bild": "gacha/tankstellenfrau.webp",
+      "seltenheit": "episch",
+      "text": "Unterschätze niemals eine Tankstellenfrau"
+    },
+    {
+      "id": "blconfession",
+      "titel": "Die Konfession",
+      "bild": "gacha/Confession.webp",
+      "seltenheit": "selten",
+      "text": "yaoi"
+    },
+    {
+      "id": "happmii",
+      "titel": "Der Ritter der Freundschaft",
+      "bild": "gacha/simba.webp",
+      "seltenheit": "selten",
+      "text": "Er ist der Protagonist dieses Märchens"
+    },
+    {
+      "id": "matmii",
+      "titel": "Der Prinz der Freundschaft",
+      "bild": "gacha/matprinz.webp",
+      "seltenheit": "selten",
+      "text": "Es ist der erhabene Prinz"
+    },
+    {
+      "id": "mainy",
+      "titel": "Der Aller Echte",
+      "bild": "gacha/mainy.webp",
+      "seltenheit": "selten",
+      "text": "Er ist nicht der aller echte"
+    },
+    {
+      "id": "matgitarre",
+      "titel": "Der Gitarrenprofi",
+      "bild": "gacha/matgitarre.webp",
+      "seltenheit": "episch",
+      "text": "Ein großes Touhouwabohou"
+    },
+    {
+      "id": "matpistole",
+      "titel": "Der ",
+      "bild": "gacha/simba.webp",
+      "seltenheit": "mythisch",
+      "text": "Alles für den Honig"
+    },
+    {
+      "id": "ufo",
+      "titel": "Das UFO",
+      "bild": "gacha/UFO.webp",
+      "seltenheit": "selten",
+      "text": "Sieht eher aus wie ein Teller"
+    },
+    {
+      "id": "wolf",
+      "titel": "Der Warnende",
+      "bild": "gacha/wolf.webp",
+      "seltenheit": "episch",
+      "text": "Wähle deine Worte weise..."
+    },
+    {
+      "id": "na danke",
+      "titel": "Die Danksagung",
+      "bild": "gacha/nadanke.webp",
+      "seltenheit": "selten",
+      "text": "Was hat dieser Frosch zu danken?"
+    },
+    {
+      "id": "annaigitt",
+      "titel": "Die korrupte Politikerin",
+      "bild": "gacha/annaigitt.webp",
+      "seltenheit": "episch",
+      "text": "Warum tut sie sowas nur?!"
+    },
+    {
+      "id": "happypiratt",
+      "titel": "Der kleinwüchsige Pirat",
+      "bild": "gacha/happir.webp",
+      "seltenheit": "selten",
+      "text": "Wird er die Weltmeere erzwingen können?"
+    },
+    {
+      "id": "clemmot",
+      "titel": "Der Motorradfahrer",
+      "bild": "gacha/clemmot.webp",
+      "seltenheit": "episch",
+      "text": "Wird dieser Held in der Cyberpunk Welt sich zurechtfinden?"
+    },
+    {
+      "id": "simba2",
+      "titel": "Der Rasierte",
+      "bild": "gacha/simba2.webp",
+      "seltenheit": "legendaer",
+      "text": "Es ist Simba, aber ohne Haare..."
+    },
+    {
+      "id": "robval",
+      "titel": "Der Valorant",
+      "bild": "gacha/robal.webp",
+      "seltenheit": "selten",
+      "text": "Valo/rent"
+    },
+    {
+      "id": "robfeuer",
+      "titel": "Der Feuerpfeil",
+      "bild": "gacha/robfeuer.webp",
+      "seltenheit": "episch",
+      "text": "Er ist sehr prezise und sehr böse"
+    },
+    {
+      "id": "robin",
+      "titel": "Der GommeSMP",
+      "bild": "gacha/simba.webp",
+      "seltenheit": "mythisch",
+      "text": "Es ist seine stärkste Form"
+    },
+    {
+      "id": "miimii",
+      "titel": "Der Obsessive",
+      "bild": "gacha/mimi.webp",
+      "seltenheit": "selten",
+      "text": "Wieviele Videos noch..."
+    },
+    {
+      "id": "allwissend",
+      "titel": "Der Allwissende",
+      "bild": "gacha/allwissend.webp",
+      "seltenheit": "selten",
+      "text": "Er hat sogar zeitreise erfunden"
+    },
+    {
+      "id": "tomosaman",
+      "titel": "Der Tomosaman",
+      "bild": "gacha/tomosaman.webp",
+      "seltenheit": "selten",
+      "text": "Er ist ein wahrer Held"
+    },
+    {
+      "id": "Berlinjugendherbe",
+      "titel": "Die Jugendherberge",
+      "bild": "gacha/berlinhotel.webp",
+      "seltenheit": "episch",
+      "text": "Kann nur aus Berlin kommen"
+    },
+    {
+      "id": "chrislind",
+      "titel": "Der Stand des Geldes",
+      "bild": "gacha/Chrislind.webp",
+      "seltenheit": "episch",
+      "text": "Seine größte Schwäche sind Schwarz Weiße"
+    },
+    {
+      "id": "fuchs",
+      "titel": "Der Vertrag",
+      "bild": "gacha/fuchs.webp",
+      "seltenheit": "selten",
+      "text": "Diesen Bausparvertrag musst du dir verdienen"
+    },
+    {
+      "id": "moench",
+      "titel": "Der Moench",
+      "bild": "gacha/moench.webp",
+      "seltenheit": "selten",
+      "text": "Er hat ihn endlich gefickt"
+    },
+    {
+      "id": "top",
+      "titel": "Die niche indie Band",
+      "bild": "gacha/top.webp",
+      "seltenheit": "episch",
+      "text": "Ready für einen Ride?"
+    },
+    {
+      "id": "maid",
+      "titel": "Die Maid",
+      "bild": "gacha/maid.webp",
+      "seltenheit": "mythisch",
+      "text": "Er ist die beste Maid im ganzen Land"
+    },
+    {
+      "id": "gooner",
+      "titel": "Der Gooner",
+      "bild": "gacha/goon.webp",
+      "seltenheit": "mythisch",
+      "text": "Er ist der professionelste Gooner"
+    },
+    {
+      "id": "glasrohr",
+      "titel": "Das Glasrohr",
+      "bild": "gacha/glasrohr.webp",
+      "seltenheit": "selten",
+      "text": "Er entdeckt Alles"
+    },
+    {
+      "id": "bonnie",
+      "titel": "Die Unschuldige",
+      "bild": "gacha/bonnie.webp",
+      "seltenheit": "legendaer",
+      "text": "Sie ist ein Engel auf unserer Erde voller Sünden"
+    },
+    {
+      "id": "scammer",
+      "titel": "Der Scammer",
+      "bild": "gacha/scammer.webp",
+      "seltenheit": "selten",
+      "text": "Er scammt jedes Kind"
+    },
+    {
+      "id": "tomate",
+      "titel": "Die Big 2: Tomate",
+      "bild": "gacha/tomate.webp",
+      "seltenheit": "episch",
+      "text": "Teil der Big 2"
+    },
+     {
+      "id": "anwalt",
+      "titel": "Der Anwalt",
+      "bild": "gacha/Anwalt.webp",
+      "seltenheit": "episch",
+      "text": "Er tut alles um die Unschuld zu beweisen"
+    },
+     {
+      "id": "staatsanwalt",
+      "titel": "Der Staatsanwalt",
+      "bild": "gacha/Staatsanwalt.webp",
+      "seltenheit": "episch",
+      "text": "Er tut alles um die Todesstrafe auszuteilen"
     }
+    
+    
   ]
 }
