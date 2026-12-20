@@ -57,7 +57,7 @@ jobs:
           if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and datetime.now(timezone.utc).hour != 3 and os.path.exists("data/hl-mal.json"):
               raise SystemExit(0)  # nur einmal am Tag
           UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"}
-          raus, dle, offset = [], [], 0
+          raus, dle, geplant, offset = [], [], [], 0
           try:
               while True:
                   url = f"https://myanimelist.net/animelist/Babachu/load.json?status=7&offset={offset}"
@@ -65,6 +65,9 @@ jobs:
                   if not teil:
                       break
                   for a in teil:
+                      if a.get("status") == 6:   # "Plan to Watch" -> fürs Glücksrad
+                          geplant.append({"titel": str(a.get("anime_title")), "url": "https://myanimelist.net" + (a.get("anime_url") or ""),
+                                          "bild": (a.get("anime_image_path") or "").replace("/r/192x272", "").split("?")[0]})
                       if a.get("score"):
                           bild = (a.get("anime_image_path") or "").replace("/r/192x272", "").split("?")[0]
                           url = "https://myanimelist.net" + (a.get("anime_url") or "")
@@ -89,6 +92,9 @@ jobs:
           if len(dle) >= 2:
               dle.sort(key=lambda x: x["id"] or 0)
               json.dump(dle, open("data/dle-mal.json", "w"), ensure_ascii=False)
+          if raus:
+              json.dump(geplant, open("data/mal-geplant.json", "w"), ensure_ascii=False)
+              print("MAL:", len(geplant), "geplante Anime")
 
       - name: ggapp-Aktivität holen
         run: |
