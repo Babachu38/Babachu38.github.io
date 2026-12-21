@@ -104,7 +104,10 @@ body[data-design=smt] .top-reihe.rund img,body[data-design=smt] .top-reihe.rund 
 .projekte a.pdf b::after{content:" ↗ PDF"}
 .projekte a:not([href]) b::after{content:none}
 .projekte small{display:block;color:#9aa;font-size:13px;line-height:1.4}
-@media(min-width:1560px){.projekte{position:fixed;top:120px;right:16px;width:294px;max-height:calc(100vh - 140px);overflow-y:auto;padding:14px;border-radius:14px;background:rgba(12,13,28,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);scrollbar-width:thin}.projekte ul{grid-template-columns:1fr}}
+.rechte-spalte{width:100%;max-width:1000px;display:flex;flex-direction:column;gap:32px}
+@media(min-width:1560px){.rechte-spalte{position:fixed;top:120px;right:16px;width:294px;max-height:calc(100vh - 140px);overflow-y:auto;gap:16px;scrollbar-width:thin}
+ .rechte-spalte>.projekte,.rechte-spalte>.freunde-box{padding:14px;border-radius:14px;background:rgba(12,13,28,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08)}
+ .projekte ul,.fb-liste{grid-template-columns:1fr}}
 body[data-design=ff7] .projekte li a:hover{border-color:#7dff9e}
 body[data-design=smt] .projekte li a{border-radius:2px}
 body[data-design=smt] .projekte li a:hover{border-color:#4dffa6}

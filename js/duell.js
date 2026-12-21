@@ -358,11 +358,11 @@ function dAufloesen(st, zuege) {
       E({t: "kampf", ch, pa, pb, bonus: [pa - a.atk, pb - b.atk]});
       const m = [a, b], dmg = [pa, pb], ueber = [-1, -1];
       const ers = [!!dFx(a, "erstschlag"), !!dFx(b, "erstschlag")];
-      const schlag = p => { if (st.p[p].m[ch] === m[p] && m[p].hp > 0) ueber[p] = treffen(geg(p), ch, dmg[p], m[p], p); };
+      const schlag = p => { if (st.p[p].m[ch] === m[p]) ueber[p] = treffen(geg(p), ch, dmg[p], m[p], p); };
       if (ers[0] !== ers[1]) {   // Erstschlag: erst der eine, dann (falls noch lebendig) der andere
         const zuerst = ers[0] ? 0 : 1; E({t: "effekt", p: zuerst, ch, text: m[zuerst].def.fxName});
         schlag(zuerst); if (m[geg(zuerst)].hp > 0) schlag(geg(zuerst));
-      } else { schlag(0); schlag(1); }
+      } else { schlag(0); schlag(1); }   // gleichzeitig: beide treffen, auch wenn einer dabei fällt
       // Auswerten: wer auf 0 Leben ist, fällt
       const tot = [m[0].hp <= 0, m[1].hp <= 0];
       for (const p of [0, 1]) if (tot[p]) zerstoeren(p, ch, "kampf");
