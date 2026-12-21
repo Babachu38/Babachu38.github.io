@@ -1049,3 +1049,22 @@ body[data-design=aa] .dl-bam{font-family:"Pixelify Sans",monospace!important}
 /* Verpixelte Bilder (DS-Look): Zeichenfläche liegt genau über dem Originalbild */
 img.px-weg{opacity:0!important}
 canvas.px-bild{position:absolute;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;z-index:1}
+/* Duell: Effekte + Attribut-Grafik */
+.dk.fx{background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 30%,#3a2410),#1e1408 60%)}
+.dk-fxname{font-size:8.5px;line-height:1.1;color:#ffd65d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-1px}
+.dk.mini .dk-fxname{font-size:7.5px}
+.dl-fx{color:#ffe9a8!important}
+.dl:has(.dl-spielbereich){max-width:1040px}
+.dl-spielbereich{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;align-items:start}
+.dl-seite{position:sticky;top:0;padding:12px 10px;border-radius:14px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.1);text-align:center}
+.dl-seite h4{margin:0 0 4px;font-size:14px;color:#ccd}
+.dl-attr-svg{width:100%;max-width:160px;display:block;margin:0 auto}
+.dl-attr-svg line{stroke:#8890b0;stroke-width:2.5}
+.dl-attr-svg line.stark{stroke:#5ef08a;stroke-width:3.5}.dl-attr-svg line.schwach{stroke:#ff5a4a;stroke-width:3.5}
+.dl-attr-svg circle{stroke-width:2;transition:r .2s}
+.dl-attr-svg text{font-size:16px}
+.dl-attr-svg g.wahl circle{stroke:#fff;stroke-width:3.5;r:20}
+.dl-attr-svg g.stark circle{stroke:#5ef08a;stroke-width:3.5}.dl-attr-svg g.schwach circle{stroke:#ff5a4a;stroke-width:3.5}
+.dl-attr-text{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:#cdd}
+.dl-attr-text .g{color:#5ef08a}.dl-attr-text .r{color:#ff6b6b}
+@media(max-width:820px){.dl-seite #dlAttr{display:contents}.dl-spielbereich{grid-template-columns:1fr}.dl-seite{position:static;display:grid;grid-template-columns:120px 1fr;align-items:center;gap:10px;text-align:left}.dl-seite h4{grid-column:1/-1}.dl-attr-text{margin:0}}
