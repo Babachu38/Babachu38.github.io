@@ -1,0 +1,694 @@
+// Babachu-Gacha
+// ===== Babachu-Gacha =====
+const SELTENHEIT = [   // [Schlüssel, Name, Farbe, Ziehchance %, Staub für Doppelte]
+  ["mythisch", "Mythisch", "#ff4fd8", 1, 120],
+  ["legendaer", "Legendär", "#ffe27a", 3, 50], ["episch", "Episch", "#ffab2e", 8, 25], ["selten", "Selten", "#b05cff", 15, 12],
+  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 29, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 34, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
+];
+const R = Object.fromEntries(SELTENHEIT.map(([k, n, c, p, s], i) => [k, {n, c, p, s, i}]));
+const PACK_KARTEN = 5, PACK_PREIS = 100;
+const seltenheit = z => z >= 10 ? "legendaer" : z >= 9 ? "episch" : z >= 8 ? "selten" : z >= 6 ? "ungewoehnlich" : z >= 4 ? "gewoehnlich" : "muell";
+const g = { el: document.getElementById("gacha"), inhalt: document.getElementById("gInhalt"), leiste: document.getElementById("gLeiste"),
+  karten: null, nachId: {}, nachHash: {}, tab: "pack", zug: null };
+const gStand = () => ({karten: {}, staub: 0, letzterPack: "", eingeloest: [], shiny: {}, sets: {}, vitrine: [], ...lsGet("gacha", {})});
+const SHINY_CHANCE = 0.001;   // 0,1 %
+const normal = (s, id) => (s.karten[id] || 0) - (s.shiny[id] || 0);   // Exemplare ohne Shiny
+const gSpeichern = s => lsSet("gacha", s);
+
+
+// ===== Anime-Franchises: Staffeln, Filme, OVAs zu einer Karte zusammenfassen =====
+function franchiseName(titel) {
+  let t = String(titel).trim(), vorher;
+  t = t.replace(/\s+(?:the\s+)?(?:Movie|Gekijouban)\b.*$/i, "").trim() || t;
+  const ENDE = /\s*(?:[-–:]\s*)?(?:\d+(?:st|nd|rd|th)\s+Season|Season\s*\d+|S\d+|(?:\d+(?:st|nd|rd|th)\s+)?Part\s*(?:\d+|[IVX]+)|\d+(?:st|nd|rd|th)\s+Part|(?:The\s+)?Final\s+Season.*|Specials?|OVA|ONA|Recap|Picture Drama|\b(?:II|III|IV|V|VI|2|3|4|5|6)|∬|'+|\(TV\)|\(\d{4}\))\s*$/i;
+  do { vorher = t; t = t.replace(ENDE, "").trim(); } while (t !== vorher && t.length > 2);
+  const doppel = t.match(/^(.{3,}?):\s/);          // "Bleach: Sennen Kessen-hen" -> "Bleach"
+  if (doppel) { t = doppel[1].trim(); do { vorher = t; t = t.replace(ENDE, "").trim(); } while (t !== vorher && t.length > 2); }
+  return t || String(titel);
+}
+const fSchluessel = n => String(n).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+function franchisesBilden(anime, regeln) {
+  if (regeln.aktiv === false) return {karten: anime, alias: {}};
+  const fest = {}, einzeln = new Set((regeln.einzeln || []).map(fSchluessel));
+  for (const [name, titel] of Object.entries(regeln.zusammen || {})) for (const t of titel) fest[fSchluessel(t)] = name;
+  const gruppen = new Map();
+  for (const a of anime) {
+    const ts = fSchluessel(a.titel);
+    const name = fest[ts] || (einzeln.has(ts) ? a.titel : franchiseName(a.titel));
+    const key = einzeln.has(ts) ? "einzeln:" + a.url : fSchluessel(name);
+    if (!gruppen.has(key)) gruppen.set(key, {name, teile: []});
+    gruppen.get(key).teile.push(a);
+  }
+  const karten = [], alias = {};
+  for (const {name, teile} of gruppen.values()) {
+    if (teile.length === 1) { karten.push(teile[0]); continue; }
+    // Basis = Eintrag mit dem kürzesten Titel (meist die 1. Staffel) -> ihre ID bleibt erhalten
+    const basis = [...teile].sort((a, b) => a.titel.length - b.titel.length)[0];
+    const beste = Math.max(...teile.map(t => t.wert));   // Seltenheit nach der besten Wertung im Franchise
+    const k = {...basis, titel: name, wert: beste, note: beste,
+      staffeln: [...teile].sort((a, b) => a.titel.localeCompare(b.titel)).map(t => ({titel: t.titel, wert: t.wert, url: t.url}))};
+    karten.push(k);
+    for (const t of teile) if (t !== basis) alias["MAL:" + t.url] = "MAL:" + basis.url;
+  }
+  return {karten, alias};
+}
+
+// verzeiht Tippfehler wie "gewoehnlch" oder "Legendär"
+function seltenheitLesen(s) {
+  const t = String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z]/g, "");
+  if (R[t]) return t;
+  const treffer = Object.keys(R).find(k => k.startsWith(t.slice(0, 4)) && t.length >= 4);
+  if (!treffer) console.warn("Unbekannte Seltenheit in karten.json:", s);
+  return treffer || "selten";
+}
+// Spielreihen für automatische Sets
+function spielSerie(titel) {
+  let t = String(titel).replace(/[™®©]/g, "").replace(/\s+/g, " ").trim();
+  t = t.replace(/^(The Legend of Zelda|Final Fantasy|Pokémon|Kirby|Mega Man|Mario Kart|Mario Party|Resident Evil|Devil May Cry|Ratchet & Clank|Yakuza|Persona|Danganronpa|Fire Emblem|Castlevania|Professor Layton|Phoenix Wright|Shin Megami Tensei|Uncharted|Hollow Knight|Portal|DOOM|Monument Valley|Splatoon|Super Mario|Dragon Quest|Counter-Strike|Deltarune|No More Heroes|Sonic|Alan Wake|Monster Hunter|Dark Souls|Silent Hill|Halo|Metal Gear|Kingdom Hearts|Tomb Raider|Assassin's Creed|Hatsune Miku|BlazBlue|Touhou)\b.*$/i, "$1");
+  t = t.replace(/^(.{3,}?)\s*(?::|\s-\s|\s–\s).*$/, "$1");
+  t = t.replace(/^(\w+)'s\s.*$/, "$1");
+  let vorher;
+  do { vorher = t; t = t.replace(/\s+(?:\d+|[IVX]+|0|Kiwami|Remastered|Remake|HD|Reload|Royal|Golden|Portable|Arena|Ultimax|Special Edition|Definitive Edition|Deluxe|Anniversary|REROLL|Future|Wonder|Maker|World|Odyssey)$/i, "").trim(); } while (t !== vorher);
+  return t;
+}
+
+async function gLaden() {
+  if (g.karten) return;
+  const hol = async (datei, quelle, faktor) => {
+    try { const r = await fetch(datei + "?t=" + Date.now()); if (!r.ok) return [];
+      return (await r.json()).filter(x => x.titel && x.wert).map(x => ({ ...x, quelle, note: x.wert * faktor })); }
+    catch { return []; }
+  };
+  let regeln = {};
+  try { const r = await fetch("gacha/franchise.json?t=" + Date.now()); if (r.ok) regeln = await r.json(); } catch {}
+  const {karten: anime, alias} = franchisesBilden(await hol("data/hl-mal.json", "MAL", 1), regeln);
+  g.alias = alias;
+  const alle = [...anime, ...await hol("data/hl-ggapp.json", "GG", 2)];
+  alle.forEach(k => { k.r = seltenheit(k.note); k.id = k.quelle + ":" + k.url; });
+  // Eigene Karten aus gacha/karten.json
+  try {
+    const r = await fetch("gacha/karten.json?t=" + Date.now());
+    if (r.ok) {
+      const j = await r.json();
+      g.setName = j.set || "Babachu Originals";
+      for (const o of j.karten || []) {
+        if (!o.id || !o.titel) continue;
+        alle.push({ quelle: "ORIG", id: "ORIG:" + o.id, titel: String(o.titel), bild: o.bild || "", text: o.text || "",
+          r: seltenheitLesen(o.seltenheit) });
+      }
+    }
+  } catch {}
+  alle.sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  alle.forEach((k, i) => { k.nr = i + 1; g.nachId[k.id] = k; g.nachHash[hash(k.id).toString(36)] = k; });
+  // Alte Staffel-Karten zeigen auf die Franchise-Karte (auch für alte Tauschcodes)
+  for (const [alt, neu] of Object.entries(g.alias)) if (g.nachId[neu]) { g.nachId[alt] = g.nachId[neu]; g.nachHash[hash(alt).toString(36)] = g.nachId[neu]; }
+  g.karten = alle;
+  // Gesammelte Staffel-Karten einmalig in die Franchise-Karte übertragen
+  const st = gStand(); let geaendert = false;
+  for (const [alt, neu] of Object.entries(g.alias)) if (st.karten[alt]) { st.karten[neu] = (st.karten[neu] || 0) + st.karten[alt]; delete st.karten[alt]; geaendert = true; }
+  if (geaendert) gSpeichern(st);
+  // ---- Sets: eigene aus gacha/sets.json + automatische Spielreihen ----
+  g.sets = [];
+  try {
+    const r = await fetch("gacha/sets.json?t=" + Date.now());
+    if (r.ok) for (const s of (await r.json()).sets || []) {
+      const karten = (s.karten || []).map(x => g.nachId["ORIG:" + x] || g.nachId[x] ||
+        g.karten.find(k => k.titel.toLowerCase() === String(x).toLowerCase())).filter(Boolean);
+      if (s.name && karten.length >= 2) g.sets.push({name: s.name, text: s.text || "", karten: [...new Set(karten)], belohnung: +s.belohnung || 0, eigen: true});
+    }
+  } catch {}
+  const reihen = new Map();
+  for (const k of g.karten.filter(k => k.quelle === "GG")) {
+    const n = spielSerie(k.titel), key = n.toLowerCase();
+    if (!reihen.has(key)) reihen.set(key, {name: n, karten: []});
+    reihen.get(key).karten.push(k);
+  }
+  for (const s of reihen.values()) if (s.karten.length >= 3) g.sets.push({...s, text: "Spielreihe", belohnung: 0});
+  g.sets.forEach(s => { if (!s.belohnung) s.belohnung = Math.max(100, s.karten.length * 25); });
+}
+
+function karteHTML(k, {anzahl = 0, fehlt = false, shiny = false} = {}) {
+  const wert = k.quelle === "ORIG" ? "Original" : k.staffeln ? "bis " + k.wert + "/10" : k.quelle === "MAL" ? k.wert + "/10" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
+  return `<div class="gk r-${k.r}${k.quelle === "ORIG" ? " orig" : ""}${fehlt ? " fehlt" : ""}${shiny && !fehlt ? " shiny" : ""}" data-id="${esc(k.id)}" title="${esc(fehlt ? "Noch nicht gesammelt" : k.titel)}">
+    ${shiny && !fehlt ? '<span class="gk-shiny">✦ SHINY</span><i class="funken" aria-hidden="true"></i>' : ""}
+    ${k.bild && !fehlt ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : `<div class="gk-ohne">${fehlt ? "?" : esc(k.titel)}</div>`}
+    <span class="gk-q">${k.quelle === "ORIG" ? "★ ORIGINAL" : k.quelle === "MAL" ? (k.staffeln ? "ANIME · " + k.staffeln.length + " Teile" : "ANIME") : "GAME"}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
+    <b>${esc(k.titel)}</b>
+    <div class="gk-fuss"><span class="gk-r">${R[k.r].n}</span><span>${fehlt ? "" : esc(wert)}</span></div>
+    <div class="gk-fuss" style="margin-top:0;color:#889"><span>#${String(k.nr).padStart(3, "0")}</span><span>/${g.karten.length}</span></div>
+  </div>`;
+}
+
+function gLeisteZeigen() {
+  const s = gStand();
+  const gesammelt = Object.keys(s.karten).filter(id => g.nachId[id]).length;
+  const shinys = Object.values(s.shiny).filter(n => n > 0).length;
+  const sets = (g.sets || []).filter(x => s.sets[x.name]).length;
+  g.leiste.innerHTML = `<span>Gesammelt <b>${gesammelt}/${g.karten.length}</b> (${g.karten.length ? Math.floor(gesammelt / g.karten.length * 100) : 0} %)</span><span>Sternenstaub <b>${s.staub}</b> ✨</span>${shinys ? `<span>Shiny <b>${shinys}</b> ✦</span>` : ""}${g.sets?.length ? `<span>Sets <b>${sets}/${g.sets.length}</b></span>` : ""}${s.bonusPacks ? `<span>Geschenkte Packs <b>${s.bonusPacks}</b> 🎁</span>` : ""}`;
+}
+
+function ziehen(mindestens) {
+  const topf = SELTENHEIT.filter(([k]) => !mindestens || R[k].i <= R[mindestens].i);
+  let wurf = Math.random() * topf.reduce((a, r) => a + r[3], 0), r = topf[0][0];
+  for (const [k, , , p] of topf) { if ((wurf -= p) < 0) { r = k; break; } }
+  // gibt es in dieser Seltenheit keine Karten, nimm die nächstgelegene
+  const reihen = [...SELTENHEIT].sort((a, b) => Math.abs(R[a[0]].i - R[r].i) - Math.abs(R[b[0]].i - R[r].i));
+  for (const [k] of reihen) {
+    if (mindestens && R[k].i > R[mindestens].i) continue;
+    const pool = g.karten.filter(c => c.r === k);
+    if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+  }
+  return g.karten[Math.floor(Math.random() * g.karten.length)];
+}
+
+// Gratis-Pack zu festen Uhrzeiten: alle 2 Stunden (0, 2, 4 … 22 Uhr, deutsche Zeit)
+const GRATIS_STUNDEN = 2;
+function berlinJetzt() {
+  const t = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"}).formatToParts(new Date()).map(p => [p.type, p.value]));
+  return {tag: `${t.year}-${t.month}-${t.day}`, h: +t.hour, m: +t.minute, s: +t.second};
+}
+const gratisFenster = () => { const b = berlinJetzt(); return `${b.tag}#${Math.floor(b.h / GRATIS_STUNDEN)}`; };
+const gratisDa = s => s.gratisFenster !== gratisFenster();
+const bisNaechstesFenster = () => { const b = berlinJetzt(); return (GRATIS_STUNDEN - b.h % GRATIS_STUNDEN) * 3600 - b.m * 60 - b.s; };   // Sekunden
+function gPackZeigen() {
+  const s = gStand();
+  const gratis = gratisDa(s), bonus = s.bonusPacks || 0;
+  if (g.zug) return gZugZeigen();
+  const sek = bisNaechstesFenster(), bis = Math.max(1, Math.ceil(sek / 60));
+  const naechste = (berlinJetzt().h - berlinJetzt().h % GRATIS_STUNDEN + GRATIS_STUNDEN) % 24;
+  clearTimeout(g.gratisTimer);
+  if (!gratis) g.gratisTimer = setTimeout(() => { if (g.tab === "pack" && g.el.classList.contains("offen")) gPackZeigen(); }, Math.min(sek * 1000 + 500, 60000));
+  g.inhalt.innerHTML = `<div class="g-pack-bereich">
+    ${gratis || bonus > 0 || s.staub >= PACK_PREIS ? `<button class="g-pack stil-${esc(s.packStil || "standard")}" id="gPack" aria-label="Booster-Pack öffnen"><span>BABACHU<small>BOOSTER · ${PACK_KARTEN} KARTEN</small></span></button>` : ""}
+    <p class="g-ergebnis">${gratis ? "Dein Gratis-Pack wartet! Klick drauf. (Neue gibt es um 0, 2, 4 … 22 Uhr.)" : bonus > 0 ? `Du hast ${bonus} geschenkte${bonus === 1 ? "s Pack" : " Packs"} – klick drauf!` : s.staub >= PACK_PREIS
+      ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
+      : `Das nächste Gratis-Pack gibt es um ${naechste} Uhr (in ${Math.floor(bis / 60)} Std. ${bis % 60} Min.). Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
+    <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
+    <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
+  </div>`;
+  document.getElementById("gPack")?.addEventListener("click", e => {
+    const st = gStand();
+    if (gratisDa(st)) st.gratisFenster = gratisFenster();
+    else if ((st.bonusPacks || 0) > 0) st.bonusPacks--;
+    else { if (st.staub < PACK_PREIS) return; st.staub -= PACK_PREIS; }
+    const zug = Array.from({length: PACK_KARTEN}, (_, i) => ziehen(i === PACK_KARTEN - 1 ? "selten" : null));
+    let staubNeu = 0;
+    const shiny = zug.map(() => Math.random() < SHINY_CHANCE);
+    zug.forEach((k, i) => {
+      if (st.karten[k.id] && !shiny[i]) staubNeu += R[k.r].s;
+      st.karten[k.id] = (st.karten[k.id] || 0) + 1;
+      if (shiny[i]) st.shiny[k.id] = (st.shiny[k.id] || 0) + 1;
+    });
+    st.staub += staubNeu; gSpeichern(st);
+    g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
+    const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
+    const weiter = () => { pack.classList.remove("wackeln"); pack.classList.add("reissen"); setTimeout(gZugZeigen, 430); };
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? gZugZeigen() : setTimeout(weiter, 1000);
+  });
+}
+
+function gZugZeigen() {
+  const z = g.zug;
+  g.inhalt.innerHTML = `<div class="g-pack-bereich">
+    <div class="g-reihe">${z.karten.map((k, i) => `<button class="g-slot${z.offen[i] ? " offen" : ""}" data-i="${i}" data-r="${k.r}"${z.shiny[i] ? ' data-shiny="1"' : ""} aria-label="${z.offen[i] ? esc(k.titel) : "Karte " + (i + 1) + " aufdecken"}">
+      <div class="g-dreh"><div class="g-rueck stil-${esc(gStand().rueckStil || "standard")}">${STIL_ZEICHEN[gStand().rueckStil] ?? "?"}</div>${karteHTML(k, {shiny: z.shiny[i]})}</div></button>`).join("")}</div>
+    <p class="g-ergebnis" id="gErg"></p>
+    <div class="g-knoepfe"><button type="button" id="gAlle">Alle aufdecken</button><button type="button" class="grau" id="gFertig" hidden>Weiter</button></div>
+  </div>`;
+  const pruefen = () => {
+    const fertig = z.offen.filter(Boolean).length === z.karten.length;
+    document.getElementById("gAlle").hidden = fertig; document.getElementById("gFertig").hidden = !fertig;
+    if (fertig) {
+      const neu = z.neu.filter(Boolean).length;
+      const sh = z.shiny.filter(Boolean).length;
+      document.getElementById("gErg").textContent = (sh ? `✦ ${sh === 1 ? "EINE SHINY-KARTE" : sh + " SHINY-KARTEN"}! ✦ · ` : "") + `${neu} neue ${neu === 1 ? "Karte" : "Karten"}` + (z.staub ? ` · Doppelte → +${z.staub} ✨ Sternenstaub` : "");
+    }
+    gLeisteZeigen();
+  };
+  g.inhalt.querySelectorAll(".g-slot").forEach(b => b.addEventListener("click", () => {
+    const i = +b.dataset.i; if (z.offen[i]) return;
+    z.offen[i] = true; b.classList.add("offen"); b.setAttribute("aria-label", z.karten[i].titel); pruefen();
+  }));
+  document.getElementById("gAlle").addEventListener("click", () => {
+    g.inhalt.querySelectorAll(".g-slot:not(.offen)").forEach((b, n) => setTimeout(() => b.click(), n * 250));
+  });
+  document.getElementById("gFertig").addEventListener("click", () => { g.zug = null; gPackZeigen(); });
+  pruefen();
+}
+
+function gAlbumZeigen() {
+  const s = gStand();
+  const f = g.filter || {r: "", q: "", nur: ""};
+  g.inhalt.innerHTML = `<div class="g-filter">
+      <select id="gfR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${f.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <select id="gfQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Games</option>${g.karten.some(k => k.quelle === "ORIG") ? `<option value="ORIG"${f.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName)}</option>` : ""}</select>
+      <select id="gfN" aria-label="Anzeige"><option value="">Alle Karten</option><option value="ja"${f.nur === "ja" ? " selected" : ""}>Nur gesammelte</option><option value="nein"${f.nur === "nein" ? " selected" : ""}>Nur fehlende</option><option value="shiny"${f.nur === "shiny" ? " selected" : ""}>Nur Shiny ✦</option></select>
+    </div><div class="g-album">${g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
+      (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id]))).map(k => karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0})).join("") || '<p class="info">Keine Karten für diesen Filter.</p>'}</div>`;
+  ["gfR", "gfQ", "gfN"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+    g.filter = {r: document.getElementById("gfR").value, q: document.getElementById("gfQ").value, nur: document.getElementById("gfN").value}; gAlbumZeigen();
+  }));
+}
+
+// Tauschcode: BG-<Karte>-<Zufall>-<Prüfziffer>
+// Tauschcode für eine oder mehrere Karten: BG-<karte>.<karte>…-<zufall>-<prüfzeichen>
+const codeBauen = ks => { ks = [].concat(ks); const a = ks.map(k => hash(k.id).toString(36)).join("."), b = Math.random().toString(36).slice(2, 7); return `BG-${a}-${b}-${(hash(a + b) % 1296).toString(36).padStart(2, "0")}`.toUpperCase(); };
+const TAUSCH_MAX = 30;
+function gTauschZeigen() {
+  const s = gStand();
+  const tauschbar = g.karten.filter(k => normal(s, k.id) > 0).sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  g.tauschWahl = g.tauschWahl && typeof g.tauschWahl === "object" ? g.tauschWahl : {};
+  for (const [id, n] of Object.entries(g.tauschWahl)) { const max = normal(s, id); if (max <= 0) delete g.tauschWahl[id]; else g.tauschWahl[id] = Math.min(n, max); }
+  g.inhalt.innerHTML = `<div class="g-tausch breit">
+    <section><h3>Karte verschenken</h3><p>Zieh Karten in das Feld (oder tipp sie an) – auch mehrere oder mehrmals dieselbe. Du bekommst <b>einen</b> Code für alle zusammen, den du deinem Freund schickst. Die Karten verschwinden dann aus deinem Album; ist es deine letzte, ist sie weg. Shiny-Karten kann man nicht verschenken.</p>
+      ${tauschbar.length ? `<div class="g-ablage" id="gtAblage"></div>
+      <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:220px"></div>
+      <div class="g-tausch-karten" id="gtKarten">${tauschbar.filter(k => !g.tSuche || k.titel.toLowerCase().includes(g.tSuche.toLowerCase())).map(k =>
+        `<button type="button" draggable="true" data-id="${esc(k.id)}" aria-label="${esc(k.titel)} hinzufügen (${normal(s, k.id)}×)"><span class="gk-klein">${karteHTML(k, {anzahl: normal(s, k.id)})}</span></button>`).join("") || '<p class="info">Keine Karte gefunden.</p>'}</div>` : '<p class="info">Du hast noch keine Karten.</p>'}
+      <div id="gtAus"></div></section>
+    <section><h3>Code einlösen</h3><p>Hast du einen Karten-Code (BG-…) oder einen Pack-Code (BP-…) bekommen? Hier eingeben.</p>
+      <div class="zeile"><input id="gtCode" placeholder="BG-… oder BP-…" autocomplete="off" aria-label="Tausch- oder Pack-Code"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtNehmen">Einlösen</button></div></div>
+      <div id="gtNehmenAus" class="g-ergebnis" style="margin-top:10px"></div></section>
+  </div>`;
+  const ablage = () => {
+    const el = document.getElementById("gtAblage"); if (!el) return;
+    const st = gStand(), wahl = Object.entries(g.tauschWahl).filter(([id, n]) => g.nachId[id] && n > 0);
+    const summe = wahl.reduce((x, [, n]) => x + n, 0);
+    const letzte = wahl.filter(([id, n]) => n >= normal(st, id)).map(([id]) => g.nachId[id].titel);
+    el.innerHTML = summe ? `<div style="flex:1;min-width:0">
+        <div class="g-tausch-karten" style="max-height:none;margin:0">${wahl.map(([id, n]) => `<button type="button" data-raus="${esc(id)}" aria-label="Eine ${esc(g.nachId[id].titel)} zurücklegen" title="Antippen zum Zurücklegen">
+          <span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: n})}</span></button>`).join("")}</div>
+        <div class="info-text" style="margin-top:8px"><b>${summe} ${summe === 1 ? "Karte" : "Karten"} im Paket</b>${letzte.length ? `⚠ Deine letzte: ${letzte.map(esc).join(", ")} – fehlt danach in deinem Album.` : "Antippen nimmt eine Karte wieder raus."}
+          <div class="g-knoepfe" style="margin-top:10px;justify-content:flex-start"><button type="button" id="gtGeben">Code für ${summe} ${summe === 1 ? "Karte" : "Karten"} erstellen</button><button type="button" class="grau" id="gtAbwahl">Alle zurücklegen</button></div></div></div>`
+      : '<span class="platzhalter">Karten hierher ziehen oder antippen</span>';
+    document.querySelectorAll("#gtKarten button").forEach(b => {
+      const n = g.tauschWahl[b.dataset.id] || 0, rest = normal(st, b.dataset.id) - n;
+      b.classList.toggle("gewaehlt", n > 0); b.disabled = rest <= 0; b.style.opacity = rest <= 0 ? ".35" : "";
+    });
+    el.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; g.tauschWahl[id]--; if (g.tauschWahl[id] <= 0) delete g.tauschWahl[id]; ablage(); }));
+    document.getElementById("gtAbwahl")?.addEventListener("click", () => { g.tauschWahl = {}; ablage(); });
+    document.getElementById("gtGeben")?.addEventListener("click", geben);
+  };
+  const waehlen = id => {
+    const n = g.tauschWahl[id] || 0, summe = Object.values(g.tauschWahl).reduce((x, y) => x + y, 0);
+    if (n >= normal(gStand(), id) || summe >= TAUSCH_MAX) return;
+    g.tauschWahl[id] = n + 1; ablage();
+  };
+  const geben = () => {
+    const st = gStand(), ks = [];
+    for (const [id, n] of Object.entries(g.tauschWahl)) {
+      const k = g.nachId[id]; if (!k || normal(st, id) < n) return;
+      for (let i = 0; i < n; i++) ks.push(k);
+    }
+    if (!ks.length) return;
+    for (const k of ks) { st.karten[k.id]--; if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); } }
+    gSpeichern(st); g.tauschWahl = {};
+    const code = codeBauen(ks);
+    gTauschZeigen();
+    document.getElementById("gtAus").innerHTML = `<div class="g-code" style="word-break:break-all">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">${ks.length === 1 ? `„${esc(ks[0].titel)}“ wurde` : `${ks.length} Karten wurden`} aus deinem Album genommen.</p>`;
+    document.getElementById("gtKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
+    gLeisteZeigen();
+  };
+  const karten = document.getElementById("gtKarten"), feld = document.getElementById("gtAblage");
+  if (karten) {
+    karten.addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) waehlen(b.dataset.id); });
+    karten.addEventListener("dragstart", e => { const b = e.target.closest("button[data-id]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.id); e.dataTransfer.effectAllowed = "move"; b.classList.add("zieht"); });
+    karten.addEventListener("dragend", e => e.target.closest("button")?.classList.remove("zieht"));
+    feld.addEventListener("dragover", e => { e.preventDefault(); feld.classList.add("drueber"); });
+    feld.addEventListener("dragleave", () => feld.classList.remove("drueber"));
+    feld.addEventListener("drop", e => { e.preventDefault(); feld.classList.remove("drueber"); const id = e.dataTransfer.getData("text/plain"); if (g.nachId[id]) waehlen(id); });
+    document.getElementById("gtSuche").addEventListener("input", e => { g.tSuche = e.target.value; const pos = e.target.selectionStart; gTauschZeigen(); const f = document.getElementById("gtSuche"); f.focus(); f.setSelectionRange(pos, pos); });
+    ablage();
+  }
+  document.getElementById("gtNehmen").addEventListener("click", () => {
+    const aus = document.getElementById("gtNehmenAus");
+    const eingabe = document.getElementById("gtCode"), code = eingabe.value.trim().toUpperCase();
+    if (/^BP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+      aus.textContent = "Prüfe Code …";
+      packCodeEinloesen(code).then(r => {
+        if (r.fehler) { aus.textContent = r.fehler; return; }
+        aus.innerHTML = `🎁 Du hast <b>${r.packs} ${r.packs === 1 ? "Booster-Pack" : "Booster-Packs"}</b> bekommen! <button type="button" class="grau" id="gtZumPack" style="margin-left:6px">Jetzt öffnen</button>`;
+        eingabe.value = ""; gLeisteZeigen();
+        document.getElementById("gtZumPack").addEventListener("click", () => gTab("pack"));
+      });
+      return;
+    }
+    const m = code.match(/^BG-([0-9A-Z.]+)-([0-9A-Z]+)-([0-9A-Z]{2})$/);
+    if (!m || (hash(m[1].toLowerCase() + m[2].toLowerCase()) % 1296).toString(36).padStart(2, "0").toUpperCase() !== m[3]) { aus.textContent = "Dieser Code ist ungültig – Tippfehler?"; return; }
+    const ks = m[1].toLowerCase().split(".").map(x => g.nachHash[x]);
+    const st = gStand();
+    if (!ks.length || ks.length > TAUSCH_MAX || ks.some(k => !k)) { aus.textContent = "Mindestens eine Karte in diesem Code gibt es nicht (mehr)."; return; }
+    if (st.eingeloest.includes(code)) { aus.textContent = "Diesen Code hast du schon eingelöst."; return; }
+    for (const k of ks) st.karten[k.id] = (st.karten[k.id] || 0) + 1;
+    st.eingeloest.push(code); gSpeichern(st);
+    const zaehl = {}; ks.forEach(k => zaehl[k.id] = (zaehl[k.id] || 0) + 1);
+    aus.innerHTML = `<div class="g-tausch-karten" style="justify-content:center;max-height:none">${Object.keys(zaehl).map(id => `<span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: zaehl[id]})}</span>`).join("")}</div>
+      ${ks.length === 1 ? `Du hast „${esc(ks[0].titel)}“ bekommen!` : `Du hast ${ks.length} Karten bekommen!`}`;
+    eingabe.value = ""; gLeisteZeigen();
+  });
+}
+
+
+// ===== Sets =====
+function gSetsZeigen() {
+  const s = gStand();
+  if (!g.sets.length) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Noch keine Sets vorhanden.</p>'; return; }
+  const liste = g.sets.map(set => {
+    const hat = set.karten.filter(k => s.karten[k.id]).length;
+    return {set, hat, fertig: hat === set.karten.length, abgeholt: !!s.sets[set.name]};
+  }).sort((a, b) => (a.abgeholt - b.abgeholt) || (b.fertig - a.fertig) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
+  g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spielreihen erkennt die Seite selbst.</p>
+    <div class="g-sets">${liste.map(({set, hat, fertig, abgeholt}, i) => `<section class="g-set${abgeholt ? " abgeholt" : fertig ? " fertig" : ""}">
+      <div class="g-set-kopf"><div><h3>${esc(set.name)}</h3><small>${esc([set.text, set.eigen ? "eigenes Set" : ""].filter(Boolean).join(" · "))}</small></div>
+        <div class="g-set-lohn">${abgeholt ? "✓ Abgeholt" : fertig ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : `+${set.belohnung} ✨`}</div></div>
+      <div class="g-balken"><span style="width:${hat / set.karten.length * 100}%"></span></div>
+      <div class="g-set-info">${hat}/${set.karten.length} Karten</div>
+      <div class="g-set-karten">${set.karten.map(k => `<span class="mini r-${k.r}${s.karten[k.id] ? "" : " fehlt"}" title="${esc(s.karten[k.id] ? k.titel : "Noch nicht gesammelt")}">${k.bild && s.karten[k.id] ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "?"}</span>`).join("")}</div>
+    </section>`).join("")}</div>`;
+  g.inhalt.querySelectorAll("button[data-set]").forEach(b => b.addEventListener("click", () => {
+    const set = liste[+b.dataset.set].set, st = gStand();
+    if (st.sets[set.name] || set.karten.some(k => !st.karten[k.id])) return;
+    st.sets[set.name] = true; st.staub += set.belohnung; gSpeichern(st);
+    gSetsZeigen(); gLeisteZeigen();
+  }));
+}
+
+// ===== Rangliste per Code (ohne Server) =====
+const RANG_PUNKTE = {muell: 1, gewoehnlich: 2, ungewoehnlich: 3, selten: 5, episch: 10, legendaer: 25, mythisch: 60};
+function rangWerte(s) {
+  const r = Object.fromEntries(SELTENHEIT.map(([k]) => [k, 0]));
+  let punkte = 0, einzig = 0;
+  for (const id of Object.keys(s.karten)) { const k = g.nachId[id]; if (!k || !s.karten[id]) continue; einzig++; r[k.r]++; punkte += RANG_PUNKTE[k.r] || 1; }
+  const shiny = Object.keys(s.shiny).filter(id => s.shiny[id] > 0 && g.nachId[id]).length;
+  const sets = (g.sets || []).filter(x => s.sets[x.name]).length;
+  punkte += shiny * 100 + sets * 50;
+  return {p: punkte, u: einzig, t: g.karten.length, r: SELTENHEIT.map(([k]) => r[k]), sh: shiny, se: sets};
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+const rangPruef = s => (hash("rang:" + s) % 1296).toString(36).padStart(2, "0").toUpperCase();
+function rangCode(name, w) { const d = b64(JSON.stringify({n: name, ...w, d: new Date().toISOString().slice(0, 10)})); return `BR-${d}-${rangPruef(d)}`; }
+function rangLesen(code) {
+  const m = code.trim().match(/^BR-([A-Za-z0-9_-]+)-([0-9A-Z]{2})$/i);
+  if (!m || rangPruef(m[1]) !== m[2].toUpperCase()) return null;
+  try { const x = JSON.parse(unb64(m[1])); return x && typeof x.n === "string" && Number.isFinite(x.p) ? x : null; } catch { return null; }
+}
+function gRangZeigen() {
+  const s = gStand(), name = lsGet("gachaName", ""), ich = {n: name || "Ich", ...rangWerte(s), ich: true};
+  const freunde = lsGet("gachaRangliste", []).filter(x => x.n !== name);
+  const alle = [ich, ...freunde].sort((a, b) => b.p - a.p);
+  g.inhalt.innerHTML = `<div class="g-rang">
+    <section><h3>Deine Punkte: ${ich.p}</h3>
+      <p>Jede Karte zählt nach Seltenheit (Müll 1 … Mythisch 60), jede Shiny +100, jedes Set +50. Erstell deinen Code und schick ihn Freunden – sie fügen ihn bei sich ein.</p>
+      <div class="zeile"><input id="grName" maxlength="20" placeholder="Dein Name" value="${esc(name)}" aria-label="Dein Name"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="grCode">Code erstellen</button></div></div>
+      <div id="grAus" style="margin-top:10px"></div></section>
+    <section><h3>Code von Freunden einfügen</h3>
+      <div class="zeile"><input id="grRein" placeholder="BR-…" autocomplete="off" aria-label="Ranglisten-Code"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="grAdd">Hinzufügen</button></div></div>
+      <div id="grReinAus" class="g-ergebnis" style="margin-top:8px"></div></section>
+    <section><h3>Rangliste</h3>
+      <table><thead><tr><th>#</th><th>Name</th><th class="zahl">Karten</th><th class="zahl">✦</th><th class="zahl">Sets</th><th class="zahl">Punkte</th><th></th></tr></thead>
+      <tbody>${alle.map((x, i) => `<tr class="${x.ich ? "ich" : ""}"><td>${i + 1}</td><td>${esc(x.n)}${x.ich ? " (du)" : x.d ? ` <small style="color:#889">${esc(datumDE(x.d))}</small>` : ""}</td>
+        <td class="zahl">${x.u}/${x.t}</td><td class="zahl">${x.sh}</td><td class="zahl">${x.se}</td><td class="zahl"><b>${x.p}</b></td>
+        <td>${x.ich ? "" : `<button type="button" data-weg="${esc(x.n)}" aria-label="${esc(x.n)} entfernen">✕</button>`}</td></tr>`).join("")}</tbody></table>
+      ${freunde.length ? "" : '<p style="margin:10px 0 0">Noch keine Freunde in deiner Liste.</p>'}</section>
+  </div>`;
+  document.getElementById("grCode").addEventListener("click", () => {
+    const n = document.getElementById("grName").value.trim().slice(0, 20);
+    if (!n) { document.getElementById("grName").focus(); return; }
+    lsSet("gachaName", n);
+    const code = rangCode(n, rangWerte(gStand()));
+    gRangZeigen();
+    document.getElementById("grAus").innerHTML = `<div class="g-code" style="word-break:break-all">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="grKopie">Code kopieren</button></div>`;
+    document.getElementById("grKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
+  });
+  document.getElementById("grAdd").addEventListener("click", () => {
+    const x = rangLesen(document.getElementById("grRein").value), aus = document.getElementById("grReinAus");
+    if (!x) { aus.textContent = "Dieser Code ist ungültig – Tippfehler?"; return; }
+    if (x.n === lsGet("gachaName", "")) { aus.textContent = "Das ist dein eigener Code."; return; }
+    lsSet("gachaRangliste", [...lsGet("gachaRangliste", []).filter(y => y.n !== x.n), x]);
+    gRangZeigen(); document.getElementById("grReinAus").textContent = `${x.n} ist jetzt in deiner Rangliste.`;
+  });
+  g.inhalt.querySelectorAll("button[data-weg]").forEach(b => b.addEventListener("click", () => {
+    lsSet("gachaRangliste", lsGet("gachaRangliste", []).filter(y => y.n !== b.dataset.weg)); gRangZeigen();
+  }));
+}
+
+// ===== Stile: Pack-Designs + Kartenrücken (mit Sternenstaub freischalten) =====
+const STILE = [
+  {id: "standard", name: "Babachu", preis: 0},
+  {id: "weltall", name: "Weltall", preis: 200},
+  {id: "ff7", name: "Final Fantasy VII", preis: 300},
+  {id: "smt", name: "SMT III Nocturne", preis: 300},
+  {id: "aa", name: "Ace Attorney", preis: 300},
+  {id: "katze", name: "Katzenpfoten", preis: 500},
+  {id: "gold", name: "Gold", preis: 1000},
+];
+const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", aa: "⚖", katze: "🐾", gold: "★"};
+function gStileZeigen() {
+  const s = gStand(), hat = new Set(["standard", ...(s.stile || [])]);
+  const pack = s.packStil || "standard", rueck = s.rueckStil || "standard";
+  g.inhalt.innerHTML = `<p class="g-ergebnis">Schalte mit Sternenstaub neue Looks frei – für deine Booster-Packs und die Rückseite der Karten.</p>
+    <div class="g-stile">${STILE.map(st => `<section class="g-stil"><h3>${esc(st.name)}</h3>
+      <div class="vorschau"><div class="g-pack stil-${st.id}"><span>BABACHU<small>BOOSTER</small></span></div><div class="g-rueck stil-${st.id}">${STIL_ZEICHEN[st.id]}</div></div>
+      <div class="knoepfe">${hat.has(st.id)
+        ? `<button type="button" data-pack="${st.id}" class="${pack === st.id ? "an" : ""}">${pack === st.id ? "✓ Pack" : "Als Pack"}</button><button type="button" data-rueck="${st.id}" class="${rueck === st.id ? "an" : ""}">${rueck === st.id ? "✓ Rückseite" : "Als Rückseite"}</button>`
+        : `<button type="button" class="kaufen" data-kaufen="${st.id}" ${s.staub < st.preis ? "disabled" : ""}>Freischalten · ${st.preis} ✨</button>`}</div></section>`).join("")}</div>`;
+  g.inhalt.querySelectorAll("[data-kaufen]").forEach(b => b.addEventListener("click", () => {
+    const st = gStand(), stil = STILE.find(x => x.id === b.dataset.kaufen);
+    if (!stil || st.staub < stil.preis || (st.stile || []).includes(stil.id)) return;
+    st.staub -= stil.preis; st.stile = [...(st.stile || []), stil.id]; st.packStil = stil.id; st.rueckStil = stil.id;
+    gSpeichern(st); gLeisteZeigen(); gStileZeigen();
+  }));
+  g.inhalt.querySelectorAll("[data-pack]").forEach(b => b.addEventListener("click", () => { const st = gStand(); st.packStil = b.dataset.pack; gSpeichern(st); gStileZeigen(); }));
+  g.inhalt.querySelectorAll("[data-rueck]").forEach(b => b.addEventListener("click", () => { const st = gStand(); st.rueckStil = b.dataset.rueck; gSpeichern(st); gStileZeigen(); }));
+}
+
+// ===== Pack-Codes (BP-XXXX-XXXX-XXXX): nur Codes, deren Prüfsumme in gacha/packcodes.json steht, jeder nur einmal (weltweit) =====
+const PACKCODE_NS = "babachu38-packcodes";
+const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+let packCodeListe = null;
+async function packCodeEinloesen(code) {
+  const st = gStand();
+  if (st.eingeloest.includes(code)) return {fehler: "Diesen Code hast du schon eingelöst."};
+  packCodeListe ??= await fetch("gacha/packcodes.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
+  const h = await sha256(code), eintrag = packCodeListe.find(e => e.h === h);
+  if (!eintrag) return {fehler: "Diesen Pack-Code gibt es nicht."};
+  let wert;
+  try {
+    const r = await fetch(`${UMF_API}/hit/${PACKCODE_NS}/bp-${h.slice(0, 40)}`);
+    if (!r.ok) throw 0; wert = (await r.json()).value;
+  } catch { return {fehler: "Der Code konnte gerade nicht geprüft werden – versuch es gleich nochmal."}; }
+  if (wert !== 1) return {fehler: "Dieser Code wurde schon eingelöst."};
+  const neu = gStand(); neu.bonusPacks = (neu.bonusPacks || 0) + (eintrag.packs || 1); neu.eingeloest.push(code); gSpeichern(neu);
+  return {packs: eintrag.packs || 1};
+}
+// Für dich: in der Browser-Konsole  packCodesErstellen(3)  oder  packCodesErstellen(1, 5)  (1 Code für 5 Packs)
+window.packCodesErstellen = async (anzahl = 1, packs = 1) => {
+  const ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", codes = [], eintraege = [];
+  for (let i = 0; i < anzahl; i++) {
+    const z = crypto.getRandomValues(new Uint8Array(12));
+    const c = "BP-" + [0, 4, 8].map(o => [...z.slice(o, o + 4)].map(x => ZEICHEN[x % ZEICHEN.length]).join("")).join("-");
+    codes.push(c); eintraege.push({h: await sha256(c), packs});
+  }
+  console.log("Deine Codes (zum Verschenken):\n" + codes.join("\n"));
+  console.log("In gacha/packcodes.json eintragen (an die Liste anhängen):\n" + eintraege.map(e => JSON.stringify(e)).join(",\n"));
+  return codes;
+};
+
+// ===== Vitrine =====
+const VITRINE_MAX = 5;
+function vitrineLink(s, name) {
+  const teile = s.vitrine.filter(e => g.nachId[e.id] && s.karten[e.id]).map(e => hash(e.id).toString(36) + (e.shiny ? "s" : ""));
+  return location.origin + location.pathname + "#vitrine=" + teile.join(".") + (name ? "&von=" + encodeURIComponent(name.slice(0, 24)) : "");
+}
+function gVitrineZeigen() {
+  const s = gStand();
+  s.vitrine = s.vitrine.filter(e => g.nachId[e.id] && s.karten[e.id] && (!e.shiny || s.shiny[e.id] > 0));
+  const such = (g.vSuche || "").toLowerCase();
+  const besitz = g.karten.filter(k => s.karten[k.id] && (!such || k.titel.toLowerCase().includes(such)));
+  const gewaehlt = e => s.vitrine.findIndex(v => v.id === e.id && !!v.shiny === !!e.shiny);
+  g.inhalt.innerHTML = `<div class="g-vitrine">
+    <p class="g-ergebnis">Wähle bis zu ${VITRINE_MAX} Lieblingskarten und teile deine Vitrine als Link – z. B. in Discord.</p>
+    <div class="g-vitrine-reihe">${Array.from({length: VITRINE_MAX}, (_, i) => {
+      const e = s.vitrine[i], k = e && g.nachId[e.id];
+      return k ? `<button type="button" class="g-v-platz voll" data-raus="${i}" aria-label="${esc(k.titel)} aus der Vitrine nehmen">${karteHTML(k, {shiny: e.shiny})}<span>× entfernen</span></button>`
+        : `<div class="g-v-platz">Platz ${i + 1}</div>`;
+    }).join("")}</div>
+    <div class="g-tausch" style="max-width:620px;margin:16px auto">
+      <section><h3>Teilen</h3>
+        <div class="zeile"><input id="gvName" placeholder="Dein Name (optional)" maxlength="24" value="${esc(g.vName || "")}" aria-label="Dein Name">
+        <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gvKopie"${s.vitrine.length ? "" : " disabled"}>Link kopieren</button></div></div>
+        <div class="g-code" id="gvLink" style="font-size:12px;letter-spacing:0">${s.vitrine.length ? esc(vitrineLink(s, g.vName)) : "Wähle zuerst Karten aus."}</div></section>
+    </div>
+    <div class="g-filter"><input id="gvSuche" placeholder="Karte suchen …" value="${esc(g.vSuche || "")}" aria-label="Karte suchen" style="min-width:240px"></div>
+    <div class="g-album">${besitz.flatMap(k => [{k, shiny: false}, ...(s.shiny[k.id] > 0 ? [{k, shiny: true}] : [])]).map(({k, shiny}) =>
+      `<button type="button" class="g-v-wahl${gewaehlt({id: k.id, shiny}) >= 0 ? " drin" : ""}" data-id="${esc(k.id)}"${shiny ? ' data-shiny="1"' : ""}>${karteHTML(k, {shiny})}</button>`).join("") || '<p class="info">Keine Karten gefunden.</p>'}</div>
+  </div>`;
+  gSpeichern(s);
+  const neu = () => gVitrineZeigen();
+  document.getElementById("gvSuche").addEventListener("input", e => { g.vSuche = e.target.value; const pos = e.target.selectionStart; neu(); const f = document.getElementById("gvSuche"); f.focus(); f.setSelectionRange(pos, pos); });
+  document.getElementById("gvName").addEventListener("input", e => { g.vName = e.target.value; document.getElementById("gvLink").textContent = s.vitrine.length ? vitrineLink(s, g.vName) : "Wähle zuerst Karten aus."; });
+  document.getElementById("gvKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(vitrineLink(gStand(), g.vName)); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
+  g.inhalt.querySelectorAll(".g-v-wahl").forEach(b => b.addEventListener("click", ev => {
+    ev.stopPropagation();
+    const st = gStand(), e = {id: b.dataset.id, shiny: !!b.dataset.shiny}, i = st.vitrine.findIndex(v => v.id === e.id && !!v.shiny === e.shiny);
+    if (i >= 0) st.vitrine.splice(i, 1); else if (st.vitrine.length < VITRINE_MAX) st.vitrine.push(e); else return;
+    gSpeichern(st); neu();
+  }));
+  g.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", ev => {
+    ev.stopPropagation(); const st = gStand(); st.vitrine.splice(+b.dataset.raus, 1); gSpeichern(st); neu();
+  }));
+}
+// Fremde Vitrine aus dem Link anzeigen
+function vitrineAusLink() {
+  const m = location.hash.match(/^#vitrine=([0-9a-z.]*)(?:&von=(.*))?$/i);
+  if (!m) return null;
+  let von = ""; try { von = decodeURIComponent(m[2] || "").slice(0, 24); } catch {}
+  const karten = m[1].split(".").filter(Boolean).slice(0, VITRINE_MAX).map(t => {
+    const shiny = t.endsWith("s") && !g.nachHash[t] && g.nachHash[t.slice(0, -1)];
+    const k = shiny ? g.nachHash[t.slice(0, -1)] : g.nachHash[t];
+    return k ? {k, shiny: !!shiny} : null;
+  }).filter(Boolean);
+  return {von, karten};
+}
+function gVitrineAnsehen() {
+  const v = vitrineAusLink();
+  g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", "false"));
+  if (!v || !v.karten.length) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Diese Vitrine ist leer oder der Link ist kaputt.</p>'; return; }
+  g.inhalt.innerHTML = `<div class="g-vitrine">
+    <h3 class="g-v-titel">${v.von ? `Vitrine von ${esc(v.von)}` : "Eine geteilte Vitrine"}</h3>
+    <div class="g-vitrine-reihe ansehen">${v.karten.map(({k, shiny}) => karteHTML(k, {shiny})).join("")}</div>
+    <div class="g-knoepfe" style="margin-top:22px"><button type="button" id="gvSelbst">Selbst Karten sammeln</button></div>
+  </div>`;
+  document.getElementById("gvSelbst").addEventListener("click", () => { history.replaceState(null, "", location.pathname); gTab("pack"); });
+}
+
+async function gachaOeffnen(tab) {
+  menuZu();
+  g.el.classList.add("offen"); document.body.style.overflow = "hidden";
+  g.inhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  await gLaden();
+  if (g.karten.length < PACK_KARTEN) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Noch keine Karten – die GitHub Action muss erst einmal laufen.</p>'; g.leiste.innerHTML = ""; return; }
+  gTab(tab);
+}
+function gTab(tab) {
+  g.tab = tab;
+  g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  gLeisteZeigen();
+  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen})[tab]();
+}
+if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen");
+addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen"); });
+g.el.querySelector(".g-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab); });
+menu.addEventListener("click", e => { const b = e.target.closest("button[data-gacha]"); if (b) gachaOeffnen(b.dataset.gacha); });
+const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow = ""; };
+document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
+// Katze füttern: Karten gegen Sternenstaub
+const FUTTER = {mythisch: 200, legendaer: 80, episch: 40, selten: 20, ungewoehnlich: 10, gewoehnlich: 5, muell: 15};
+const KATZE_SAGT = {
+  mythisch: ["…!!! Die Katze starrt dich an, als hättest du ihr ein Heiligtum geopfert.", "Die Katze wird kurz zu einer Göttin."],
+  legendaer: ["Die Katze schnurrt so laut, dass der Bildschirm vibriert.", "Ein Festmahl! Die Katze rollt sich zufrieden zusammen."],
+  episch: ["Mrrrp! Die Katze ist sehr zufrieden.", "Die Katze leckt sich genüsslich die Pfote."],
+  selten: ["Die Katze nickt anerkennend.", "Nom nom. Gar nicht schlecht."],
+  ungewoehnlich: ["Die Katze frisst es. Ohne große Begeisterung.", "Mhm. Geht so."],
+  gewoehnlich: ["Die Katze gähnt und frisst es trotzdem.", "…mampf."],
+  muell: ["Die Katze LIEBT Müll! Bonus-Sternenstaub! 🗑️", "Endlich etwas Ehrliches. Die Katze ist begeistert."]
+};
+const KATZE_BILD = "katze.png";
+function gFutterZeigen(nachricht) {
+  const s = gStand();
+  const nurDoppelt = g.nurDoppelt ?? true;
+  const besitz = g.karten.filter(k => normal(s, k.id) > (nurDoppelt ? 1 : 0));
+  const doppeltWert = g.karten.reduce((a, k) => a + Math.max(0, normal(s, k.id) - 1) * (k.id === "ORIG:katze" ? 0 : FUTTER[k.r]), 0);
+  g.inhalt.innerHTML = `<div class="g-futter">
+    <div class="g-kater"><div class="g-blase" id="gBlase" role="status">${esc(nachricht || "Miau? (Die Katze hat Hunger auf Karten.)")}</div>
+      <img src="${KATZE_BILD}" alt="Die Katze" id="gKater">
+      <div class="g-satt">Schon ${s.gefuettert || 0} ${(s.gefuettert || 0) === 1 ? "Karte" : "Karten"} gefressen</div>
+      <div class="g-knoepfe"><button type="button" id="gAlleDoppelt"${doppeltWert ? "" : " disabled"}>Alle Doppelten verfüttern${doppeltWert ? ` (+${doppeltWert} ✨)` : ""}</button></div>
+    </div>
+    <div>
+      <div class="g-futter-kopf"><label><input type="checkbox" id="gNurDoppelt"${nurDoppelt ? " checked" : ""}> Nur doppelte Karten zeigen</label>
+        <span style="color:#99a;font-size:13px">Karte antippen = an die Katze verfüttern</span></div>
+      <div class="g-futter-liste">${besitz.map(k => karteHTML(k, {anzahl: s.karten[k.id]}).replace('<b>', `<span class="gk-futter">+${k.id === "ORIG:katze" ? "?" : FUTTER[k.r]} ✨</span><b>`)).join("")
+        || `<p class="info">${nurDoppelt ? "Keine doppelten Karten – öffne mehr Booster!" : "Du hast noch keine Karten."}</p>`}</div>
+    </div></div>`;
+  document.getElementById("gNurDoppelt").addEventListener("change", e => { g.nurDoppelt = e.target.checked; gFutterZeigen(); });
+  document.getElementById("gAlleDoppelt").addEventListener("click", () => {
+    const st = gStand(); let plus = 0, n = 0;
+    for (const k of g.karten) {
+      const zuviel = normal(st, k.id) - 1;
+      if (zuviel > 0 && k.id !== "ORIG:katze") { plus += zuviel * FUTTER[k.r]; n += zuviel; st.karten[k.id] -= zuviel; }
+    }
+    st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; gSpeichern(st);
+    gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`);
+    plusZeigen(plus); gLeisteZeigen();
+  });
+  g.inhalt.querySelector(".g-futter-liste").addEventListener("click", e => {
+    const el = e.target.closest(".gk"); if (!el) return;
+    e.stopPropagation();
+    const k = g.nachId[el.dataset.id], st = gStand(); if (!k || normal(st, k.id) < 1) return;
+    if (k.id === "ORIG:katze") { document.getElementById("gBlase").textContent = "Die Katze schaut dich entsetzt an. Sie frisst sich doch nicht selbst!"; return; }
+    if (normal(st, k.id) === 1 && !confirmLetzte(el)) return;
+    // Karte fliegt zur Katze
+    const kater = document.getElementById("gKater"), von = el.getBoundingClientRect(), nach = kater.getBoundingClientRect();
+    const flug = el.cloneNode(true); flug.classList.add("flieg");
+    Object.assign(flug.style, {left: von.left + "px", top: von.top + "px"});
+    document.body.appendChild(flug);
+    requestAnimationFrame(() => Object.assign(flug.style, {left: (nach.left + nach.width / 2 - 75) + "px", top: (nach.top + nach.height / 2 - 113) + "px", transform: "scale(.15) rotate(25deg)", opacity: ".2"}));
+    st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
+    st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; gSpeichern(st);
+    const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
+    setTimeout(() => {
+      flug.remove();
+      gFutterZeigen(`${satz} (+${FUTTER[k.r]} ✨)`);
+      document.getElementById("gKater").classList.add("mampf");
+      plusZeigen(FUTTER[k.r]); gLeisteZeigen();
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
+  });
+}
+// Letzte Karte: einmal nachfragen (Knopf auf der Karte statt Browser-Dialog)
+function confirmLetzte(el) {
+  if (el.dataset.sicher) return true;
+  el.dataset.sicher = "1";
+  const hinweis = el.querySelector(".gk-futter");
+  hinweis.textContent = "Letzte! Nochmal tippen"; hinweis.style.color = "#ff8a8a";
+  setTimeout(() => { delete el.dataset.sicher; if (hinweis.isConnected) { hinweis.style.color = ""; } }, 3000);
+  return false;
+}
+function plusZeigen(n) {
+  if (!n) return;
+  const kater = document.getElementById("gKater"); if (!kater) return;
+  const r = kater.getBoundingClientRect(), p = document.createElement("div");
+  p.className = "g-plus"; p.textContent = `+${n} ✨`;
+  Object.assign(p.style, {left: (r.left + r.width / 2 - 40) + "px", top: (r.top + 10) + "px"});
+  document.body.appendChild(p); setTimeout(() => p.remove(), 1300);
+}
+
+// Karte groß ansehen (Album und aufgedeckte Karten)
+const gGross = document.getElementById("gGross");
+g.el.addEventListener("click", e => {
+  if (e.target.closest(".g-gross")) { gGross.hidden = true; return; }
+  const karte = e.target.closest(".g-album .gk:not(.fehlt), .g-slot.offen .gk, .g-vitrine-reihe.ansehen .gk");
+  if (e.target.closest(".g-v-wahl, .g-v-platz")) return;
+  if (!karte) return;
+  const k = g.nachId[karte.dataset.id]; if (!k) return;
+  e.stopPropagation();
+  gGross.innerHTML = `<div class="g-gross-inhalt" role="dialog" aria-label="${esc(k.titel)}">${karteHTML(k)}
+    <div class="g-gross-text"><b>${esc(k.titel)}</b><span style="color:${R[k.r].c}">${R[k.r].n}</span>
+    ${k.text ? `<p>${esc(k.text)}</p>` : ""}
+    ${k.staffeln ? `<ul class="g-staffeln">${k.staffeln.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titel)}</a><span>${s.wert}/10</span></li>`).join("")}</ul>`
+      : k.url ? `<a href="${esc(k.url)}" target="_blank" rel="noopener">Ansehen ↗</a>` : ""}
+    <small>Tippen zum Schließen</small></div></div>`;
+  gGross.hidden = false;
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !gGross.hidden) { gGross.hidden = true; e.stopImmediatePropagation(); } }, true);
+
+// Holo-Glanz folgt der Maus
+g.el.addEventListener("pointermove", e => {
+  const k = e.target.closest(".gk.r-mythisch,.gk.r-legendaer,.gk.r-episch"); if (!k) return;
+  const r = k.getBoundingClientRect();
+  k.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
+  k.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
+});

@@ -1,0 +1,401 @@
+// Abstimmungen, Rätsel, Song-Quiz, Ace Attorney, Vitrine auf der Startseite
+// Abstimmungen: Fragen stehen in umfragen.json, die Stimmen zählt abacus (kostenlos, ohne Konto)
+const UMF_NS = "babachu38-umfragen", UMF_API = "https://abacus.jasoncameron.dev";
+const umf = document.getElementById("umf"), umfInhalt = document.getElementById("umfInhalt");
+const umfSchluessel = (u, i) => `${u.id}-${i}`.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
+const umfGewaehlt = () => lsGet("umfragen", {});
+async function umfZaehlen(u) {
+  return Promise.all(u.optionen.map((_, i) => fetch(`${UMF_API}/get/${UMF_NS}/${umfSchluessel(u, i)}`)
+    .then(r => r.ok ? r.json() : {value: 0}).then(d => Math.max(0, d.value || 0)).catch(() => 0)));
+}
+function umfKarte(u, zahlen) {
+  const meine = umfGewaehlt()[u.id], zu = u.ende && new Date(u.ende + "T23:59:59") < new Date();
+  const zeigen = meine !== undefined || zu, summe = zahlen.reduce((a, b) => a + b, 0);
+  const max = Math.max(...zahlen);
+  return `<div class="u-karte" data-umfrage="${esc(u.id)}">
+    <h3>${esc(u.frage)}</h3>
+    <div class="u-meta">${zeigen ? `${summe} ${summe === 1 ? "Stimme" : "Stimmen"}` : "Tipp eine Antwort an, danach siehst du das Ergebnis."}${zu ? " · beendet" : u.ende ? ` · läuft bis ${esc(datum(u.ende))}` : ""}</div>
+    ${u.optionen.map((o, i) => {
+      const p = summe ? Math.round(zahlen[i] / summe * 100) : 0;
+      return `<button type="button" class="u-opt${meine === i ? " meine" : ""}" data-i="${i}" ${zeigen ? "disabled" : ""}>
+        ${zeigen ? `<i class="u-balken" style="width:${p}%"></i>` : ""}
+        <span>${zeigen && zahlen[i] === max && max > 0 ? "👑 " : ""}${esc(o)}${meine === i ? " ✓" : ""}</span>
+        ${zeigen ? `<span class="u-zahl">${p}% · ${zahlen[i]}</span>` : ""}</button>`;
+    }).join("")}
+  </div>`;
+}
+let umfListe = [];
+async function umfOeffnen() {
+  menuZu();
+  umf.classList.add("offen"); document.body.style.overflow = "hidden";
+  umfInhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  try { umfListe = (await (await fetch("umfragen.json?t=" + Date.now())).json()).filter(u => u.id && u.frage && (u.optionen || []).length >= 2); }
+  catch { umfListe = []; }
+  if (!umfListe.length) { umfInhalt.innerHTML = '<p class="info" style="text-align:center">Gerade gibt es keine Abstimmung.</p>'; return; }
+  const zahlen = await Promise.all(umfListe.map(umfZaehlen));
+  umfInhalt.innerHTML = umfListe.map((u, n) => umfKarte(u, zahlen[n])).join("");
+  document.getElementById("umfZu").focus();
+}
+umfInhalt.addEventListener("click", async e => {
+  const b = e.target.closest(".u-opt:not(:disabled)"); if (!b) return;
+  const box = b.closest(".u-karte"), u = umfListe.find(x => x.id === box.dataset.umfrage), i = +b.dataset.i;
+  if (!u || umfGewaehlt()[u.id] !== undefined) return;
+  box.querySelectorAll(".u-opt").forEach(x => x.disabled = true);
+  try { const r = await fetch(`${UMF_API}/hit/${UMF_NS}/${umfSchluessel(u, i)}`); if (!r.ok) throw 0; }
+  catch { box.querySelectorAll(".u-opt").forEach(x => x.disabled = false); box.querySelector(".u-meta").textContent = "Stimme konnte nicht gezählt werden – versuch es gleich nochmal."; return; }
+  lsSet("umfragen", {...umfGewaehlt(), [u.id]: i});
+  box.outerHTML = umfKarte(u, await umfZaehlen(u));
+});
+const umfSchliessen = () => { umf.classList.remove("offen"); document.body.style.overflow = ""; burger.focus(); };
+document.getElementById("umfrageKnopf").addEventListener("click", umfOeffnen);
+document.getElementById("umfZu").addEventListener("click", umfSchliessen);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && umf.classList.contains("offen")) umfSchliessen(); });
+
+
+// ===== Rätsel: gemeinsame Teile =====
+function suchFeld(eingabe, liste, quelle, wahl) {
+  let aktiv = -1, treffer = [];
+  const zeigen = () => {
+    const q = eingabe.value.trim().toLowerCase();
+    const n = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    const qn = n(q);
+    treffer = q.length < 1 ? [] : quelle().filter(x => [x.titel, ...(x.alt || [])].some(t => n(t).includes(qn)))
+      .sort((a, b) => (n(a.titel).startsWith(qn) ? 0 : 1) - (n(b.titel).startsWith(qn) ? 0 : 1)).slice(0, 8);
+    aktiv = -1;
+    liste.innerHTML = treffer.map((x, i) => `<li role="option" id="${liste.id}-${i}" aria-selected="false" data-i="${i}">${x.bild ? `<img src="${esc(x.bild)}" alt="">` : ""}<span>${esc(x.titel)}${x.info ? `<small>${esc(x.info)}</small>` : ""}</span></li>`).join("");
+    liste.classList.toggle("da", treffer.length > 0); eingabe.setAttribute("aria-expanded", String(treffer.length > 0));
+  };
+  const markieren = i => { aktiv = i; [...liste.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i))); eingabe.setAttribute("aria-activedescendant", i >= 0 ? `${liste.id}-${i}` : ""); };
+  const nehmen = x => { eingabe.value = ""; liste.classList.remove("da"); liste.innerHTML = ""; wahl(x); };
+  eingabe.addEventListener("input", zeigen);
+  eingabe.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" && treffer.length) { e.preventDefault(); markieren((aktiv + 1) % treffer.length); }
+    else if (e.key === "ArrowUp" && treffer.length) { e.preventDefault(); markieren((aktiv - 1 + treffer.length) % treffer.length); }
+    else if (e.key === "Enter") { e.preventDefault(); if (treffer[aktiv >= 0 ? aktiv : 0]) nehmen(treffer[aktiv >= 0 ? aktiv : 0]); }
+    else if (e.key === "Escape" && treffer.length) { e.stopPropagation(); liste.classList.remove("da"); treffer = []; }
+  });
+  liste.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); nehmen(treffer[+li.dataset.i]); } });
+}
+{
+  const START = {coverFenster: () => coverStart(), werFenster: () => werStart(), songFenster: () => songStart()};
+  const auf = id => { const f = document.getElementById(id); f.classList.add("offen"); document.body.style.overflow = "hidden"; menuZu(); START[id](); };
+  const zu = f => { f.classList.remove("offen"); document.body.style.overflow = ""; if (f.id === "songFenster") songStopp(); };
+  menu.addEventListener("click", e => { const b = e.target.closest("[data-raetsel]"); if (b) auf(b.dataset.raetsel); });
+  for (const id of ["coverFenster", "werFenster", "songFenster"]) {
+    const f = document.getElementById(id);
+    f.querySelector("[data-schliessen]").addEventListener("click", () => zu(f));
+    f.addEventListener("click", e => { if (e.target === f) zu(f); });
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#coverFenster.offen,#werFenster.offen,#songFenster.offen").forEach(zu); });
+}
+
+// ===== Cover-Rätsel =====
+const COVER_STUFEN = [7, 11, 17, 26, 42, 70], COVER_VERSUCHE = COVER_STUFEN.length;
+const cover = {modus: "anime", runde: null, serie: 0, bereit: false, kaputt: 0};
+async function coverStart() {
+  if (!cover.bereit) {
+    await TOP.fertig; cover.bereit = true; document.getElementById("coverRekord").textContent = lsGet("coverRekord", 0);
+    const dle = await fetch("data/dle-mal.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
+    cover.englisch = Object.fromEntries(dle.filter(a => a.titel_en && a.titel_en !== a.titel).map(a => [a.url, a.titel_en]));
+  }
+  if (!cover.runde) coverNeu();
+}
+const coverPool = () => {
+  const en = cover.englisch || {};
+  const a = TOP.mal.filter(x => x.bild).map(x => ({...x, alt: en[x.url] ? [en[x.url]] : [], info: en[x.url] ? `Anime · ${en[x.url]}` : "Anime"}));
+  const s = TOP.gg.filter(x => x.bild).map(x => ({...x, info: "Spiel"}));
+  return cover.modus === "anime" ? a : cover.modus === "spiele" ? s : [...a, ...s];
+};
+function coverNeu() {
+  const pool = coverPool();
+  if (!pool.length) { document.getElementById("coverUnten").innerHTML = '<p class="info" style="text-align:center">Noch keine Daten.</p>'; return; }
+  const ziel = pool[Math.floor(Math.random() * pool.length)];
+  cover.runde = {ziel, fehler: 0, fertig: false, bild: null};
+  const img = new Image();
+  img.onload = () => { if (cover.runde?.ziel === ziel) { cover.kaputt = 0; cover.runde.bild = img; coverZeichnen(); } };
+  img.onerror = () => {   // Bild kaputt -> anderes nehmen (aber nicht endlos)
+    if (cover.runde?.ziel !== ziel) return;
+    if (++cover.kaputt < 6) coverNeu();
+    else document.getElementById("coverUnten").innerHTML = '<p class="info" style="text-align:center">Die Cover lassen sich gerade nicht laden.</p>';
+  };
+  img.src = ziel.bild;
+  coverZeichnen(); coverUnten();
+}
+function coverZeichnen() {
+  const c = document.getElementById("coverCanvas"), x = c.getContext("2d"), r = cover.runde;
+  x.fillStyle = "#111"; x.fillRect(0, 0, c.width, c.height);
+  if (!r?.bild) { x.fillStyle = "#555"; x.font = "16px system-ui"; x.textAlign = "center"; x.fillText("Lädt …", c.width / 2, c.height / 2); return; }
+  // Cover zuschneiden wie object-fit: cover
+  const ib = r.bild, ziel = c.width / c.height, quelle = ib.width / ib.height;
+  let sx = 0, sy = 0, sw = ib.width, sh = ib.height;
+  if (quelle > ziel) { sw = ib.height * ziel; sx = (ib.width - sw) / 2; } else { sh = ib.width / ziel; sy = (ib.height - sh) / 2; }
+  if (r.fertig) { x.imageSmoothingEnabled = true; x.drawImage(ib, sx, sy, sw, sh, 0, 0, c.width, c.height); return; }
+  const breite = COVER_STUFEN[Math.min(r.fehler, COVER_STUFEN.length - 1)], hoehe = Math.round(breite / ziel);
+  const klein = document.createElement("canvas"); klein.width = breite; klein.height = hoehe;
+  klein.getContext("2d").drawImage(ib, sx, sy, sw, sh, 0, 0, breite, hoehe);
+  x.imageSmoothingEnabled = false; x.drawImage(klein, 0, 0, c.width, c.height);
+}
+function coverUnten() {
+  const r = cover.runde, unten = document.getElementById("coverUnten");
+  document.getElementById("coverVersuche").innerHTML = Array.from({length: COVER_VERSUCHE}, (_, i) =>
+    `<i class="${i < r.fehler ? "falsch" : r.fertig && r.gewonnen && i === r.fehler ? "richtig" : ""}"></i>`).join("");
+  document.getElementById("coverSerie").textContent = cover.serie;
+  if (r.fertig) {
+    unten.innerHTML = `<div class="r-loesung"><h3>${r.gewonnen ? "Richtig! 🎉" : "Leider nicht …"}</h3>
+      <p><a href="${esc(r.ziel.url)}" target="_blank" rel="noopener">${esc(r.ziel.titel)}</a>${r.ziel.alt?.length ? ` (${esc(r.ziel.alt[0])})` : ""} · meine Wertung: ${esc(r.ziel.anzeige || r.ziel.wert)}</p>
+      <div class="r-knoepfe"><button type="button" class="rad-drehen" id="coverWeiter">Nächstes Cover</button></div></div>`;
+    document.getElementById("coverWeiter").addEventListener("click", coverNeu); document.getElementById("coverWeiter").focus();
+    return;
+  }
+  unten.innerHTML = `<div class="r-falsch" id="coverFalsch" role="status"></div>
+    <div class="dle-suche"><input id="coverEingabe" type="text" autocomplete="off" placeholder="Titel eingeben …" role="combobox" aria-expanded="false" aria-controls="coverListe" aria-autocomplete="list" aria-label="Titel raten">
+    <ul class="dle-vorschlaege" id="coverListe" role="listbox"></ul></div>
+    <div class="r-knoepfe"><button type="button" class="match-knopf" id="coverSkip">Schärfer machen (kostet einen Versuch)</button></div>`;
+  suchFeld(document.getElementById("coverEingabe"), document.getElementById("coverListe"), () => coverPool().map(x => ({...x, bild: ""})), coverRaten);
+  document.getElementById("coverSkip").addEventListener("click", () => coverRaten(null));
+}
+function coverRaten(x) {
+  const r = cover.runde; if (!r || r.fertig) return;
+  const reihe = y => [y.titel, ...(y.alt || [])].map(t => fSchluessel(franchiseName(t)));
+  const anime = y => String(y.info).startsWith("Anime");
+  const gleich = x && (x.url === r.ziel.url || (anime(x) && anime(r.ziel) && reihe(x).some(k => reihe(r.ziel).includes(k))));
+  if (gleich) { r.fertig = r.gewonnen = true; cover.serie++; }
+  else {
+    r.fehler++;
+    if (r.fehler >= COVER_VERSUCHE) { r.fertig = true; cover.serie = 0; }
+  }
+  if (cover.serie > lsGet("coverRekord", 0)) lsSet("coverRekord", cover.serie);
+  document.getElementById("coverRekord").textContent = lsGet("coverRekord", 0);
+  coverZeichnen(); coverUnten();
+  if (!r.fertig) { document.getElementById("coverFalsch").textContent = x ? `„${x.titel}“ ist es nicht.` : "Etwas schärfer …"; document.getElementById("coverEingabe").focus(); }
+}
+document.getElementById("coverModus").addEventListener("click", e => {
+  const b = e.target.closest("button[data-m]"); if (!b) return;
+  cover.modus = b.dataset.m; cover.serie = 0;
+  document.querySelectorAll("#coverModus button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  coverNeu();
+});
+
+// ===== Wer bin ich? (Figuren in wer-bin-ich.json) =====
+const wer = {liste: null, runde: null, serie: 0, pool: [], modus: "eigen", anime: {}};
+async function werStart() {
+  if (!wer.liste) {
+    const [eigen, pool] = await Promise.all(["wer-bin-ich.json", "data/figuren.json"].map(u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])));
+    wer.liste = (eigen || []).filter(f => f.name && (f.hinweise || []).length);
+    wer.pool = pool || [];
+    // Bild automatisch aus AniList, wenn in wer-bin-ich.json keins steht
+    const index = new Map();
+    for (const p of wer.pool) for (const n of werNamen({name: p.name, aliase: p.alt})) if (!index.has(fSchluessel(n))) index.set(fSchluessel(n), p);
+    for (const f of wer.liste) if (!f.bild) { const p = werNamen(f).map(n => index.get(fSchluessel(n))).find(Boolean); if (p) f.bild = p.bild; }
+    // Suchliste: eigene Figuren + alle Figuren aus meinen Anime
+    const eigeneNamen = new Set(wer.liste.flatMap(f => werNamen(f).map(fSchluessel)));
+    wer.suche = [...wer.liste.map(x => ({titel: x.name, f: x, alt: werNamen(x), info: x.serie || "", bild: ""})),
+      ...wer.pool.filter(p => !werNamen({name: p.name, aliase: p.alt}).some(n => eigeneNamen.has(fSchluessel(n))))
+        .map(p => ({titel: p.name, alt: p.alt, info: p.serie || "", bild: ""}))];
+    document.getElementById("werRekord").textContent = lsGet(werRekordKey(), 0);
+    // Anime-Infos (Jahr, Studio, Genres) für automatische Hinweise
+    const dle = await fetch("data/dle-mal.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
+    for (const a of dle) wer.anime[a.id] = a;
+    wer.zufallPool = wer.pool.filter(p => p.bild && p.rolle === "MAIN" && p.name && wer.anime[p.mal]);
+    if (wer.liste.length < 2 && wer.zufallPool.length) wer.modus = "zufall";
+    document.querySelectorAll("#werModus button").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.m === wer.modus)); b.disabled = b.dataset.m === "zufall" ? !wer.zufallPool.length : wer.liste.length < 2; });
+  }
+  if (wer.modus === "eigen" && wer.liste.length < 2 || wer.modus === "zufall" && !wer.zufallPool.length) {
+    document.getElementById("werInhalt").innerHTML = '<p class="info" style="text-align:center">Noch keine Figuren – die GitHub Action muss erst laufen.</p>'; return;
+  }
+  if (!wer.runde) werNeu();
+}
+const werRekordKey = () => wer.modus === "zufall" ? "werRekordZufall" : "werRekord";
+// Automatische Hinweise aus AniList- und MAL-Daten
+function zufallsFigur() {
+  const p = wer.zufallPool[Math.floor(Math.random() * wer.zufallPool.length)], a = wer.anime[p.mal] || {};
+  const name = p.name.trim(), animeName = a.titel_en || a.titel || p.serie;
+  const geschlecht = p.g === "Female" ? "weiblich" : p.g === "Male" ? "männlich" : "";
+  const hinweise = [
+    `Ich bin eine Hauptfigur${geschlecht ? ` und ${geschlecht}` : ""}.`,
+    a.genres?.length ? `Mein Anime gehört zu: ${a.genres.slice(0, 3).join(", ")}.` : null,
+    a.jahr ? `Mein Anime ist von ${a.jahr}${a.studios?.length ? `, Studio ${a.studios[0]}` : ""}${a.typ ? ` (${a.typ})` : ""}.` : null,
+    `Mein Name beginnt mit „${name[0].toUpperCase()}“ und hat ${name.replace(/[^\p{L}]/gu, "").length} Buchstaben.`,
+    `Ich komme aus „${animeName}“.`,
+  ].filter(Boolean);
+  return {name, aliase: p.alt || [], serie: animeName, bild: p.bild, hinweise};
+}
+function werNeu() {
+  if (wer.modus === "zufall") { wer.runde = {ziel: zufallsFigur(), stufe: 1, fertig: false, falsch: []}; return werZeigen(); }
+  let gesehen = lsGet("werGesehen", []).filter(n => wer.liste.some(f => f.name === n));
+  let offen = wer.liste.filter(f => !gesehen.includes(f.name) && f !== wer.runde?.ziel);
+  if (!offen.length) { gesehen = []; offen = wer.liste.filter(f => f !== wer.runde?.ziel); }
+  const ziel = offen[Math.floor(Math.random() * offen.length)];
+  lsSet("werGesehen", [...gesehen, ziel.name]);
+  wer.runde = {ziel, stufe: 1, fertig: false, falsch: []};
+  werZeigen();
+}
+const werNamen = f => { const alle = [f.name, ...(f.aliase || [])]; return [...alle, ...alle.map(n => n.split(/\s+/).reverse().join(" "))]; };  // auch "Okabe Rintarou"
+const werPasst = (f, x) => x.f ? x.f === f : werNamen(f).some(n => fSchluessel(n) === fSchluessel(x.titel));
+function werZeigen() {
+  const r = wer.runde, f = r.ziel, box = document.getElementById("werInhalt"), n = f.hinweise.length;
+  document.getElementById("werSerie").textContent = wer.serie;
+  const tipps = `<ol class="r-tipps">${f.hinweise.slice(0, r.fertig ? n : r.stufe).map((t, i) => `<li><b>${i + 1}.</b>${esc(t)}</li>`).join("")}</ol>`;
+  if (r.fertig) {
+    box.innerHTML = `<div class="r-loesung">${f.bild ? `<img src="${esc(f.bild)}" alt="">` : ""}<h3>${r.gewonnen ? "Richtig! 🎉" : "Leider nicht …"}</h3>
+      <p>Ich bin <b>${esc(f.name)}</b>${f.serie ? ` aus <i>${esc(f.serie)}</i>` : ""}.</p></div>${tipps}
+      <div class="r-knoepfe"><button type="button" class="rad-drehen" id="werWeiter">Nächste Figur</button></div>`;
+    document.getElementById("werWeiter").addEventListener("click", werNeu); document.getElementById("werWeiter").focus();
+    return;
+  }
+  const unschaerfe = Math.round(26 * (1 - (r.stufe - 1) / n));   // wird mit jedem Hinweis schärfer
+  box.innerHTML = `${f.bild ? `<div class="wer-bild"><div><img src="${esc(f.bild)}" alt="Verschwommenes Bild der Figur" style="filter:blur(${unschaerfe}px) saturate(.6)"></div></div>` : ""}
+    <div class="r-versuche">${f.hinweise.map((_, i) => `<i class="${i < r.stufe - 1 ? "falsch" : ""}"></i>`).join("")}</div>${tipps}
+    <div class="r-falsch" id="werFalsch" role="status">${r.falsch.length ? `Nicht ${r.falsch.map(esc).join(", nicht ")}.` : ""}</div>
+    <div class="dle-suche"><input id="werEingabe" type="text" autocomplete="off" placeholder="Name der Figur (alle Figuren aus meinen Anime) …" role="combobox" aria-expanded="false" aria-controls="werListe" aria-autocomplete="list" aria-label="Figur raten">
+    <ul class="dle-vorschlaege" id="werListe" role="listbox"></ul></div>
+    <div class="r-knoepfe"><button type="button" class="match-knopf" id="werTipp">${r.stufe < n ? "Nächster Hinweis" : "Aufgeben"}</button></div>`;
+  suchFeld(document.getElementById("werEingabe"), document.getElementById("werListe"),
+    () => wer.suche, werRaten);
+  document.getElementById("werTipp").addEventListener("click", () => werRaten(null));
+}
+function werRaten(x) {
+  const r = wer.runde; if (!r || r.fertig) return;
+  if (x && werPasst(r.ziel, x)) { r.fertig = r.gewonnen = true; wer.serie++; }
+  else {
+    if (x) r.falsch.push(x.titel);
+    if (r.stufe >= r.ziel.hinweise.length) { r.fertig = true; wer.serie = 0; } else r.stufe++;
+  }
+  if (wer.serie > lsGet(werRekordKey(), 0)) lsSet(werRekordKey(), wer.serie);
+  document.getElementById("werRekord").textContent = lsGet(werRekordKey(), 0);
+  werZeigen();
+  document.getElementById("werEingabe")?.focus();
+}
+
+
+document.getElementById("werModus").addEventListener("click", e => {
+  const b = e.target.closest("button[data-m]"); if (!b || b.disabled) return;
+  wer.modus = b.dataset.m; wer.serie = 0; wer.runde = null;
+  document.querySelectorAll("#werModus button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  document.getElementById("werRekord").textContent = lsGet(werRekordKey(), 0);
+  werStart();
+});
+
+// ===== Song-Quiz (Hörproben aus stats.fm) =====
+const SONG_RUNDEN = 10, SONG_ZEIT = 15;
+const song = {listen: null, liste: [], modus: "alle", runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
+const songAudio = document.getElementById("songAudio"), songBox = document.getElementById("songInhalt");
+const songRekordKey = () => song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord";
+async function songStart() {
+  if (!song.listen) {
+    const [alle, lo] = await Promise.all(["data/songquiz.json", "data/songquiz-leftovers.json"].map(u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])));
+    song.listen = {alle: alle || [], leftovers: lo || []};
+  }
+  songStopp();
+  if (song.listen.alle.length < 4 && song.listen.leftovers.length < 4) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
+  songBox.innerHTML = `<div class="song-start"><div class="song-buehne"><div class="song-platte"></div></div>
+    <p>${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
+    <div class="song-modi">
+      <button type="button" data-modus="alle" ${song.listen.alle.length < 4 ? "disabled" : ""}>Alle Songs<small>meine meistgehörten · Rekord ${lsGet("songRekord", 0)}</small></button>
+      <button type="button" class="lo" data-modus="leftovers" ${song.listen.leftovers.length < 4 ? "disabled" : ""}>Leftovers<small>nur Leftovers-Songs · Rekord ${lsGet("songRekordLeftovers", 0)}</small></button>
+    </div></div>`;
+  songBox.querySelectorAll(".song-modi button").forEach(b => b.addEventListener("click", () => {
+    song.modus = b.dataset.modus; song.liste = [...song.listen[song.modus]];
+    song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde();
+  }));
+}
+function songStopp() { clearInterval(song.timer); songAudio.pause(); songAudio.removeAttribute("src"); }
+function songRunde() {
+  songStopp();
+  if (song.runde >= SONG_RUNDEN || song.gespielt.size >= song.liste.length) return songEnde();
+  try { pl.audio.pause(); } catch {}
+  const frei = song.liste.filter(s => !song.gespielt.has(s.titel + s.kuenstler));
+  const ziel = frei[Math.floor(Math.random() * frei.length)];
+  song.gespielt.add(ziel.titel + ziel.kuenstler);
+  const andere = mischen(song.liste.filter(s => s !== ziel && s.titel !== ziel.titel)).slice(0, 3);
+  song.aktuell = {ziel, optionen: mischen([ziel, ...andere]), quelle: 0, fertig: false};
+  songBox.innerHTML = `<div class="r-kopf"><span>${song.modus === "leftovers" ? "Leftovers · " : ""}Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
+    <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
+    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "leftovers" ? "" : `<small>${esc(s.kuenstler)}</small>`}</button>`).join("")}</div>
+    <div class="song-info" id="songInfo" role="status">Hör genau hin …</div>`;
+  songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
+  songAudio.src = ziel.vorschau[0];
+  songAudio.play().catch(() => {});
+  song.start = performance.now();
+  song.timer = setInterval(() => {
+    const rest = Math.max(0, 1 - (performance.now() - song.start) / 1000 / SONG_ZEIT);
+    const z = document.getElementById("songZeit"); if (z) z.style.transform = `scaleX(${rest})`;
+    if (rest <= 0) songAntwort(-1);
+  }, 100);
+}
+songAudio.addEventListener("error", () => {
+  const a = song.aktuell; if (!a || a.fertig) return;
+  a.quelle++;
+  if (a.ziel.vorschau[a.quelle]) { songAudio.src = a.ziel.vorschau[a.quelle]; songAudio.play().catch(() => {}); }
+  else { song.liste = song.liste.filter(s => s !== a.ziel); song.gespielt.delete(a.ziel.titel + a.ziel.kuenstler); songRunde(); }   // keine Hörprobe -> anderer Song
+});
+function songAntwort(i) {
+  const a = song.aktuell; if (!a || a.fertig) return;
+  a.fertig = true; clearInterval(song.timer);
+  const rest = Math.max(0, 1 - (performance.now() - song.start) / 1000 / SONG_ZEIT);
+  const richtig = i >= 0 && a.optionen[i] === a.ziel, plus = richtig ? Math.round(100 + 900 * rest) : 0;
+  song.punkte += plus;
+  songBox.querySelectorAll(".song-antworten button").forEach((b, j) => { b.disabled = true; if (a.optionen[j] === a.ziel) b.classList.add("richtig"); else if (j === i) b.classList.add("falsch"); });
+  const p = document.getElementById("songPlatte");
+  p.innerHTML = a.ziel.bild ? `<img src="${esc(a.ziel.bild)}" alt="">` : "";
+  document.getElementById("songInfo").innerHTML = `${i < 0 ? "Zeit um! " : richtig ? `Richtig! +${plus} · ` : "Leider falsch · "}
+    ${a.ziel.spotify ? `<a href="https://open.spotify.com/track/${esc(a.ziel.spotify)}" target="_blank" rel="noopener">Auf Spotify anhören ↗</a>` : ""}`;
+  songBox.querySelector(".r-kopf").innerHTML = `<span>Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span>`;
+  songBox.insertAdjacentHTML("beforeend", `<div class="r-knoepfe"><button type="button" class="rad-drehen" id="songWeiter">${song.runde + 1 < SONG_RUNDEN ? "Nächster Song" : "Ergebnis"}</button></div>`);
+  const w = document.getElementById("songWeiter"); w.focus();
+  w.addEventListener("click", () => { song.runde++; songRunde(); });
+}
+function songEnde() {
+  songStopp();
+  const rekord = song.punkte > lsGet(songRekordKey(), 0);
+  if (rekord) lsSet(songRekordKey(), song.punkte);
+  songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${Math.min(SONG_RUNDEN, song.gespielt.size) * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
+    <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button><button type="button" class="match-knopf" id="songModus">Modus wechseln</button></div></div>`;
+  document.getElementById("songNochmal").addEventListener("click", () => { song.liste = [...song.listen[song.modus]]; song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
+  document.getElementById("songModus").addEventListener("click", songStart);
+}
+songBox.addEventListener("click", e => { const b = e.target.closest(".song-antworten button[data-i]"); if (b) songAntwort(+b.dataset.i); });
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("songFenster").classList.contains("offen") || !song.aktuell || song.aktuell.fertig) return;
+  if (["1", "2", "3", "4"].includes(e.key)) songAntwort(+e.key - 1);
+});
+
+// ===== Ace Attorney: „Einspruch!“ =====
+{
+  let zuletzt = 0;
+  // Soundeffekte: lege die MP3s in den Ordner sounds/ (fehlt eine Datei, bleibt es einfach still)
+  const RUFE = [["Einspruch!", "sounds/einspruch.mp3"], ["Moment mal!", "sounds/moment-mal.mp3"], ["Nimm das!", "sounds/nimm-das.mp3"]];
+  document.addEventListener("click", e => {
+    if (document.body.dataset.design !== "aa" || !e.target.closest("a,button") || Date.now() - zuletzt < 7000 || Math.random() > .35) return;
+    zuletzt = Date.now();
+    const el = document.createElement("div");
+    el.className = "einspruch"; el.setAttribute("aria-hidden", "true");
+    const [text, ton] = RUFE[Math.floor(Math.random() * RUFE.length)];
+    el.textContent = text;
+    try { const a = new Audio(ton); a.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5)); a.play().catch(() => {}); } catch {}
+    document.body.append(el); document.body.classList.add("wackeln");
+    setTimeout(() => document.body.classList.remove("wackeln"), 400);
+    setTimeout(() => el.remove(), 1200);
+  });
+}
+
+// ===== Meine Vitrine auf der Startseite =====
+async function hauptVitrineZeigen() {
+  const box = document.getElementById("hauptVitrine"), s = gStand();
+  const eintraege = (s.vitrine || []).filter(e => s.karten[e.id]);
+  if (!eintraege.length) {
+    box.innerHTML = `<h2>Meine Vitrine</h2><p class="leer-text">Noch leer – sammle im Babachu-Gacha Karten und stell deine Lieblinge hier aus.</p>
+      <button type="button" class="hv-knopf" data-hv="pack">Zum Gacha</button>`;
+    box.hidden = false; return;
+  }
+  if (!g.karten) { try { await gLaden(); } catch { return; } }
+  const karten = eintraege.map(e => ({k: g.nachId[e.id], shiny: e.shiny})).filter(x => x.k);
+  box.innerHTML = `<h2>Meine Vitrine</h2><div class="reihe">${karten.map(({k, shiny}) =>
+    `<button type="button" class="gk-klein" data-hv="vitrine" aria-label="${esc(k.titel)} – Vitrine bearbeiten">${karteHTML(k, {shiny})}</button>`).join("")}</div>`;
+  box.hidden = false;
+}
+document.getElementById("hauptVitrine").addEventListener("click", e => { const b = e.target.closest("[data-hv]"); if (b) gachaOeffnen(b.dataset.hv); });
+document.getElementById("gZu").addEventListener("click", hauptVitrineZeigen);
+document.addEventListener("keydown", e => { if (e.key === "Escape") setTimeout(hauptVitrineZeigen, 0); });
+addEventListener("storage", e => { if (e.key === "gacha") hauptVitrineZeigen(); });
+hauptVitrineZeigen();

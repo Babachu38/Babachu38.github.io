@@ -103,13 +103,16 @@ jobs:
           from datetime import datetime, timezone
           pfad = "data/figuren.json"
           alt = os.path.exists(pfad) and time.time() - os.path.getmtime(pfad) < 6 * 86400
+          if alt:
+              try: alt = "mal" in (json.load(open(pfad, encoding="utf-8")) or [{}])[0]   # altes Format -> neu holen
+              except Exception: alt = False
           if alt and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
               raise SystemExit(0)
           if not os.path.exists("data/dle-mal.json"):
               raise SystemExit("Noch keine MAL-Liste")
           ids = sorted({a["id"] for a in json.load(open("data/dle-mal.json", encoding="utf-8")) if a.get("id")})
           Q = """query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){idMal title{romaji english}
-                 characters(sort:[ROLE,RELEVANCE,ID],perPage:8){edges{role node{id name{full native alternative} image{large medium}}}}}}}"""
+                 characters(sort:[ROLE,RELEVANCE,ID],perPage:8){edges{role node{id gender name{full native alternative} image{large medium}}}}}}}"""
           figuren, fehler = {}, 0
           for i in range(0, len(ids), 50):
               body = json.dumps({"query": Q, "variables": {"ids": ids[i:i + 50]}}).encode()
@@ -132,7 +135,7 @@ jobs:
                       n = e["node"]; cid = n["id"]
                       if not n["name"].get("full"): continue
                       f = figuren.setdefault(cid, {"name": n["name"]["full"], "alt": [], "bild": (n.get("image") or {}).get("large") or (n.get("image") or {}).get("medium") or "",
-                                                    "serie": serie, "rolle": e["role"]})
+                                                    "serie": serie, "rolle": e["role"], "g": n.get("gender") or "", "mal": m.get("idMal")})
                       for a in [n["name"].get("native")] + (n["name"].get("alternative") or []):
                           if a and a not in f["alt"] and a != f["name"]: f["alt"].append(a)
                       if e["role"] == "MAIN": f["rolle"] = "MAIN"
