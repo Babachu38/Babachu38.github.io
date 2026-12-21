@@ -302,7 +302,7 @@ function dKarteHTML(c, {mini = false, verdeckt = false, extra = ""} = {}) {
   const a = D_ATTR[d.attr], atk = c.atk ?? d.atk, diff = atk - d.atk;
   return `<div class="dk r-${d.r}${mini ? " mini" : ""}${c.schild ? " schild" : ""} ${extra}" data-uid="${c.uid ?? ""}" data-id="${esc(d.id)}" style="--ac:${a.c}" title="${esc(`${d.titel} · ${a.n} · ${D_TYPEN[d.typ].n} (${D_TYPEN[d.typ].e}) · Level ${d.lvl}`)}">
     <div class="dk-kopf"><span class="dk-lvl">${"★".repeat(Math.min(d.lvl, 10))}</span><span class="dk-attr" title="${a.n}">${a.s}</span></div>
-    <div class="dk-bild">${d.bild ? `<img src="${esc(d.bild)}" alt="" loading="lazy">` : ""}${c.panzer && d.typ === "maschine" ? '<i class="dk-panzer" title="Panzerung bereit">⛨</i>' : ""}</div>
+    <div class="dk-bild">${d.bild ? `<img src="${esc(d.bild)}" alt="" draggable="false">` : ""}${c.panzer && d.typ === "maschine" ? '<i class="dk-panzer" title="Panzerung bereit">⛨</i>' : ""}</div>
     <b class="dk-name">${esc(d.titel)}</b>
     <div class="dk-fuss"><span class="dk-typ">${D_TYPEN[d.typ].n}</span><span class="dk-atk${diff > 0 ? " hoch" : diff < 0 ? " runter" : ""}">⚔ ${atk}</span></div></div>`;
 }
@@ -373,6 +373,7 @@ function dStartZeigen(nachricht) {
 // ----- Deckbau -----
 function dDeckZeigen() {
   const deck = du.deckWahl, verf = dVerfuegbar(), anz = {};
+  dBilderVorladen(Object.keys(verf));
   for (const id of deck) anz[id] = (anz[id] || 0) + 1;
   const fehler = dDeckPruefen(deck), f = du.filter;
   const liste = Object.keys(verf).map(dDef).filter(Boolean)
@@ -411,7 +412,18 @@ function dKiStarten(i) {
   du.st = dNeuesSpiel([{name: (lsGet("gachaName", "") || "Du").slice(0, 20), karten: ids.map(dDefAus).filter(Boolean)}, {name: x.name, karten: dZufallsDeck(x.mix, x.zauber)}]);
   dSpielBeginnen(dSicht(du.st, 0));
 }
+// Alle Kartenbilder einmal vorladen und im Speicher behalten -> kein Flackern beim Neuzeichnen
+const dBildCache = new Map();
+function dBilderVorladen(ids) {
+  for (const id of ids) {
+    const b = dDefAus(id)?.bild; if (!b || dBildCache.has(b)) continue;
+    const img = new Image(); img.src = b; img.decode?.().catch(() => {}); dBildCache.set(b, img);
+  }
+}
 function dSpielBeginnen(sicht) {
+  if (du.st) dBilderVorladen(du.st.p.flatMap(s => [...s.deck, ...s.hand].map(c => c.def.id)));
+  dBilderVorladen([...sicht.ich.hand, ...sicht.ich.m, ...sicht.geg.m].filter(Boolean).map(c => c.id));
+  if (du.modus === "gast") dBilderVorladen(dAktuellesDeck().ids);
   du.laeuft = true; du.sicht = sicht; du.plan = {}; du.wahl = null; du.wartet = false; du.gegBereit = false;
   dBrettZeigen(); dLog(`Das Duell beginnt! ${esc(sicht.ich.name)} (${sicht.ich.lp} LP) gegen ${esc(sicht.geg.name)} (${sicht.geg.lp} LP).`);
 }
@@ -489,6 +501,7 @@ async function dAbspielen(ev, neueSicht) {
   const lpEl = p => dEl.inhalt.querySelector(`.dl-spieler.${wer(p)}`);
   du.plan = {}; du.wahl = null; du.animiert = true; du.gegBereit = false;
   // Gelegte Karten des Gegners aufdecken (eigene liegen schon)
+  dBilderVorladen(ev.filter(e => e.t === "lege").map(e => e.karte.id));
   for (const e of ev.filter(e => e.t === "lege")) {
     const x = e.p === ich ? du.sicht.ich : du.sicht.geg, ch = +e.slot[1];
     x[e.slot[0]][ch] = e.karte;

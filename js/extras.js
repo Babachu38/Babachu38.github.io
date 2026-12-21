@@ -548,3 +548,56 @@ menu.addEventListener("click", e => {
   const b = e.target.closest("[data-menu-oeffnen]");
   if (b) { menuZu(); document.querySelector(`.top-extra [data-oeffnen="${b.dataset.menuOeffnen}"]`)?.click(); }
 });
+
+// ===== Pixel-Look (Ace Attorney + Beweis vorlegen) =====
+// Jedes Bild wird klein auf eine Zeichenfläche gemalt und groß mit harten Kanten gezeigt.
+// Funktioniert in allen Browsern gleich (Chrome, Brave, Firefox, Safari).
+{
+  const IMMER = ".bw-buehne img,.bw-beweis img";
+  const NUR_AA = ".liste img,.top-reihe img,img.katze,.r-loesung img,.haupt-vitrine img,.gk img,.wer-bild img";
+  const BLOCK = 5;   // Größe eines Pixels in CSS-Pixeln
+  const ziele = () => document.querySelectorAll(document.body.dataset.design === "aa" ? `${IMMER},${NUR_AA}` : IMMER);
+  function malen(img) {
+    if (!img.isConnected || !img.complete || !img.naturalWidth) return;
+    const w = img.offsetWidth, h = img.offsetHeight;
+    if (w < 8 || h < 8) return;
+    let c = img._px;
+    if (!c) {
+      c = document.createElement("canvas"); c.className = "px-bild"; c.setAttribute("aria-hidden", "true");
+      img.insertAdjacentElement("afterend", c); img._px = c;
+      const el = img.offsetParent;
+      if (el && el !== img.parentElement && getComputedStyle(img.parentElement).position === "static") img.parentElement.style.position = "relative";
+    }
+    const cw = Math.max(1, Math.round(w / BLOCK)), ch = Math.max(1, Math.round(h / BLOCK));
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    // object-fit: cover nachbauen
+    const fit = getComputedStyle(img).objectFit, iw = img.naturalWidth, ih = img.naturalHeight;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (fit === "cover") { const z = w / h; if (iw / ih > z) { sw = ih * z; sx = (iw - sw) / 2; } else { sh = iw / z; sy = (ih - sh) / 2; } }
+    const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "medium";
+    try { x.clearRect(0, 0, cw, ch); x.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch); } catch { return; }
+    const r = getComputedStyle(img);
+    Object.assign(c.style, {left: img.offsetLeft + "px", top: img.offsetTop + "px", width: w + "px", height: h + "px",
+      borderRadius: r.borderRadius, border: r.border, boxSizing: "border-box", transform: r.transform === "none" ? "" : r.transform});
+    if (r.border && parseFloat(r.borderWidth)) { c.style.border = r.border; }
+    img.classList.add("px-weg");
+  }
+  function entfernen(img) { img._px?.remove(); img._px = null; img.classList.remove("px-weg"); }
+  function alle() {
+    const soll = new Set(ziele());
+    document.querySelectorAll("img.px-weg").forEach(img => { if (!soll.has(img)) entfernen(img); });
+    for (const img of soll) {
+      if (img.complete) malen(img);
+      else if (!img._pxWartet) { img._pxWartet = true; img.addEventListener("load", () => malen(img), {once: true}); }
+    }
+  }
+  let geplant = 0;
+  const bald = () => { if (!geplant) geplant = requestAnimationFrame(() => { geplant = 0; alle(); }); };
+  new MutationObserver(muts => { if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n.tagName !== "CANVAS"))) bald(); })
+    .observe(document.body, {childList: true, subtree: true});
+  new MutationObserver(bald).observe(document.body, {attributes: true, attributeFilter: ["data-design"]});
+  addEventListener("resize", () => { document.querySelectorAll("img.px-weg").forEach(i => { if (i._px) i._px.dataset.neu = "1"; }); bald(); });
+  // Fenster und Spielfelder werden beim Öffnen sichtbar -> dann nachmessen
+  document.addEventListener("click", () => setTimeout(bald, 60));
+  bald();
+}
