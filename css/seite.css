@@ -1146,3 +1146,20 @@ body[data-design=smt] .haupt-gacha{background:rgba(6,7,9,.82);border:1px solid r
 body[data-design=p3] .haupt-gacha{background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border:1px solid rgba(127,230,255,.35);border-radius:4px 22px 4px 22px;animation:p3schwapp 6s ease-in-out infinite}
 body[data-design=aa] .haupt-gacha{background:rgba(10,18,56,.92);border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5)}
 body[data-design=aa] .hg-knoepfe button{border:2px solid #f4f1ea}
+
+/* ===== Freunde-Kasten auf der Startseite ===== */
+.freunde-box{width:100%;max-width:1000px}
+.freunde-box h2 small{font-weight:400;font-size:13px;color:#99a;margin-left:6px}
+.fb-liste{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.fb-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.06);color:inherit;text-align:left;cursor:pointer;font:inherit;opacity:.65;transition:background .15s,border-color .15s}
+.fb-liste button.an{opacity:1;border-color:rgba(63,220,106,.35)}
+.fb-liste button:hover{background:rgba(35,38,70,.8);border-color:rgba(143,160,255,.45)}
+.fb-text{display:flex;flex-direction:column;min-width:0}
+.fb-text small{color:#aab;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-liste button.an small{color:#9fe8b4}
+.fb-leer{margin:0 0 10px;color:#aab;font-size:14px}
+.fb-leer b{color:#ffd65d;letter-spacing:.08em}
+.fb-knopf{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#5865F2;color:#fff;font:600 13.5px system-ui;cursor:pointer;margin-top:8px}
+body[data-design=aa] .fb-liste button{border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238;background:rgba(14,24,64,.92)}
+body[data-design=p3] .fb-liste button{background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border-radius:4px 14px 4px 14px;animation:p3schwapp 5.4s ease-in-out infinite}
+body[data-design=smt] .fb-liste button{border:1px solid rgba(240,244,246,.55);border-radius:2px;background:rgba(6,7,9,.82)}

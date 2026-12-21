@@ -10,7 +10,7 @@ const fSpeichern = x => lsSet("freunde", x);
 const fCode = id => id.slice(0, 4) + "-" + id.slice(4);
 const fName = () => String(lsGet("gachaName", "") || "").trim().slice(0, 20);
 const fFreund = id => fStand().liste.find(f => f.id === id);
-const fn = {peer: null, conns: {}, versuch: {}, status: "aus", tausch: null, ansicht: null, timer: null};
+const fn = {peer: null, conns: {}, versuch: {}, status: "aus", tausch: null, ansicht: null, timer: null, tun: {}, meinTun: ""};
 const fOnline = id => !!fn.conns[id]?.open && !!fFreund(id);
 
 // ----- Verbindung -----
@@ -39,11 +39,12 @@ function fVerbindeAlle() {
 }
 function fSenden(id, d) { const c = fn.conns[id]; if (c?.open) { c.send(d); return true; } return false; }
 function fConnEinrichten(c) {
-  c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName()}));
+  c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName(), tun: fTaetigkeit()}));
   c.on("data", d => { try { fNachricht(c, d); } catch (e) { console.warn(e); } });
   c.on("close", () => {
     if (!c._fid || fn.conns[c._fid] !== c) return;
-    delete fn.conns[c._fid]; delete fn.versuch[c._fid];
+    delete fn.conns[c._fid]; delete fn.versuch[c._fid]; delete fn.tun[c._fid];
+    { const x = fStand(), f = x.liste.find(y => y.id === c._fid); if (f) { f.zuletzt = Date.now(); fSpeichern(x); } }
     if (fn.tausch?.fid === c._fid && !fn.tausch.fertig) { fn.tausch = null; fHinweis("Der Tausch wurde abgebrochen – die Verbindung ist weg."); }
     fNeu();
   });
@@ -60,6 +61,7 @@ function fNachricht(c, d) {
     }
     c._fid = d.id; fn.conns[d.id] = c; delete fn.versuch[d.id];
     const name = String(d.name || "").slice(0, 20) || "Unbekannt", f = me.liste.find(x => x.id === d.id);
+    if (typeof d.tun === "string") fn.tun[d.id] = d.tun.slice(0, 80);
     if (f) { f.name = name; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
     else if (!me.anfragen.some(a => a.id === d.id)) {
       me.anfragen.push({id: d.id, name}); fSpeichern(me);
@@ -71,6 +73,7 @@ function fNachricht(c, d) {
   if (!f) return;   // alles Weitere nur von echten Freunden
   const wer = `<b>${esc(f.name)}</b>`;
   switch (d.t) {
+    case "tun": fn.tun[id] = String(d.text || "").slice(0, 80); fBoxZeigen(); break;
     case "profil?": c.send({t: "profil", profil: fMeinProfil()}); break;
     case "profil": f.profil = fProfilPruefen(d.profil); f.zuletzt = Date.now(); fSpeichern(me); if (fn.ansicht === id) fNeu(); break;
     case "duell": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Kartenduell heraus!`, [["Annehmen", () => fDuellAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "duell-nein"})]], 60000); break;
@@ -189,6 +192,7 @@ function fNeu() {
   const me = fStand(), punkt = document.getElementById("fTabPunkt");
   if (punkt) punkt.hidden = !me.anfragen.length && !me.liste.some(f => fOnline(f.id));
   if (g.el.classList.contains("offen") && g.tab === "freunde") gFreundeZeigen();
+  fBoxZeigen();
 }
 function fKartenWahl(wahl, s, suche, attr) {
   const liste = g.karten.filter(k => normal(s, k.id) > 0 && (!suche || k.titel.toLowerCase().includes(suche.toLowerCase())))
@@ -308,7 +312,7 @@ function gFreundeZeigen() {
   document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id), e.target));
   document.getElementById("fName").addEventListener("change", e => {
     lsSet("gachaName", e.target.value.trim().slice(0, 20));
-    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName()});
+    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName(), tun: fTaetigkeit()});
   });
   const hinzu = () => {
     const code = document.getElementById("fNeuCode").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
@@ -342,3 +346,48 @@ function gFreundeZeigen() {
 // Auch wer selbst noch keine Freunde hat, aber den Tab schon einmal geöffnet (und seinen Code verschickt) hat,
 // muss erreichbar sein – sonst kommen Anfragen nie an.
 setTimeout(() => { const x = fStand(); if (x.liste.length || x.aktiv || x.anfragen.length) fStarten(); }, 1500);
+
+// ===== Was machen meine Freunde gerade? =====
+const F_FENSTER_TUN = {radFenster: "dreht am Glücksrad", matchFenster: "macht den Match-Test", coverFenster: "spielt das Cover-Rätsel", werFenster: "spielt „Wer bin ich?“",
+  beweisFenster: "spielt „Beweis vorlegen!“", songFenster: "spielt das Song-Quiz", umf: "stimmt ab", spiel: "spielt Higher or Lower", dle: "spielt Babachu-dle"};
+const F_GACHA_TUN = {pack: "öffnet Booster", album: "stöbert im Album", tausch: "ist beim Tauschen", freunde: "schaut in die Freundesliste", futter: "füttert die Katze",
+  opfer: "opfert Karten am Opferaltar", sets: "schaut sich Sets an", vitrine: "richtet die Vitrine ein", rang: "schaut die Rangliste an", stile: "sucht Kartenstile aus", ansehen: "schaut sich eine Vitrine an"};
+const fOffen = id => document.getElementById(id)?.classList.contains("offen");
+function fTaetigkeit() {
+  if (document.hidden) return "ist kurz weg";
+  if (fn.tausch && !fn.tausch.fertig) return "tauscht Karten";
+  if (typeof du !== "undefined" && du.laeuft) return du.modus === "ki" ? `duelliert sich gegen ${du.gegner?.name || "die KI"}` : "ist in einem Live-Duell";
+  if (fOffen("duellFenster")) return "baut am Duell-Deck";
+  if (g.el.classList.contains("offen")) return F_GACHA_TUN[g.tab] || "ist im Gacha";
+  for (const [id, t] of Object.entries(F_FENSTER_TUN)) if (fOffen(id)) return t;
+  if (menu.classList.contains("offen")) return "schaut ins Menü";
+  return "ist auf der Startseite";
+}
+function fTunSenden() {
+  const t = fTaetigkeit(); if (t === fn.meinTun) return;
+  fn.meinTun = t; for (const id of Object.keys(fn.conns)) fSenden(id, {t: "tun", text: t});
+}
+setInterval(fTunSenden, 2000);
+document.addEventListener("visibilitychange", fTunSenden);
+document.addEventListener("click", () => setTimeout(fTunSenden, 300));
+
+const fVorZeit = ms => { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return "gerade eben"; if (m < 60) return `vor ${m} Min.`; const h = Math.round(m / 60); if (h < 24) return `vor ${h} Std.`; const t = Math.round(h / 24); return t === 1 ? "gestern" : `vor ${t} Tagen`; };
+function fBoxZeigen() {
+  const box = document.getElementById("freundeBox"); if (!box) return;
+  const me = fStand();
+  if (!me.liste.length) {
+    box.innerHTML = `<h2>Freunde</h2><p class="fb-leer">Sammelt zusammen Karten, tauscht und duelliert euch! Dein Freundescode: <b>${fCode(me.id)}</b></p>
+      <button type="button" class="fb-knopf" data-fb>Freunde hinzufügen</button>`;
+  } else {
+    const liste = [...me.liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || (b.zuletzt || 0) - (a.zuletzt || 0));
+    const n = liste.filter(f => fOnline(f.id)).length;
+    box.innerHTML = `<h2>Freunde <small>${n ? `${n} online` : fn.status === "laedt" ? "verbinde …" : "niemand online"}</small></h2>
+      <ul class="fb-liste">${liste.slice(0, 10).map(f => { const on = fOnline(f.id);
+        return `<li><button type="button" data-fb class="${on ? "an" : ""}"><span class="f-punkt${on ? " an" : ""}"></span><span class="fb-text"><b>${esc(f.name)}</b>
+          <small>${on ? esc(fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : "offline"}</small></span></button></li>`; }).join("")}</ul>
+      ${me.anfragen.length ? `<button type="button" class="fb-knopf" data-fb>${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen</button>` : ""}`;
+  }
+  box.querySelectorAll("[data-fb]").forEach(b => b.addEventListener("click", () => gachaOeffnen("freunde")));
+}
+fBoxZeigen();
+setInterval(() => { if (!document.hidden) fBoxZeigen(); }, 20000);
