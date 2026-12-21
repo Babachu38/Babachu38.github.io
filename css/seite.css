@@ -1068,3 +1068,8 @@ canvas.px-bild{position:absolute;pointer-events:none;image-rendering:pixelated;i
 .dl-attr-text{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:#cdd}
 .dl-attr-text .g{color:#5ef08a}.dl-attr-text .r{color:#ff6b6b}
 @media(max-width:820px){.dl-seite #dlAttr{display:contents}.dl-spielbereich{grid-template-columns:1fr}.dl-seite{position:static;display:grid;grid-template-columns:120px 1fr;align-items:center;gap:10px;text-align:left}.dl-seite h4{grid-column:1/-1}.dl-attr-text{margin:0}}
+.dk-hp{font-weight:800;font-size:11px;color:#ff8fa8;white-space:nowrap}
+.dk-hp.verletzt{color:#ff4a6a}
+.dk.mini .dk-fuss{justify-content:space-between}.dk.mini .dk-hp{font-size:9.5px}
+.dl-platz.getroffen .dk{animation:dlGetroffen .35s}
+@keyframes dlGetroffen{20%{filter:brightness(2) saturate(0);transform:translateX(-4px)}60%{transform:translateX(4px)}}
