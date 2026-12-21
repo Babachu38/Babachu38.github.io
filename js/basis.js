@@ -212,7 +212,6 @@ const TOP = {fertig: null, listen: {}};   // aufgelöste Einträge, auch für Gl
   for (const id of ["radFenster", "matchFenster"]) {
     const f = document.getElementById(id);
     f.querySelector("[data-schliessen]").addEventListener("click", () => zu(f));
-    f.addEventListener("click", e => { if (e.target === f) zu(f); });
   }
   document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#radFenster.offen,#matchFenster.offen").forEach(zu); });
 }

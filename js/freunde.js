@@ -62,7 +62,7 @@ function fNachricht(c, d) {
     c._fid = d.id; fn.conns[d.id] = c; delete fn.versuch[d.id];
     const name = String(d.name || "").slice(0, 20) || "Unbekannt", f = me.liste.find(x => x.id === d.id);
     if (typeof d.tun === "string") fn.tun[d.id] = d.tun.slice(0, 80);
-    if (f) { f.name = name; f.bild = d.bild ? (gLaden(), d.bild) : null; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
+    if (f) { if (!f.umbenannt) f.name = name; f.gesehen = true; f.bild = d.bild ? (gLaden(), d.bild) : null; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
     else if (!me.anfragen.some(a => a.id === d.id)) {
       me.anfragen.push({id: d.id, name, bild: d.bild || null}); fSpeichern(me);
       fHinweis(`<b>${esc(name)}</b> möchte dich als Freund hinzufügen.`, [["Annehmen", () => fAnfrage(d.id, true)], ["Ablehnen", () => fAnfrage(d.id, false)]]);
@@ -106,6 +106,32 @@ function fAnfrage(id, ja) {
   fSpeichern(me);
   if (ja) { fSenden(id, {t: "hallo", id: me.id, name: fName()}); fStarten(); } else fn.conns[id]?.close();
   fNeu();
+}
+
+// ----- Verbindungstest: klappen direkte Browser-Verbindungen (WebRTC) hier überhaupt? -----
+async function fVerbindungTesten() {
+  const aus = document.getElementById("fTestAus"); if (!aus) return;
+  const zeig = html => { const el = document.getElementById("fTestAus"); if (el) el.innerHTML = html; };
+  zeig("Teste …");
+  const opera = /OPR\/|Opera/.test(navigator.userAgent);
+  const tipp = opera
+    ? "In <b>Opera</b>: das eingebaute <b>VPN ausschalten</b> und unter Einstellungen → Datenschutz und Sicherheit → <b>WebRTC</b> die erste Option („Standard …“) wählen. Danach die Seite neu laden."
+    : "Schalte VPN, Proxy oder Erweiterungen wie „WebRTC-Schutz“ aus und lade die Seite neu. In manchen Firmen- oder Schulnetzen ist es auch gesperrt.";
+  try { await dPeerLaden(); } catch { zeig("✗ Der Verbindungsdienst (PeerJS) konnte nicht geladen werden. Vermutlich blockiert ein Werbeblocker <b>unpkg.com</b> – nimm die Seite dort bitte aus."); return; }
+  if (typeof RTCPeerConnection !== "function") { zeig("✗ Dein Browser erlaubt keine direkten Verbindungen (WebRTC ist aus). " + tipp); return; }
+  const arten = new Set();
+  try {
+    const pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+    pc.createDataChannel("test");
+    pc.onicecandidate = e => { if (e.candidate?.candidate) arten.add((e.candidate.candidate.match(/ typ (\w+)/) || [])[1] || "?"); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r => { const t = setTimeout(r, 4000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+    pc.close();
+  } catch { arten.clear(); }
+  const server = fn.status === "an" ? "✓ Verbindungsdienst erreichbar." : fn.status === "doppelt" ? "⚠ Die Seite ist in einem anderen Tab schon offen – nutz nur einen Tab." : fn.status === "fehler" ? "✗ Verbindungsdienst gerade nicht erreichbar." : "";
+  if (!arten.size) zeig(`✗ Dein Browser blockiert direkte Verbindungen (WebRTC). Darum seht ihr euch nicht online und Namen kommen nicht an. ${tipp} ${server}`);
+  else if (!arten.has("srflx") && !arten.has("relay")) zeig(`⚠ Direkte Verbindungen gehen nur eingeschränkt – vermutlich klappt es nur im selben WLAN. ${tipp} ${server}`);
+  else zeig(`✓ Direkte Verbindungen funktionieren bei dir. ${server} Wenn ihr euch trotzdem nicht seht: Habt ihr beide den Code des anderen eingetragen und ist die Seite bei euch beiden gleichzeitig offen? Den Test sollte auch dein Freund machen.`);
 }
 
 // ----- Profil -----
@@ -390,30 +416,33 @@ function gFreundeZeigen() {
   const offen = me.geschenke;
   g.inhalt.innerHTML = `<div class="f-freunde">
     <section class="f-ich"><h3>Dein Freundescode</h3><div class="f-code">${fCode(me.id)}</div>
-      <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button><button type="button" class="grau" id="fZumProfil">Mein Profil</button></div>
+      <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button><button type="button" class="grau" id="fZumProfil">Mein Profil</button><button type="button" class="grau" id="fTest">Verbindung testen</button></div><div id="fTestAus" class="info-text" aria-live="polite"></div>
       ${statusText ? `<p class="info-text">${statusText}</p>` : ""}</section>
-    <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
+    <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="60" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
       <div id="fNeuAus" class="info-text"></div>
       ${me.anfragen.length ? `<h4>Anfragen</h4>${me.anfragen.map(a => `<div class="f-zeile">${pbHTML(pbPruefen(a.bild), 30, a.name)}<b>${esc(a.name)}</b><span class="f-knoepfe"><button type="button" data-ja="${a.id}">Annehmen</button><button type="button" class="grau" data-nein="${a.id}">Ablehnen</button></span></div>`).join("")}` : ""}</section>
     <section class="f-liste-box"><h3>Freunde <small>${liste.filter(f => fOnline(f.id)).length} online</small></h3>
       ${liste.length ? liste.map(f => { const on = fOnline(f.id);
-        return `<div class="f-zeile"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span></span><b>${esc(f.name)}</b>
-          <span class="f-knoepfe"><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-schach="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Schach</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
+        return `<div class="f-zeile"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span></span><span class="f-name"><b>${esc(f.name)}</b>${!on && !f.gesehen && !f.zuletzt ? '<small>noch nie verbunden</small>' : ""}</span>
+          <span class="f-knoepfe"><button type="button" class="grau" data-umbenennen="${f.id}" aria-label="${esc(f.name)} umbenennen" title="Umbenennen">✎</button><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-schach="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Schach</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
         : '<p class="info-text">Noch keine Freunde. Schick deinen Code an Freunde oder gib ihren Code oben ein.</p>'}
-      <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen.</p></section>
+      <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen. Steht bei einem Freund nur der Code, wart ihr noch nie gleichzeitig verbunden – dann hilft „Verbindung testen“ bei euch beiden.</p></section>
     ${offen.length ? `<section><h3>Unterwegs</h3>${offen.map(gs => `<div class="f-zeile"><span>🎁 ${gs.n} ${gs.n === 1 ? "Karte" : "Karten"} an <b>${esc(fFreund(gs.an)?.name || "?")}</b></span><span class="f-knoepfe"><button type="button" class="grau" data-code="${esc(gs.code)}">Code kopieren</button></span></div>`).join("")}
       <p class="info-text">Wird automatisch zugestellt, sobald ihr beide online seid – oder schick den Code selbst.</p></section>` : ""}
   </div>`;
   const kopieren = async (text, b) => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert ✓"; } catch { b.textContent = text; } };
-  document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id), e.target));
+  document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id) + (fName() ? ` (${fName()})` : ""), e.target));
+  document.getElementById("fTest").addEventListener("click", fVerbindungTesten);
   document.getElementById("fZumProfil").addEventListener("click", () => gTab("profil"));
   const hinzu = () => {
-    const code = document.getElementById("fNeuCode").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
+    const roh = document.getElementById("fNeuCode").value.trim(), treffer = roh.match(/([A-Za-z0-9]{4})\s*-?\s*([A-Za-z0-9]{4})(?![A-Za-z0-9])/);
+    const code = treffer ? (treffer[1] + treffer[2]).toUpperCase() : roh.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
+    const mitName = (roh.match(/\(([^)]{1,20})\)/) || [])[1]?.trim();
     if (!/^[A-Z0-9]{8}$/.test(code)) { aus.textContent = "Ein Freundescode hat 8 Zeichen, z. B. ABCD-2345."; return; }
     if (code === x.id) { aus.textContent = "Das ist dein eigener Code 😄"; return; }
     if (x.liste.some(f => f.id === code)) { aus.textContent = "Ist schon in deiner Liste."; return; }
     const anfrage = x.anfragen.find(a => a.id === code);
-    x.liste.push({id: code, name: anfrage?.name || fCode(code), seit: Date.now()}); x.anfragen = x.anfragen.filter(a => a.id !== code); fSpeichern(x);
+    x.liste.push({id: code, name: anfrage?.name || mitName || fCode(code), seit: Date.now()}); x.anfragen = x.anfragen.filter(a => a.id !== code); fSpeichern(x);
     fStarten(); delete fn.versuch[code]; if (fn.status === "an") fVerbindeAlle();
     gFreundeZeigen(); document.getElementById("fNeuAus").textContent = "Hinzugefügt! Sobald ihr beide online seid, seht ihr euch.";
   };
@@ -430,6 +459,13 @@ function gFreundeZeigen() {
   g.inhalt.querySelectorAll("[data-schach]").forEach(b => b.addEventListener("click", () => fSchachEinladen(b.dataset.schach)));
   g.inhalt.querySelectorAll("[data-geschenk]").forEach(b => b.addEventListener("click", () => { fn.geschenk = {an: b.dataset.geschenk, wahl: {}, suche: ""}; gFreundeZeigen(); }));
   g.inhalt.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => kopieren(b.dataset.code, b)));
+  g.inhalt.querySelectorAll("[data-umbenennen]").forEach(b => b.addEventListener("click", () => {
+    const x = fStand(), f = x.liste.find(y => y.id === b.dataset.umbenennen); if (!f) return;
+    const neu = prompt("Wie soll dieser Freund bei dir heißen?", f.name); if (neu == null) return;
+    const n = neu.trim().slice(0, 20);
+    if (n) { f.name = n; f.umbenannt = true; } else { f.umbenannt = false; }
+    fSpeichern(x); gFreundeZeigen(); fBoxZeigen();
+  }));
   g.inhalt.querySelectorAll("[data-weg]").forEach(b => b.addEventListener("click", () => {
     if (b.dataset.sicher !== "1") { b.dataset.sicher = "1"; b.textContent = "Wirklich?"; return; }
     const x = fStand(), id = b.dataset.weg; x.liste = x.liste.filter(f => f.id !== id); fSpeichern(x); fn.conns[id]?.close(); delete fn.conns[id]; gFreundeZeigen();

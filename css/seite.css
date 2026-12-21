@@ -1374,3 +1374,4 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .bs-gold .sc-feld{--hell:#f6e08f;--dunkel:#8c6a1c}
 .bs-gold .sc-feld.hell{background:linear-gradient(135deg,#fff2b8,var(--hell) 50%,#e8c862)}
 .bs-gold .sc-feld.dunkel{background:linear-gradient(135deg,#a8822a,var(--dunkel) 55%,#6e5212)}
+.f-name{flex:1;min-width:90px;display:flex;flex-direction:column}.f-name small{color:#aab;font-size:12px;font-weight:400}

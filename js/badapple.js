@@ -155,7 +155,6 @@
   });
   document.getElementById("baUmkehren").addEventListener("change", e => { ba.umkehren = e.target.checked; baAllesMalen(); e.target.blur(); });
   fenster.querySelector("[data-schliessen]").addEventListener("click", baSchliessen);
-  fenster.addEventListener("click", e => { if (e.target === fenster) baSchliessen(); });
   document.addEventListener("keydown", e => {
     if (!fenster.classList.contains("offen")) return;
     if (e.key === "Escape") baSchliessen();

@@ -126,12 +126,14 @@ menu.addEventListener("click", e => { if (e.target.closest("[data-schach]")) sch
 
 // ----- Startbildschirm -----
 function scStartZeigen(nachricht) {
-  sc.laeuft = false; sc.modus = null; clearInterval(sc.uhrTimer);
+  sc.laeuft = false; sc.modus = null; clearInterval(sc.uhrTimer); clearInterval(sc.neuTimer);
   const sp = schSpeicher(), aufst = schAufstSauber(sp.aufst, gStand().karten), punkte = schPunkte(aufst), anzahl = Object.keys(aufst).length;
   const heute = new Date().toLocaleDateString("de-DE"), belohnt = sp.heute.tag === heute ? sp.heute.belohnt : 0;
-  const karten = sp.modus !== "klassisch";
+  const karten = sp.modus !== "klassisch", live = scLiveGespeichert();
   scEl.inhalt.innerHTML = `<div class="dl-start sc-start">
     ${nachricht ? `<div class="dl-meldung">${nachricht}</div>` : ""}
+    ${live ? `<section class="dl-box sc-fortsetzen"><h3>Unterbrochene Partie</h3><p>Gegen <b>${esc(live.daten?.spieler?.[1 - live.ich]?.name || "?")}</b> · ${live.zuege.length} Züge gespielt. Wenn dein Gegner auch noch da ist (oder ebenfalls fortsetzt), geht es genau dort weiter.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="scWeiter">Partie fortsetzen</button><button type="button" class="dl-knopf grau" id="scVerwerfen">Verwerfen</button></div></section>` : ""}
     <section class="dl-box"><h3>Spielart</h3>
       <div class="sc-wahl" role="radiogroup" aria-label="Spielart">
         <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${SCH_GLYPH("N")} Klassisch</b><small>Ganz normales Schach</small></button>
@@ -155,6 +157,8 @@ function scStartZeigen(nachricht) {
       <p><b>Karten-Schach:</b> Vor der Partie setzt du Karten auf deine Figuren. Die Figur zieht dann weiter wie gewohnt, bekommt aber die Fähigkeiten der Karte dazu. Wird ein Bauer mit Karte umgewandelt, behält er die Fähigkeiten, die nicht nur für Bauern sind. Den König kann man nie mit Fähigkeiten schlagen – Schach und Matt funktionieren wie immer.</p>
       <p><b>Zeichen auf den Figuren:</b> 🛡 Schilde · ✦ Einmal-Fähigkeit noch übrig · ↺ Wiederkehr übrig · ❄ gelähmt. Tipp auf eine Figur, um ihre Fähigkeiten zu sehen – auch beim Gegner.</p></details>
   </div>`;
+  document.getElementById("scWeiter")?.addEventListener("click", scFortsetzen);
+  document.getElementById("scVerwerfen")?.addEventListener("click", () => { lsSet("schachLive", null); scStartZeigen(); });
   scEl.inhalt.querySelectorAll("[data-modus]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.modus = b.dataset.modus; schSpeichern(x); scStartZeigen(); }));
   scEl.inhalt.querySelectorAll("[data-zeit]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.zeit = +b.dataset.zeit; schSpeichern(x); scStartZeigen(); }));
   document.getElementById("scAufst")?.addEventListener("click", () => { sc.bearbeiten = {...aufst}; sc.slot = null; scAufstZeigen(); });
@@ -225,9 +229,10 @@ function scPartieBeginnen({karten, zeit, spieler}) {
   sc.uhr = [zeit * 60000, zeit * 60000]; sc.seit = performance.now();
   sc.verlauf = []; sc.letzte = null; sc.wieder = new Map([[schSchluessel(sc.st), 1]]); sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ende = null;
   sc.remisAngebot = false; sc.revanche = [false, false]; sc.denkt = false; sc.hinweis = "";
-  sc.zuege = schZuege(sc.st); sc.laeuft = true;
+  sc.zuege = schZuege(sc.st); sc.laeuft = true; sc.startDaten = {karten, zeit, spieler}; sc.zugListe = []; sc.getrennt = false;
   clearInterval(sc.uhrTimer); if (zeit) sc.uhrTimer = setInterval(scUhrTick, 200);
   scBrettZeigen();
+  scLiveSichern();
   scKiPruefen();
 }
 
@@ -239,6 +244,7 @@ function scUhrTick() {
   for (const c of [0, 1]) { const el = document.getElementById("scUhr" + c); if (el) { const r = scRest(c); el.textContent = scZeitText(r); el.classList.toggle("knapp", r < 30000); } }
   const am = sc.st.am;
   // Wer am Zug ist, verliert bei 0 – das entscheidet der eigene Rechner (bei Live: eigener Zug; der Gegner wartet 3 s länger)
+  if (sc.getrennt) return;   // während die Verbindung weg ist, läuft niemand aus der Zeit
   if (sc.verlauf.length >= 1 && scRest(am) <= (sc.modus === "ki" || am === sc.ich ? 0 : -3000)) {
     const sieger = schNurKoenig(1 - am) ? -1 : 1 - am;
     sc.uhr[am] = 0;
@@ -292,7 +298,7 @@ function scBrettZeigen() {
     felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s)}${kante}${unten}</button>`;
   }
   const oben = 1 - sc.ich, unten = sc.ich;
-  const status = sc.ende ? "" : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
+  const status = sc.ende ? "" : sc.getrennt ? sc.trennText : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
   scEl.inhalt.innerHTML = `<div class="sc-spiel">
     <div class="sc-links">${scSpielerHTML(oben, true)}
       <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett">${felder}</div>${sc.umw ? scUmwHTML() : ""}</div>
@@ -312,6 +318,7 @@ function scBrettZeigen() {
   document.getElementById("scRemis")?.addEventListener("click", e => { sc.conn?.send({t: "remis?"}); e.target.disabled = true; e.target.textContent = "Remis angeboten"; });
   document.getElementById("scRemisJa")?.addEventListener("click", () => { sc.conn?.send({t: "remis-ja"}); sc.remisAngebot = false; scBeenden({sieger: -1, grund: "einigung"}); });
   document.getElementById("scRemisNein")?.addEventListener("click", () => { sc.conn?.send({t: "remis-nein"}); sc.remisAngebot = false; scBrettZeigen(); });
+  document.getElementById("scAbbrechen")?.addEventListener("click", () => { if (!confirm("Partie wirklich abbrechen? Sie zählt dann nicht.")) return; sc.conn?.send({t: "abbruch"}); sc.laeuft = false; clearInterval(sc.uhrTimer); lsSet("schachLive", null); scTrennen(); scStartZeigen(); });
   if (sc.ende) scEndeBinden();
   const v = document.getElementById("scVerlauf"); if (v) v.scrollTop = v.scrollHeight;
 }
@@ -348,7 +355,10 @@ function scKlick(s) {
   if (sc.ende || sc.umw) return;
   const p = sc.st.b[s];
   if (scIchAmZug() && sc.wahl >= 0) {
-    const passend = scZieleVon(sc.wahl).filter(m => m.t === s);
+    let passend = scZieleVon(sc.wahl).filter(m => m.t === s);
+    // Rochade auch per Klick auf den eigenen Turm; und sie geht vor anderen Königszügen aufs selbe Feld
+    if (!passend.length && p && p.c === sc.ich && p.t === "R" && sc.st.b[sc.wahl]?.t === "K") passend = scZieleVon(sc.wahl).filter(m => m.k === "ro" && ((s & 7) === 7 ? (m.t & 7) === 6 : (m.t & 7) === 2) && (s >> 3) === (m.t >> 3));
+    if (passend.some(m => m.k === "ro")) passend = passend.filter(m => m.k === "ro");
     if (passend.length) {
       if (passend.length > 1 && passend[0].u) { sc.umw = passend; scBrettZeigen(); return; }
       if (passend[0].k === "bo" && !confirm("Wirklich explodieren lassen?")) return;
@@ -378,7 +388,7 @@ function scMeinZug(m) {
   scKiPruefen();
 }
 // Zug anwenden (für beide Seiten)
-function scZugMachen(m) {
+function scZugMachen(m, still) {
   const st = sc.st, am = st.am, p = st.b[m.f];
   if (sc.zeit && sc.verlauf.length >= 1) sc.uhr[am] -= performance.now() - sc.seit;
   sc.seit = performance.now();
@@ -387,12 +397,14 @@ function scZugMachen(m) {
   sc.zuege = schZuege(n);
   const ende = schStatus(n, sc.zuege);
   sc.verlauf.push(scNotation(st, m, p, n, ende));
+  sc.zugListe.push({f: m.f, t: m.t, k: m.k, u: m.u || "", e: m.e});
   sc.hinweis = scEreignisText(n.ev, am);
   const key = schSchluessel(n), anz = (sc.wieder.get(key) || 0) + 1; sc.wieder.set(key, anz);
-  scTon(m.x ? "schlag" : "zug");
+  if (!still) scTon(m.x ? "schlag" : "zug");
   if (ende) scBeenden(ende);
   else if (anz >= 3) scBeenden({sieger: -1, grund: "wiederholung"});
   else scBrettZeigen();
+  scLiveSichern();
 }
 function scNotation(st, m, p, n, ende) {
   const name = SCH_NAME_DE[p.t], fx = p.k ? schDef(p.k) : null;
@@ -452,7 +464,8 @@ function scKiPruefen() {
 // ----- Ende -----
 function scBeenden(ende) {
   if (sc.ende) return;
-  sc.ende = ende; sc.laeuft = false; sc.denkt = false; clearInterval(sc.uhrTimer);
+  sc.ende = ende; sc.laeuft = false; sc.denkt = false; clearInterval(sc.uhrTimer); clearInterval(sc.neuTimer); sc.getrennt = false;
+  if (sc.modus === "host" || sc.modus === "gast") lsSet("schachLive", null);
   const sp = schSpeicher(), heute = new Date().toLocaleDateString("de-DE");
   if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
   const sieg = ende.sieger === sc.ich, remis = ende.sieger === -1;
@@ -488,36 +501,65 @@ function scAufgeben(still) {
 }
 
 // ===== Live (PeerJS, direkte Verbindung) – beide rechnen mit denselben Regeln =====
-function scTrennen() { try { sc.conn?.close(); } catch {} try { sc.peer?.destroy(); } catch {} sc.conn = null; sc.peer = null; }
+// Bricht die Verbindung ab, bleibt die Partie stehen und beide verbinden sich neu. Auch nach Neuladen der Seite
+// kann man weiterspielen: Die laufende Partie wird gespeichert (schachLive).
+const SCH_LIVE_MAX = 20 * 60000;
+function scTrennen() { clearInterval(sc.neuTimer); try { sc.conn?.close(); } catch {} try { sc.peer?.destroy(); } catch {} sc.conn = null; sc.peer = null; sc.getrennt = false; }
 function scWarteZeigen(html) {
   scEl.inhalt.innerHTML = `<div class="dl-start"><section class="dl-box dl-warte">${html}<div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="scAbbruch">Abbrechen</button></div></section></div>`;
   document.getElementById("scAbbruch").addEventListener("click", () => { scTrennen(); scStartZeigen(); });
 }
+function scLiveSichern() {
+  if (sc.modus !== "host" && sc.modus !== "gast") return;
+  if (!sc.laeuft) { lsSet("schachLive", null); return; }
+  lsSet("schachLive", {code: sc.code, rolle: sc.rolle, ich: sc.ich, daten: sc.startDaten, zuege: sc.zugListe, uhr: sc.uhr, zeit: Date.now(), gegnerDaten: sc.gegnerDaten || null});
+}
+const scLiveGespeichert = () => { const x = lsGet("schachLive", null); return x && x.code && Date.now() - x.zeit < SCH_LIVE_MAX && Array.isArray(x.zuege) ? x : null; };
+// Peer erstellen (Host mit festem Raumcode; ist der Code noch belegt, später nochmal versuchen)
+function scPeerNeu(code, rolle, beiOffen, versuch = 0) {
+  const peer = rolle === "host" ? new Peer(SCH_PEER + code) : new Peer(); sc.peer = peer; sc.rolle = rolle; sc.code = code;
+  peer.on("open", () => beiOffen?.());
+  peer.on("disconnected", () => { if (sc.peer === peer && !peer.destroyed) try { peer.reconnect(); } catch {} });
+  peer.on("connection", conn => {
+    if (sc.conn?.open && !sc.laeuft) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
+    try { if (sc.conn && sc.conn !== conn) sc.conn.close(); } catch {}
+    sc.conn = conn; scVerbindung(conn, "host");
+  });
+  peer.on("error", e => {
+    if (sc.peer !== peer) return;
+    if (e.type === "unavailable-id") {
+      if (sc.laeuft && versuch < 20) { try { peer.destroy(); } catch {} setTimeout(() => { if (sc.laeuft && sc.getrennt) scPeerNeu(code, rolle, beiOffen, versuch + 1); }, 4000); }
+      else if (!sc.laeuft) { try { peer.destroy(); } catch {} scHosten(scEinladung); }
+    } else if (e.type === "peer-unavailable") { if (!sc.laeuft) scStartZeigen(`Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?`); }
+    else if (!sc.laeuft) scStartZeigen("Verbindungsfehler: " + esc(e.type || e.message));
+  });
+  return peer;
+}
+let scEinladung = null;
 async function scHosten(beiOffen) {
-  if (typeof beiOffen !== "function") beiOffen = null;
+  scEinladung = typeof beiOffen === "function" ? beiOffen : null;
   scWarteZeigen("<p>Verbinde …</p>");
   try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  scTrennen();
-  const sp = schSpeicher(), code = dCodeNeu(), peer = new Peer(SCH_PEER + code); sc.peer = peer; sc.rolle = "host";
-  peer.on("open", () => {
+  scTrennen(); lsSet("schachLive", null);
+  const sp = schSpeicher(), code = dCodeNeu();
+  scPeerNeu(code, "host", () => {
     scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${sp.zeit || 10} Min. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`);
     document.getElementById("scKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code));
-    beiOffen?.(code, sp.modus, sp.zeit || 10);
-  });
-  peer.on("error", e => { if (e.type === "unavailable-id") scHosten(beiOffen); else if (!sc.laeuft) scStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
-  peer.on("connection", conn => {
-    if (sc.conn) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
-    sc.conn = conn; scVerbindung(conn, "host");
+    scEinladung?.(code, sp.modus, sp.zeit || 10);
   });
 }
 async function scBeitreten(code) {
   scWarteZeigen("<p>Verbinde …</p>");
   try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  scTrennen();
-  const peer = new Peer(); sc.peer = peer; sc.rolle = "gast";
-  peer.on("open", () => { const conn = peer.connect(SCH_PEER + code, {reliable: true}); sc.conn = conn; scVerbindung(conn, "gast"); scWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
-  peer.on("error", e => { if (!sc.laeuft) scStartZeigen(e.type === "peer-unavailable" ? `Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?` : "Verbindungsfehler: " + esc(e.type || e.message)); });
+  scTrennen(); lsSet("schachLive", null);
+  scPeerNeu(code, "gast", () => { scGastVerbinden(); scWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
+}
+function scGastVerbinden() {
+  if (!sc.peer || sc.peer.destroyed) return;
+  if (sc.peer.disconnected) { try { sc.peer.reconnect(); } catch {} return; }
+  try { if (sc.conn && !sc.conn.open) sc.conn.close(); } catch {}
+  const conn = sc.peer.connect(SCH_PEER + sc.code, {reliable: true}); sc.conn = conn; scVerbindung(conn, "gast");
 }
 function scHostStart(gast) {
   const sp = schSpeicher(), hostWeiss = sc.naechsteFarbe ?? Math.random() < .5;
@@ -532,15 +574,76 @@ function scHostStart(gast) {
 function scRevanchePruefen() {
   if (sc.revanche[0] && sc.revanche[1] && sc.rolle === "host" && sc.gegnerDaten) scHostStart(sc.gegnerDaten);
 }
+// ----- Verbindung weg -> Partie anhalten und neu verbinden -----
+function scVerbindungWeg() {
+  if (!sc.laeuft || sc.getrennt) return;
+  sc.getrennt = true; sc.getrenntSeit = Date.now();
+  sc.trennText = "⚠ Die Verbindung ist weg – ich verbinde neu … Die Uhr zählt solange nicht aus.";
+  scBrettZeigen();
+  clearInterval(sc.neuTimer);
+  sc.neuTimer = setInterval(() => {
+    if (!sc.laeuft || !sc.getrennt) { clearInterval(sc.neuTimer); return; }
+    if (sc.rolle === "gast") scGastVerbinden();
+    else if (sc.peer?.disconnected && !sc.peer.destroyed) { try { sc.peer.reconnect(); } catch {} }
+    if (Date.now() - sc.getrenntSeit > 60000 && !sc.trennText.includes("scAbbrechen")) {
+      sc.trennText = `⚠ Dein Gegner ist seit über einer Minute weg. Die Partie bleibt gespeichert – ihr könnt auch nach dem Neuladen der Seite weiterspielen.<div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="scAbbrechen">Partie abbrechen</button></div>`;
+      scBrettZeigen();
+    }
+  }, 3000);
+}
+function scSync(conn) { conn.send({t: "sync", n: sc.zugListe.length, zuege: sc.zugListe, uhr: sc.uhr, code: sc.code}); }
+function scSyncEmpfangen(d) {
+  if (!sc.laeuft || !Array.isArray(d.zuege)) return;
+  const meine = sc.zugListe.length;
+  for (const z of d.zuege.slice(meine)) {
+    const m = z && sc.zuege.find(x => x.f === z.f && x.t === z.t && x.k === z.k && (x.u || "") === (z.u || "") && x.e === z.e);
+    if (!m || !sc.laeuft) break;
+    scZugMachen(m, true);
+  }
+  if (Array.isArray(d.uhr) && sc.zeit) { const u = +d.uhr[1 - sc.ich]; if (Number.isFinite(u)) sc.uhr[1 - sc.ich] = u; }
+  sc.seit = performance.now();
+  clearInterval(sc.neuTimer);
+  if (sc.getrennt) { sc.getrennt = false; sc.hinweis = "✓ Wieder verbunden – weiter geht's!"; }
+  scLiveSichern();
+  if (sc.laeuft) scBrettZeigen();
+}
+// Nach dem Neuladen: gespeicherte Partie fortsetzen
+async function scFortsetzen() {
+  const x = scLiveGespeichert(); if (!x) { scStartZeigen("Die Partie ist leider nicht mehr da."); return; }
+  scWarteZeigen("<p>Lade die Partie …</p>");
+  try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  scTrennen();
+  sc.modus = x.rolle; sc.ich = x.ich; sc.gegnerDaten = x.gegnerDaten; sc.code = x.code; sc.rolle = x.rolle;
+  scPartieBeginnen(x.daten);
+  for (const z of x.zuege) {
+    const m = sc.zuege.find(y => y.f === z.f && y.t === z.t && y.k === z.k && (y.u || "") === (z.u || "") && y.e === z.e);
+    if (!m || !sc.laeuft) break;
+    scZugMachen(m, true);
+  }
+  if (!sc.laeuft) { lsSet("schachLive", null); return; }
+  if (Array.isArray(x.uhr)) sc.uhr = x.uhr.map(Number);
+  sc.seit = performance.now();
+  sc.getrennt = false;
+  scPeerNeu(x.code, x.rolle, () => { if (x.rolle === "gast") scGastVerbinden(); });
+  scVerbindungWeg();
+}
 function scVerbindung(conn, rolle) {
-  conn.on("open", () => { if (rolle === "gast") conn.send({t: "hallo", name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()}); });
+  conn.on("open", () => {
+    if (sc.conn !== conn) return;
+    sc.zuletztDaten = Date.now();
+    if (sc.laeuft) scSync(conn);
+    else if (rolle === "gast") conn.send({t: "hallo", name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()});
+  });
   conn.on("data", d => {
-    if (!d || typeof d !== "object") return;
+    if (!d || typeof d !== "object" || sc.conn !== conn) return;
+    sc.zuletztDaten = Date.now();
     switch (d.t) {
+      case "ping": break;
       case "hallo":
         if (rolle === "host" && !sc.laeuft) scHostStart({name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, aufst: schAufstSauber(d.aufst)});
         break;
-      case "voll": scStartZeigen("Der Raum ist schon voll."); break;
+      case "sync": if (d.code === sc.code) scSyncEmpfangen(d); break;
+      case "voll": if (!sc.laeuft) scStartZeigen("Der Raum ist schon voll."); break;
       case "start":
         if (rolle !== "gast" || !Array.isArray(d.spieler) || d.spieler.length !== 2) return;
         sc.modus = "gast"; sc.ich = d.gastFarbe === 0 ? 0 : 1;
@@ -548,24 +651,39 @@ function scVerbindung(conn, rolle) {
         break;
       case "zug": {
         if (!sc.laeuft || sc.st.am === sc.ich || !d.m) return;
+        if (Number.isFinite(d.n) && d.n !== sc.zugListe.length + 1) { scSync(conn); return; }   // etwas verpasst -> abgleichen
         const m = sc.zuege.find(x => x.f === d.m.f && x.t === d.m.t && x.k === d.m.k && (x.u || "") === (d.m.u || "") && x.e === d.m.e);
-        if (!m) { sc.hinweis = "Ein Zug deines Gegners passte nicht – die Partie wurde abgebrochen."; scBeenden({sieger: -1, grund: "einigung"}); return; }
+        if (!m) { scSync(conn); return; }
         const gegner = sc.st.am;
         scZugMachen(m);
         if (Array.isArray(d.uhr) && sc.zeit) { const u = +d.uhr[gegner]; if (Number.isFinite(u)) sc.uhr[gegner] = u; }
+        scLiveSichern();
         break;
       }
       case "zeit": if (sc.laeuft && (d.wer === 0 || d.wer === 1)) { sc.uhr[d.wer] = 0; const sieger = schNurKoenig(1 - d.wer) ? -1 : 1 - d.wer; scBeenden({sieger, grund: sieger === -1 ? "zeitremis" : "zeit"}); } break;
       case "aufgabe": if (sc.laeuft) scBeenden({sieger: sc.ich, grund: "aufgabe"}); break;
+      case "abbruch": if (sc.laeuft) { sc.laeuft = false; clearInterval(sc.uhrTimer); lsSet("schachLive", null); scTrennen(); scStartZeigen("Dein Gegner hat die Partie abgebrochen."); } break;
       case "remis?": if (sc.laeuft) { sc.remisAngebot = true; scBrettZeigen(); } break;
       case "remis-ja": if (sc.laeuft) scBeenden({sieger: -1, grund: "einigung"}); break;
       case "remis-nein": if (sc.laeuft) { sc.hinweis = "Dein Gegner hat das Remis abgelehnt."; scBrettZeigen(); } break;
       case "revanche": if (sc.ende) { sc.revanche[1] = true; scRevanchePruefen(); if (sc.ende) scBrettZeigen(); } break;
     }
   });
-  conn.on("close", () => { if (sc.laeuft) { sc.laeuft = false; clearInterval(sc.uhrTimer); scStartZeigen("Die Verbindung zu deinem Gegner wurde getrennt."); } else if (sc.ende) { sc.conn = null; scBrettZeigen(); } });
-  conn.on("error", () => { if (sc.laeuft) { sc.laeuft = false; clearInterval(sc.uhrTimer); scStartZeigen("Die Verbindung ist abgebrochen."); } });
+  const weg = () => {
+    if (sc.conn !== conn) return;
+    if (sc.laeuft) scVerbindungWeg();
+    else if (sc.ende) { sc.conn = null; scBrettZeigen(); }
+    else if (rolle === "gast" || sc.modus) scStartZeigen("Die Verbindung zu deinem Gegner ist abgebrochen.");
+  };
+  conn.on("close", weg);
+  conn.on("error", weg);
 }
+// Herzschlag: merkt auch, wenn die Gegenseite einfach weg ist (Tab zu, Internet weg)
+setInterval(() => {
+  if ((sc.modus !== "host" && sc.modus !== "gast") || !sc.conn?.open || sc.getrennt) return;
+  try { sc.conn.send({t: "ping"}); } catch {}
+  if (sc.laeuft && sc.zuletztDaten && Date.now() - sc.zuletztDaten > 20000) { const c = sc.conn; scVerbindungWeg(); try { c.close(); } catch {} }
+}, 4000);
 // Einladung über Freunde (freunde.js)
 async function scEinladen(sende) { await schachOeffnen(); if (!sc.laeuft) scHosten(sende); }
 async function scAnnehmen(code) { await schachOeffnen(); if (!sc.laeuft) scBeitreten(code); }

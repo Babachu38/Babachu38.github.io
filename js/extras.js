@@ -84,7 +84,6 @@ function suchFeld(eingabe, liste, quelle, wahl) {
   for (const id of ["coverFenster", "werFenster", "songFenster", "beweisFenster"]) {
     const f = document.getElementById(id);
     f.querySelector("[data-schliessen]").addEventListener("click", () => zu(f));
-    f.addEventListener("click", e => { if (e.target === f) zu(f); });
   }
   document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#coverFenster.offen,#werFenster.offen,#songFenster.offen,#beweisFenster.offen").forEach(zu); });
 }

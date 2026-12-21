@@ -575,31 +575,120 @@ jobs:
       - name: Song-Quiz-Kategorien (Artists + Soundtracks, stats.fm)
         shell: python
         run: |
-          import json, re, time, urllib.request, urllib.parse
+          import json, re, time, unicodedata, urllib.request, urllib.parse
           API = "https://api.stats.fm/api/v1"
           U = API + "/users/m1edzmgfqgp5cq3cvlrealmab"
           def hol(url):
               time.sleep(.4)
               return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "BabachuProfilseite/1.0"}), timeout=40))
-          # Kategorien: Artists (Name) oder Soundtracks (Stichwörter im Albumnamen + Suchbegriffe für Alben, die ich nicht höre)
+          # Kategorien: (id, Name, Regel, Gruppe). Regeln:
+          #   artists: Artist-Namen (Groß-/Kleinschreibung, Akzente und Sonderzeichen egal)
+          #   alben + suche: Soundtracks (Stichwörter im Albumnamen + Suchbegriffe für Alben, die ich nicht höre)
+          #   lieder: einzelne Songs (Titel, Artist|Alternativname) – z. B. Anime-Openings
+          A = lambda *n: {"artists": list(n)}
+          NARUTO = [("R★O★C★K★S", "Hound Dog"), ("Haruka Kanata", "ASIAN KUNG-FU GENERATION"), ("Kanashimi wo Yasashisa ni", "little by little"), ("GO!!!", "FLOW"),
+                    ("Seishun Kyosokyoku", "Sambomaster|サンボマスター"), ("No Boy, No Cry", "STANCE PUNKS"), ("Namikaze Satellite", "Snorkel"), ("Re:member", "FLOW"), ("Yura Yura", "Hearts Grow"),
+                    ("Hero's Come Back!!", "nobodyknows+"), ("Distance", "LONG SHOT PARTY"), ("Blue Bird", "Ikimonogakari|いきものがかり"), ("Closer", "Joe Inoue|井上ジョー"),
+                    ("Hotaru no Hikari", "Ikimonogakari|いきものがかり"), ("Sign", "FLOW"), ("Toumei Datta Sekai", "Motohiro Hata|秦基博"), ("Diver", "NICO Touches the Walls"),
+                    ("Lovers", "7!!"), ("newsong", "tacica"), ("Moshimo", "DAISUKE"), ("Niwaka Ame ni mo Makezu", "NICO Touches the Walls"), ("Tsuki no Ookisa", "Nogizaka46|乃木坂46"),
+                    ("Silhouette", "KANA-BOON"), ("Kara no Kokoro", "Anly"), ("Blood Circulator", "ASIAN KUNG-FU GENERATION"), ("Line", "Sukima Switch|スキマスイッチ")]
+          BLEACH = [("Asterisk", "ORANGE RANGE"), ("D-tecnoLife", "UVERworld"), ("Ichirin no Hana", "HIGH and MIGHTY COLOR"), ("Tonight, Tonight, Tonight", "BEAT CRUSADERS"),
+                    ("Rolling Star", "YUI"), ("Alones", "Aqua Timez"), ("After Dark", "ASIAN KUNG-FU GENERATION"), ("Chu-Bura", "Kelun"), ("Velonica", "Aqua Timez"),
+                    ("Anima Rossa", "Porno Graffitti|ポルノグラフィティ"), ("Shoujo S", "SCANDAL"), ("Harukaze", "SCANDAL"), ("Ranbu no Melody", "SID|シド"), ("Scar", "Tatsuya Kitani|キタニタツヤ")]
+          ONEPIECE = [("We Are!", "Hiroshi Kitadani|きただにひろし|北谷洋"), ("Believe", "Folder5"), ("Hikari e", "The Babystars"), ("Bon Voyage!", "Bon-Bon Blanco"),
+                      ("Kokoro no Chizu", "BOYSTYLE"), ("Brand New World", "D-51"), ("Jungle P", "5050"), ("Share the World", "TVXQ|東方神起"), ("Kaze wo Sagashite", "Mari Yaguchi|矢口真里"),
+                      ("Fight Together", "Namie Amuro|安室奈美恵"), ("Hands Up!", "Kota Shinzato|新里宏太"), ("Wake up!", "AAA"), ("Hard Knock Days", "GENERATIONS from EXILE TRIBE"),
+                      ("We Can!", "Hiroshi Kitadani|きただにひろし"), ("Hope", "Namie Amuro|安室奈美恵"), ("Over the Top", "Hiroshi Kitadani|きただにひろし"), ("Dreamin' On", "Da-iCE"),
+                      ("Us!", "Hiroshi Kitadani|きただにひろし"), ("The Peak", "SEKAI NO OWARI")]
+          MHA = [("THE DAY", "Porno Graffitti|ポルノグラフィティ"), ("Peace Sign", "Kenshi Yonezu|米津玄師"), ("Sora ni Utaeba", "amazarashi"), ("ODD FUTURE", "UVERworld"),
+                 ("Make my story", "Lenny code fiction"), ("Polaris", "BLUE ENCOUNT"), ("No.1", "DISH//"), ("Star Marker", "KANA-BOON"), ("Hitamuki", "KANA-BOON"), ("Bokura no", "Eve")]
+          BLACKCLOVER = [("Haruka Mirai", "Kankaku Piero|感覚ピエロ"), ("PAiNT it BLACK", "BiSH"), ("Black Rover", "Vickeblanka|ビッケブランカ"), ("Guess Who Is Back", "Kumi Koda|倖田來未"),
+                         ("JUSTadICE", "Seiko Oomori|大森靖子"), ("Black Catcher", "Vickeblanka|ビッケブランカ"), ("Everlasting Shine", "TOMORROW X TOGETHER"), ("Grandeur", "Snow Man")]
           KATEGORIEN = [
-              ("leftovers", "Leftovers", {"artists": ["leftovers"]}),
-              ("100gecs", "100 gecs", {"artists": ["100 gecs"]}),
-              ("muse", "Muse", {"artists": ["muse"]}),
-              ("top", "Twenty One Pilots", {"artists": ["twenty one pilots"]}),
-              ("miku", "Hatsune Miku", {"artists": ["hatsune miku", "初音ミク"]}),
-              ("patd", "Panic! At The Disco", {"artists": ["panic! at the disco"]}),
-              ("mitski", "Mitski", {"artists": ["mitski"]}),
-              ("gaga", "Lady Gaga", {"artists": ["lady gaga"]}),
-              ("charli", "Charli xcx", {"artists": ["charli xcx"]}),
-              ("arcane", "Arcane OST", {"alben": ["arcane"], "suche": ["Arcane League of Legends Soundtrack", "Arcane League of Legends Season 2"]}),
-              ("minecraft", "Minecraft OST", {"alben": ["minecraft"], "suche": ["Minecraft Volume Alpha", "Minecraft Volume Beta"]}),
-              ("p3", "Persona 3 OST", {"alben": ["persona 3", "persona3", "ペルソナ3"], "suche": ["Persona 3 Original Soundtrack", "Persona 3 Reload Original Soundtrack"]}),
-              ("p4", "Persona 4 OST", {"alben": ["persona 4", "persona4", "ペルソナ4"], "suche": ["Persona 4 Original Soundtrack", "Persona 4 Golden Soundtrack"]}),
-              ("p5", "Persona 5 OST", {"alben": ["persona 5", "persona5", "ペルソナ5"], "suche": ["Persona 5 Original Soundtrack"]}),
+              ("leftovers", "Leftovers", A("leftovers"), "Deutsch"),
+              ("kindkaputt", "Kind Kaputt", A("kind kaputt"), "Deutsch"),
+              ("juliaeffekt", "Julia Effekt", A("julia effekt"), "Deutsch"),
+              ("faber", "Faber", A("faber"), "Deutsch"),
+              ("alligatoah", "Alligatoah", A("alligatoah"), "Deutsch"),
+              ("apache", "Apache 207", A("apache 207"), "Deutsch"),
+              ("tjbeastboy", "TJ_beastboy", A("tj_beastboy", "tj beastboy"), "Deutsch"),
+              ("blond", "Blond", A("blond"), "Deutsch"),
+              ("barankok", "Baran Kök", A("baran kök"), "Deutsch"),
+              ("ssio", "SSIO", A("ssio"), "Deutsch"),
+              ("muse", "Muse", A("muse"), "Rock & Metal"),
+              ("billytalent", "Billy Talent", A("billy talent"), "Rock & Metal"),
+              ("sabaton", "Sabaton", A("sabaton"), "Rock & Metal"),
+              ("ratm", "Rage Against the Machine", A("rage against the machine"), "Rock & Metal"),
+              ("deftones", "Deftones", A("deftones"), "Rock & Metal"),
+              ("qotsa", "Queens of the Stone Age", A("queens of the stone age"), "Rock & Metal"),
+              ("soad", "System of a Down", A("system of a down"), "Rock & Metal"),
+              ("korn", "Korn", A("korn"), "Rock & Metal"),
+              ("linkinpark", "Linkin Park", A("linkin park"), "Rock & Metal"),
+              ("evanescence", "Evanescence", A("evanescence"), "Rock & Metal"),
+              ("royalblood", "Royal Blood", A("royal blood"), "Rock & Metal"),
+              ("aliceinchains", "Alice in Chains", A("alice in chains"), "Rock & Metal"),
+              ("nirvana", "Nirvana", A("nirvana"), "Rock & Metal"),
+              ("godsmack", "Godsmack", A("godsmack"), "Rock & Metal"),
+              ("top", "Twenty One Pilots", A("twenty one pilots"), "Indie & Alternative"),
+              ("patd", "Panic! At The Disco", A("panic! at the disco"), "Indie & Alternative"),
+              ("mitski", "Mitski", A("mitski"), "Indie & Alternative"),
+              ("radiohead", "Radiohead", A("radiohead"), "Indie & Alternative"),
+              ("strokes", "The Strokes", A("the strokes"), "Indie & Alternative"),
+              ("arcticmonkeys", "Arctic Monkeys", A("arctic monkeys"), "Indie & Alternative"),
+              ("weezer", "Weezer", A("weezer"), "Indie & Alternative"),
+              ("tameimpala", "Tame Impala", A("tame impala"), "Indie & Alternative"),
+              ("mothermother", "Mother Mother", A("mother mother"), "Indie & Alternative"),
+              ("slowdive", "Slowdive", A("slowdive"), "Indie & Alternative"),
+              ("tokyoshoegazer", "Tokyo Shoegazer", A("tokyo shoegazer"), "Indie & Alternative"),
+              ("panchiko", "Panchiko", A("panchiko"), "Indie & Alternative"),
+              ("magdalenabay", "Magdalena Bay", A("magdalena bay"), "Indie & Alternative"),
+              ("jeffbuckley", "Jeff Buckley", A("jeff buckley"), "Indie & Alternative"),
+              ("bowie", "David Bowie", A("david bowie"), "Indie & Alternative"),
+              ("cardigans", "The Cardigans", A("the cardigans"), "Indie & Alternative"),
+              ("sunriseavenue", "Sunrise Avenue", A("sunrise avenue"), "Indie & Alternative"),
+              ("brakence", "brakence", A("brakence"), "Indie & Alternative"),
+              ("tubeclash", "Tubeclash", A("tubeclash", "tube clash"), "Indie & Alternative"),
+              ("gaga", "Lady Gaga", A("lady gaga"), "Pop"),
+              ("charli", "Charli xcx", A("charli xcx"), "Pop"),
+              ("100gecs", "100 gecs", A("100 gecs"), "Pop"),
+              ("katyperry", "Katy Perry", A("katy perry"), "Pop"),
+              ("rihanna", "Rihanna", A("rihanna"), "Pop"),
+              ("dualipa", "Dua Lipa", A("dua lipa"), "Pop"),
+              ("slayyyter", "Slayyyter", A("slayyyter"), "Pop"),
+              ("ayesha", "Ayesha Erotica", A("ayesha erotica"), "Pop"),
+              ("pinkpantheress", "PinkPantheress", A("pinkpantheress"), "Pop"),
+              ("kendrick", "Kendrick Lamar", A("kendrick lamar"), "Hip-Hop"),
+              ("uzi", "Lil Uzi Vert", A("lil uzi vert"), "Hip-Hop"),
+              ("jvb", "Joey Valence & Brae", A("joey valence & brae", "joey valence and brae"), "Hip-Hop"),
+              ("travis", "Travis Scott", A("travis scott"), "Hip-Hop"),
+              ("kanye", "Kanye West", A("kanye west", "ye"), "Hip-Hop"),
+              ("2hollis", "2hollis", A("2hollis"), "Hip-Hop"),
+              ("morveotesi", "mor ve ötesi", A("mor ve ötesi"), "Türkisch"),
+              ("duman", "Duman", A("duman"), "Türkisch"),
+              ("sebnemferah", "Şebnem Ferah", A("şebnem ferah"), "Türkisch"),
+              ("sakin", "Sakin", A("sakin"), "Türkisch"),
+              ("miku", "Hatsune Miku", A("hatsune miku", "初音ミク"), "Anime & Japan"),
+              ("sigure", "Ling tosite sigure", A("ling tosite sigure", "凛として時雨"), "Anime & Japan"),
+              ("denkare", "Denkare", A("denkare"), "Anime & Japan"),
+              ("hololive", "hololive", {"artists": ["hololive idol project", "hololive"], "kuenstler": True}, "Anime & Japan"),
+              ("naruto", "Naruto Openings", {"lieder": NARUTO}, "Anime & Japan"),
+              ("bleach", "Bleach Openings", {"lieder": BLEACH}, "Anime & Japan"),
+              ("onepiece", "One Piece Openings", {"lieder": ONEPIECE}, "Anime & Japan"),
+              ("mha", "My Hero Academia Openings", {"lieder": MHA}, "Anime & Japan"),
+              ("blackclover", "Black Clover Openings", {"lieder": BLACKCLOVER}, "Anime & Japan"),
+              ("zimmer", "Hans Zimmer", A("hans zimmer"), "Soundtracks & Games"),
+              ("williams", "John Williams", A("john williams"), "Soundtracks & Games"),
+              ("arcane", "Arcane OST", {"alben": ["arcane"], "suche": ["Arcane League of Legends Soundtrack", "Arcane League of Legends Season 2"]}, "Soundtracks & Games"),
+              ("minecraft", "Minecraft OST", {"alben": ["minecraft"], "suche": ["Minecraft Volume Alpha", "Minecraft Volume Beta"]}, "Soundtracks & Games"),
+              ("p3", "Persona 3 OST", {"alben": ["persona 3", "persona3", "ペルソナ3"], "suche": ["Persona 3 Original Soundtrack", "Persona 3 Reload Original Soundtrack"]}, "Soundtracks & Games"),
+              ("p4", "Persona 4 OST", {"alben": ["persona 4", "persona4", "ペルソナ4"], "suche": ["Persona 4 Original Soundtrack", "Persona 4 Golden Soundtrack"]}, "Soundtracks & Games"),
+              ("p5", "Persona 5 OST", {"alben": ["persona 5", "persona5", "ペルソナ5"], "suche": ["Persona 5 Original Soundtrack"]}, "Soundtracks & Games"),
           ]
           MAX_SONGS = 150
           klein = lambda s: (s or "").lower().strip()
+          def norm(s):   # "Ümit Özkan" -> "umitozkan", "Apache 207" -> "apache207"
+              s = unicodedata.normalize("NFKD", s or "")
+              return "".join(c for c in s if not unicodedata.combining(c) and (c.isalnum())).lower()
           try:
               artists = [x["artist"] for x in hol(U + "/top/artists?range=lifetime&limit=1000").get("items", [])]
               alben = [x["album"] for x in hol(U + "/top/albums?range=lifetime&limit=1000").get("items", [])]
@@ -617,7 +706,7 @@ jobs:
               try: return hol(f"{API}/search/elastic?type={art}&limit=5&query=" + urllib.parse.quote(q))["items"].get(art + "s", [])
               except Exception as e: print("Suche", q, e); return []
           raus = []
-          for kid, name, regel in KATEGORIEN:
+          for kid, name, regel, gruppe in KATEGORIEN:
               songs = {}
               def dazu(liste, gehoert, passt=None):
                   for t in liste:
@@ -626,14 +715,23 @@ jobs:
                       if s: songs.setdefault(klein(s["titel"]), s)
               try:
                   if "artists" in regel:
-                      ids = [a["id"] for a in artists if klein(a.get("name")) in regel["artists"]][:3]
+                      gesucht = {norm(n) for n in regel["artists"]}
+                      ids = [a["id"] for a in artists if norm(a.get("name")) in gesucht][:3]
                       for aid in ids:   # 1) Songs, die ich selbst gehört habe
                           dazu([it.get("track") or {} for it in hol(f"{U}/top/artists/{aid}/tracks?range=lifetime&limit=200").get("items", [])], True)
                       if not ids:       # Artist höre ich (noch) nicht -> über die Suche finden
-                          treffer = [a for a in suche("artist", regel["artists"][0]) if klein(a.get("name")) in regel["artists"]]
+                          treffer = []
+                          for n in regel["artists"][:2]:
+                              treffer += [a for a in suche("artist", n) if norm(a.get("name")) in gesucht]
                           ids = [max(treffer, key=lambda a: a.get("followers") or 0)["id"]] if treffer else []
                       for aid in ids[:1]:   # 2) Restliche Songs des Artists (auch ungehörte)
                           dazu(hol(f"{API}/artists/{aid}/tracks?limit=500").get("items", []), False)
+                  elif "lieder" in regel:   # einzelne Songs über die Suche (Artist muss passen)
+                      for titel, wer in regel["lieder"]:
+                          namen = [norm(w) for w in wer.split("|")]
+                          for t in suche("track", f"{titel} {wer.split('|')[0]}"):
+                              if any(any(n and (n in norm(a.get("name")) or norm(a.get("name")) in n) for n in namen) for a in t.get("artists", [])):
+                                  dazu([t], False); break
                   else:
                       passt = lambda n: any(w in klein(n) for w in regel["alben"])
                       gehoert_alben = [al for al in alben if passt(al.get("name"))][:6]
@@ -653,7 +751,9 @@ jobs:
               for s in liste: s.pop("pop", None)
               print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
               if len(liste) >= 4:
-                  raus.append({"id": kid, "name": name, "songs": liste})
+                  k = {"id": kid, "name": name, "gruppe": gruppe, "songs": liste}
+                  if "lieder" in regel or regel.get("kuenstler"): k["kuenstler"] = True
+                  raus.append(k)
           if raus:
               json.dump({"kategorien": raus}, open("data/songquiz-kategorien.json", "w", encoding="utf-8"), ensure_ascii=False)
 
