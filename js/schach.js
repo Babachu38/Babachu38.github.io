@@ -1,0 +1,571 @@
+// Babachu-Schach – Klassisch oder mit Karten-Figuren, gegen die KI oder live gegen Freunde
+// Regeln & Computer: js/schach-regeln.js
+
+const SCH_SLOTS = {P: ["a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2"], R: ["a1", "h1"], N: ["b1", "g1"], B: ["c1", "f1"], Q: ["d1"], K: ["e1"]};
+const SCH_SLOT_REIHE = ["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1", "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2"];
+const schSlotFig = slot => slot[1] === "2" ? "P" : SCH_GRUND["abcdefgh".indexOf(slot[0])];
+const SCH_GEGNER = [
+  {name: "Der GommeSMP", titel: "Leicht", stufe: 0, karte: "ORIG:robin", punkte: 6},
+  {name: "Das Skelett", titel: "Mittel", stufe: 1, karte: "ORIG:Skelett", punkte: 9},
+  {name: "Die Unschuldige", titel: "Schwer", stufe: 2, karte: "ORIG:bonnie", punkte: 12}
+];
+const SCH_LOHN = 20, SCH_LOHN_PRO_TAG = 5, SCH_PEER = "babachu38-schach-";
+const SCH_NAME_DE = {P: "", N: "S", B: "L", R: "T", Q: "D", K: "K"};
+const SCH_FARBE = ["Weiß", "Schwarz"];
+const SCH_GLYPH = t => SCH_FIG[t].s + "\uFE0E";
+
+// ===== Karten -> Figuren =====
+const schDefs = {};
+function schDef(id) {
+  if (id in schDefs) return schDefs[id];
+  const k = g.nachId?.[id];
+  if (!k || !SCH_PUNKTE[k.r]) return schDefs[id] = null;
+  const f = schFxFuer(k.id, k.r, hash("schach:" + k.id));
+  return schDefs[id] = {id: k.id, titel: k.titel, bild: k.bild, r: k.r, fig: f.fig, name: f.name, fx: f.fx, punkte: SCH_PUNKTE[k.r]};
+}
+const schPunkte = aufst => Object.values(aufst).reduce((a, id) => a + (schDef(id)?.punkte || 0), 0);
+// Aufstellung prüfen und bereinigen (auch für Daten vom Gegner): {slot: id}
+function schAufstSauber(a, besitz) {
+  const out = {}, schon = new Set(); let punkte = 0;
+  if (!a || typeof a !== "object") return out;
+  for (const slot of SCH_SLOT_REIHE) {
+    const id = a[slot]; if (typeof id !== "string") continue;
+    const d = schDef(id);
+    if (!d || d.fig !== schSlotFig(slot) || schon.has(id) || punkte + d.punkte > SCH_MAX_PUNKTE) continue;
+    if (besitz && !(besitz[id] > 0)) continue;
+    out[slot] = id; schon.add(id); punkte += d.punkte;
+  }
+  return out;
+}
+const schAufstDefs = a => Object.fromEntries(Object.entries(a).map(([s, id]) => [s, schDef(id)]).filter(([, d]) => d));
+function schEigeneKarten() {   // besessene Karten ab Episch, die Figuren sein können
+  const s = gStand();
+  return g.karten.filter(k => SCH_PUNKTE[k.r] && s.karten[k.id] > 0).map(k => schDef(k.id)).filter(Boolean);
+}
+function schAutoAufst(karten, budget = SCH_MAX_PUNKTE) {
+  const out = {}, frei = new Set(SCH_SLOT_REIHE); let punkte = 0;
+  const sortiert = [...karten].sort((a, b) => b.punkte - a.punkte || Math.random() - .5);
+  for (const fig of ["Q", "R", "N", "B", "K", "P"]) for (const d of sortiert) {
+    if (d.fig !== fig || Object.values(out).includes(d.id) || punkte + d.punkte > budget) continue;
+    const slot = SCH_SLOTS[fig].find(x => frei.has(x)); if (!slot) break;
+    out[slot] = d.id; frei.delete(slot); punkte += d.punkte;
+  }
+  return out;
+}
+function schKiAufst(x) {
+  const alle = mischen(g.karten.filter(k => SCH_PUNKTE[k.r]).map(k => schDef(k.id)).filter(Boolean));
+  const eigen = schDef(x.karte), out = {}; let punkte = 0;
+  if (eigen) { out[SCH_SLOTS[eigen.fig][0]] = eigen.id; punkte = eigen.punkte; }
+  for (const d of alle) {
+    if (punkte >= x.punkte) break;
+    if (Object.values(out).includes(d.id) || punkte + d.punkte > x.punkte) continue;
+    const slot = mischen(SCH_SLOTS[d.fig]).find(s => !out[s]); if (!slot) continue;
+    out[slot] = d.id; punkte += d.punkte;
+  }
+  return out;
+}
+
+// ===== Speicher =====
+const schSpeicher = () => ({aufst: {}, siege: 0, niederlagen: 0, remis: 0, heute: {tag: "", belohnt: 0}, modus: "karten", zeit: 10, ...lsGet("schach", {})});
+const schSpeichern = x => lsSet("schach", x);
+
+// ===== Brett-Stile (gleiche Stile und Preise wie bei den Karten) =====
+const schBrettHat = () => new Set(["standard", ...(gStand().brettStile || [])]);
+const schBrettAktiv = () => { const s = gStand(); return schBrettHat().has(s.brett) ? s.brett : "standard"; };
+function schMiniBrett(stil) {
+  const f = ["R", "N", "", "", "", "", "P", "Q"];
+  return `<div class="sc-mini bs-${stil}"><div class="sc-brett">${Array.from({length: 16}, (_, i) => { const r = i >> 2, l = i & 3, hell = (r + l) % 2 === 0, t = f[i % 8];
+    return `<span class="sc-feld ${hell ? "hell" : "dunkel"}">${t ? `<span class="sc-fig ${i < 8 ? "s" : "w"}">${SCH_GLYPH(t)}</span>` : ""}</span>`; }).join("")}</div></div>`;
+}
+function schBrettShopHTML() {
+  const s = gStand(), hat = schBrettHat(), aktiv = schBrettAktiv();
+  return `<div class="g-stile sc-shop">${STILE.map(st => `<section class="g-stil"><h3>${esc(st.name)}</h3>${schMiniBrett(st.id)}
+    <div class="knoepfe">${hat.has(st.id) ? `<button type="button" data-brett="${st.id}" class="${aktiv === st.id ? "an" : ""}">${aktiv === st.id ? "✓ Ausgewählt" : "Auswählen"}</button>`
+      : `<button type="button" class="kaufen" data-brettkauf="${st.id}" ${s.staub < st.preis ? "disabled" : ""}>Freischalten · ${st.preis} ✨</button>`}</div></section>`).join("")}</div>`;
+}
+function schBrettShopBinden(el, neu) {
+  el.querySelectorAll("[data-brettkauf]").forEach(b => b.addEventListener("click", () => {
+    const st = gStand(), stil = STILE.find(x => x.id === b.dataset.brettkauf);
+    if (!stil || st.staub < stil.preis || (st.brettStile || []).includes(stil.id)) return;
+    st.staub -= stil.preis; st.brettStile = [...(st.brettStile || []), stil.id]; st.brett = stil.id;
+    gSpeichern(st); try { gLeisteZeigen(); } catch {} neu();
+  }));
+  el.querySelectorAll("[data-brett]").forEach(b => b.addEventListener("click", () => { const st = gStand(); st.brett = b.dataset.brett; gSpeichern(st); neu(); }));
+}
+
+// ===== Oberfläche =====
+const scEl = {fenster: document.getElementById("schachFenster"), inhalt: document.getElementById("schachInhalt")};
+const sc = {modus: null, laeuft: false, st: null, ich: 0, gegner: null, karten: true, zeit: 10, uhr: [0, 0], seit: 0, wahl: -1, sonder: -1, zuege: [], verlauf: [],
+  letzte: null, wieder: new Map(), namen: ["", ""], bilder: [null, null], aufst: [{}, {}], denkt: false, peer: null, conn: null, ende: null, umw: null,
+  bearbeiten: {}, slot: null, remisAngebot: false, revanche: [false, false], uhrTimer: 0, hinweis: ""};
+const scBildCache = new Map();
+function scBilderVorladen(ids) {
+  for (const id of ids) { const b = schDef(id)?.bild; if (!b || scBildCache.has(b)) continue; const img = new Image(); img.src = b; img.decode?.().catch(() => {}); scBildCache.set(b, img); }
+}
+
+async function schachOeffnen() {
+  try { menuZu(); } catch {}
+  scEl.fenster.classList.add("offen"); document.body.style.overflow = "hidden";
+  if (sc.laeuft) { scBrettZeigen(); return; }
+  scEl.inhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  await gLaden();
+  scStartZeigen();
+}
+function schachSchliessen() {
+  if (sc.laeuft && sc.modus !== "ki" && !confirm("Die Live-Partie wird beendet. Wirklich schließen?")) return;
+  if (sc.laeuft && sc.modus !== "ki") scAufgeben(true);
+  scTrennen(); sc.laeuft = false; clearInterval(sc.uhrTimer);
+  scEl.fenster.classList.remove("offen"); document.body.style.overflow = "";
+}
+scEl.fenster.querySelector("[data-schliessen]").addEventListener("click", schachSchliessen);
+document.addEventListener("keydown", e => {
+  if (!scEl.fenster.classList.contains("offen")) return;
+  if (e.key === "Escape") { if (sc.umw) { sc.umw = null; scBrettZeigen(); } else if (!sc.laeuft) schachSchliessen(); }
+});
+menu.addEventListener("click", e => { if (e.target.closest("[data-schach]")) schachOeffnen(); });
+
+// ----- Startbildschirm -----
+function scStartZeigen(nachricht) {
+  sc.laeuft = false; sc.modus = null; clearInterval(sc.uhrTimer);
+  const sp = schSpeicher(), aufst = schAufstSauber(sp.aufst, gStand().karten), punkte = schPunkte(aufst), anzahl = Object.keys(aufst).length;
+  const heute = new Date().toLocaleDateString("de-DE"), belohnt = sp.heute.tag === heute ? sp.heute.belohnt : 0;
+  const karten = sp.modus !== "klassisch";
+  scEl.inhalt.innerHTML = `<div class="dl-start sc-start">
+    ${nachricht ? `<div class="dl-meldung">${nachricht}</div>` : ""}
+    <section class="dl-box"><h3>Spielart</h3>
+      <div class="sc-wahl" role="radiogroup" aria-label="Spielart">
+        <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${SCH_GLYPH("N")} Klassisch</b><small>Ganz normales Schach</small></button>
+        <button type="button" role="radio" aria-checked="${karten}" data-modus="karten" class="${karten ? "an" : ""}"><b>🃏 Karten-Schach</b><small>Deine Karten verändern deine Figuren</small></button></div>
+      <h3 style="margin-top:12px">Bedenkzeit</h3>
+      <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${[5, 10, 0].map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "nur gegen die KI"}</small></button>`).join("")}</div></section>
+    ${karten ? `<section class="dl-box"><h3>Deine Figuren <small>${punkte}/${SCH_MAX_PUNKTE} Punkte · ${anzahl} Karten</small></h3>
+      <div class="sc-aufst-vorschau">${SCH_SLOT_REIHE.slice(8).concat(SCH_SLOT_REIHE.slice(0, 8)).map(slot => scSlotHTML(slot, aufst[slot], 0)).join("")}</div>
+      <p class="dl-klein">Karten ab <b>Episch</b> können Figuren werden – jede passt zu einer bestimmten Figur und gibt ihr besondere Fähigkeiten. Episch kostet 1 Punkt, Legendär 2, Mythisch 3.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scAufst">Figuren aufstellen</button></div></section>` : ""}
+    <section class="dl-box"><h3>Gegen die KI <small>zum Üben</small></h3><div class="dl-gegner">${SCH_GEGNER.map((x, i) => `<button type="button" class="dl-gegner-knopf" data-ki="${i}">
+      <img src="${esc(g.nachId[x.karte]?.bild || "katze.png")}" alt="" onerror="this.src='katze.png'"><b>${esc(x.name)}</b><small>${x.titel}</small></button>`).join("")}</div></section>
+    <section class="dl-box"><h3>Live gegen Freunde</h3>
+      <p class="dl-klein">Wer den Raum erstellt, bestimmt Spielart und Bedenkzeit. Fordere Freunde auch direkt aus deiner Freundesliste heraus. Der Sieger bekommt +${SCH_LOHN} ✨ (bis zu ${SCH_LOHN_PRO_TAG} Siege am Tag, heute: ${belohnt}/${SCH_LOHN_PRO_TAG}).</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scHost">Raum erstellen</button></div>
+      <div class="dl-zeile"><input id="scCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Raumcode"><button type="button" class="dl-knopf" id="scBeitreten">Beitreten</button></div>
+      <p class="dl-klein">Bilanz: ${sp.siege} Siege · ${sp.remis} Remis · ${sp.niederlagen} Niederlagen</p></section>
+    <section class="dl-box"><h3>Schachbretter <small>${gStand().staub} ✨</small></h3><div id="scShop">${schBrettShopHTML()}</div></section>
+    <details class="dl-box dl-regeln"><summary>Regeln & Fähigkeiten</summary>
+      <p><b>Schach:</b> Es gelten die normalen Regeln – mit Rochade, en passant, Umwandlung, Schachmatt und Patt. Remis gibt es auch bei dreifacher Stellungswiederholung, nach 50 Zügen ohne Schlagen oder Bauernzug und wenn nur noch die Könige übrig sind. Ist deine Zeit abgelaufen, verlierst du.</p>
+      <p><b>Karten-Schach:</b> Vor der Partie setzt du Karten auf deine Figuren. Die Figur zieht dann weiter wie gewohnt, bekommt aber die Fähigkeiten der Karte dazu. Wird ein Bauer mit Karte umgewandelt, behält er die Fähigkeiten, die nicht nur für Bauern sind. Den König kann man nie mit Fähigkeiten schlagen – Schach und Matt funktionieren wie immer.</p>
+      <p><b>Zeichen auf den Figuren:</b> 🛡 Schilde · ✦ Einmal-Fähigkeit noch übrig · ↺ Wiederkehr übrig · ❄ gelähmt. Tipp auf eine Figur, um ihre Fähigkeiten zu sehen – auch beim Gegner.</p></details>
+  </div>`;
+  scEl.inhalt.querySelectorAll("[data-modus]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.modus = b.dataset.modus; schSpeichern(x); scStartZeigen(); }));
+  scEl.inhalt.querySelectorAll("[data-zeit]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.zeit = +b.dataset.zeit; schSpeichern(x); scStartZeigen(); }));
+  document.getElementById("scAufst")?.addEventListener("click", () => { sc.bearbeiten = {...aufst}; sc.slot = null; scAufstZeigen(); });
+  scEl.inhalt.querySelectorAll("[data-ki]").forEach(b => b.addEventListener("click", () => scKiStarten(+b.dataset.ki)));
+  document.getElementById("scHost").addEventListener("click", () => scHosten());
+  const code = document.getElementById("scCode");
+  code.addEventListener("input", () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+  code.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("scBeitreten").click(); });
+  document.getElementById("scBeitreten").addEventListener("click", () => code.value.length >= 4 ? scBeitreten(code.value) : code.focus());
+  const shop = document.getElementById("scShop"); schBrettShopBinden(shop, () => scStartZeigen());
+}
+function scSlotHTML(slot, id, farbe, extra = "") {
+  const d = id && schDef(id), fig = schSlotFig(slot);
+  return `<span class="sc-slot ${extra}" data-slot="${slot}" title="${esc(SCH_FIG[fig].n + (d ? " – " + d.titel : ""))}">${d ? scKarteFigHTML(fig, farbe, d) : `<span class="sc-fig ${farbe ? "s" : "w"}">${SCH_GLYPH(fig)}</span>`}</span>`;
+}
+const scKarteFigHTML = (t, c, d, abz = "") => `<span class="sc-karte ${c ? "s" : "w"} r-${d.r}" style="background-image:url('${esc(d.bild)}')"><span class="sc-fig ${c ? "s" : "w"}">${SCH_GLYPH(t)}</span>${abz}</span>`;
+
+// ----- Figuren aufstellen -----
+function scAufstZeigen() {
+  const a = sc.bearbeiten, punkte = schPunkte(a), eigene = schEigeneKarten();
+  scBilderVorladen(eigene.map(d => d.id));
+  const slot = sc.slot, fig = slot && schSlotFig(slot), benutzt = new Set(Object.values(a));
+  const passend = slot ? eigene.filter(d => d.fig === fig).sort((x, y) => y.punkte - x.punkte || x.titel.localeCompare(y.titel)) : [];
+  const anzahl = Object.fromEntries("PNBRQK".split("").map(f => [f, eigene.filter(d => d.fig === f).length]));
+  scEl.inhalt.innerHTML = `<div class="dl-start">
+    <section class="dl-box"><h3>Figuren aufstellen <span class="${punkte > SCH_MAX_PUNKTE ? "rot" : "gruen"}">${punkte}/${SCH_MAX_PUNKTE} Punkte</span></h3>
+      <p class="dl-klein">Tipp auf eine Figur und wähl eine passende Karte. Jede Karte nur einmal. Episch 1 · Legendär 2 · Mythisch 3 Punkte.</p>
+      <div class="sc-aufst" role="group" aria-label="Deine Figuren">${SCH_SLOT_REIHE.slice(8).concat(SCH_SLOT_REIHE.slice(0, 8)).map(s =>
+        `<button type="button" class="sc-slot-knopf${s === slot ? " an" : ""}" data-slot="${s}" aria-label="${SCH_FIG[schSlotFig(s)].n} ${s}${a[s] ? ": " + esc(schDef(a[s])?.titel || "") : ""}">${scSlotHTML(s, a[s], 0)}<small>${s}</small></button>`).join("")}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="scSpeichern">Speichern</button><button type="button" class="dl-knopf" id="scAuto">Automatisch</button><button type="button" class="dl-knopf grau" id="scLeeren">Alle entfernen</button><button type="button" class="dl-knopf grau" id="scZurueck">Zurück</button></div></section>
+    <section class="dl-box"><h3>${slot ? `Karten für ${SCH_FIG[fig].n} ${slot}` : "Deine Figuren-Karten"}</h3>
+      ${!slot ? `<p class="dl-klein">${eigene.length ? `Du hast ${eigene.length} passende Karten: ${"PNBRQK".split("").map(f => `${SCH_GLYPH(f)} ${anzahl[f]}`).join(" · ")}. Wähle oben eine Figur aus.` : "Du hast noch keine Karten ab Episch. Öffne Booster im Babachu-Gacha!"}</p>` : ""}
+      ${slot && a[slot] ? `<div class="dl-knoepfe" style="margin:0 0 10px"><button type="button" class="dl-knopf grau" id="scRaus">Karte von ${slot} entfernen</button></div>` : ""}
+      ${slot ? (passend.length ? `<div class="sc-kartenwahl">${passend.map(d => { const hier = a[slot] === d.id, woanders = !hier && benutzt.has(d.id), zuTeuer = !hier && punkte - (a[slot] ? schDef(a[slot]).punkte : 0) + d.punkte > SCH_MAX_PUNKTE;
+        return `<button type="button" class="sc-kwahl${hier ? " an" : ""}" data-karte="${esc(d.id)}" ${woanders || zuTeuer ? "disabled" : ""}>${scKarteFigHTML(d.fig, 0, d)}<span class="sc-ktext"><b>${esc(d.titel)}</b><small class="r-${d.r}">${R[d.r].n} · ${d.punkte} P${woanders ? " · schon gesetzt" : zuTeuer ? " · zu teuer" : ""}</small><i>✦ ${esc(d.name)}</i>${d.fx.map(f => `<span>${esc(schFxText(f))}</span>`).join("")}</span></button>`; }).join("")}</div>`
+        : `<p class="dl-klein">Du hast noch keine Karte, die zum ${SCH_FIG[fig].n} passt.</p>`) : ""}</section></div>`;
+  scEl.inhalt.querySelectorAll(".sc-slot-knopf").forEach(b => b.addEventListener("click", () => { sc.slot = sc.slot === b.dataset.slot ? null : b.dataset.slot; scAufstZeigen(); }));
+  scEl.inhalt.querySelectorAll("[data-karte]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.karte; if (a[slot] === id) delete a[slot]; else a[slot] = id;
+    const sauber = schAufstSauber(a, gStand().karten); sc.bearbeiten = sauber; scAufstZeigen();
+  }));
+  document.getElementById("scRaus")?.addEventListener("click", () => { delete a[slot]; scAufstZeigen(); });
+  document.getElementById("scAuto").addEventListener("click", () => { sc.bearbeiten = schAutoAufst(eigene); scAufstZeigen(); });
+  document.getElementById("scLeeren").addEventListener("click", () => { sc.bearbeiten = {}; scAufstZeigen(); });
+  document.getElementById("scZurueck").addEventListener("click", () => scStartZeigen());
+  document.getElementById("scSpeichern").addEventListener("click", () => { const x = schSpeicher(); x.aufst = schAufstSauber(sc.bearbeiten, gStand().karten); schSpeichern(x); scStartZeigen("✓ Aufstellung gespeichert."); });
+}
+
+// ----- Partie beginnen -----
+const scMeinName = () => (lsGet("gachaName", "") || "Du").slice(0, 20);
+const scMeinBild = () => typeof fStand === "function" ? (fStand().bild || null) : null;
+const scMeineAufst = () => schAufstSauber(schSpeicher().aufst, gStand().karten);
+function scKiStarten(i) {
+  const x = SCH_GEGNER[i], sp = schSpeicher(), ichWeiss = Math.random() < .5;
+  sc.modus = "ki"; sc.gegner = x; sc.ich = ichWeiss ? 0 : 1;
+  const ich = {name: scMeinName(), bild: scMeinBild(), aufst: sp.modus === "klassisch" ? {} : scMeineAufst()};
+  const ki = {name: x.name, bild: {url: g.nachId[x.karte]?.bild || "katze.png"}, aufst: sp.modus === "klassisch" ? {} : schKiAufst(x)};
+  scPartieBeginnen({karten: sp.modus !== "klassisch", zeit: sp.zeit, spieler: ichWeiss ? [ich, ki] : [ki, ich]});
+}
+// spieler: [weiß, schwarz] je {name, bild, aufst}
+function scPartieBeginnen({karten, zeit, spieler}) {
+  sc.karten = karten; sc.zeit = zeit;
+  sc.aufst = spieler.map(s => karten ? schAufstSauber(s.aufst) : {});
+  sc.namen = spieler.map(s => String(s.name || "?").slice(0, 20));
+  sc.bilder = spieler.map(s => s.bild);
+  sc.st = schNeu(sc.aufst.map(schAufstDefs));
+  scBilderVorladen(sc.aufst.flatMap(a => Object.values(a)));
+  sc.uhr = [zeit * 60000, zeit * 60000]; sc.seit = performance.now();
+  sc.verlauf = []; sc.letzte = null; sc.wieder = new Map([[schSchluessel(sc.st), 1]]); sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ende = null;
+  sc.remisAngebot = false; sc.revanche = [false, false]; sc.denkt = false; sc.hinweis = "";
+  sc.zuege = schZuege(sc.st); sc.laeuft = true;
+  clearInterval(sc.uhrTimer); if (zeit) sc.uhrTimer = setInterval(scUhrTick, 200);
+  scBrettZeigen();
+  scKiPruefen();
+}
+
+// ----- Uhr -----
+const scZeitText = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return ms < 10000 ? (ms / 1000).toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const scRest = c => sc.uhr[c] - (sc.laeuft && sc.st.am === c && sc.verlauf.length >= 1 ? performance.now() - sc.seit : 0);
+function scUhrTick() {
+  if (!sc.laeuft || !sc.zeit) return;
+  for (const c of [0, 1]) { const el = document.getElementById("scUhr" + c); if (el) { const r = scRest(c); el.textContent = scZeitText(r); el.classList.toggle("knapp", r < 30000); } }
+  const am = sc.st.am;
+  // Wer am Zug ist, verliert bei 0 – das entscheidet der eigene Rechner (bei Live: eigener Zug; der Gegner wartet 3 s länger)
+  if (sc.verlauf.length >= 1 && scRest(am) <= (sc.modus === "ki" || am === sc.ich ? 0 : -3000)) {
+    const sieger = schNurKoenig(1 - am) ? -1 : 1 - am;
+    sc.uhr[am] = 0;
+    if (sc.modus !== "ki") sc.conn?.send({t: "zeit", wer: am});
+    scBeenden({sieger, grund: sieger === -1 ? "zeitremis" : "zeit"});
+  }
+}
+const schNurKoenig = c => sc.st.b.every(p => !p || p.c !== c || p.t === "K");
+
+// ----- Brett -----
+const scFeldName = s => "abcdefgh"[s & 7] + ((s >> 3) + 1);
+function scFigHTML(p, s) {
+  if (!p) return "";
+  const d = p.k && schDef(p.k);
+  const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > sc.st.ply ? `<i class="sc-abz frost">❄</i>` : "",
+    p.fx.some((f, i) => ["e", "tausch", "heim", "teleport", "bekehren", "bombe"].includes(f[0]) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
+    p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : ""].join("");
+  if (d) return scKarteFigHTML(p.t, p.c, d, abz);
+  return `<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
+}
+function scZieleVon(s) {
+  return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && ["ta", "te", "be", "bo"].includes(m.k) : !["ta", "te", "be", "bo"].includes(m.k)));
+}
+const scIchAmZug = () => sc.laeuft && !sc.denkt && sc.st.am === sc.ich;
+function scSpielerHTML(c, oben) {
+  const ich = c === sc.ich, aktiv = sc.laeuft && sc.st.am === c;
+  const geschlagen = scGeschlagen(c);
+  return `<div class="sc-spieler${aktiv ? " aktiv" : ""}${oben ? " oben" : ""}">${typeof pbHTML === "function" ? pbHTML(typeof pbPruefen === "function" ? pbPruefen(sc.bilder[c]) : null, 36, sc.namen[c]) : ""}
+    <span class="sc-sname"><b>${esc(sc.namen[c])}${ich ? " (du)" : ""}</b><small>${SCH_FARBE[c]}${sc.denkt && aktiv ? " · denkt nach …" : ""}</small><span class="sc-geschlagen">${geschlagen}</span></span>
+    ${sc.zeit ? `<span class="sc-uhr${aktiv ? " an" : ""}" id="scUhr${c}">${scZeitText(scRest(c))}</span>` : ""}</div>`;
+}
+function scGeschlagen(c) {   // Figuren, die Farbe c geschlagen hat
+  const zahl = {P: 8, N: 2, B: 2, R: 2, Q: 1}, da = {P: 0, N: 0, B: 0, R: 0, Q: 0};
+  for (const p of sc.st.b) if (p && p.c !== c && p.t !== "K") da[p.t] = (da[p.t] || 0) + 1;
+  let out = ""; for (const t of ["Q", "R", "B", "N", "P"]) for (let i = da[t]; i < zahl[t]; i++) out += SCH_GLYPH(t);
+  return out ? `<span class="sc-fig ${c ? "w" : "s"}">${out}</span>` : "";
+}
+function scBrettZeigen() {
+  const st = sc.st, drehen = sc.ich === 1, wahl = sc.wahl;
+  const ziele = wahl >= 0 && scIchAmZug() ? scZieleVon(wahl) : [];
+  const zielSet = new Map(); for (const m of ziele) zielSet.set(m.t, m);
+  const schachK = schImSchach(st) ? st.k[st.am] : -1;
+  let felder = "";
+  for (let i = 0; i < 64; i++) {
+    const r = drehen ? i >> 3 : 7 - (i >> 3), f = drehen ? 7 - (i & 7) : i & 7, s = r * 8 + f, p = st.b[s];
+    const m = zielSet.get(s);
+    const kl = ["sc-feld", (r + f) % 2 ? "hell" : "dunkel", s === wahl ? "wahl" : "", sc.letzte && (sc.letzte.f === s || sc.letzte.t === s) ? "letzt" : "", s === schachK ? "schach" : "",
+      m ? "ziel" + (m.x || m.k === "ab" ? " schlag" : "") + (m.e >= 0 ? " sonder" : "") : ""].filter(Boolean).join(" ");
+    const kante = (i & 7) === 0 ? `<span class="sc-koord z">${r + 1}</span>` : "";
+    const unten = i >> 3 === 7 ? `<span class="sc-koord b">${"abcdefgh"[f]}</span>` : "";
+    felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s)}${kante}${unten}</button>`;
+  }
+  const oben = 1 - sc.ich, unten = sc.ich;
+  const status = sc.ende ? "" : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
+  scEl.inhalt.innerHTML = `<div class="sc-spiel">
+    <div class="sc-links">${scSpielerHTML(oben, true)}
+      <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett">${felder}</div>${sc.umw ? scUmwHTML() : ""}</div>
+      ${scSpielerHTML(unten, false)}</div>
+    <aside class="sc-seite">
+      <div class="sc-status" aria-live="polite">${status}</div>
+      ${sc.remisAngebot && !sc.ende ? `<div class="dl-meldung">${esc(sc.namen[1 - sc.ich])} bietet Remis an.<div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scRemisJa">Annehmen</button><button type="button" class="dl-knopf grau" id="scRemisNein">Ablehnen</button></div></div>` : ""}
+      <div class="sc-info" id="scInfo">${scInfoHTML()}</div>
+      <div class="sc-verlauf" id="scVerlauf">${scVerlaufHTML()}</div>
+      <div class="dl-knoepfe">${!sc.ende ? `${sc.modus !== "ki" ? `<button type="button" class="dl-knopf grau" id="scRemis">Remis anbieten</button>` : ""}<button type="button" class="dl-knopf rot" id="scAufgeben">Aufgeben</button>` : ""}</div>
+    </aside>
+    ${sc.ende ? scEndeHTML() : ""}</div>`;
+  document.getElementById("scBrett").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) scKlick(+b.dataset.s); });
+  scEl.inhalt.querySelectorAll("[data-sonder]").forEach(b => b.addEventListener("click", () => scSonder(+b.dataset.sonder)));
+  scEl.inhalt.querySelectorAll("[data-umw]").forEach(b => b.addEventListener("click", () => { const m = sc.umw.find(x => x.u === b.dataset.umw); sc.umw = null; if (m) scMeinZug(m); }));
+  document.getElementById("scAufgeben")?.addEventListener("click", () => { if (confirm("Wirklich aufgeben?")) scAufgeben(); });
+  document.getElementById("scRemis")?.addEventListener("click", e => { sc.conn?.send({t: "remis?"}); e.target.disabled = true; e.target.textContent = "Remis angeboten"; });
+  document.getElementById("scRemisJa")?.addEventListener("click", () => { sc.conn?.send({t: "remis-ja"}); sc.remisAngebot = false; scBeenden({sieger: -1, grund: "einigung"}); });
+  document.getElementById("scRemisNein")?.addEventListener("click", () => { sc.conn?.send({t: "remis-nein"}); sc.remisAngebot = false; scBrettZeigen(); });
+  if (sc.ende) scEndeBinden();
+  const v = document.getElementById("scVerlauf"); if (v) v.scrollTop = v.scrollHeight;
+}
+function scUmwHTML() {
+  return `<div class="sc-umw" role="dialog" aria-label="Umwandlung"><p>Umwandeln in:</p><div>${"QRBN".split("").map(u => `<button type="button" data-umw="${u}" aria-label="${SCH_FIG[u].n}"><span class="sc-fig ${sc.ich ? "s" : "w"}">${SCH_GLYPH(u)}</span></button>`).join("")}</div></div>`;
+}
+function scInfoHTML() {
+  const s = sc.wahl, p = s >= 0 ? sc.st.b[s] : null;
+  if (!p) return `<p class="dl-klein">${sc.karten ? "Tipp auf eine Figur, um ihre Fähigkeiten zu sehen." : "Tipp auf eine Figur und dann auf ein Zielfeld."}</p>`;
+  const d = p.k && schDef(p.k), eigene = p.c === sc.ich;
+  let html = `<div class="sc-info-kopf">${d ? scKarteFigHTML(p.t, p.c, d) : `<span class="sc-fig gross ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>`}<span><b>${SCH_FARBE[p.c]}er ${SCH_FIG[p.t].n}</b>${d ? `<small class="r-${d.r}">${esc(d.titel)} · ${R[d.r].n}</small>` : ""}</span></div>`;
+  if (d) {
+    html += `<p class="sc-fx-name">✦ ${esc(d.name)}</p><ul class="sc-fx">${p.fx.map((f, i) => {
+      const weg = (["e", "tausch", "heim", "teleport", "bekehren", "bombe"].includes(f[0]) && (p.eu & (1 << i))) || (f[0] === "rk" && !p.rk) || (SCH_BAUERNMUSTER.has(f[1]) && f[0] === "z" && p.t !== "P");
+      return `<li class="${weg ? "weg" : ""}">${esc(schFxText(f))}${weg ? " <small>(verbraucht)</small>" : ""}${f[0] === "schild" ? ` <small>(noch ${p.sch})</small>` : ""}${f[0] === "rausch" && p.ra ? " <small>(aktiv!)</small>" : ""}</li>`; }).join("")}</ul>`;
+    if (eigene && scIchAmZug()) {
+      const knoepfe = p.fx.map((f, i) => SCH_SONDER[f[0]] && sc.zuege.some(m => m.f === s && m.e === i && ["ta", "te", "be", "bo"].includes(m.k))
+        ? `<button type="button" class="dl-knopf${sc.sonder === i ? " gelb" : ""}" data-sonder="${i}">${sc.sonder === i ? "✕ Abbrechen" : (f[0] === "bombe" ? "💥 " : "✦ ") + SCH_SONDER[f[0]]}</button>` : "").join("");
+      if (knoepfe) html += `<div class="dl-knoepfe">${knoepfe}</div>${sc.sonder >= 0 ? `<p class="dl-klein">Wähle das Zielfeld (✦).</p>` : ""}`;
+    }
+  }
+  if (p.fr > sc.st.ply) html += `<p class="dl-klein">❄ Gelähmt – kann gerade nicht ziehen.</p>`;
+  return html;
+}
+function scVerlaufHTML() {
+  if (!sc.verlauf.length) return '<p class="dl-klein">Noch keine Züge.</p>';
+  let out = "<ol>";
+  for (let i = 0; i < sc.verlauf.length; i += 2) out += `<li><span>${sc.verlauf[i]}</span><span>${sc.verlauf[i + 1] || ""}</span></li>`;
+  return out + "</ol>";
+}
+
+// ----- Bedienung -----
+function scKlick(s) {
+  if (sc.ende || sc.umw) return;
+  const p = sc.st.b[s];
+  if (scIchAmZug() && sc.wahl >= 0) {
+    const passend = scZieleVon(sc.wahl).filter(m => m.t === s);
+    if (passend.length) {
+      if (passend.length > 1 && passend[0].u) { sc.umw = passend; scBrettZeigen(); return; }
+      if (passend[0].k === "bo" && !confirm("Wirklich explodieren lassen?")) return;
+      scMeinZug(passend[0]); return;
+    }
+  }
+  sc.sonder = -1;
+  sc.wahl = p && s !== sc.wahl ? s : -1;
+  scBrettZeigen();
+}
+function scSonder(i) {
+  if (!scIchAmZug() || sc.wahl < 0) return;
+  if (sc.sonder === i) { sc.sonder = -1; scBrettZeigen(); return; }
+  const p = sc.st.b[sc.wahl];
+  if (p.fx[i][0] === "bombe") {
+    const m = sc.zuege.find(x => x.f === sc.wahl && x.k === "bo");
+    if (m && confirm("Wirklich explodieren lassen? Die Figur verschwindet dabei.")) scMeinZug(m);
+    return;
+  }
+  sc.sonder = i; scBrettZeigen();
+}
+function scMeinZug(m) {
+  if (!scIchAmZug()) return;
+  const uhrVorher = sc.uhr.slice();
+  scZugMachen(m);
+  if (sc.modus !== "ki") sc.conn?.send({t: "zug", m: {f: m.f, t: m.t, k: m.k, u: m.u || "", e: m.e}, uhr: sc.uhr, n: sc.verlauf.length, vorher: uhrVorher});
+  scKiPruefen();
+}
+// Zug anwenden (für beide Seiten)
+function scZugMachen(m) {
+  const st = sc.st, am = st.am, p = st.b[m.f];
+  if (sc.zeit && sc.verlauf.length >= 1) sc.uhr[am] -= performance.now() - sc.seit;
+  sc.seit = performance.now();
+  const n = schAusfuehren(st, m);
+  sc.st = n; sc.letzte = {f: m.f, t: m.t}; sc.wahl = -1; sc.sonder = -1; sc.remisAngebot = false;
+  sc.zuege = schZuege(n);
+  const ende = schStatus(n, sc.zuege);
+  sc.verlauf.push(scNotation(st, m, p, n, ende));
+  sc.hinweis = scEreignisText(n.ev, am);
+  const key = schSchluessel(n), anz = (sc.wieder.get(key) || 0) + 1; sc.wieder.set(key, anz);
+  scTon(m.x ? "schlag" : "zug");
+  if (ende) scBeenden(ende);
+  else if (anz >= 3) scBeenden({sieger: -1, grund: "wiederholung"});
+  else scBrettZeigen();
+}
+function scNotation(st, m, p, n, ende) {
+  const name = SCH_NAME_DE[p.t], fx = p.k ? schDef(p.k) : null;
+  let t;
+  if (m.k === "ro") t = (m.t & 7) === 6 ? "0-0" : "0-0-0";
+  else if (m.k === "ta") t = `✦ ${name}${scFeldName(m.f)}⇄${scFeldName(m.t)}`;
+  else if (m.k === "te") t = `✦ ${name}${scFeldName(m.f)}→${scFeldName(m.t)}`;
+  else if (m.k === "be") t = `✦ ${name}${scFeldName(m.f)} bekehrt ${scFeldName(m.t)}`;
+  else if (m.k === "bo") t = `💥 ${name}${scFeldName(m.f)}`;
+  else if (m.k === "ab") t = `${name}${scFeldName(m.f)}×${scFeldName(m.t)} 🛡`;
+  else t = `${name}${scFeldName(m.f)}${m.x ? "×" : "–"}${scFeldName(m.t)}${m.k === "ep" ? " e.p." : ""}${m.u ? "=" + SCH_NAME_DE[m.u] : ""}${m.e >= 0 && !m.k.startsWith("t") ? " ✦" : ""}`;
+  if (ende?.grund === "matt") t += "#"; else if (schImSchach(n)) t += "+";
+  return `<span title="${esc(fx ? fx.titel : "")}">${esc(t)}</span>`;
+}
+function scEreignisText(ev, wer) {
+  const name = id => esc(schDef(id)?.titel || "Figur");
+  const out = [];
+  for (const e of ev || []) switch (e.a) {
+    case "ab": out.push(`🛡 Der Schild von ${name(e.k)} hält – der Angriff prallt ab!`); break;
+    case "rk": out.push(`↺ ${name(e.k)} kehrt auf ihr Startfeld zurück!`); break;
+    case "rache": out.push(`⚔ Rache! ${name(e.k)} nimmt den Angreifer mit.`); break;
+    case "frost": out.push(`❄ ${name(e.k)} lähmt den Angreifer für 2 Züge.`); break;
+    case "rausch": out.push(`🔥 ${name(e.k)} ist im Rausch und bekommt neue Kräfte!`); break;
+    case "be": out.push(`✦ ${name(e.k)} bekehrt eine gegnerische Figur!`); break;
+    case "bo": out.push(`💥 ${name(e.k)} explodiert${e.anz ? ` und nimmt ${e.anz} ${e.anz > 1 ? "Figuren" : "Figur"} mit` : ""}!`); break;
+    case "te": out.push(`✦ ${name(e.k)} teleportiert sich.`); break;
+    case "ta": out.push(`✦ ${name(e.k)} tauscht den Platz.`); break;
+  }
+  return out.join("<br>");
+}
+let scAudio = null;
+function scTon(art) {
+  try {
+    const v = lsGet("lautstaerke", 0.5); if (!v) return;
+    scAudio ??= new (window.AudioContext || window.webkitAudioContext)();
+    const o = scAudio.createOscillator(), gn = scAudio.createGain(), t = scAudio.currentTime;
+    o.type = "triangle"; o.frequency.value = art === "schlag" ? 220 : 520;
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.08 * v, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(gn).connect(scAudio.destination); o.start(t); o.stop(t + 0.14);
+  } catch {}
+}
+
+// ----- Computer -----
+function scKiPruefen() {
+  if (sc.modus !== "ki" || !sc.laeuft || sc.st.am === sc.ich) return;
+  sc.denkt = true; scBrettZeigen();
+  setTimeout(() => {
+    if (!sc.laeuft || sc.modus !== "ki") return;
+    const rest = sc.zeit ? scRest(sc.st.am) : 600000;
+    const zeit = Math.max(150, Math.min(1500, rest / 35));
+    const start = performance.now(), m = schKiZug(sc.st, sc.gegner.stufe, zeit);
+    const warte = Math.max(0, 350 - (performance.now() - start));
+    setTimeout(() => { sc.denkt = false; if (sc.laeuft && m) scZugMachen(m); }, warte);
+  }, 60);
+}
+
+// ----- Ende -----
+function scBeenden(ende) {
+  if (sc.ende) return;
+  sc.ende = ende; sc.laeuft = false; sc.denkt = false; clearInterval(sc.uhrTimer);
+  const sp = schSpeicher(), heute = new Date().toLocaleDateString("de-DE");
+  if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
+  const sieg = ende.sieger === sc.ich, remis = ende.sieger === -1;
+  let lohn = 0;
+  if (sieg) { sp.siege++; if (sc.modus !== "ki" && sp.heute.belohnt < SCH_LOHN_PRO_TAG) { lohn = SCH_LOHN; sp.heute.belohnt++; } }
+  else if (remis) sp.remis++; else sp.niederlagen++;
+  schSpeichern(sp);
+  if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
+  sc.lohn = lohn;
+  scBrettZeigen();
+}
+const SCH_GRUND_TEXT = {matt: "Schachmatt!", patt: "Patt – keiner kann mehr ziehen.", "50": "50 Züge ohne Schlagen oder Bauernzug.", material: "Nur noch die Könige sind übrig.",
+  wiederholung: "Dreimal dieselbe Stellung.", zeit: "Die Zeit ist abgelaufen.", zeitremis: "Zeit abgelaufen, aber der Gegner hat nur noch den König.", aufgabe: "Aufgegeben.", einigung: "Remis vereinbart."};
+function scEndeHTML() {
+  const e = sc.ende, sieg = e.sieger === sc.ich, remis = e.sieger === -1;
+  const text = e.grund === "aufgabe" ? (sieg ? "Dein Gegner hat aufgegeben." : "Du hast aufgegeben.") : e.grund === "zeit" ? (sieg ? "Die Zeit deines Gegners ist abgelaufen." : "Deine Zeit ist abgelaufen.") : SCH_GRUND_TEXT[e.grund] || "";
+  return `<div class="dl-ende${sieg ? " sieg" : ""}"><div class="dl-ende-box"><div class="dl-ende-titel">${remis ? "REMIS" : sieg ? "SIEG!" : "NIEDERLAGE"}</div><p>${text}</p>
+    ${sc.lohn ? `<p class="dl-lohn">+${sc.lohn} ✨ Sternenstaub</p>` : sieg && sc.modus !== "ki" ? `<p class="dl-klein">Heute gibt es keine Belohnung mehr (${SCH_LOHN_PRO_TAG} belohnte Siege pro Tag).</p>` : ""}
+    <div class="dl-knoepfe">${sc.modus === "ki" ? `<button type="button" class="dl-knopf gelb" id="scNochmal">Nochmal</button>` : sc.conn ? `<button type="button" class="dl-knopf gelb" id="scRevanche"${sc.revanche[0] ? " disabled" : ""}>${sc.revanche[0] ? "Warte auf Gegner …" : sc.revanche[1] ? "Revanche annehmen" : "Revanche"}</button>` : ""}
+      <button type="button" class="dl-knopf grau" id="scBrettAnsehen">Brett ansehen</button><button type="button" class="dl-knopf" id="scMenue">Zum Schach-Menü</button></div></div></div>`;
+}
+function scEndeBinden() {
+  document.getElementById("scNochmal")?.addEventListener("click", () => scKiStarten(SCH_GEGNER.indexOf(sc.gegner)));
+  document.getElementById("scRevanche")?.addEventListener("click", () => { sc.revanche[0] = true; sc.conn?.send({t: "revanche"}); scRevanchePruefen(); scBrettZeigen(); });
+  document.getElementById("scBrettAnsehen").addEventListener("click", () => scEl.inhalt.querySelector(".dl-ende")?.remove());
+  document.getElementById("scMenue").addEventListener("click", () => { scTrennen(); scStartZeigen(); });
+}
+function scAufgeben(still) {
+  if (!sc.laeuft) return;
+  if (sc.modus !== "ki") sc.conn?.send({t: "aufgabe"});
+  if (still) { sc.laeuft = false; return; }
+  scBeenden({sieger: 1 - sc.ich, grund: "aufgabe"});
+}
+
+// ===== Live (PeerJS, direkte Verbindung) – beide rechnen mit denselben Regeln =====
+function scTrennen() { try { sc.conn?.close(); } catch {} try { sc.peer?.destroy(); } catch {} sc.conn = null; sc.peer = null; }
+function scWarteZeigen(html) {
+  scEl.inhalt.innerHTML = `<div class="dl-start"><section class="dl-box dl-warte">${html}<div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="scAbbruch">Abbrechen</button></div></section></div>`;
+  document.getElementById("scAbbruch").addEventListener("click", () => { scTrennen(); scStartZeigen(); });
+}
+async function scHosten(beiOffen) {
+  if (typeof beiOffen !== "function") beiOffen = null;
+  scWarteZeigen("<p>Verbinde …</p>");
+  try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  scTrennen();
+  const sp = schSpeicher(), code = dCodeNeu(), peer = new Peer(SCH_PEER + code); sc.peer = peer; sc.rolle = "host";
+  peer.on("open", () => {
+    scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${sp.zeit || 10} Min. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`);
+    document.getElementById("scKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code));
+    beiOffen?.(code, sp.modus, sp.zeit || 10);
+  });
+  peer.on("error", e => { if (e.type === "unavailable-id") scHosten(beiOffen); else if (!sc.laeuft) scStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
+  peer.on("connection", conn => {
+    if (sc.conn) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
+    sc.conn = conn; scVerbindung(conn, "host");
+  });
+}
+async function scBeitreten(code) {
+  scWarteZeigen("<p>Verbinde …</p>");
+  try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  scTrennen();
+  const peer = new Peer(); sc.peer = peer; sc.rolle = "gast";
+  peer.on("open", () => { const conn = peer.connect(SCH_PEER + code, {reliable: true}); sc.conn = conn; scVerbindung(conn, "gast"); scWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
+  peer.on("error", e => { if (!sc.laeuft) scStartZeigen(e.type === "peer-unavailable" ? `Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?` : "Verbindungsfehler: " + esc(e.type || e.message)); });
+}
+function scHostStart(gast) {
+  const sp = schSpeicher(), hostWeiss = sc.naechsteFarbe ?? Math.random() < .5;
+  sc.naechsteFarbe = !hostWeiss;
+  const host = {name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()};
+  const spieler = hostWeiss ? [host, gast] : [gast, host];
+  const daten = {karten: sp.modus !== "klassisch", zeit: sp.zeit || 10, spieler: spieler.map(s => ({name: s.name, bild: s.bild, aufst: sp.modus !== "klassisch" ? schAufstSauber(s.aufst) : {}}))};
+  sc.conn.send({t: "start", ...daten, gastFarbe: hostWeiss ? 1 : 0});
+  sc.modus = "host"; sc.ich = hostWeiss ? 0 : 1; sc.gegnerDaten = gast;
+  scPartieBeginnen(daten);
+}
+function scRevanchePruefen() {
+  if (sc.revanche[0] && sc.revanche[1] && sc.rolle === "host" && sc.gegnerDaten) scHostStart(sc.gegnerDaten);
+}
+function scVerbindung(conn, rolle) {
+  conn.on("open", () => { if (rolle === "gast") conn.send({t: "hallo", name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()}); });
+  conn.on("data", d => {
+    if (!d || typeof d !== "object") return;
+    switch (d.t) {
+      case "hallo":
+        if (rolle === "host" && !sc.laeuft) scHostStart({name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, aufst: schAufstSauber(d.aufst)});
+        break;
+      case "voll": scStartZeigen("Der Raum ist schon voll."); break;
+      case "start":
+        if (rolle !== "gast" || !Array.isArray(d.spieler) || d.spieler.length !== 2) return;
+        sc.modus = "gast"; sc.ich = d.gastFarbe === 0 ? 0 : 1;
+        scPartieBeginnen({karten: !!d.karten, zeit: [5, 10].includes(d.zeit) ? d.zeit : 10, spieler: d.spieler.map(s => ({name: s?.name, bild: s?.bild && typeof s.bild.id === "string" ? s.bild : null, aufst: s?.aufst}))});
+        break;
+      case "zug": {
+        if (!sc.laeuft || sc.st.am === sc.ich || !d.m) return;
+        const m = sc.zuege.find(x => x.f === d.m.f && x.t === d.m.t && x.k === d.m.k && (x.u || "") === (d.m.u || "") && x.e === d.m.e);
+        if (!m) { sc.hinweis = "Ein Zug deines Gegners passte nicht – die Partie wurde abgebrochen."; scBeenden({sieger: -1, grund: "einigung"}); return; }
+        const gegner = sc.st.am;
+        scZugMachen(m);
+        if (Array.isArray(d.uhr) && sc.zeit) { const u = +d.uhr[gegner]; if (Number.isFinite(u)) sc.uhr[gegner] = u; }
+        break;
+      }
+      case "zeit": if (sc.laeuft && (d.wer === 0 || d.wer === 1)) { sc.uhr[d.wer] = 0; const sieger = schNurKoenig(1 - d.wer) ? -1 : 1 - d.wer; scBeenden({sieger, grund: sieger === -1 ? "zeitremis" : "zeit"}); } break;
+      case "aufgabe": if (sc.laeuft) scBeenden({sieger: sc.ich, grund: "aufgabe"}); break;
+      case "remis?": if (sc.laeuft) { sc.remisAngebot = true; scBrettZeigen(); } break;
+      case "remis-ja": if (sc.laeuft) scBeenden({sieger: -1, grund: "einigung"}); break;
+      case "remis-nein": if (sc.laeuft) { sc.hinweis = "Dein Gegner hat das Remis abgelehnt."; scBrettZeigen(); } break;
+      case "revanche": if (sc.ende) { sc.revanche[1] = true; scRevanchePruefen(); if (sc.ende) scBrettZeigen(); } break;
+    }
+  });
+  conn.on("close", () => { if (sc.laeuft) { sc.laeuft = false; clearInterval(sc.uhrTimer); scStartZeigen("Die Verbindung zu deinem Gegner wurde getrennt."); } else if (sc.ende) { sc.conn = null; scBrettZeigen(); } });
+  conn.on("error", () => { if (sc.laeuft) { sc.laeuft = false; clearInterval(sc.uhrTimer); scStartZeigen("Die Verbindung ist abgebrochen."); } });
+}
+// Einladung über Freunde (freunde.js)
+async function scEinladen(sende) { await schachOeffnen(); if (!sc.laeuft) scHosten(sende); }
+async function scAnnehmen(code) { await schachOeffnen(); if (!sc.laeuft) scBeitreten(code); }

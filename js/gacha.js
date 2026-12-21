@@ -110,8 +110,10 @@ async function gLadenIntern() {
     if (r.ok) {
       const j = await r.json();
       g.setName = j.set || "Babachu Originals";
+      const schonDa = new Set();
       for (const o of j.karten || []) {
-        if (!o.id || !o.titel) continue;
+        if (!o.id || !o.titel || schonDa.has(o.id)) continue;   // doppelte Einträge nur einmal nehmen
+        schonDa.add(o.id);
         alle.push({ quelle: "ORIG", id: "ORIG:" + o.id, titel: String(o.titel), bild: o.bild || "", text: o.text || "",
           r: seltenheitLesen(o.seltenheit) });
       }
@@ -501,7 +503,9 @@ function gStileZeigen() {
       <div class="vorschau"><div class="g-pack stil-${st.id}"><span>BABACHU<small>BOOSTER</small></span></div><div class="g-rueck stil-${st.id}">${STIL_ZEICHEN[st.id]}</div></div>
       <div class="knoepfe">${hat.has(st.id)
         ? `<button type="button" data-pack="${st.id}" class="${pack === st.id ? "an" : ""}">${pack === st.id ? "✓ Pack" : "Als Pack"}</button><button type="button" data-rueck="${st.id}" class="${rueck === st.id ? "an" : ""}">${rueck === st.id ? "✓ Rückseite" : "Als Rückseite"}</button>`
-        : `<button type="button" class="kaufen" data-kaufen="${st.id}" ${s.staub < st.preis ? "disabled" : ""}>Freischalten · ${st.preis} ✨</button>`}</div></section>`).join("")}</div>`;
+        : `<button type="button" class="kaufen" data-kaufen="${st.id}" ${s.staub < st.preis ? "disabled" : ""}>Freischalten · ${st.preis} ✨</button>`}</div></section>`).join("")}</div>`
+    + (typeof schBrettShopHTML === "function" ? `<h3 class="g-unter">♞&#xFE0E; Schachbretter</h3><p class="g-ergebnis">Dieselben Looks gibt es auch für dein Schachbrett.</p><div id="gBrettShop">${schBrettShopHTML()}</div>` : "");
+  if (typeof schBrettShopBinden === "function" && document.getElementById("gBrettShop")) schBrettShopBinden(document.getElementById("gBrettShop"), () => { gLeisteZeigen(); gStileZeigen(); });
   g.inhalt.querySelectorAll("[data-kaufen]").forEach(b => b.addEventListener("click", () => {
     const st = gStand(), stil = STILE.find(x => x.id === b.dataset.kaufen);
     if (!stil || st.staub < stil.preis || (st.stile || []).includes(stil.id)) return;
@@ -636,6 +640,7 @@ addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gac
 g.el.querySelector(".g-tabs").addEventListener("click", e => {
   if (e.target.closest("#gNavAuf")) { const n = g.el.querySelector(".g-nav"), auf = n.classList.toggle("auf"); e.target.closest("#gNavAuf").setAttribute("aria-expanded", String(auf)); return; }
   if (e.target.closest("[data-gduell]")) { gZu(); duellOeffnen(); return; }
+  if (e.target.closest("[data-gschach]")) { gZu(); schachOeffnen(); return; }
   const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab);
 });
 menu.addEventListener("click", e => { const b = e.target.closest("button[data-gacha]"); if (b) gachaOeffnen(b.dataset.gacha); });

@@ -639,23 +639,9 @@
       "text": "Er stimmt zu"
     },
     {
-      "id": "abelagree",
-      "titel": "Der Zustimmende",
-      "bild": "gacha/abel_agree.webp",
-      "seltenheit": "episch",
-      "text": "Er stimmt zu"
-    },
-    {
-      "id": "abelagree",
-      "titel": "Der Zustimmende",
-      "bild": "gacha/abel_agree.webp",
-      "seltenheit": "episch",
-      "text": "Er stimmt zu"
-    },
-    {
       "id": "opa",
       "titel": "Der Verkäufer",
-      "bild": "gacha/abel_agree.webp",
+      "bild": "gacha/opa.webp",
       "seltenheit": "selten",
       "text": "Vielleicht besitzt er auch eine Kopie von Handball 16"
     },
