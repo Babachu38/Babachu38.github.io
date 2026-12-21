@@ -190,6 +190,21 @@ function dStatisch(m, o) {
 }
 
 const duell = {genres: null, defs: {}};
+// Filtern & Sortieren nach Duell-Werten (Album und Deckbau)
+const D_SORT = {"": "Standard", atk: "Power ↓", leben: "Leben ↓", lvl: "Level ↓", lp: "LP-Wert ↓", name: "Name A–Z"};
+function dFilterHTML(f, p) {
+  return `<select id="${p}Typ" aria-label="Typ"><option value="">Alle Typen</option>${Object.entries(D_TYPEN).map(([k, t]) => `<option value="${k}"${f.typ === k ? " selected" : ""}>${t.n}</option>`).join("")}</select>
+    <select id="${p}Attr" aria-label="Attribut"><option value="">Alle Attribute</option>${D_ZYKLUS.map(a => `<option value="${a}"${f.attr === a ? " selected" : ""}>${D_ATTR[a].s} ${D_ATTR[a].n}</option>`).join("")}</select>
+    <select id="${p}Fx" aria-label="Effekt"><option value="">Mit & ohne Effekt</option><option value="ja"${f.fx === "ja" ? " selected" : ""}>Nur mit ✦ Effekt</option><option value="nein"${f.fx === "nein" ? " selected" : ""}>Nur ohne Effekt</option></select>
+    <select id="${p}Sort" aria-label="Sortierung">${Object.entries(D_SORT).map(([k, n]) => `<option value="${k}"${(f.sort || "") === k ? " selected" : ""}>Sortieren: ${n}</option>`).join("")}</select>`;
+}
+const dFilterLesen = p => ({typ: document.getElementById(p + "Typ").value, attr: document.getElementById(p + "Attr").value, fx: document.getElementById(p + "Fx").value, sort: document.getElementById(p + "Sort").value});
+function dSortFilter(liste, f, def = x => x) {
+  const out = liste.filter(x => { const d = def(x); return d && (!f.typ || d.typ === f.typ) && (!f.attr || d.attr === f.attr) && (!f.fx || (f.fx === "ja") === !!d.fx?.length); });
+  if (f.sort === "name") out.sort((a, b) => def(a).titel.localeCompare(def(b).titel));
+  else if (f.sort) out.sort((a, b) => def(b)[f.sort] - def(a)[f.sort] || def(b).atk - def(a).atk);
+  return out;
+}
 async function dDatenLaden() {
   await gLaden();
   if (duell.genres) return;
@@ -600,9 +615,10 @@ function dDeckZeigen() {
   dBilderVorladen(Object.keys(verf));
   for (const id of deck) anz[id] = (anz[id] || 0) + 1;
   const fehler = dDeckPruefen(deck), f = du.filter;
-  const liste = Object.keys(verf).map(dDef).filter(Boolean)
+  let liste = Object.keys(verf).map(dDef).filter(Boolean)
     .filter(d => (!f.r || d.r === f.r) && (!f.q || d.titel.toLowerCase().includes(f.q.toLowerCase())))
     .sort((a, b) => D_SELT.indexOf(b.r) - D_SELT.indexOf(a.r) || b.atk - a.atk);
+  liste = dSortFilter(liste, f);
   const sortiert = [...deck].sort((a, b) => (a.startsWith("Z:") - b.startsWith("Z:")) || (dDefAus(b).atk || 0) - (dDefAus(a).atk || 0));
   dEl.inhalt.innerHTML = `<div class="dl-deckbau">
     <section class="dl-box"><h3>Dein Deck <span class="${fehler.length ? "rot" : "gruen"}">${deck.length}/${D_DECK}</span></h3>
@@ -613,7 +629,7 @@ function dDeckZeigen() {
       <div class="dl-reihe">${Object.keys(D_ZAUBER).map(z => `<button type="button" class="dl-mini" data-rein="Z:${z}" ${(anz["Z:" + z] || 0) >= D_MAX_ZAUBER_KOPIEN || deck.length >= D_DECK ? "disabled" : ""}>${dKarteHTML({id: "Z:" + z}, {mini: true})}</button>`).join("")}</div></section>
     <section class="dl-box"><h3>Deine Karten ab Selten</h3>
       <div class="dl-filter"><select id="dlR" aria-label="Seltenheit"><option value="">Alle</option>${D_SELT.map(r => `<option value="${r}"${f.r === r ? " selected" : ""}>${R[r].n}</option>`).join("")}</select>
-        <input id="dlQ" placeholder="Suchen …" value="${esc(f.q)}" aria-label="Karte suchen"></div>
+        ${dFilterHTML(f, "dlf")}<input id="dlQ" placeholder="Suchen …" value="${esc(f.q)}" aria-label="Karte suchen"></div>
       <div class="dl-reihe dl-sammlung">${liste.map(d => { const rest = verf[d.id] - (anz[d.id] || 0);
         return `<button type="button" class="dl-mini" data-rein="${esc(d.id)}" ${rest <= 0 || deck.length >= D_DECK ? "disabled" : ""}>${dKarteHTML({id: d.id}, {mini: true})}<span class="dl-anz">${rest}×</span></button>`; }).join("") || '<p class="dl-klein">Keine passenden Karten. Öffne Booster im Babachu-Gacha!</p>'}</div></section>
     <div class="dl-detail" id="dlDetail">${dDetailHTML(null)}</div></div>`;
@@ -622,6 +638,8 @@ function dDeckZeigen() {
   dEl.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { deck.splice(deck.indexOf(b.dataset.raus), 1); neu(); }));
   dEl.inhalt.querySelectorAll(".dl-mini").forEach(b => b.addEventListener("mouseenter", () => { document.getElementById("dlDetail").innerHTML = dDetailHTML({id: b.dataset.rein || b.dataset.raus}); }));
   document.getElementById("dlR").addEventListener("change", e => { f.r = e.target.value; neu(); });
+  ["dlfTyp", "dlfAttr", "dlfFx", "dlfSort"].forEach(id => document.getElementById(id).addEventListener("change", () => { Object.assign(f, dFilterLesen("dlf")); neu(); }));
+  dEl.inhalt.querySelectorAll(".dl-mini").forEach(b => b.addEventListener("focus", () => { document.getElementById("dlDetail").innerHTML = dDetailHTML({id: b.dataset.rein || b.dataset.raus}); }));
   document.getElementById("dlQ").addEventListener("input", e => { f.q = e.target.value; neu(); });
   document.getElementById("dlAuto").addEventListener("click", () => { du.deckWahl = dAutoDeck(); dDeckZeigen(); });
   document.getElementById("dlLeeren").addEventListener("click", () => { du.deckWahl = []; dDeckZeigen(); });

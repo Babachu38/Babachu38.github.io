@@ -11,7 +11,7 @@ const seltenheit = z => z >= 10 ? "legendaer" : z >= 9 ? "episch" : z >= 8 ? "se
 const g = { el: document.getElementById("gacha"), inhalt: document.getElementById("gInhalt"), leiste: document.getElementById("gLeiste"),
   karten: null, nachId: {}, nachHash: {}, tab: "pack", zug: null };
 const gStand = () => ({karten: {}, staub: 0, letzterPack: "", eingeloest: [], shiny: {}, sets: {}, vitrine: [], ...lsGet("gacha", {})});
-const SHINY_CHANCE = 0.001;   // 0,1 %
+const SHINY_CHANCE = 0.01;   // 1 %
 const normal = (s, id) => (s.karten[id] || 0) - (s.shiny[id] || 0);   // Exemplare ohne Shiny
 const gSpeichern = s => lsSet("gacha", s);
 
@@ -62,8 +62,23 @@ function seltenheitLesen(s) {
   return treffer || "selten";
 }
 // Spielreihen für automatische Sets
+// Feste Zuordnung für Reihen, deren Titel sich nicht automatisch erkennen lassen
+const SERIEN_REGELN = [
+  [/mario party/i, "Mario Party"], [/^(new )?super mario\b|^bowser'?s fury/i, "Super Mario"], [/^mario kart/i, "Mario Kart"],
+  [/kirby/i, "Kirby"], [/^doom\b/i, "Doom"], [/^final fantasy/i, "Final Fantasy"], [/naruto/i, "Naruto: Ultimate Ninja Storm"],
+  [/spongebob/i, "SpongeBob"], [/^littlebigplanet/i, "LittleBigPlanet"], [/^ratchet\b/i, "Ratchet & Clank"], [/tetris/i, "Tetris"],
+  [/devil may cry|^dmc\b/i, "Devil May Cry"], [/no more heroes/i, "No More Heroes"], [/\bpersona\b/i, "Persona"], [/^lego\b/i, "LEGO"],
+  [/freddy|five nights|ultimate custom night/i, "Five Nights at Freddy's"], [/touhou|gensokyo/i, "Touhou"], [/legend of zelda/i, "The Legend of Zelda"],
+  [/^pok[eé]mon/i, "Pokémon"], [/^phoenix wright|ace attorney/i, "Ace Attorney"], [/^half-life/i, "Half-Life"], [/^resident evil/i, "Resident Evil"],
+  [/^yakuza|like a dragon/i, "Yakuza"], [/^call of duty/i, "Call of Duty"], [/^counter-strike/i, "Counter-Strike"], [/^skylanders/i, "Skylanders"],
+  [/^minecraft/i, "Minecraft"], [/^disney infinity/i, "Disney Infinity"], [/^mega ?man/i, "Mega Man"], [/^deltarune/i, "Deltarune"],
+  [/^hollow knight/i, "Hollow Knight"], [/^castlevania/i, "Castlevania"], [/^uncharted/i, "Uncharted"], [/^danganronpa/i, "Danganronpa"],
+  [/^splatoon/i, "Splatoon"], [/^portal\b/i, "Portal"], [/^bioshock/i, "BioShock"], [/^nintendo labo/i, "Nintendo Labo"], [/^fire emblem/i, "Fire Emblem"]
+];
 function spielSerie(titel) {
-  let t = String(titel).replace(/[™®©]/g, "").replace(/\s+/g, " ").trim();
+  const roh = String(titel).replace(/[™®©]/g, "");
+  for (const [re, name] of SERIEN_REGELN) if (re.test(roh)) return name;
+  let t = roh.replace(/\s+/g, " ").trim();
   t = t.replace(/^(The Legend of Zelda|Final Fantasy|Pokémon|Kirby|Mega Man|Mario Kart|Mario Party|Resident Evil|Devil May Cry|Ratchet & Clank|Yakuza|Persona|Danganronpa|Fire Emblem|Castlevania|Professor Layton|Phoenix Wright|Shin Megami Tensei|Uncharted|Hollow Knight|Portal|DOOM|Monument Valley|Splatoon|Super Mario|Dragon Quest|Counter-Strike|Deltarune|No More Heroes|Sonic|Alan Wake|Monster Hunter|Dark Souls|Silent Hill|Halo|Metal Gear|Kingdom Hearts|Tomb Raider|Assassin's Creed|Hatsune Miku|BlazBlue|Touhou)\b.*$/i, "$1");
   t = t.replace(/^(.{3,}?)\s*(?::|\s-\s|\s–\s).*$/, "$1");
   t = t.replace(/^(\w+)'s\s.*$/, "$1");
@@ -72,7 +87,11 @@ function spielSerie(titel) {
   return t;
 }
 
-async function gLaden() {
+function gLaden() {
+  if (!g.ladeVersprechen) g.ladeVersprechen = gLadenIntern().catch(e => { g.ladeVersprechen = null; throw e; });
+  return g.ladeVersprechen;
+}
+async function gLadenIntern() {
   if (g.karten) return;
   const hol = async (datei, quelle, faktor) => {
     try { const r = await fetch(datei + "?t=" + Date.now()); if (!r.ok) return [];
@@ -124,6 +143,8 @@ async function gLaden() {
     reihen.get(key).karten.push(k);
   }
   for (const s of reihen.values()) if (s.karten.length >= 3) g.sets.push({...s, text: "Spielreihe", belohnung: 0});
+  const gesehen = new Set();
+  g.sets = g.sets.filter(x => { const k = x.name.toLowerCase(); if (gesehen.has(k)) return false; gesehen.add(k); return true; });
   g.sets.forEach(s => { if (!s.belohnung) s.belohnung = Math.max(100, s.karten.length * 25); });
 }
 
@@ -239,16 +260,27 @@ function gZugZeigen() {
 
 function gAlbumZeigen() {
   const s = gStand();
-  const f = g.filter || {r: "", q: "", nur: ""};
+  const f = {r: "", q: "", nur: "", typ: "", attr: "", fx: "", sort: "", ...(g.filter || {})};
+  const duellBereit = typeof duell !== "undefined" && duell.genres;
+  if (!duellBereit && typeof dDatenLaden === "function") dDatenLaden().then(() => { if (g.tab === "album" && g.el.classList.contains("offen")) gAlbumZeigen(); });
+  const duellAn = duellBereit && (f.typ || f.attr || f.fx || f.sort);
   g.inhalt.innerHTML = `<div class="g-filter">
       <select id="gfR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${f.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
       <select id="gfQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Games</option>${g.karten.some(k => k.quelle === "ORIG") ? `<option value="ORIG"${f.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName)}</option>` : ""}</select>
       <select id="gfN" aria-label="Anzeige"><option value="">Alle Karten</option><option value="ja"${f.nur === "ja" ? " selected" : ""}>Nur gesammelte</option><option value="nein"${f.nur === "nein" ? " selected" : ""}>Nur fehlende</option><option value="shiny"${f.nur === "shiny" ? " selected" : ""}>Nur Shiny ✦</option></select>
-    </div><div class="g-album">${g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
-      (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id]))).map(k => karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0})).join("") || '<p class="info">Keine Karten für diesen Filter.</p>'}</div>`;
-  ["gfR", "gfQ", "gfN"].forEach(id => document.getElementById(id).addEventListener("change", () => {
-    g.filter = {r: document.getElementById("gfR").value, q: document.getElementById("gfQ").value, nur: document.getElementById("gfN").value}; gAlbumZeigen();
-  }));
+    </div>
+    ${duellBereit ? `<div class="g-filter g-filter-duell"><span>⚔ Duell:</span>${dFilterHTML(f, "gf")}</div>` : ""}
+    <div class="g-album${duellAn ? " mit-duell" : ""}">${(() => {
+      let liste = g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
+        (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id])));
+      if (duellAn) liste = dSortFilter(liste.filter(k => dDef(k.id)), f, k => dDef(k.id));
+      return liste.map(k => { const h = karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0});
+        if (!duellAn) return h; const d = dDef(k.id);
+        return `<div class="g-album-zelle">${h}<span class="g-duell-werte" title="${esc(`${D_TYPEN[d.typ].n} · ${D_ATTR[d.attr].n}${d.fxName ? " · " + d.fxName : ""}`)}">${D_ATTR[d.attr].s} Lv${d.lvl} · ⚔${d.atk} · ♥${d.leben}${d.fxName ? " · ✦" : ""}</span></div>`; }).join("") || '<p class="info">Keine Karten für diesen Filter.</p>';
+    })()}</div>`;
+  const lies = () => { g.filter = {r: document.getElementById("gfR").value, q: document.getElementById("gfQ").value, nur: document.getElementById("gfN").value,
+    ...(duellBereit ? dFilterLesen("gf") : {})}; gAlbumZeigen(); };
+  g.inhalt.querySelectorAll(".g-filter select").forEach(x => x.addEventListener("change", lies));
 }
 
 // Tauschcode: BG-<Karte>-<Zufall>-<Prüfziffer>
@@ -768,8 +800,9 @@ function plusZeigen(n) {
 
 // Karte groß ansehen (Album und aufgedeckte Karten)
 const gGross = document.getElementById("gGross");
+document.body.appendChild(gGross);   // fest über allem – kein Hochscrollen mehr nötig
+gGross.addEventListener("click", e => { if (!e.target.closest("a")) gGross.hidden = true; });
 g.el.addEventListener("click", e => {
-  if (e.target.closest(".g-gross")) { gGross.hidden = true; return; }
   const karte = e.target.closest(".g-album .gk:not(.fehlt), .g-slot.offen .gk, .g-vitrine-reihe.ansehen .gk");
   if (e.target.closest(".g-v-wahl, .g-v-platz")) return;
   if (!karte) return;
@@ -780,8 +813,13 @@ g.el.addEventListener("click", e => {
     ${k.text ? `<p>${esc(k.text)}</p>` : ""}
     ${k.staffeln ? `<ul class="g-staffeln">${k.staffeln.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titel)}</a><span>${s.wert}/10</span></li>`).join("")}</ul>`
       : k.url ? `<a href="${esc(k.url)}" target="_blank" rel="noopener">Ansehen ↗</a>` : ""}
+    <div class="g-gross-duell" id="gGrossDuell"></div>
     <small>Tippen zum Schließen</small></div></div>`;
   gGross.hidden = false;
+  if (typeof dDatenLaden === "function") dDatenLaden().then(() => {
+    const d = dDef(k.id), box = document.getElementById("gGrossDuell"); if (!box) return;
+    box.innerHTML = d ? `<h4>⚔ Im Kartenduell</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`;
+  });
 }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !gGross.hidden) { gGross.hidden = true; e.stopImmediatePropagation(); } }, true);
 

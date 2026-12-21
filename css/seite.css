@@ -1230,3 +1230,19 @@ body[data-design=aa] .profil-knopf .pb{border-radius:0!important;box-shadow:0 0 
  .g-nav-gruppen{display:none;padding-top:8px}
  .g-nav.auf .g-nav-gruppen{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 }
+
+/* ===== Album: Duell-Filter, Duell-Werte, große Ansicht ===== */
+.g-filter-duell{align-items:center}
+.g-filter-duell>span{color:#ffd65d;font-weight:700;font-size:14px}
+.g-filter-duell select,.dl-filter select{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:14px system-ui;padding:0 8px}
+.g-album-zelle{display:flex;flex-direction:column;align-items:center;gap:4px}
+.g-duell-werte{font-size:11.5px;font-weight:700;color:#ffe9a8;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;white-space:nowrap}
+.g-gross{z-index:70}
+.g-gross-inhalt{max-width:860px;max-height:100%;overflow-y:auto}
+.g-gross-duell{margin-top:6px;padding:10px 12px;border-radius:10px;background:rgba(10,12,30,.9);border:1px solid rgba(255,214,93,.35);font-size:13px;cursor:default}
+.g-gross-duell h4{margin:0 0 4px;color:#ffd65d;font-size:14px}
+.g-gross-duell b{display:block;font-size:14.5px}.g-gross-duell span{color:#99a;font-size:12px}.g-gross-duell p{margin:4px 0 0;color:#dde}
+.g-gross-kein{margin:0;color:#99a}
+.g-gross-text{max-width:380px}
+.dl-detail p b,.g-gross-duell p b{display:inline;font-size:inherit}
+.g-gross{background:rgba(3,4,12,.9)}
