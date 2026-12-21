@@ -1416,3 +1416,19 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .song-kachel.kat-alle .song-kachel-ersatz{display:none}
 .song-kachel[hidden],.song-gruppe[hidden]{display:none}
 @media(max-width:760px){.song-wahl{grid-template-columns:1fr}.song-links{position:static}.song-platte.gross{width:170px;height:170px}.song-raster-box{max-height:none}.song-raster{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}}
+.song-los:disabled{filter:grayscale(1);opacity:.6;cursor:default;box-shadow:none;transform:none}
+.song-alben{width:100%;text-align:left}
+.song-alben:empty{display:none}
+.song-alben-kopf{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.song-alben-kopf b{color:#fff;font-size:14px}
+.song-alben-kopf small{flex:1;color:#99a;font-size:12px}
+.song-alben-kopf button{min-height:28px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#dde;font:600 12px system-ui;cursor:pointer}
+.song-alben-liste{display:flex;flex-direction:column;gap:4px;max-height:min(34vh,300px);overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.song-album{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#889;cursor:pointer;text-align:left;font:12px system-ui;opacity:.55;transition:opacity .12s,border-color .12s}
+.song-album img,.song-album i{width:34px;height:34px;flex:none;border-radius:5px;object-fit:cover;filter:grayscale(1);display:grid;place-items:center;font-style:normal;background:#222}
+.song-album span{display:flex;flex-direction:column;min-width:0}
+.song-album b{color:inherit;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-album small{font-size:11px;color:#889}
+.song-album.an{opacity:1;color:#fff;border-color:rgba(93,255,160,.45);background:rgba(93,255,160,.08)}
+.song-album.an img{filter:none}
+.song-album:hover{border-color:#ffd65d}

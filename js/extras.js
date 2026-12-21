@@ -315,6 +315,7 @@ async function songStart() {
       <div class="song-platte gross dreht" id="songWahlPlatte"><span class="song-etikett" id="songEtikett"></span></div>
       <div class="song-wahl-name" id="songWahlName" aria-live="polite"></div>
       <button type="button" class="song-los" id="songLos">Los geht's!</button>
+      <div class="song-alben" id="songAlben"></div>
       <p class="song-hinweis">${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
     </aside>
     <div class="song-rechts">
@@ -331,10 +332,28 @@ async function songStart() {
     songBox.querySelectorAll(".song-kachel").forEach(b => { const an = b.dataset.modus === id; b.classList.toggle("an", an); b.setAttribute("aria-pressed", String(an)); });
     document.getElementById("songEtikett").innerHTML = bild ? `<img src="${esc(bild)}" alt="" draggable="false">` : `<b>${id === "alle" ? "♪" : esc(name(id).charAt(0))}</b>`;
     document.getElementById("songWahlName").innerHTML = `<b>${esc(name(id))}</b><small>${esc(unter(id))} · ${song.listen[id].length} Songs · Rekord ${rekord(id)}</small>`;
+    albenZeigen();
     if (neu) { const p = document.getElementById("songWahlPlatte"); p.classList.remove("neu"); void p.offsetWidth; p.classList.add("neu"); }
   };
+  // Alben ein- und ausschalten (pro Kategorie gespeichert)
+  const albenZeigen = () => {
+    const id = song.wahl, alben = songAlben(id), aus = new Set(songAlbenAus(id)), box = document.getElementById("songAlben");
+    const anz = songAuswahl(id).length, losK = document.getElementById("songLos");
+    losK.disabled = anz < 4; losK.textContent = anz < 4 ? "Mind. 4 Songs nötig" : "Los geht's!";
+    if (alben.length < 2) { box.innerHTML = ""; return; }
+    const an = alben.filter(a => !aus.has(a.key)).length;
+    box.innerHTML = `<div class="song-alben-kopf"><b>Alben</b><small>${an}/${alben.length} an · ${anz} Songs</small><button type="button" data-alle="1">Alle</button><button type="button" data-alle="0">Keine</button></div>
+      <div class="song-alben-liste">${alben.map(a => `<button type="button" class="song-album${aus.has(a.key) ? "" : " an"}" data-album="${esc(a.key)}" aria-pressed="${!aus.has(a.key)}" title="${esc(a.songs.slice(0, 6).map(x => x.titel).join(" · "))}">
+        ${a.bild ? `<img src="${esc(a.bild)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i>♪</i>"}<span><b>${esc(a.name || a.songs[0].titel + " …")}</b><small>${a.songs.length} ${a.songs.length === 1 ? "Song" : "Songs"}</small></span></button>`).join("")}</div>`;
+    box.querySelectorAll("[data-album]").forEach(b => b.addEventListener("click", () => {
+      const x = new Set(songAlbenAus(id)); x.has(b.dataset.album) ? x.delete(b.dataset.album) : x.add(b.dataset.album);
+      songAlbenSetzen(id, [...x]); albenZeigen();
+    }));
+    box.querySelectorAll("[data-alle]").forEach(b => b.addEventListener("click", () => { songAlbenSetzen(id, b.dataset.alle === "1" ? [] : alben.map(a => a.key)); albenZeigen(); }));
+  };
   const los = () => {
-    song.modus = song.wahl; lsSet("songWahl", song.wahl); song.liste = [...song.listen[song.modus]];
+    if (songAuswahl(song.wahl).length < 4) return;
+    song.modus = song.wahl; lsSet("songWahl", song.wahl); song.liste = songAuswahl(song.modus);
     song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde();
   };
   zeigen(false);
@@ -355,6 +374,16 @@ async function songStart() {
   });
   document.getElementById("songLos").addEventListener("click", los);
 }
+// Alben einer Kategorie (nach Albumname, sonst nach Cover gruppiert)
+const songAlbumKey = x => x.album ? "n:" + x.album.toLowerCase() : x.bild ? "b:" + x.bild : "?";
+function songAlben(id) {
+  const m = new Map();
+  for (const x of song.listen[id] || []) { const k = songAlbumKey(x); if (!m.has(k)) m.set(k, {key: k, name: x.album || "", bild: x.bild || "", songs: []}); m.get(k).songs.push(x); }
+  return [...m.values()].sort((a, b) => b.songs.length - a.songs.length);
+}
+const songAlbenAus = id => lsGet("songAlbenAus", {})[id] || [];
+const songAlbenSetzen = (id, liste) => { const x = lsGet("songAlbenAus", {}); if (liste.length) x[id] = liste; else delete x[id]; lsSet("songAlbenAus", x); };
+const songAuswahl = id => { const aus = new Set(songAlbenAus(id)); return (song.listen[id] || []).filter(x => !aus.has(songAlbumKey(x))); };
 // Profilbild einer Kategorie: Artistbild aus stats.fm, sonst ein Albumcover daraus
 function songKatBild(id) {
   if (id === "alle") return "";

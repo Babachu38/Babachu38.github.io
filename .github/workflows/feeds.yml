@@ -548,7 +548,7 @@ jobs:
                   vorschau = [u for u in (t.get("spotifyPreview"), t.get("appleMusicPreview")) if u]
                   if not vorschau or t.get("id") in songs: continue
                   songs[t["id"]] = {"titel": t.get("name"), "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])),
-                                    "bild": ((t.get("albums") or [{}])[0]).get("image", ""),
+                                    "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
                                     "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau}
           if len(songs) >= 8:
               json.dump(list(songs.values()), open("data/songquiz.json", "w", encoding="utf-8"), ensure_ascii=False)
@@ -564,7 +564,7 @@ jobs:
                   vorschau = [u for u in (t.get("spotifyPreview"), t.get("appleMusicPreview")) if u]
                   name = (t.get("name") or "").split(" - ")[0].strip()
                   if not vorschau or not name or name.lower() in lo: continue   # Live-Versionen usw. nur einmal
-                  lo[name.lower()] = {"titel": name, "kuenstler": "Leftovers", "bild": ((t.get("albums") or [{}])[0]).get("image", ""),
+                  lo[name.lower()] = {"titel": name, "kuenstler": "Leftovers", "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
                                       "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau}
           except Exception as e:
               print("Leftovers:", e)
@@ -626,6 +626,7 @@ jobs:
               ("linkinpark", "Linkin Park", A("linkin park"), "Rock & Metal"),
               ("evanescence", "Evanescence", A("evanescence"), "Rock & Metal"),
               ("royalblood", "Royal Blood", A("royal blood"), "Rock & Metal"),
+              ("ptv", "Pierce The Veil", A("pierce the veil"), "Rock & Metal"),
               ("aliceinchains", "Alice in Chains", A("alice in chains"), "Rock & Metal"),
               ("nirvana", "Nirvana", A("nirvana"), "Rock & Metal"),
               ("godsmack", "Godsmack", A("godsmack"), "Rock & Metal"),
@@ -647,6 +648,9 @@ jobs:
               ("cardigans", "The Cardigans", A("the cardigans"), "Indie & Alternative"),
               ("sunriseavenue", "Sunrise Avenue", A("sunrise avenue"), "Indie & Alternative"),
               ("brakence", "brakence", A("brakence"), "Indie & Alternative"),
+              ("ren", "Ren", A("ren"), "Indie & Alternative"),
+              ("djo", "Djo", A("djo"), "Indie & Alternative"),
+              ("imaginedragons", "Imagine Dragons", A("imagine dragons"), "Indie & Alternative"),
               ("tubeclash", "Tubeclash", A("tubeclash", "tube clash"), "Indie & Alternative"),
               ("gaga", "Lady Gaga", A("lady gaga"), "Pop"),
               ("charli", "Charli xcx", A("charli xcx"), "Pop"),
@@ -657,6 +661,7 @@ jobs:
               ("slayyyter", "Slayyyter", A("slayyyter"), "Pop"),
               ("ayesha", "Ayesha Erotica", A("ayesha erotica"), "Pop"),
               ("pinkpantheress", "PinkPantheress", A("pinkpantheress"), "Pop"),
+              ("lorde", "Lorde", A("lorde"), "Pop"),
               ("kendrick", "Kendrick Lamar", A("kendrick lamar"), "Hip-Hop"),
               ("uzi", "Lil Uzi Vert", A("lil uzi vert"), "Hip-Hop"),
               ("jvb", "Joey Valence & Brae", A("joey valence & brae", "joey valence and brae"), "Hip-Hop"),
@@ -678,6 +683,7 @@ jobs:
               ("blackclover", "Black Clover Openings", {"lieder": BLACKCLOVER}, "Anime & Japan"),
               ("zimmer", "Hans Zimmer", A("hans zimmer"), "Soundtracks & Games"),
               ("williams", "John Williams", A("john williams"), "Soundtracks & Games"),
+              ("hazbin", "Hazbin Hotel OST", {"alben": ["hazbin hotel"], "suche": ["Hazbin Hotel Original Soundtrack", "Hazbin Hotel Season Two"], "kuenstler": True}, "Soundtracks & Games"),
               ("arcane", "Arcane OST", {"alben": ["arcane"], "suche": ["Arcane League of Legends Soundtrack", "Arcane League of Legends Season 2"]}, "Soundtracks & Games"),
               ("minecraft", "Minecraft OST", {"alben": ["minecraft"], "suche": ["Minecraft Volume Alpha", "Minecraft Volume Beta"]}, "Soundtracks & Games"),
               ("p3", "Persona 3 OST", {"alben": ["persona 3", "persona3", "ペルソナ3"], "suche": ["Persona 3 Original Soundtrack", "Persona 3 Reload Original Soundtrack"]}, "Soundtracks & Games"),
@@ -699,7 +705,7 @@ jobs:
               titel = re.split(r" - | \(", t.get("name") or "")[0].strip()   # "Life Will Change - instrumental" -> "Life Will Change"
               if not vorschau or not titel: return None
               return {"titel": titel, "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])[:2]),
-                      "bild": ((t.get("albums") or [{}])[0]).get("image", ""),
+                      "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
                       "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau,
                       "gehoert": gehoert, "pop": t.get("spotifyPopularity") or 0}
           def suche(art, q):
