@@ -592,7 +592,9 @@ function gTab(tab) {
   g.tab = tab;
   g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   gLeisteZeigen();
-  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: gFreundeZeigen})[tab]();
+  const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null})[tab];
+  if (ansicht) ansicht();
+  else g.inhalt.innerHTML = '<p class="info" style="text-align:center">Dieser Bereich konnte nicht geladen werden. Bitte lade die Seite neu (Strg + F5).</p>';
 }
 if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen");
 addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen"); });

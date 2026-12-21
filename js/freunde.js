@@ -202,6 +202,7 @@ const fKartenReihe = (karten, attr) => {
 };
 function gFreundeZeigen() {
   const me = fStand(), s = gStand();
+  if (!me.aktiv) { me.aktiv = true; fSpeichern(me); }   // ab jetzt immer erreichbar (auch ohne Freunde)
   if (fn.peer == null && fn.status !== "doppelt") fStarten();
   // --- Tauschfenster ---
   const t = fn.tausch;
@@ -338,4 +339,6 @@ function gFreundeZeigen() {
 }
 
 // Beim Laden: wer Freunde hat, ist automatisch online (für Einladungen, Tausch und Geschenke)
-setTimeout(() => { if (fStand().liste.length) fStarten(); }, 1500);
+// Auch wer selbst noch keine Freunde hat, aber den Tab schon einmal geöffnet (und seinen Code verschickt) hat,
+// muss erreichbar sein – sonst kommen Anfragen nie an.
+setTimeout(() => { const x = fStand(); if (x.liste.length || x.aktiv || x.anfragen.length) fStarten(); }, 1500);
