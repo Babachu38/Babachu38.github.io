@@ -25,6 +25,12 @@ function zeichne() {
       if (s.y < 0 || s.x > w) { s.y = h * Math.random() + h * .3; s.x = Math.random() * w - 50; }
       x.globalAlpha = .15 + .35 * Math.abs(Math.sin(s.t));
       x.fillStyle = "#e9eef2"; x.fillRect(s.x, s.y, s.r, s.r);
+    } else if (d === "p3") {    // Persona 3: Luftblasen steigen im Wasser auf
+      s.t += s.s; s.y -= s.v * 2.2; s.x += Math.sin(s.t * 2) * .4;
+      if (s.y < h * .08) { s.y = h + 10; s.x = Math.random() * w; }
+      x.globalAlpha = .12 + .3 * Math.abs(Math.sin(s.t)) * Math.min(1, (s.y / h) * 1.6);
+      x.strokeStyle = "#bff3ff"; x.lineWidth = .8;
+      x.beginPath(); x.arc(s.x, s.y, s.r * 2.2, 0, 6.28); x.stroke();
     } else {                    // Weltall: Sterne
       s.t += s.s; s.y += s.v; if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
       x.globalAlpha = .4 + .6 * Math.abs(Math.sin(s.t));

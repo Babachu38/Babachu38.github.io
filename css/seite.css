@@ -296,7 +296,7 @@ body.wackeln{animation:wackeln2 .35s}
 .m-kachel b{font-size:15px}
 .m-kachel small{color:#99a;font-weight:400;font-size:12.5px;line-height:1.3}
 .menu .m-kachel:hover{transform:translateY(-2px)}
-.m-design{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.m-design{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .menu .m-design button{margin:0;flex-direction:column;justify-content:center;gap:6px;min-height:82px;font-size:13px;text-align:center}
 @media(max-width:820px){.menu .m-gacha-knoepfe button{flex-direction:column;gap:2px;font-size:13px;padding:6px 4px}.m-inhalt{grid-template-columns:1fr}.m-gacha{position:static}.m-design{grid-template-columns:repeat(2,1fr)}}
 .menu h3{margin:0 0 4px;font-size:18px}
@@ -456,6 +456,59 @@ body[data-design=smt] .menu button.aktiv,body[data-design=smt] .menu button:hove
 body[data-design=smt] .karte.richtig{border-color:#4dffa6;box-shadow:0 0 20px rgba(77,255,166,.4)}
 body[data-design=smt] .karte.falsch{border-color:#d33}
 @media (prefers-reduced-motion:reduce){.kagutsuchi{animation:none}}
+
+
+/* ===== Theme: Persona 3 (Dark Hour, Wasser, schaukelnde Kacheln) ===== */
+.p3-mond,.p3-wasser{display:none}
+body[data-design=p3]{background:#020a1f;color:#e8f6ff}
+body[data-design=p3] .nebel{background:
+ radial-gradient(80% 50% at 50% 0%,rgba(60,140,255,.25),transparent 70%),
+ linear-gradient(180deg,#051a45 0%,#04123a 40%,#03102e 70%,#020a1f 100%)}
+body[data-design=p3] .p3-mond{display:block;position:fixed;right:8vw;top:6vh;width:30vmin;height:30vmin;border-radius:50%;z-index:-2;pointer-events:none;
+ background:radial-gradient(circle at 42% 40%,#fbfff0 0%,#eaf8c8 40%,#c9e89a 62%,rgba(200,240,160,0) 72%);
+ box-shadow:0 0 80px 20px rgba(200,240,170,.18);animation:p3mond 10s ease-in-out infinite}
+@keyframes p3mond{0%,100%{opacity:.6}50%{opacity:.8}}
+body[data-design=p3] .p3-wasser{display:block;position:fixed;left:0;right:0;bottom:0;height:42vh;z-index:-1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(20,110,200,0) 0%,rgba(10,70,160,.35) 30%,rgba(3,30,90,.75) 100%)}
+body[data-design=p3] .p3-wasser i{position:absolute;left:0;right:0;top:-30px;height:60px;background-size:800px 60px;background-repeat:repeat-x;animation:p3welle 14s linear infinite}
+body[data-design=p3] .p3-wasser i:nth-child(1){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C100 10 200 10 300 30 S500 50 600 30 S700 10 800 30 V60 H0Z' fill='%2342b8ff'/%3E%3C/svg%3E");opacity:.22}
+body[data-design=p3] .p3-wasser i:nth-child(2){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C100 10 200 10 300 30 S500 50 600 30 S700 10 800 30 V60 H0Z' fill='%231a7bd8'/%3E%3C/svg%3E");opacity:.3;top:-18px;animation-duration:9s;animation-direction:reverse}
+body[data-design=p3] .p3-wasser i:nth-child(3){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C100 10 200 10 300 30 S500 50 600 30 S700 10 800 30 V60 H0Z' fill='%230a3f96'/%3E%3C/svg%3E");opacity:.45;top:-6px;animation-duration:20s}
+@keyframes p3welle{from{background-position-x:0}to{background-position-x:800px}}
+body[data-design=p3] #weltall{opacity:.9}
+body[data-design=p3] h2,body[data-design=p3] h3,body[data-design=p3] .dle-kopf div{font-family:"Saira Condensed",system-ui,sans-serif;font-style:italic;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#7fe6ff;text-shadow:0 0 12px rgba(63,208,255,.45)}
+body[data-design=p3] h2 a{color:#7fe6ff}
+body[data-design=p3] .liste a,body[data-design=p3] .liste .eintrag,body[data-design=p3] .karte,body[data-design=p3] .dle-ende,body[data-design=p3] .projekte li a,
+body[data-design=p3] .haupt-vitrine,body[data-design=p3] .top-extra button,body[data-design=p3] .player,body[data-design=p3] .burger,
+body[data-design=p3] .dle-suche input,body[data-design=p3] .dle-vorschlaege,body[data-design=p3] .menu .m-kachel,body[data-design=p3] .menu .m-gacha,body[data-design=p3] .menu .m-gacha-knoepfe button,body[data-design=p3] .menu .m-design button{
+ background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border:1px solid rgba(127,230,255,.35);border-radius:4px 14px 4px 14px;box-shadow:0 6px 18px rgba(0,10,40,.45),inset 0 1px 0 rgba(190,240,255,.18)}
+body[data-design=p3] .liste a:hover,body[data-design=p3] .projekte li a:hover,body[data-design=p3] .karte:hover:not(:disabled),
+body[data-design=p3] .top-extra button:hover,body[data-design=p3] .menu .m-kachel:hover{border-color:#7fe6ff;background:linear-gradient(160deg,rgba(40,120,230,.75),rgba(8,40,110,.85));box-shadow:0 0 18px rgba(63,208,255,.4)}
+body[data-design=p3] .liste small,body[data-design=p3] .m-kachel small{color:#a9d4ef}
+body[data-design=p3] .menu{background:rgba(2,12,40,.9)}
+body[data-design=p3] .menu button.aktiv{border-color:#7fe6ff;box-shadow:0 0 16px rgba(63,208,255,.45)}
+body[data-design=p3] .katze{border-radius:4px 22px 4px 22px;box-shadow:0 0 0 2px #7fe6ff,0 0 50px rgba(63,208,255,.35)}
+body[data-design=p3] .socials a,body[data-design=p3] .socials button{border-radius:4px 10px 4px 10px}
+body[data-design=p3] .spiel{background:rgba(2,12,40,.95)}
+body[data-design=p3] .vs{color:#7fe6ff}
+body[data-design=p3] .weiter,body[data-design=p3] .dle-knoepfe button:not(.grau){background:#1a7bd8;border-radius:4px 12px 4px 12px}
+body[data-design=p3] .karte.richtig{border-color:#7fe6ff;box-shadow:0 0 20px rgba(63,208,255,.5)}
+body[data-design=p3] .karte.falsch{border-color:#ff4d6d}
+body[data-design=p3] .u-opt .u-balken{background:rgba(63,208,255,.2)}
+/* Kacheln schaukeln auf dem Wasser (translate/rotate, damit Hover-Effekte weiter funktionieren) */
+body[data-design=p3] .liste a,body[data-design=p3] .liste .eintrag,body[data-design=p3] .projekte li a,body[data-design=p3] .top-reihe a,body[data-design=p3] .top-reihe div,
+body[data-design=p3] .haupt-vitrine,body[data-design=p3] .top-extra button,body[data-design=p3] .socials a,body[data-design=p3] .socials button,
+body[data-design=p3] .menu .m-kachel,body[data-design=p3] .menu .m-design button,body[data-design=p3] .katze{animation:p3schwapp 5.2s ease-in-out infinite}
+@keyframes p3schwapp{0%,100%{translate:0 0;rotate:-.5deg}25%{translate:0 -4px;rotate:.3deg}50%{translate:0 -1px;rotate:.6deg}75%{translate:0 3px;rotate:-.2deg}}
+body[data-design=p3] :is(.liste a,.liste .eintrag,.projekte li,.top-reihe a,.top-reihe div,.top-extra button,.socials a,.socials button,.m-kachel,.m-design button):nth-child(2n){animation-delay:-1.3s;animation-duration:5.8s}
+body[data-design=p3] :is(.liste a,.liste .eintrag,.projekte li,.top-reihe a,.top-reihe div,.top-extra button,.socials a,.socials button,.m-kachel,.m-design button):nth-child(3n){animation-delay:-2.6s;animation-duration:4.7s}
+body[data-design=p3] :is(.liste a,.liste .eintrag,.projekte li,.top-reihe a,.top-reihe div,.top-extra button,.socials a,.socials button,.m-kachel,.m-design button):nth-child(5n){animation-delay:-3.9s;animation-duration:6.3s}
+body[data-design=p3] .projekte li:nth-child(2n) a{animation-delay:-1.3s;animation-duration:5.8s}
+body[data-design=p3] .projekte li:nth-child(3n) a{animation-delay:-2.6s;animation-duration:4.7s}
+body[data-design=p3] .spalten section:nth-child(2) .liste a{animation-delay:-2s}
+body[data-design=p3] .spalten section:nth-child(3) .liste a{animation-delay:-3.5s}
+body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s}
+@media (prefers-reduced-motion:reduce){body[data-design=p3] *{animation:none!important}}
 
 /* ===== Babachu-Gacha ===== */
 .g-box{width:100%;max-width:980px}
