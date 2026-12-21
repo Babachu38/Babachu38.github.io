@@ -1,0 +1,645 @@
+// Babachu-Duell – Kartenspiel im Stil von Yu-Gi-Oh! BAM, mit den Gacha-Karten ab „Selten“
+// Regeln: 3 Kanäle (je 1 Monster- + 1 Zauberplatz), Hand 3, beide legen gleichzeitig, dann „BAM!“.
+// Alles löst sich von links nach rechts auf. Lebenspunkte = Summe der LP-Werte aller Monster im Deck.
+
+// ===== Kartenwerte =====
+const D_SELT = ["selten", "episch", "legendaer", "mythisch"];
+const D_BASIS = {selten: {atk: 1000, lvl: 3, lp: 700}, episch: {atk: 1500, lvl: 5, lp: 900}, legendaer: {atk: 2000, lvl: 7, lp: 1100}, mythisch: {atk: 2500, lvl: 9, lp: 1400}};
+const D_ATTR = {
+  feuer: {n: "Feuer", s: "🔥", c: "#ff6a3d"}, wind: {n: "Wind", s: "🌪", c: "#6fe0a0"}, erde: {n: "Erde", s: "⛰", c: "#c8924e"},
+  wasser: {n: "Wasser", s: "💧", c: "#45a8ff"}, licht: {n: "Licht", s: "☀", c: "#ffe27a"}, finsternis: {n: "Finsternis", s: "🌑", c: "#a774ff"}
+};
+const D_ZYKLUS = ["feuer", "wind", "erde", "wasser", "licht", "finsternis"];   // jedes schlägt das nächste
+const dSchlaegt = (a, b) => D_ZYKLUS[(D_ZYKLUS.indexOf(a) + 1) % 6] === b;
+const dSchwach = a => D_ZYKLUS[(D_ZYKLUS.indexOf(a) + 5) % 6];
+const D_ATTR_BONUS = 400;
+const D_TYPEN = {
+  krieger: {n: "Krieger", e: "Kampfgeist", t: "+400 Power, wenn er gegen ein Monster mit höherem Level kämpft."},
+  magier: {n: "Magier", e: "Zauberkraft", t: "Deine Zauber in seinem Kanal wirken 1,5× so stark."},
+  maschine: {n: "Maschine", e: "Panzerung", t: "Wird beim ersten Mal nicht zerstört."},
+  bestie: {n: "Bestie", e: "Wachstum", t: "+200 Power am Ende jeder Runde, die sie überlebt."},
+  fee: {n: "Fee", e: "Heilung", t: "Zu Beginn jeder Runde +300 LP für dich."},
+  zombie: {n: "Zombie", e: "Wiederkehr", t: "Wird er zerstört, kommt er mit 50 % Chance zurück ins Deck."},
+  daemon: {n: "Dämon", e: "Fluch", t: "Wird er zerstört, verliert der Gegner 500 LP."},
+  drache: {n: "Drache", e: "Schock", t: "Beim Legen: gegnerisches Monster in diesem Kanal −400 Power."},
+  katze: {n: "Katze", e: "Neun Leben", t: "Wird sie das erste Mal zerstört, springt sie zurück auf deine Hand."},
+  original: {n: "Original", e: "Chaos", t: "Beim Legen: zufällig −200 bis +600 Power."}
+};
+const D_GENRE = {   // Genre -> [Attribut, Typ]
+  "Action": ["feuer", "krieger"], "Shounen": ["feuer", "krieger"], "Sports": ["feuer", "krieger"], "Racing": ["feuer", "maschine"],
+  "Drama": ["wasser", "fee"], "Slice of Life": ["wasser", "fee"], "Gourmet": ["wasser", "bestie"], "Boys Love": ["wasser", "fee"], "Casual": ["wasser", "bestie"],
+  "Adventure": ["wind", "krieger"], "Comedy": ["wind", "bestie"], "Sci-Fi": ["wind", "maschine"], "Indie": ["wind", "bestie"],
+  "Seinen": ["erde", "krieger"], "Strategy": ["erde", "maschine"], "Simulation": ["erde", "maschine"], "RPG": ["erde", "magier"], "Massively Multiplayer": ["erde", "drache"],
+  "Fantasy": ["licht", "magier"], "Romance": ["licht", "fee"], "Award Winning": ["licht", "drache"], "Kids": ["licht", "fee"], "Shoujo": ["licht", "fee"], "Puzzle": ["licht", "magier"],
+  "Horror": ["finsternis", "zombie"], "Suspense": ["finsternis", "daemon"], "Mystery": ["finsternis", "daemon"], "Supernatural": ["finsternis", "daemon"],
+  "Ecchi": ["finsternis", "daemon"], "Avant Garde": ["finsternis", "magier"], "Gore": ["finsternis", "zombie"], "Violent": ["finsternis", "zombie"]
+};
+const D_ZAUBER = {
+  stern: {n: "Sternenstaub", s: "✨", t: "Dein Monster in diesem Kanal bekommt dauerhaft +500 Power."},
+  kralle: {n: "Katzenkralle", s: "🐾", t: "Das gegnerische Monster in diesem Kanal verliert dauerhaft 600 Power."},
+  einspruch: {n: "Einspruch!", s: "⚖", t: "Hebt den gegnerischen Zauber in diesem Kanal auf. Liegt dort keiner, verliert der Gegner 300 LP."},
+  schnurr: {n: "Heilschnurren", s: "💗", t: "Du bekommst 1000 LP."},
+  licht: {n: "Kagutsuchis Licht", s: "☀", t: "Alle deine Monster bekommen dauerhaft +200 Power."},
+  schild: {n: "Mitternachtsschild", s: "🛡", t: "Dein Monster in diesem Kanal kann diese Runde nicht zerstört werden."},
+  opfer: {n: "Opferaltar", s: "🕯", t: "Opfere dein Monster in diesem Kanal: Der Gegner verliert Level × 250 LP."},
+  ruf: {n: "Wiederkehr", s: "↺", t: "Ein zufälliges Monster aus deinem Friedhof kommt auf deine Hand."}
+};
+const D_DECK = 15, D_MIN_MONSTER = 10, D_MAX_ZAUBER = 5, D_MAX_KOPIEN = 3, D_MAX_ZAUBER_KOPIEN = 2, D_RUNDEN = 20, D_HAND = 3;
+const r50 = x => Math.round(x / 50) * 50;
+
+const duell = {genres: null, defs: {}};
+async function dDatenLaden() {
+  await gLaden();
+  if (duell.genres) return;
+  const hol = u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
+  const [mal, gg] = await Promise.all([hol("data/dle-mal.json"), hol("data/dle-gg.json")]);
+  duell.genres = {};
+  for (const a of mal) if (a.url) duell.genres["MAL:" + a.url] = a.genres || [];
+  for (const a of gg) if (a.url || a.id) duell.genres["GG:" + (a.url || a.id)] = a.genres || [];
+}
+// Spielkarte aus einer Gacha-Karte (immer gleich für dieselbe Karte)
+function dDef(id) {
+  if (duell.defs[id]) return duell.defs[id];
+  const k = g.nachId[id]; if (!k || !D_SELT.includes(k.r)) return null;
+  const h = hash("duell:" + k.id), b = D_BASIS[k.r];
+  const genres = (duell.genres?.[k.id] || []).filter(x => D_GENRE[x]);
+  const katze = k.quelle === "ORIG" && /katze|cat|mieze/i.test(k.id + k.titel);
+  let attr, typ;
+  if (genres.length) { const [a, t] = D_GENRE[genres[h % genres.length]]; attr = a; typ = t; }
+  else { attr = D_ZYKLUS[h % 6]; typ = k.quelle === "ORIG" ? "original" : Object.keys(D_TYPEN)[h % 8]; }
+  if (katze) typ = "katze";
+  if (k.r === "mythisch" && !katze && h % 3 === 0) typ = "drache";
+  const lvl = Math.min(10, b.lvl + (h >> 3) % 2 + (k.r === "mythisch" && (h >> 5) % 3 === 0 ? 1 : 0));
+  const atk = r50(b.atk + ((h >> 6) % 11) * 50 + (lvl - b.lvl) * 150 + (k.quelle === "MAL" ? (k.wert - 8) * 50 : k.quelle === "GG" ? (k.wert - 4) * 100 : 0));
+  const lp = r50(b.lp + ((h >> 10) % 5) * 50);
+  return duell.defs[id] = {id, art: "m", titel: k.titel, bild: k.bild, r: k.r, lvl, atk, lp, attr, typ};
+}
+const dZauberDef = id => D_ZAUBER[id] ? {id: "Z:" + id, zid: id, art: "z", ...D_ZAUBER[id]} : null;
+const dDefAus = id => id.startsWith("Z:") ? dZauberDef(id.slice(2)) : dDef(id);
+
+// ===== Engine (rechnet beim Host bzw. lokal) =====
+let dUid = 0;
+const dInst = def => def.art === "z" ? {uid: ++dUid, art: "z", def} : {uid: ++dUid, art: "m", def, atk: def.atk, panzer: def.typ === "maschine", leben: def.typ === "katze", neu: false, schild: false};
+function dNeuesSpiel(spieler) {
+  dUid = 0;
+  const st = {runde: 1, ende: null, p: spieler.map(s => {
+    const deck = mischen(s.karten.map(dInst));
+    const lp = s.karten.filter(d => d.art === "m").reduce((a, d) => a + d.lp, 0);
+    return {name: s.name, lp, lpStart: lp, deck, hand: deck.splice(0, D_HAND), grab: [], m: [null, null, null], z: [null, null, null], mischen: 1};
+  })};
+  return st;
+}
+function dMischen(st, p) {
+  const s = st.p[p]; if (!s.mischen || !s.deck.length) return false;
+  s.mischen--; s.deck = mischen([...s.deck, ...s.hand]); s.hand = s.deck.splice(0, D_HAND); return true;
+}
+// Zug = [{uid, slot: "m0".."m2" | "z0".."z2"}]
+function dZugPruefen(st, p, zug) {
+  const s = st.p[p], belegt = new Set(), genutzt = new Set(), ok = [];
+  for (const {uid, slot} of Array.isArray(zug) ? zug : []) {
+    const c = s.hand.find(x => x.uid === uid), m = /^([mz])([012])$/.exec(slot || "");
+    if (!c || !m || genutzt.has(uid) || belegt.has(slot) || c.art !== m[1] || s[m[1]][+m[2]]) continue;
+    genutzt.add(uid); belegt.add(slot); ok.push({uid, slot});
+  }
+  return ok;
+}
+function dAufloesen(st, zuege) {
+  const ev = [], E = o => ev.push(o), geg = p => 1 - p;
+  const lp = (p, n, grund) => { if (!n || st.ende) return; st.p[p].lp = Math.max(0, st.p[p].lp + n); E({t: "lp", p, n, lp: st.p[p].lp, grund}); };
+  const zerstoeren = (p, ch, roh) => {
+    const m = st.p[p].m[ch]; if (!m) return false;
+    if (!roh && m.schild) { E({t: "geschuetzt", p, ch, text: "Mitternachtsschild"}); return false; }
+    if (!roh && m.panzer) { m.panzer = false; E({t: "geschuetzt", p, ch, text: "Panzerung"}); return false; }
+    st.p[p].m[ch] = null; E({t: "zerstoert", p, ch});
+    if (roh) { st.p[p].grab.push(m); return true; }
+    if (m.def.typ === "katze" && m.leben) { m.leben = false; m.atk = m.def.atk; m.neu = false; st.p[p].hand.push(m); E({t: "text", s: `${m.def.titel}: Neun Leben – zurück auf die Hand!`}); }
+    else if (m.def.typ === "zombie" && Math.random() < .5) { m.atk = m.def.atk; st.p[p].deck.splice(Math.floor(Math.random() * (st.p[p].deck.length + 1)), 0, m); E({t: "text", s: `${m.def.titel} kriecht zurück ins Deck …`}); }
+    else st.p[p].grab.push(m);
+    if (m.def.typ === "daemon") lp(geg(p), -500, `Fluch von ${m.def.titel}`);
+    return true;
+  };
+  const power = (p, ch, n) => {
+    const m = st.p[p].m[ch]; if (!m || !n) return;
+    m.atk = Math.max(0, m.atk + n); E({t: "power", p, ch, n, atk: m.atk});
+    if (m.atk <= 0) zerstoeren(p, ch);
+  };
+  const kampfwert = (m, o) => m.atk + (dSchlaegt(m.def.attr, o.def.attr) ? D_ATTR_BONUS : 0) + (m.def.typ === "krieger" && o.def.lvl > m.def.lvl ? 400 : 0);
+
+  // 1) Karten legen (gleichzeitig)
+  for (const p of [0, 1]) for (const {uid, slot} of dZugPruefen(st, p, zuege[p])) {
+    const s = st.p[p], i = s.hand.findIndex(x => x.uid === uid), c = s.hand.splice(i, 1)[0], ch = +slot[1];
+    if (c.art === "m") { c.neu = true; s.m[ch] = c; } else s.z[ch] = c;
+    E({t: "lege", p, slot, karte: dKarteDaten(c)});
+  }
+  E({t: "bam", runde: st.runde});
+  // 2) Rundenbeginn: Feen heilen
+  for (const p of [0, 1]) for (let ch = 0; ch < 3; ch++) { const m = st.p[p].m[ch]; if (m?.def.typ === "fee") lp(p, 300, `Heilung von ${m.def.titel}`); }
+  // 3) Effekte beim Legen
+  for (let ch = 0; ch < 3; ch++) for (const p of [0, 1]) {
+    const m = st.p[p].m[ch]; if (!m?.neu) continue;
+    if (m.def.typ === "drache" && st.p[geg(p)].m[ch]) { E({t: "effekt", p, ch, text: "Schock!"}); power(geg(p), ch, -400); }
+    if (m.def.typ === "original") { E({t: "effekt", p, ch, text: "Chaos!"}); power(p, ch, (Math.floor(Math.random() * 9) - 2) * 100); }
+  }
+  // 4) Zauber, Kanal für Kanal
+  for (let ch = 0; ch < 3; ch++) {
+    const z = [st.p[0].z[ch], st.p[1].z[ch]], weg = [false, false];
+    for (const p of [0, 1]) if (z[p]?.def.zid === "einspruch") {
+      E({t: "zauber", p, ch, id: "einspruch"});
+      if (z[geg(p)] && z[geg(p)].def.zid !== "einspruch") { weg[geg(p)] = true; E({t: "aufgehoben", p: geg(p), ch}); }
+      else if (!z[geg(p)]) lp(geg(p), -300, "Einspruch!");
+    }
+    for (const p of [0, 1]) {
+      const c = z[p]; if (!c || weg[p] || c.def.zid === "einspruch") continue;
+      const id = c.def.zid, mein = st.p[p].m[ch], f = mein?.def.typ === "magier" ? 1.5 : 1;
+      E({t: "zauber", p, ch, id});
+      if (id === "stern") mein ? power(p, ch, r50(500 * f)) : E({t: "text", s: "Sternenstaub verpufft – kein Monster im Kanal."});
+      else if (id === "kralle") st.p[geg(p)].m[ch] ? power(geg(p), ch, -r50(600 * f)) : E({t: "text", s: "Katzenkralle geht ins Leere."});
+      else if (id === "schnurr") lp(p, r50(1000 * f), "Heilschnurren");
+      else if (id === "licht") for (let i = 0; i < 3; i++) power(p, i, r50(200 * f));
+      else if (id === "schild") { if (mein) { mein.schild = true; E({t: "effekt", p, ch, text: "Geschützt"}); } }
+      else if (id === "opfer") { if (mein) { const n = r50(mein.def.lvl * 250 * f); zerstoeren(p, ch, true); lp(geg(p), -n, "Opferaltar"); } }
+      else if (id === "ruf") {
+        const tote = st.p[p].grab.filter(x => x.art === "m");
+        if (tote.length) { const m = tote[Math.floor(Math.random() * tote.length)]; st.p[p].grab.splice(st.p[p].grab.indexOf(m), 1); m.atk = m.def.atk; m.panzer = m.def.typ === "maschine"; st.p[p].hand.push(m); E({t: "text", s: `${m.def.titel} kehrt auf die Hand zurück.`}); }
+        else E({t: "text", s: "Der Friedhof ist leer."});
+      }
+    }
+  }
+  // 5) Kämpfe, links nach rechts
+  for (let ch = 0; ch < 3 && !st.ende; ch++) {
+    const a = st.p[0].m[ch], b = st.p[1].m[ch];
+    if (a && b) {
+      const pa = kampfwert(a, b), pb = kampfwert(b, a);
+      E({t: "kampf", ch, pa, pb, bonus: [pa - a.atk, pb - b.atk]});
+      if (pa > pb) { if (zerstoeren(1, ch)) lp(1, -(pa - pb), "Kampfschaden"); }
+      else if (pb > pa) { if (zerstoeren(0, ch)) lp(0, -(pb - pa), "Kampfschaden"); }
+      else { zerstoeren(0, ch); zerstoeren(1, ch); }
+    } else if (a || b) {
+      const p = a ? 0 : 1, m = a || b;
+      if (m.atk > 0) { E({t: "direkt", p, ch, n: m.atk}); lp(geg(p), -m.atk, "Direkter Angriff"); }
+    }
+    dEndePruefen(st);
+  }
+  // 6) Rundenende
+  for (const p of [0, 1]) {
+    const s = st.p[p];
+    for (let ch = 0; ch < 3; ch++) { const m = s.m[ch]; if (!m) continue;
+      if (m.def.typ === "bestie" && !st.ende) { E({t: "effekt", p, ch, text: "Wachstum"}); m.atk += 200; E({t: "power", p, ch, n: 200, atk: m.atk}); }
+      m.neu = false; m.schild = false; }
+    for (let ch = 0; ch < 3; ch++) if (s.z[ch]) { s.grab.push(s.z[ch]); s.z[ch] = null; }
+    while (s.hand.length < D_HAND && s.deck.length) s.hand.push(s.deck.shift());
+  }
+  st.runde++;
+  dEndePruefen(st);
+  if (!st.ende && st.runde > D_RUNDEN) dEndePruefen(st, true);
+  if (!st.ende && st.p.every(s => !s.hand.length && !s.deck.length && s.m.every(x => !x))) dEndePruefen(st, true);
+  if (st.ende) E({t: "ende", ...st.ende});
+  return ev;
+}
+function dEndePruefen(st, zeit) {
+  if (st.ende) return;
+  const [a, b] = st.p.map(s => s.lp);
+  if (a <= 0 || b <= 0) st.ende = {sieger: a <= 0 && b <= 0 ? -1 : a <= 0 ? 1 : 0, grund: "lp"};
+  else if (zeit) st.ende = {sieger: a === b ? -1 : a > b ? 0 : 1, grund: "zeit"};
+}
+const dKarteDaten = c => c && (c.art === "m" ? {uid: c.uid, art: "m", id: c.def.id, atk: c.atk, panzer: c.panzer, schild: c.schild} : {uid: c.uid, art: "z", id: c.def.id});
+// Was Spieler p sehen darf
+function dSicht(st, p) {
+  const s = (x, offen) => ({name: x.name, lp: x.lp, lpStart: x.lpStart, deck: x.deck.length, grab: x.grab.length, mischen: x.mischen,
+    hand: offen ? x.hand.map(dKarteDaten) : x.hand.length, m: x.m.map(dKarteDaten), z: x.z.map(dKarteDaten)});
+  return {runde: st.runde, ende: st.ende, ich: s(st.p[p], true), geg: s(st.p[1 - p], false)};
+}
+
+// ===== KI =====
+function dKiZug(st, p, stufe) {
+  const ich = st.p[p], geg = st.p[1 - p], zug = [];
+  const monster = mischen(ich.hand.filter(c => c.art === "m")), zauber = mischen(ich.hand.filter(c => c.art === "z"));
+  const frei = [0, 1, 2].filter(i => !ich.m[i]);
+  const kw = (m, o) => m.atk + (dSchlaegt(m.def.attr, o.def.attr) ? D_ATTR_BONUS : 0) + (m.def.typ === "krieger" && o.def.lvl > m.def.lvl ? 400 : 0);
+  const plan = {...Object.fromEntries([0, 1, 2].map(i => [i, ich.m[i]]))};
+  if (stufe === 0) {
+    for (const ch of mischen(frei)) { const m = monster.shift(); if (!m) break; zug.push({uid: m.uid, slot: "m" + ch}); plan[ch] = m; }
+  } else {
+    const offen = [...frei], rest = [...monster];
+    while (offen.length && rest.length) {
+      let best = null;
+      for (const m of rest) for (const ch of offen) {
+        const o = geg.m[ch];
+        const s = o ? (() => { const d = kw(m, o) - kw(o, m); return d > 0 ? 3000 + d - m.atk / 20 : d === 0 ? 1200 : 800 + d / 5; })() : 2000 + m.atk / 4;
+        if (!best || s > best.s) best = {m, ch, s};
+      }
+      zug.push({uid: best.m.uid, slot: "m" + best.ch}); plan[best.ch] = best.m;
+      rest.splice(rest.indexOf(best.m), 1); offen.splice(offen.indexOf(best.ch), 1);
+    }
+  }
+  const zFrei = new Set([0, 1, 2]);
+  const nimm = (c, ch) => { if (ch == null || !zFrei.has(ch)) return false; zFrei.delete(ch); zug.push({uid: c.uid, slot: "z" + ch}); return true; };
+  for (const c of zauber) {
+    if (stufe === 0) { if (Math.random() < .6) nimm(c, [...zFrei][Math.floor(Math.random() * zFrei.size)]); continue; }
+    const id = c.def.zid, kanaele = [...zFrei];
+    const verliert = ch => plan[ch] && geg.m[ch] && kw(plan[ch], geg.m[ch]) <= kw(geg.m[ch], plan[ch]);
+    if (id === "stern") nimm(c, kanaele.find(ch => verliert(ch) && kw(plan[ch], geg.m[ch]) + 500 > kw(geg.m[ch], plan[ch])) ?? (stufe > 1 ? undefined : kanaele.find(ch => plan[ch])));
+    else if (id === "kralle") nimm(c, kanaele.filter(ch => geg.m[ch]).sort((x, y) => geg.m[y].atk - geg.m[x].atk)[0]);
+    else if (id === "schild") nimm(c, kanaele.find(verliert));
+    else if (id === "schnurr") { if (ich.lp < ich.lpStart * .6) nimm(c, kanaele[0]); }
+    else if (id === "licht") { if (Object.values(plan).filter(Boolean).length >= 2) nimm(c, kanaele[kanaele.length - 1]); }
+    else if (id === "einspruch") { if (Math.random() < (stufe > 1 ? .55 : .35)) nimm(c, kanaele[Math.floor(Math.random() * kanaele.length)]); }
+    else if (id === "opfer") { const ch = kanaele.find(ch => plan[ch] && verliert(ch) && plan[ch].def.lvl >= 5); if (ch != null && geg.lp <= plan[ch].def.lvl * 250 * 1.5 || (ch != null && stufe > 1)) nimm(c, ch); }
+    else if (id === "ruf") { if (ich.grab.some(x => x.art === "m")) nimm(c, kanaele[0]); }
+  }
+  return zug;
+}
+// KI-Decks
+const D_GEGNER = [
+  {name: "Mieze", titel: "Leicht", stufe: 0, mix: {selten: 10, episch: 2}, zauber: ["stern", "schnurr", "kralle"], lohn: 15, bild: "katze.png"},
+  {name: "Kagutsuchi", titel: "Normal", stufe: 1, mix: {selten: 5, episch: 5, legendaer: 2}, zauber: ["stern", "kralle", "schild"], lohn: 30, bild: "gacha/heavencat.webp"},
+  {name: "Der Richter", titel: "Schwer", stufe: 2, mix: {episch: 4, legendaer: 5, mythisch: 2}, zauber: ["stern", "kralle", "einspruch", "schild"], lohn: 60, bild: "gacha/Staatsanwalt.webp"}
+];
+function dZufallsDeck(mix, zauber) {
+  const karten = [];
+  for (const [r, n] of Object.entries(mix)) karten.push(...mischen(g.karten.filter(k => k.r === r).map(k => dDef(k.id)).filter(Boolean)).slice(0, n));
+  return [...karten, ...zauber.map(dZauberDef)];
+}
+
+// ===== Speicher, Deck =====
+const dSpeicher = () => ({deck: [], siege: 0, niederlagen: 0, heute: {tag: "", belohnt: 0}, ...lsGet("duell", {})});
+const dSpeichern = x => lsSet("duell", x);
+function dVerfuegbar() {   // eigene Karten ab Selten: id -> Anzahl (max. 3)
+  const s = gStand(), out = {};
+  for (const k of g.karten) if (D_SELT.includes(k.r) && s.karten[k.id] > 0) out[k.id] = Math.min(D_MAX_KOPIEN, s.karten[k.id]);
+  return out;
+}
+function dDeckPruefen(deck) {
+  const anz = {}; for (const id of deck) anz[id] = (anz[id] || 0) + 1;
+  const verf = dVerfuegbar(), monster = deck.filter(id => !id.startsWith("Z:")).length, zauber = deck.length - monster;
+  const fehler = [];
+  if (deck.length !== D_DECK) fehler.push(`${deck.length}/${D_DECK} Karten`);
+  if (monster < D_MIN_MONSTER) fehler.push(`mindestens ${D_MIN_MONSTER} Monster`);
+  if (zauber > D_MAX_ZAUBER) fehler.push(`höchstens ${D_MAX_ZAUBER} Zauber`);
+  for (const [id, n] of Object.entries(anz)) if (id.startsWith("Z:") ? n > D_MAX_ZAUBER_KOPIEN : n > (verf[id] || 0)) fehler.push(`${dDefAus(id)?.titel || dDefAus(id)?.n || "Karte"} zu oft`);
+  return fehler;
+}
+function dAutoDeck() {
+  const verf = dVerfuegbar(), karten = [];
+  for (const [id, n] of Object.entries(verf)) { const d = dDef(id); if (d) for (let i = 0; i < n; i++) karten.push(d); }
+  karten.sort((a, b) => b.atk + b.lp / 2 - (a.atk + a.lp / 2));
+  const monster = karten.slice(0, Math.min(12, karten.length)).map(d => d.id);
+  const z = ["Z:stern", "Z:kralle", "Z:schild", "Z:einspruch", "Z:stern"].slice(0, Math.min(D_MAX_ZAUBER, D_DECK - monster.length));
+  return [...monster, ...z].slice(0, D_DECK);
+}
+function dLeihDeck() { return dZufallsDeck({selten: 7, episch: 4, legendaer: 1}, ["stern", "kralle", "schild"]).map(d => d.id); }
+
+// ===== Oberfläche =====
+const dEl = {fenster: document.getElementById("duellFenster"), inhalt: document.getElementById("duellInhalt")};
+const du = {modus: null, ich: 0, sicht: null, st: null, plan: {}, wahl: null, laeuft: false, tempo: 1, wartet: false, gegBereit: false, peer: null, conn: null, gegner: null, leih: false, deckWahl: [], filter: {r: "", q: ""}};
+const dSchlaf = ms => new Promise(r => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(ms, 120) : ms / du.tempo));
+
+function dKarteHTML(c, {mini = false, verdeckt = false, extra = ""} = {}) {
+  if (verdeckt) return `<div class="dk verdeckt${mini ? " mini" : ""}"><span>B</span></div>`;
+  const d = dDefAus(c.id); if (!d) return `<div class="dk leer"></div>`;
+  if (d.art === "z") return `<div class="dk zauber${mini ? " mini" : ""} ${extra}" data-uid="${c.uid ?? ""}" data-id="${esc(d.id)}" title="${esc(d.n + " – " + d.t)}">
+    <div class="dk-kopf"><span>ZAUBER</span><span class="dk-attr">${d.s}</span></div><div class="dk-sym">${d.s}</div><b class="dk-name">${esc(d.n)}</b><small class="dk-text">${esc(d.t)}</small></div>`;
+  const a = D_ATTR[d.attr], atk = c.atk ?? d.atk, diff = atk - d.atk;
+  return `<div class="dk r-${d.r}${mini ? " mini" : ""}${c.schild ? " schild" : ""} ${extra}" data-uid="${c.uid ?? ""}" data-id="${esc(d.id)}" style="--ac:${a.c}" title="${esc(`${d.titel} · ${a.n} · ${D_TYPEN[d.typ].n} (${D_TYPEN[d.typ].e}) · Level ${d.lvl}`)}">
+    <div class="dk-kopf"><span class="dk-lvl">${"★".repeat(Math.min(d.lvl, 10))}</span><span class="dk-attr" title="${a.n}">${a.s}</span></div>
+    <div class="dk-bild">${d.bild ? `<img src="${esc(d.bild)}" alt="" loading="lazy">` : ""}${c.panzer && d.typ === "maschine" ? '<i class="dk-panzer" title="Panzerung bereit">⛨</i>' : ""}</div>
+    <b class="dk-name">${esc(d.titel)}</b>
+    <div class="dk-fuss"><span class="dk-typ">${D_TYPEN[d.typ].n}</span><span class="dk-atk${diff > 0 ? " hoch" : diff < 0 ? " runter" : ""}">⚔ ${atk}</span></div></div>`;
+}
+function dDetailHTML(c) {
+  const d = c && dDefAus(c.id); if (!d) return `<p class="dl-hilfe">Tippe eine Karte an, um sie zu sehen. Dann tippe einen freien Platz in deiner Reihe an.</p>`;
+  if (d.art === "z") return `<b>${d.s} ${esc(d.n)}</b><span>Zauber · wirkt einmal in seinem Kanal</span><p>${esc(d.t)}</p>`;
+  const a = D_ATTR[d.attr], t = D_TYPEN[d.typ];
+  return `<b>${esc(d.titel)}</b><span>${R[d.r].n} · Level ${d.lvl} · ${t.n} · LP-Wert ${d.lp}</span>
+    <p><span style="color:${a.c}">${a.s} ${a.n}</span> – stark gegen ${D_ATTR[D_ZYKLUS[(D_ZYKLUS.indexOf(d.attr) + 1) % 6]].s} ${D_ATTR[D_ZYKLUS[(D_ZYKLUS.indexOf(d.attr) + 1) % 6]].n}, schwach gegen ${D_ATTR[dSchwach(d.attr)].s} ${D_ATTR[dSchwach(d.attr)].n} (±${D_ATTR_BONUS})</p>
+    <p><b>${t.e}:</b> ${esc(t.t)}</p><p>Power: <b>⚔ ${c.atk ?? d.atk}</b>${c.atk != null && c.atk !== d.atk ? ` (Basis ${d.atk})` : ""}</p>`;
+}
+
+async function duellOeffnen() {
+  menuZu(); dEl.fenster.classList.add("offen"); document.body.style.overflow = "hidden";
+  dEl.inhalt.innerHTML = '<p class="info" style="text-align:center">Lädt …</p>';
+  await dDatenLaden();
+  if (!du.laeuft) dStartZeigen();
+}
+function duellSchliessen() {
+  if (du.laeuft && du.modus !== "ki" && !confirm("Das Live-Duell wird beendet. Wirklich schließen?")) return;
+  dVerbindungTrennen(); du.laeuft = false;
+  dEl.fenster.classList.remove("offen"); document.body.style.overflow = "";
+}
+dEl.fenster.querySelector("[data-schliessen]").addEventListener("click", duellSchliessen);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && dEl.fenster.classList.contains("offen") && !du.laeuft) duellSchliessen(); });
+menu.addEventListener("click", e => { if (e.target.closest("[data-duell]")) duellOeffnen(); });
+
+function dAktuellesDeck() {
+  const sp = dSpeicher();
+  if (du.leih || dDeckPruefen(sp.deck).length) return {ids: du.leihDeck || (du.leihDeck = dLeihDeck()), leih: true};
+  return {ids: sp.deck, leih: false};
+}
+function dStartZeigen(nachricht) {
+  du.laeuft = false; du.modus = null;
+  const sp = dSpeicher(), fehler = dDeckPruefen(sp.deck), eigen = !fehler.length;
+  const verf = dVerfuegbar(), nVerf = Object.values(verf).reduce((a, n) => a + n, 0);
+  const heute = new Date().toLocaleDateString("de-DE"), belohnt = sp.heute.tag === heute ? sp.heute.belohnt : 0;
+  dEl.inhalt.innerHTML = `<div class="dl-start">
+    ${nachricht ? `<div class="dl-meldung">${nachricht}</div>` : ""}
+    <section class="dl-box"><h3>Dein Deck</h3>
+      ${eigen ? `<p>✓ Eigenes Deck mit ${D_DECK} Karten bereit.</p>` : `<p>${nVerf < D_MIN_MONSTER ? `Du hast erst <b>${nVerf}</b> Karten ab „Selten“ – für ein eigenes Deck brauchst du mindestens ${D_MIN_MONSTER}. Bis dahin spielst du mit einem <b>Leihdeck</b>.` : `Dein Deck ist noch nicht fertig (${esc(fehler.join(", "))}). Bis dahin spielst du mit einem <b>Leihdeck</b>.`}</p>`}
+      ${eigen ? `<label class="dl-check"><input type="checkbox" id="dlLeih"${du.leih ? " checked" : ""}> Stattdessen Leihdeck benutzen</label>` : ""}
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlDeck">Deck bauen</button></div>
+      <p class="dl-klein">Jede Gacha-Karte ab <b>Selten</b> ist eine Spielkarte. Siege: ${sp.siege} · Niederlagen: ${sp.niederlagen} · Belohnte Siege heute: ${belohnt}/5</p></section>
+    <section class="dl-box"><h3>Gegen die KI</h3><div class="dl-gegner">${D_GEGNER.map((x, i) => `<button type="button" class="dl-gegner-knopf" data-ki="${i}">
+      <img src="${esc(x.bild)}" alt="" onerror="this.src='katze.png'"><b>${esc(x.name)}</b><small>${x.titel} · Sieg +${x.lohn} ✨</small></button>`).join("")}</div></section>
+    <section class="dl-box"><h3>Live gegen Freunde</h3>
+      <p class="dl-klein">Beide müssen gleichzeitig auf der Seite sein. Einer erstellt einen Raum und schickt den Code, der andere tritt bei. Sieg +50 ✨.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlHost">Raum erstellen</button></div>
+      <div class="dl-zeile"><input id="dlCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Raumcode"><button type="button" class="dl-knopf" id="dlBeitreten">Beitreten</button></div></section>
+    <details class="dl-box dl-regeln"><summary>So wird gespielt</summary>
+      <p><b>Ziel:</b> Bring die Lebenspunkte (LP) des Gegners auf 0. Deine LP sind die Summe der LP-Werte aller Monster in deinem Deck.</p>
+      <p><b>Runde:</b> Du hast 3 Handkarten. Lege Monster und Zauber auf freie Plätze in deinen 3 Kanälen, dann drück <b>BAM!</b> Dein Gegner legt gleichzeitig. Danach wirkt alles von links nach rechts: erst Zauber, dann Kämpfe. Am Ende ziehst du wieder auf 3 Karten.</p>
+      <p><b>Kampf:</b> Stehen sich zwei Monster gegenüber, wird das mit weniger Power zerstört, sein Besitzer verliert die Differenz als LP. Gleich stark: beide weg. Ein Monster ohne Gegenüber greift direkt an und zieht seine volle Power ab. Monster bleiben liegen, bis sie zerstört werden.</p>
+      <p><b>Attribute:</b> ${D_ZYKLUS.map(a => `${D_ATTR[a].s}`).join(" → ")} → ${D_ATTR.feuer.s} – jedes schlägt das nächste und bekommt im Kampf +${D_ATTR_BONUS} Power.</p>
+      <p><b>Typen:</b> ${Object.values(D_TYPEN).map(t => `<b>${t.n}</b> (${t.e}): ${esc(t.t)}`).join("<br>")}</p>
+      <p><b>Deck:</b> ${D_DECK} Karten, mindestens ${D_MIN_MONSTER} Monster, höchstens ${D_MAX_ZAUBER} Zauber. Nach ${D_RUNDEN} Runden gewinnt, wer mehr LP hat. Einmal pro Duell darfst du deine Hand neu mischen.</p></details>
+  </div>`;
+  document.getElementById("dlDeck").addEventListener("click", () => { du.deckWahl = [...(dSpeicher().deck || [])]; dDeckZeigen(); });
+  document.getElementById("dlLeih")?.addEventListener("change", e => { du.leih = e.target.checked; });
+  dEl.inhalt.querySelectorAll("[data-ki]").forEach(b => b.addEventListener("click", () => dKiStarten(+b.dataset.ki)));
+  document.getElementById("dlHost").addEventListener("click", dHosten);
+  const code = document.getElementById("dlCode");
+  code.addEventListener("input", () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+  document.getElementById("dlBeitreten").addEventListener("click", () => code.value.length >= 4 ? dBeitreten(code.value) : code.focus());
+}
+
+// ----- Deckbau -----
+function dDeckZeigen() {
+  const deck = du.deckWahl, verf = dVerfuegbar(), anz = {};
+  for (const id of deck) anz[id] = (anz[id] || 0) + 1;
+  const fehler = dDeckPruefen(deck), f = du.filter;
+  const liste = Object.keys(verf).map(dDef).filter(Boolean)
+    .filter(d => (!f.r || d.r === f.r) && (!f.q || d.titel.toLowerCase().includes(f.q.toLowerCase())))
+    .sort((a, b) => D_SELT.indexOf(b.r) - D_SELT.indexOf(a.r) || b.atk - a.atk);
+  const sortiert = [...deck].sort((a, b) => (a.startsWith("Z:") - b.startsWith("Z:")) || (dDefAus(b).atk || 0) - (dDefAus(a).atk || 0));
+  dEl.inhalt.innerHTML = `<div class="dl-deckbau">
+    <section class="dl-box"><h3>Dein Deck <span class="${fehler.length ? "rot" : "gruen"}">${deck.length}/${D_DECK}</span></h3>
+      <p class="dl-klein">${fehler.length ? "Noch nicht spielbereit: " + esc(fehler.join(" · ")) : "✓ Spielbereit!"} · Monster: ${deck.filter(x => !x.startsWith("Z:")).length} · Zauber: ${deck.filter(x => x.startsWith("Z:")).length} · Start-LP: ${deck.map(dDefAus).filter(d => d?.art === "m").reduce((a, d) => a + d.lp, 0)}</p>
+      <div class="dl-reihe" id="dlDeckListe">${sortiert.map((id, i) => `<button type="button" class="dl-mini" data-raus="${esc(id)}" aria-label="${esc(dDefAus(id).titel || dDefAus(id).n)} entfernen">${dKarteHTML({id}, {mini: true})}</button>`).join("") || '<p class="dl-klein">Noch leer – tipp unten Karten an.</p>'}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="dlFertig"${fehler.length ? " disabled" : ""}>Speichern</button><button type="button" class="dl-knopf" id="dlAuto">Automatisch füllen</button><button type="button" class="dl-knopf grau" id="dlLeeren">Leeren</button><button type="button" class="dl-knopf grau" id="dlZurueck">Zurück</button></div></section>
+    <section class="dl-box"><h3>Zauber <small>(höchstens ${D_MAX_ZAUBER}, je ${D_MAX_ZAUBER_KOPIEN}×)</small></h3>
+      <div class="dl-reihe">${Object.keys(D_ZAUBER).map(z => `<button type="button" class="dl-mini" data-rein="Z:${z}" ${(anz["Z:" + z] || 0) >= D_MAX_ZAUBER_KOPIEN || deck.length >= D_DECK ? "disabled" : ""}>${dKarteHTML({id: "Z:" + z}, {mini: true})}</button>`).join("")}</div></section>
+    <section class="dl-box"><h3>Deine Karten ab Selten</h3>
+      <div class="dl-filter"><select id="dlR" aria-label="Seltenheit"><option value="">Alle</option>${D_SELT.map(r => `<option value="${r}"${f.r === r ? " selected" : ""}>${R[r].n}</option>`).join("")}</select>
+        <input id="dlQ" placeholder="Suchen …" value="${esc(f.q)}" aria-label="Karte suchen"></div>
+      <div class="dl-reihe dl-sammlung">${liste.map(d => { const rest = verf[d.id] - (anz[d.id] || 0);
+        return `<button type="button" class="dl-mini" data-rein="${esc(d.id)}" ${rest <= 0 || deck.length >= D_DECK ? "disabled" : ""}>${dKarteHTML({id: d.id}, {mini: true})}<span class="dl-anz">${rest}×</span></button>`; }).join("") || '<p class="dl-klein">Keine passenden Karten. Öffne Booster im Babachu-Gacha!</p>'}</div></section>
+    <div class="dl-detail" id="dlDetail">${dDetailHTML(null)}</div></div>`;
+  const neu = () => { const q = document.getElementById("dlQ"), pos = q.selectionStart, fokus = document.activeElement === q; dDeckZeigen(); if (fokus) { const n = document.getElementById("dlQ"); n.focus(); n.setSelectionRange(pos, pos); } };
+  dEl.inhalt.querySelectorAll("[data-rein]").forEach(b => b.addEventListener("click", () => { if (deck.length < D_DECK) { deck.push(b.dataset.rein); neu(); } }));
+  dEl.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { deck.splice(deck.indexOf(b.dataset.raus), 1); neu(); }));
+  dEl.inhalt.querySelectorAll(".dl-mini").forEach(b => b.addEventListener("mouseenter", () => { document.getElementById("dlDetail").innerHTML = dDetailHTML({id: b.dataset.rein || b.dataset.raus}); }));
+  document.getElementById("dlR").addEventListener("change", e => { f.r = e.target.value; neu(); });
+  document.getElementById("dlQ").addEventListener("input", e => { f.q = e.target.value; neu(); });
+  document.getElementById("dlAuto").addEventListener("click", () => { du.deckWahl = dAutoDeck(); dDeckZeigen(); });
+  document.getElementById("dlLeeren").addEventListener("click", () => { du.deckWahl = []; dDeckZeigen(); });
+  document.getElementById("dlZurueck").addEventListener("click", () => dStartZeigen());
+  document.getElementById("dlFertig").addEventListener("click", () => { const sp = dSpeicher(); sp.deck = [...deck]; dSpeichern(sp); du.leih = false; dStartZeigen("✓ Deck gespeichert."); });
+}
+
+// ----- Spiel gegen KI -----
+function dKiStarten(i) {
+  const x = D_GEGNER[i], {ids, leih} = dAktuellesDeck();
+  du.modus = "ki"; du.ich = 0; du.gegner = x; du.leihAktiv = leih;
+  du.st = dNeuesSpiel([{name: (lsGet("gachaName", "") || "Du").slice(0, 20), karten: ids.map(dDefAus).filter(Boolean)}, {name: x.name, karten: dZufallsDeck(x.mix, x.zauber)}]);
+  dSpielBeginnen(dSicht(du.st, 0));
+}
+function dSpielBeginnen(sicht) {
+  du.laeuft = true; du.sicht = sicht; du.plan = {}; du.wahl = null; du.wartet = false; du.gegBereit = false;
+  dBrettZeigen(); dLog(`Das Duell beginnt! ${esc(sicht.ich.name)} (${sicht.ich.lp} LP) gegen ${esc(sicht.geg.name)} (${sicht.geg.lp} LP).`);
+}
+
+// ----- Spielfeld -----
+function dBrettZeigen() {
+  const s = du.sicht, ich = s.ich, geg = s.geg;
+  const geplant = new Set(Object.values(du.plan));
+  const lpBalken = x => `<div class="dl-lp"><div class="dl-lp-zahl" data-lp>${x.lp}</div><div class="dl-lp-balken"><i style="width:${Math.max(0, Math.min(100, x.lp / x.lpStart * 100))}%"></i></div></div>`;
+  const platz = (wer, art, ch) => {
+    const x = wer === "ich" ? ich : geg, c = x[art][ch], slot = art + ch;
+    let inhalt = c ? dKarteHTML(c) : "", klasse = "";
+    if (wer === "ich" && !c && du.plan[slot]) { inhalt = dKarteHTML(ich.hand.find(h => h.uid === du.plan[slot]), {extra: "geplant"}); klasse = " geplant"; }
+    const frei = wer === "ich" && !c && !s.ende && !du.wartet;
+    const passt = frei && du.wahl && ich.hand.find(h => h.uid === du.wahl)?.art === art && !du.plan[slot];
+    return `<div class="dl-platz ${art === "m" ? "monster" : "zauberplatz"}${klasse}${passt ? " ziel" : ""}" data-wer="${wer}" data-slot="${slot}"${passt || klasse ? ' tabindex="0" role="button"' : ""} aria-label="${wer === "ich" ? "Dein" : "Gegnerischer"} ${art === "m" ? "Monsterplatz" : "Zauberplatz"} ${ch + 1}">${inhalt || `<span class="dl-platz-leer">${art === "m" ? "⚔" : "✦"}</span>`}</div>`;
+  };
+  dEl.inhalt.innerHTML = `<div class="dl-brett${du.wartet ? " wartet" : ""}">
+    <div class="dl-spieler geg"><b>${esc(geg.name)}</b>${lpBalken(geg)}<div class="dl-stapel"><span title="Handkarten">✋ ${geg.hand}</span><span title="Deck">🂠 ${geg.deck}</span><span title="Friedhof">🪦 ${geg.grab}</span></div>
+      <span class="dl-bereit${du.gegBereit ? " an" : ""}">${s.ende || du.modus === "ki" ? "" : du.gegBereit ? "✓ BAM gedrückt" : "überlegt …"}</span></div>
+    <div class="dl-feld geg"><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("geg", "z", ch)).join("")}</div><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("geg", "m", ch)).join("")}</div></div>
+    <div class="dl-mitte"><span class="dl-runde">Runde ${Math.min(s.runde, D_RUNDEN)}/${D_RUNDEN}</span><div class="dl-log" id="dlLog" role="status" aria-live="polite"></div>
+      <button type="button" class="dl-bam" id="dlBam"${du.wartet || s.ende ? " disabled" : ""}>${du.wartet ? "Warte …" : "BAM!"}</button></div>
+    <div class="dl-feld ich"><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("ich", "m", ch)).join("")}</div><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("ich", "z", ch)).join("")}</div></div>
+    <div class="dl-spieler ich"><b>${esc(ich.name)}</b>${lpBalken(ich)}<div class="dl-stapel"><span title="Deck">🂠 ${ich.deck}</span><span title="Friedhof">🪦 ${ich.grab}</span></div></div>
+    <div class="dl-hand">${ich.hand.filter(c => !geplant.has(c.uid)).map(c => `<button type="button" class="dl-handkarte${du.wahl === c.uid ? " gewaehlt" : ""}" data-hand="${c.uid}" aria-pressed="${du.wahl === c.uid}"${du.wartet || s.ende ? " disabled" : ""}>${dKarteHTML(c)}</button>`).join("") || '<p class="dl-klein">Keine Handkarten.</p>'}</div>
+    <div class="dl-unten"><div class="dl-detail" id="dlDetail">${dDetailHTML(du.wahl ? ich.hand.find(c => c.uid === du.wahl) : null)}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="dlMischen"${!ich.mischen || du.wartet || s.ende || Object.keys(du.plan).length ? " disabled" : ""}>Hand neu mischen (${ich.mischen}×)</button>
+        <button type="button" class="dl-knopf grau" id="dlTempo">Tempo ${du.tempo}×</button><button type="button" class="dl-knopf rot" id="dlAufgeben"${s.ende ? " disabled" : ""}>Aufgeben</button></div></div></div>`;
+  dLog(du.letzterLog || "");
+  dEl.inhalt.querySelectorAll("[data-hand]").forEach(b => b.addEventListener("click", () => { const uid = +b.dataset.hand; du.wahl = du.wahl === uid ? null : uid; dBrettZeigen(); }));
+  dEl.inhalt.querySelectorAll(".dl-platz").forEach(p => {
+    const los = () => {
+      const slot = p.dataset.slot;
+      if (p.dataset.wer === "ich" && du.plan[slot]) { delete du.plan[slot]; dBrettZeigen(); return; }
+      if (p.classList.contains("ziel")) { du.plan[slot] = du.wahl; du.wahl = null; dBrettZeigen(); return; }
+      const uid = p.querySelector(".dk")?.dataset.uid, c = uid && [...ich.m, ...ich.z, ...geg.m, ...geg.z].find(x => x && x.uid === +uid);
+      if (c) document.getElementById("dlDetail").innerHTML = dDetailHTML(c);
+    };
+    p.addEventListener("click", los); p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); los(); } });
+  });
+  document.getElementById("dlBam").addEventListener("click", dBam);
+  document.getElementById("dlMischen").addEventListener("click", dHandMischen);
+  document.getElementById("dlTempo").addEventListener("click", () => { du.tempo = du.tempo === 1 ? 2 : du.tempo === 2 ? 4 : 1; dBrettZeigen(); });
+  document.getElementById("dlAufgeben").addEventListener("click", () => { if (confirm("Wirklich aufgeben?")) dAufgeben(); });
+}
+function dLog(text) { du.letzterLog = text; const l = document.getElementById("dlLog"); if (l) l.innerHTML = text; }
+const dZugAusPlan = () => Object.entries(du.plan).map(([slot, uid]) => ({uid, slot}));
+
+function dHandMischen() {
+  if (du.modus === "gast") { du.conn?.send({t: "mischen"}); return; }
+  if (dMischen(du.st, du.ich)) { du.sicht = dSicht(du.st, du.ich); du.wahl = null; dBrettZeigen(); dLog("Hand neu gemischt."); dSenden(); }
+}
+async function dBam() {
+  if (du.wartet || du.sicht.ende) return;
+  const zug = dZugAusPlan();
+  du.wartet = true; dBrettZeigen();
+  if (du.gegBereit) { const b = dEl.inhalt.querySelector(".dl-bereit"); if (b) { b.classList.add("an"); b.textContent = "✓ BAM gedrückt"; } }
+  if (du.modus === "ki") {
+    const ev = dAufloesen(du.st, [zug, dKiZug(du.st, 1, du.gegner.stufe)]);
+    await dAbspielen(ev, dSicht(du.st, 0));
+  } else if (du.modus === "host") {
+    du.zuege[0] = zug; du.conn?.send({t: "bereit"});
+    if (du.zuege[1]) await dHostAufloesen();
+    else dLog("Warte auf deinen Gegner …");
+  } else if (du.modus === "gast") {
+    du.conn?.send({t: "zug", zug}); dLog("Warte auf deinen Gegner …");
+  }
+}
+// Ereignisse nacheinander zeigen
+async function dAbspielen(ev, neueSicht) {
+  const ich = du.ich, wer = p => p === ich ? "ich" : "geg";
+  const platz = (p, slot) => dEl.inhalt.querySelector(`.dl-platz[data-wer="${wer(p)}"][data-slot="${slot}"]`);
+  const schweb = (el, text, klasse) => { if (!el) return; const s = document.createElement("span"); s.className = "dl-zahl " + (klasse || ""); s.textContent = text; el.appendChild(s); setTimeout(() => s.remove(), 1400 / du.tempo); };
+  const lpEl = p => dEl.inhalt.querySelector(`.dl-spieler.${wer(p)}`);
+  du.plan = {}; du.wahl = null; du.animiert = true; du.gegBereit = false;
+  // Gelegte Karten des Gegners aufdecken (eigene liegen schon)
+  for (const e of ev.filter(e => e.t === "lege")) {
+    const x = e.p === ich ? du.sicht.ich : du.sicht.geg, ch = +e.slot[1];
+    x[e.slot[0]][ch] = e.karte;
+    if (e.p === ich) x.hand = x.hand.filter(h => h.uid !== e.karte.uid); else x.hand = Math.max(0, x.hand - 1);
+  }
+  dBrettZeigen();
+  dEl.inhalt.querySelector(".dl-brett").classList.add("wartet");
+  for (const e of ev) {
+    if (e.t === "lege") { if (e.p !== ich) { platz(e.p, e.slot)?.classList.add("aufdecken"); } continue; }
+    if (e.t === "bam") { dLog(`<b>BAM!</b> Runde ${e.runde}`); dEl.inhalt.querySelector(".dl-mitte")?.classList.add("knall"); await dSchlaf(650); dEl.inhalt.querySelector(".dl-mitte")?.classList.remove("knall"); continue; }
+    if (e.t === "text") { dLog(esc(e.s)); await dSchlaf(700); continue; }
+    if (e.t === "effekt") { const el = platz(e.p, "m" + e.ch); el?.classList.add("leuchten"); schweb(el, e.text, "effekt"); dLog(`${wer(e.p) === "ich" ? "Dein" : "Gegnerisches"} Monster: ${esc(e.text)}`); await dSchlaf(650); el?.classList.remove("leuchten"); continue; }
+    if (e.t === "zauber") {
+      const el = platz(e.p, "z" + e.ch), z = D_ZAUBER[e.id]; el?.classList.add("wirkt");
+      dLog(`${wer(e.p) === "ich" ? "Dein" : "Gegnerischer"} Zauber: <b>${z.s} ${esc(z.n)}</b>`);
+      if (e.id === "einspruch" && document.body.dataset.design === "aa") try { aaRuf(...AA_RUFE[0]); } catch {}
+      await dSchlaf(800); el?.classList.remove("wirkt"); continue;
+    }
+    if (e.t === "aufgehoben") { const el = platz(e.p, "z" + e.ch); el?.classList.add("zerstoert"); schweb(el, "Aufgehoben!", "minus"); await dSchlaf(600); continue; }
+    if (e.t === "power") {
+      const el = platz(e.p, "m" + e.ch); schweb(el, (e.n > 0 ? "+" : "") + e.n, e.n > 0 ? "plus" : "minus");
+      const a = el?.querySelector(".dk-atk"); if (a) { a.textContent = "⚔ " + e.atk; a.classList.add(e.n > 0 ? "hoch" : "runter"); }
+      await dSchlaf(550); continue;
+    }
+    if (e.t === "geschuetzt") { const el = platz(e.p, "m" + e.ch); el?.classList.add("geschuetzt"); schweb(el, e.text + "!", "effekt"); await dSchlaf(700); el?.classList.remove("geschuetzt"); continue; }
+    if (e.t === "kampf") {
+      const a = platz(ich, "m" + e.ch), b = platz(1 - ich, "m" + e.ch), [pi, pg] = ich === 0 ? [e.pa, e.pb] : [e.pb, e.pa], [bi, bg] = ich === 0 ? e.bonus : [e.bonus[1], e.bonus[0]];
+      a?.classList.add("angriff-hoch"); b?.classList.add("angriff-runter");
+      dLog(`Kampf in Kanal ${e.ch + 1}: <b>${pi}</b>${bi ? ` <small>(+${bi})</small>` : ""} gegen <b>${pg}</b>${bg ? ` <small>(+${bg})</small>` : ""}`);
+      await dSchlaf(750); a?.classList.remove("angriff-hoch"); b?.classList.remove("angriff-runter"); continue;
+    }
+    if (e.t === "zerstoert") { platz(e.p, "m" + e.ch)?.classList.add("zerstoert"); await dSchlaf(500); continue; }
+    if (e.t === "direkt") { const el = platz(e.p, "m" + e.ch); el?.classList.add(e.p === ich ? "angriff-hoch" : "angriff-runter", "direkt"); dLog(`Direkter Angriff in Kanal ${e.ch + 1}: <b>${e.n}</b>!`); await dSchlaf(650); el?.classList.remove("angriff-hoch", "angriff-runter", "direkt"); continue; }
+    if (e.t === "lp") {
+      const el = lpEl(e.p); schweb(el, (e.n > 0 ? "+" : "") + e.n, e.n > 0 ? "plus gross" : "minus gross");
+      const z = el?.querySelector("[data-lp]"); if (z) z.textContent = e.lp;
+      const x = e.p === ich ? du.sicht.ich : du.sicht.geg; x.lp = e.lp;
+      const bal = el?.querySelector(".dl-lp-balken i"); if (bal) bal.style.width = Math.max(0, Math.min(100, e.lp / x.lpStart * 100)) + "%";
+      if (e.n < 0) { el?.classList.add("treffer"); setTimeout(() => el?.classList.remove("treffer"), 400); }
+      await dSchlaf(500); continue;
+    }
+  }
+  du.sicht = neueSicht; du.wartet = false; du.animiert = false; du.gegBereit = !!du.gegBereitSpaeter; du.gegBereitSpaeter = false;
+  dBrettZeigen(); dLog(`Runde ${Math.min(neueSicht.runde, D_RUNDEN)} – leg deine Karten und drück BAM!`);
+  if (neueSicht.ende) { await dSchlaf(500); dEndeZeigen(neueSicht.ende); }
+}
+function dEndeZeigen(ende, aufgegeben) {
+  du.laeuft = false;
+  const ichSieg = ende.sieger === du.ich, unent = ende.sieger === -1;
+  const sp = dSpeicher(), heute = new Date().toLocaleDateString("de-DE");
+  if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
+  let lohn = 0;
+  if (ichSieg) { sp.siege++; if (sp.heute.belohnt < 5) { lohn = du.modus === "ki" ? du.gegner.lohn : 50; sp.heute.belohnt++; } }
+  else if (!unent) sp.niederlagen++;
+  if (!ichSieg && !unent && du.modus !== "ki" && !aufgegeben) lohn = 10;
+  dSpeichern(sp);
+  if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
+  const box = document.createElement("div");
+  box.className = "dl-ende" + (ichSieg ? " sieg" : "");
+  box.innerHTML = `<div class="dl-ende-box"><div class="dl-ende-titel">${unent ? "UNENTSCHIEDEN" : ichSieg ? "SIEG!" : "NIEDERLAGE"}</div>
+    <p>${aufgegeben ? (ichSieg ? "Dein Gegner hat aufgegeben." : "Du hast aufgegeben.") : ende.grund === "zeit" ? `Nach ${D_RUNDEN} Runden entscheiden die LP.` : ichSieg ? "Die LP deines Gegners sind auf 0!" : unent ? "Beide gleichzeitig auf 0!" : "Deine LP sind auf 0."}</p>
+    ${lohn ? `<p class="dl-lohn">+${lohn} ✨ Sternenstaub</p>` : ichSieg ? '<p class="dl-klein">Heute gibt es keine Belohnung mehr (5 belohnte Siege pro Tag).</p>' : ""}
+    <div class="dl-knoepfe">${du.modus === "ki" ? `<button type="button" class="dl-knopf gelb" id="dlNochmal">Nochmal</button>` : ""}<button type="button" class="dl-knopf" id="dlMenue">Zum Duell-Menü</button></div></div>`;
+  dEl.inhalt.querySelector(".dl-brett")?.appendChild(box);
+  document.getElementById("dlNochmal")?.addEventListener("click", () => dKiStarten(D_GEGNER.indexOf(du.gegner)));
+  document.getElementById("dlMenue").addEventListener("click", () => { dVerbindungTrennen(); dStartZeigen(); });
+}
+function dAufgeben() {
+  if (du.modus === "ki") { du.st.ende = {sieger: 1, grund: "aufgabe"}; du.sicht.ende = du.st.ende; dBrettZeigen(); dEndeZeigen(du.st.ende, true); return; }
+  du.conn?.send({t: "aufgabe"});
+  const ende = {sieger: 1 - du.ich, grund: "aufgabe"}; du.sicht.ende = ende; dBrettZeigen(); dEndeZeigen(ende, true);
+}
+
+// ===== Live-Duelle (PeerJS: direkte Verbindung zwischen zwei Browsern) =====
+// Der Host rechnet das Spiel, der Gast schickt nur seine Züge.
+const D_PEER_PREFIX = "babachu38-duell-";
+function dPeerLaden() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; s.onload = ok; s.onerror = () => fehler(new Error("PeerJS konnte nicht geladen werden")); document.head.append(s); });
+}
+function dVerbindungTrennen() { try { du.conn?.close(); } catch {} try { du.peer?.destroy(); } catch {} du.conn = null; du.peer = null; }
+function dWarteZeigen(html) {
+  dEl.inhalt.innerHTML = `<div class="dl-start"><section class="dl-box dl-warte">${html}<div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="dlAbbruch">Abbrechen</button></div></section></div>`;
+  document.getElementById("dlAbbruch").addEventListener("click", () => { dVerbindungTrennen(); dStartZeigen(); });
+}
+const dCodeNeu = () => Array.from({length: 5}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+async function dHosten() {
+  dWarteZeigen("<p>Verbinde …</p>");
+  try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  dVerbindungTrennen();
+  const code = dCodeNeu(), peer = new Peer(D_PEER_PREFIX + code); du.peer = peer;
+  peer.on("open", () => dWarteZeigen(`<h3>Raum erstellt</h3><p>Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
+    <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`) || document.getElementById("dlKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code)));
+  peer.on("error", e => { if (e.type === "unavailable-id") dHosten(); else dStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
+  peer.on("connection", conn => {
+    if (du.conn) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
+    du.conn = conn; dVerbindungEinrichten(conn, "host");
+  });
+}
+async function dBeitreten(code) {
+  dWarteZeigen("<p>Verbinde …</p>");
+  try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  dVerbindungTrennen();
+  const peer = new Peer(); du.peer = peer;
+  peer.on("open", () => { const conn = peer.connect(D_PEER_PREFIX + code, {reliable: true}); du.conn = conn; dVerbindungEinrichten(conn, "gast"); dWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
+  peer.on("error", e => dStartZeigen(e.type === "peer-unavailable" ? `Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?` : "Verbindungsfehler: " + esc(e.type || e.message)));
+}
+function dSenden() {   // Host -> Gast: aktueller Stand
+  if (du.modus === "host" && du.conn) du.conn.send({t: "stand", sicht: dSicht(du.st, 1)});
+}
+async function dHostAufloesen() {
+  const ev = dAufloesen(du.st, du.zuege); du.zuege = [null, null];
+  du.conn?.send({t: "runde", ev, sicht: dSicht(du.st, 1)});
+  await dAbspielen(ev, dSicht(du.st, 0));
+}
+function dVerbindungEinrichten(conn, rolle) {
+  const name = (lsGet("gachaName", "") || "").slice(0, 20) || (rolle === "host" ? "Host" : "Gast");
+  conn.on("open", () => {
+    const {ids} = dAktuellesDeck();
+    if (rolle === "gast") conn.send({t: "hallo", name, deck: ids});
+  });
+  conn.on("data", async d => {
+    if (!d || typeof d !== "object") return;
+    if (rolle === "host") {
+      if (d.t === "hallo" && !du.laeuft) {
+        const geg = (Array.isArray(d.deck) ? d.deck : []).slice(0, D_DECK).map(x => dDefAus(String(x))).filter(Boolean);
+        const gDeck = geg.filter(x => x.art === "m").length >= D_MIN_MONSTER ? geg : dLeihDeck().map(dDefAus);
+        const {ids, leih} = dAktuellesDeck();
+        du.modus = "host"; du.ich = 0; du.zuege = [null, null]; du.leihAktiv = leih;
+        du.st = dNeuesSpiel([{name, karten: ids.map(dDefAus).filter(Boolean)}, {name: String(d.name || "Gast").slice(0, 20), karten: gDeck}]);
+        conn.send({t: "start", sicht: dSicht(du.st, 1)});
+        dSpielBeginnen(dSicht(du.st, 0));
+      } else if (d.t === "zug" && du.laeuft && !du.zuege[1]) {
+        du.zuege[1] = dZugPruefen(du.st, 1, d.zug);
+        if (du.animiert) du.gegBereitSpaeter = true;
+        else if (du.zuege[0]) await dHostAufloesen();
+        else { du.gegBereit = true; dBrettZeigen(); dLog("Dein Gegner hat BAM gedrückt!"); }
+      } else if (d.t === "mischen" && du.laeuft) { if (dMischen(du.st, 1)) dSenden(); }
+      else if (d.t === "aufgabe" && du.laeuft) { const ende = {sieger: 0, grund: "aufgabe"}; du.st.ende = ende; du.sicht.ende = ende; dBrettZeigen(); dEndeZeigen(ende, true); }
+    } else {
+      if (d.t === "voll") dStartZeigen("Der Raum ist schon voll.");
+      else if (d.t === "start") { du.modus = "gast"; du.ich = 1; dSpielBeginnen(d.sicht); }
+      else if (d.t === "bereit" && du.laeuft) {
+        if (du.animiert) du.gegBereitSpaeter = true;
+        else { du.gegBereit = true; const b = dEl.inhalt.querySelector(".dl-bereit"); if (b) { b.classList.add("an"); b.textContent = "✓ BAM gedrückt"; } if (!du.wartet) dLog("Dein Gegner hat BAM gedrückt!"); }
+      }
+      else if (d.t === "stand" && du.laeuft) { du.sicht = d.sicht; du.wahl = null; du.plan = {}; dBrettZeigen(); }
+      else if (d.t === "runde" && du.laeuft) { du.ich = 1; await dAbspielen(d.ev, d.sicht); }
+      else if (d.t === "aufgabe" && du.laeuft) { const ende = {sieger: 1, grund: "aufgabe"}; du.sicht.ende = ende; dBrettZeigen(); dEndeZeigen(ende, true); }
+    }
+  });
+  conn.on("close", () => { if (du.laeuft) { du.laeuft = false; dStartZeigen("Die Verbindung zu deinem Gegner wurde getrennt."); } });
+  conn.on("error", () => { if (du.laeuft) { du.laeuft = false; dStartZeigen("Die Verbindung ist abgebrochen."); } });
+}

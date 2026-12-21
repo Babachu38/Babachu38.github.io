@@ -903,3 +903,146 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-opfer-ergebnis p{margin:8px 0 0;font-size:13.5px;color:#cbbfd8}
 @media(max-width:760px){.g-opfer{grid-template-columns:1fr}.g-altar{position:static}}
 @media (prefers-reduced-motion:reduce){.g-opfer *,.g-altar,.g-altar::after{animation:none!important}}
+
+/* ===== Kartenduell ===== */
+.dl{--dkw:108px;--dkh:156px;max-width:820px}
+.dl-start,.dl-deckbau{display:flex;flex-direction:column;gap:14px}
+.dl-box{padding:14px 16px;border-radius:14px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.1)}
+.dl-box h3{margin:0 0 8px;font-size:17px;display:flex;align-items:baseline;gap:8px}
+.dl-box h3 small{font-weight:400;color:#99a;font-size:12.5px}
+.dl-box p{margin:0 0 8px}
+.dl-klein{font-size:13px;color:#aab}
+.dl-meldung{padding:10px 14px;border-radius:10px;background:rgba(88,101,242,.2);border:1px solid rgba(143,160,255,.5)}
+.dl-knoepfe{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dl-knopf{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#5865F2;color:#fff;font:700 14px system-ui;cursor:pointer}
+.dl-knopf:hover:not(:disabled){filter:brightness(1.15)}
+.dl-knopf:disabled{opacity:.45;cursor:default}
+.dl-knopf.grau{background:rgba(255,255,255,.08)}.dl-knopf.rot{background:#a8261c}.dl-knopf.gelb{background:#e0a12a;color:#1a0e04}
+.dl-check{display:flex;gap:8px;align-items:center;font-size:14px}
+.dl-zeile{display:flex;gap:8px;margin-top:8px}
+.dl-zeile input,.dl-filter input,.dl-filter select{min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 12px}
+.dl-zeile input{width:140px;text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+.dl-gegner{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dl-gegner-knopf{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#eee;cursor:pointer;font:600 14px system-ui}
+.dl-gegner-knopf img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.3)}
+.dl-gegner-knopf small{color:#aab;font-weight:400}
+.dl-gegner-knopf:hover{border-color:#ffd65d;background:rgba(255,214,93,.1)}
+.dl-regeln summary{cursor:pointer;font-weight:700}
+.dl-regeln p{font-size:13.5px;color:#cdd;line-height:1.45}
+.dl-warte{text-align:center}
+.dl-code{font:800 38px/1.2 ui-monospace,monospace;letter-spacing:.25em;color:#ffd65d;margin:8px 0}
+.rot{color:#ff6b6b}.gruen{color:#5ef08a}
+/* Karten */
+.dk{--ac:#888;--rc:#b05cff;position:relative;width:var(--dkw);height:var(--dkh);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:2px;
+ background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 35%,#1b1d33),#121327 60%);border:2px solid var(--rc);color:#fff;text-align:left;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.dk.r-selten{--rc:#b05cff}.dk.r-episch{--rc:#ffab2e}.dk.r-legendaer{--rc:#ffe27a;box-shadow:0 0 10px rgba(255,226,122,.35)}.dk.r-mythisch{--rc:#ff4fd8;box-shadow:0 0 12px rgba(255,79,216,.45)}
+.dk-kopf{display:flex;justify-content:space-between;align-items:center;font-size:9px;line-height:1;min-height:14px}
+.dk-lvl{color:#ffd65d;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
+.dk-attr{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--ac) 40%,#000);border:1px solid var(--ac);font-size:9px;flex:none}
+.dk-bild{position:relative;flex:1;min-height:0;border-radius:4px;overflow:hidden;background:#0a0b16;border:1px solid rgba(255,255,255,.15)}
+.dk-bild img{width:100%;height:100%;object-fit:cover;display:block}
+.dk-panzer{position:absolute;top:2px;right:2px;font-style:normal;font-size:12px;text-shadow:0 0 4px #000}
+.dk-name{font-size:10.5px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:24px}
+.dk-fuss{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#bbc}
+.dk-atk{font-weight:800;font-size:12px;color:#fff;transition:color .2s}
+.dk-atk.hoch{color:#5ef08a}.dk-atk.runter{color:#ff6b6b}
+.dk.schild{box-shadow:0 0 0 3px #7fe6ff,0 0 16px #7fe6ff}
+.dk.zauber{--rc:#2fbf8f;background:linear-gradient(170deg,#0f4a3a,#0b1e1a);align-items:center;text-align:center}
+.dk.zauber .dk-kopf{width:100%;color:#7fffd0;font-weight:800;letter-spacing:.08em}
+.dk-sym{font-size:34px;line-height:1.2;margin:6px 0 2px}
+.dk-text{font-size:8.5px;color:#bfe;line-height:1.2;overflow:hidden}
+.dk.verdeckt{background:repeating-linear-gradient(45deg,#1b1f3a 0 8px,#232850 8px 16px);border-color:#3a4180;display:grid;place-items:center;font:900 22px system-ui;color:#8fa0ff}
+.dk.mini{--dkw:78px;--dkh:112px}
+.dk.mini .dk-text{display:none}.dk.mini .dk-sym{font-size:26px}.dk.mini .dk-name{font-size:9px;min-height:20px}
+.dk.geplant{opacity:.75;outline:2px dashed #ffd65d;outline-offset:2px}
+/* Deckbau */
+.dl-reihe{display:flex;flex-wrap:wrap;gap:6px}
+.dl-sammlung{max-height:420px;overflow-y:auto;padding:2px}
+.dl-mini{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:8px}
+.dl-mini:disabled{opacity:.35;cursor:default}
+.dl-mini:hover:not(:disabled) .dk{transform:translateY(-3px);transition:transform .15s}
+.dl-anz{position:absolute;top:-4px;right:-4px;padding:1px 6px;border-radius:9px;background:#5865F2;color:#fff;font:700 11px system-ui}
+.dl-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.dl-detail{padding:10px 12px;border-radius:10px;background:rgba(10,12,30,.9);border:1px solid rgba(255,255,255,.12);font-size:13px;min-height:70px}
+.dl-detail b{display:block;font-size:14.5px}.dl-detail span{color:#99a;font-size:12px}.dl-detail p{margin:4px 0 0;color:#dde}
+.dl-deckbau .dl-detail{position:sticky;bottom:0}
+.dl-hilfe{margin:0;color:#99a}
+/* Spielfeld */
+.dl-brett{position:relative;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;
+ background:radial-gradient(80% 50% at 50% 50%,rgba(88,101,242,.12),transparent 70%),linear-gradient(180deg,#141628,#0b0c18);border:1px solid rgba(255,255,255,.1)}
+.dl-spieler{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.04);position:relative}
+.dl-spieler b{font-size:15px;min-width:70px}
+.dl-spieler.treffer{animation:dlTreffer .35s}
+@keyframes dlTreffer{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.dl-lp{flex:1;min-width:140px;display:flex;align-items:center;gap:8px}
+.dl-lp-zahl{font:800 18px ui-monospace,monospace;color:#ffd65d;min-width:64px}
+.dl-lp-balken{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+.dl-lp-balken i{display:block;height:100%;background:linear-gradient(90deg,#e0362a,#ffd65d 50%,#5ef08a);background-size:300% 100%;transition:width .5s}
+.dl-stapel{display:flex;gap:10px;font-size:13px;color:#aab}
+.dl-bereit{font-size:12.5px;color:#889}.dl-bereit.an{color:#5ef08a;font-weight:700}
+.dl-feld{display:flex;flex-direction:column;gap:6px}
+.dl-feld.geg{flex-direction:column}
+.dl-reihe3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;justify-items:center}
+.dl-platz{position:relative;width:calc(var(--dkw) + 8px);height:calc(var(--dkh) + 8px);border-radius:10px;border:2px dashed rgba(255,255,255,.12);display:grid;place-items:center;transition:border-color .15s,background .15s}
+.dl-platz.zauberplatz{height:calc(var(--dkh) * .62);}
+.dl-platz.zauberplatz .dk{transform:scale(.62);transform-origin:center}
+.dl-platz-leer{color:rgba(255,255,255,.15);font-size:22px}
+.dl-platz.ziel{border-color:#ffd65d;background:rgba(255,214,93,.08);cursor:pointer;animation:dlZiel 1s ease-in-out infinite}
+@keyframes dlZiel{50%{background:rgba(255,214,93,.18)}}
+.dl-platz.geplant{cursor:pointer}
+.dl-platz[data-wer=geg] .dk,.dl-platz[data-wer=ich] .dk{cursor:pointer}
+.dl-mitte{display:flex;align-items:center;gap:12px;padding:4px 6px}
+.dl-runde{font-size:13px;color:#aab;white-space:nowrap}
+.dl-log{flex:1;min-height:22px;font-size:14px;text-align:center}
+.dl-log small{color:#5ef08a}
+.dl-bam{min-width:110px;min-height:52px;border-radius:14px;border:3px solid #fff;background:linear-gradient(180deg,#ff5a36,#c41d12);color:#fff;font:italic 900 24px/1 system-ui;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 0 #6a0c06,0 0 20px rgba(255,90,54,.5);text-shadow:2px 2px 0 #6a0c06}
+.dl-bam:hover:not(:disabled){transform:scale(1.05)}
+.dl-bam:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #6a0c06}
+.dl-bam:disabled{filter:grayscale(.7);opacity:.6;cursor:default;font-size:16px}
+.dl-mitte.knall .dl-bam{animation:dlKnall .6s}
+@keyframes dlKnall{30%{transform:scale(1.35) rotate(-6deg);box-shadow:0 0 50px 20px rgba(255,90,54,.8)}}
+.dl-hand{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;min-height:calc(var(--dkh) + 10px);padding-top:4px}
+.dl-handkarte{padding:0;border:0;background:none;cursor:pointer;border-radius:10px;transition:transform .15s}
+.dl-handkarte:hover:not(:disabled){transform:translateY(-6px)}
+.dl-handkarte.gewaehlt{transform:translateY(-12px)}
+.dl-handkarte.gewaehlt .dk{box-shadow:0 0 0 3px #ffd65d,0 0 20px rgba(255,214,93,.6)}
+.dl-handkarte:disabled{cursor:default;opacity:.7}
+.dl-unten{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}
+.dl-unten .dl-knoepfe{margin:0;flex-direction:column}
+/* Animationen */
+.dl-platz.aufdecken .dk{animation:dlAufdecken .5s}
+@keyframes dlAufdecken{from{transform:rotateY(90deg)}}
+.dl-platz.zauberplatz.aufdecken .dk{animation:none}
+.dl-platz.wirkt{animation:dlWirkt .8s}
+@keyframes dlWirkt{40%{transform:scale(1.25);filter:brightness(1.8) drop-shadow(0 0 14px #7fffd0)}}
+.dl-platz.leuchten .dk{filter:brightness(1.5) drop-shadow(0 0 12px var(--ac))}
+.dl-platz.angriff-hoch .dk{animation:dlHoch .7s ease-in-out}
+.dl-platz.angriff-runter .dk{animation:dlRunter .7s ease-in-out}
+@keyframes dlHoch{45%{transform:translateY(-38px) scale(1.08)}}
+@keyframes dlRunter{45%{transform:translateY(38px) scale(1.08)}}
+.dl-platz.zerstoert .dk{animation:dlWeg .5s forwards}
+@keyframes dlWeg{30%{filter:brightness(3);transform:scale(1.1) rotate(4deg)}100%{opacity:0;transform:scale(.4) rotate(-20deg);filter:brightness(3) blur(4px)}}
+.dl-platz.geschuetzt .dk{box-shadow:0 0 0 3px #7fe6ff,0 0 24px #7fe6ff}
+.dl-zahl{position:absolute;left:50%;top:30%;translate:-50% 0;z-index:5;font:900 20px system-ui;white-space:nowrap;pointer-events:none;text-shadow:0 2px 0 #000,0 0 8px #000;animation:dlZahl 1.3s ease-out forwards}
+.dl-zahl.plus{color:#5ef08a}.dl-zahl.minus{color:#ff5a4a}.dl-zahl.effekt{color:#ffd65d;font-size:15px}
+.dl-zahl.gross{font-size:26px;top:-10px}
+@keyframes dlZahl{from{transform:translateY(8px) scale(.6);opacity:0}20%{transform:none;opacity:1}100%{transform:translateY(-34px);opacity:0}}
+.dl-brett.wartet .dl-hand{opacity:.6}
+.dl-ende{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:rgba(5,6,15,.75);border-radius:16px;animation:auftauchen .4s}
+.dl-ende-box{text-align:center;padding:24px 28px;border-radius:16px;background:#14162b;border:2px solid rgba(255,255,255,.2);max-width:380px}
+.dl-ende-titel{font:italic 900 44px/1 system-ui;color:#ff6b6b;text-shadow:3px 3px 0 #000;margin-bottom:10px}
+.dl-ende.sieg .dl-ende-titel{color:#ffd65d;animation:brandneuPuls .8s ease-in-out infinite alternate}
+.dl-lohn{font:800 20px system-ui;color:#ffd65d}
+.dl-ende .dl-knoepfe{justify-content:center}
+@media(max-width:640px){
+ .dl{--dkw:84px;--dkh:122px}
+ .dk-name{font-size:9px;min-height:20px}.dk-fuss{font-size:8px}.dk-atk{font-size:10.5px}
+ .dl-gegner{grid-template-columns:1fr}
+ .dl-unten{grid-template-columns:1fr}.dl-unten .dl-knoepfe{flex-direction:row}
+ .dl-bam{min-width:84px;font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){.dl *{animation:none!important;transition:none!important}}
+body[data-design=aa] .dl-bam{font-family:"Pixelify Sans",monospace!important}
+.dk-atk{white-space:nowrap}
+.dk.mini .dk-typ{display:none}.dk.mini .dk-fuss{justify-content:flex-end}.dk.mini .dk-atk{font-size:10.5px}
+.dk.zauber .dk-name{overflow-wrap:anywhere;hyphens:auto}
