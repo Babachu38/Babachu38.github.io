@@ -1,0 +1,341 @@
+// Freunde: fester Freundescode, Online-Status, Live-Tausch, Duell-Einladung, Profil, Geschenke
+// Alles läuft direkt von Browser zu Browser (PeerJS) – ohne eigenen Server. Kein Chat.
+const F_PREFIX = "babachu38-f-", F_ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", F_TAUSCH_MAX = 30;
+function fStand() {
+  const x = {id: "", liste: [], anfragen: [], geschenke: [], ...lsGet("freunde", {})};
+  if (!/^[A-Z0-9]{8}$/.test(x.id)) { x.id = Array.from({length: 8}, () => F_ZEICHEN[Math.floor(Math.random() * 32)]).join(""); lsSet("freunde", x); }
+  return x;
+}
+const fSpeichern = x => lsSet("freunde", x);
+const fCode = id => id.slice(0, 4) + "-" + id.slice(4);
+const fName = () => String(lsGet("gachaName", "") || "").trim().slice(0, 20);
+const fFreund = id => fStand().liste.find(f => f.id === id);
+const fn = {peer: null, conns: {}, versuch: {}, status: "aus", tausch: null, ansicht: null, timer: null};
+const fOnline = id => !!fn.conns[id]?.open && !!fFreund(id);
+
+// ----- Verbindung -----
+async function fStarten() {
+  if (fn.peer || fn.status === "laedt") return;
+  fn.status = "laedt"; fNeu();
+  try { await dPeerLaden(); } catch { fn.status = "fehler"; fNeu(); return; }
+  const me = fStand(), peer = new Peer(F_PREFIX + me.id); fn.peer = peer;
+  peer.on("open", () => { fn.status = "an"; fVerbindeAlle(); clearInterval(fn.timer); fn.timer = setInterval(fVerbindeAlle, 30000); fNeu(); });
+  peer.on("connection", c => fConnEinrichten(c));
+  peer.on("disconnected", () => { try { peer.reconnect(); } catch {} });
+  peer.on("error", e => {
+    if (e.type === "unavailable-id") { fn.status = "doppelt"; try { peer.destroy(); } catch {} fn.peer = null; fNeu(); }
+    else if (e.type === "peer-unavailable") { /* Freund ist offline */ }
+    else if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) { fn.status = "fehler"; fNeu(); }
+  });
+}
+function fVerbindeAlle() {
+  if (!fn.peer || fn.peer.disconnected) return;
+  const me = fStand(), jetzt = Date.now();
+  for (const f of me.liste) {
+    if (fn.conns[f.id]?.open || (fn.versuch[f.id] && jetzt - fn.versuch[f.id] < 20000)) continue;
+    fn.versuch[f.id] = jetzt;
+    fConnEinrichten(fn.peer.connect(F_PREFIX + f.id, {reliable: true, metadata: {von: me.id}}));
+  }
+}
+function fSenden(id, d) { const c = fn.conns[id]; if (c?.open) { c.send(d); return true; } return false; }
+function fConnEinrichten(c) {
+  c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName()}));
+  c.on("data", d => { try { fNachricht(c, d); } catch (e) { console.warn(e); } });
+  c.on("close", () => {
+    if (!c._fid || fn.conns[c._fid] !== c) return;
+    delete fn.conns[c._fid]; delete fn.versuch[c._fid];
+    if (fn.tausch?.fid === c._fid && !fn.tausch.fertig) { fn.tausch = null; fHinweis("Der Tausch wurde abgebrochen – die Verbindung ist weg."); }
+    fNeu();
+  });
+}
+function fNachricht(c, d) {
+  if (!d || typeof d !== "object") return;
+  const me = fStand();
+  if (d.t === "hallo") {
+    if (!/^[A-Z0-9]{8}$/.test(d.id) || d.id === me.id) { c.close(); return; }
+    const alt = fn.conns[d.id];
+    if (alt && alt !== c && alt.open) {   // doppelte Verbindung: die vom kleineren Code gestartete bleibt
+      const von = x => x.metadata?.von || "";
+      if (von(c) < von(alt)) { fn.conns[d.id] = c; c._fid = d.id; alt.close(); } else { c.close(); return; }
+    }
+    c._fid = d.id; fn.conns[d.id] = c; delete fn.versuch[d.id];
+    const name = String(d.name || "").slice(0, 20) || "Unbekannt", f = me.liste.find(x => x.id === d.id);
+    if (f) { f.name = name; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
+    else if (!me.anfragen.some(a => a.id === d.id)) {
+      me.anfragen.push({id: d.id, name}); fSpeichern(me);
+      fHinweis(`<b>${esc(name)}</b> möchte dich als Freund hinzufügen.`, [["Annehmen", () => fAnfrage(d.id, true)], ["Ablehnen", () => fAnfrage(d.id, false)]]);
+    }
+    fNeu(); return;
+  }
+  const id = c._fid, f = id && me.liste.find(x => x.id === id);
+  if (!f) return;   // alles Weitere nur von echten Freunden
+  const wer = `<b>${esc(f.name)}</b>`;
+  switch (d.t) {
+    case "profil?": c.send({t: "profil", profil: fMeinProfil()}); break;
+    case "profil": f.profil = fProfilPruefen(d.profil); f.zuletzt = Date.now(); fSpeichern(me); if (fn.ansicht === id) fNeu(); break;
+    case "duell": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Kartenduell heraus!`, [["Annehmen", () => fDuellAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "duell-nein"})]], 60000); break;
+    case "duell-nein": fHinweis(`${wer} hat die Duell-Einladung abgelehnt.`); break;
+    case "tausch?":
+      if (fn.tausch) { c.send({t: "tausch-nein", grund: "beschaeftigt"}); break; }
+      fHinweis(`${wer} möchte mit dir tauschen.`, [["Tauschen", () => { if (!fn.tausch) { fSenden(id, {t: "tausch-ja"}); fTauschBeginnen(id); } }], ["Ablehnen", () => fSenden(id, {t: "tausch-nein"})]], 60000); break;
+    case "tausch-ja": if (fn.tausch?.fid === id && fn.tausch.wartet) { fn.tausch.wartet = false; fNeu(); } break;
+    case "tausch-nein": if (fn.tausch?.fid === id && fn.tausch.wartet) fn.tausch = null; fHinweis(`${wer} ${d.grund === "beschaeftigt" ? "tauscht gerade mit jemand anderem" : "möchte gerade nicht tauschen"}.`); fNeu(); break;
+    case "tausch-angebot": gLaden().then(() => { if (fn.tausch?.fid === id) { fn.tausch.sein = fAngebotPruefen(d.angebot); fn.tausch.meinOk = fn.tausch.seinOk = null; fNeu(); } }); break;
+    case "tausch-ok": if (fn.tausch?.fid === id) { fn.tausch.seinOk = d.sig; fTauschPruefen(); fNeu(); } break;
+    case "tausch-weg": if (fn.tausch?.fid === id && !fn.tausch.fertig) { fn.tausch = null; fHinweis(`${wer} hat den Tausch abgebrochen.`); fNeu(); } break;
+    case "geschenk":
+      if (typeof d.code !== "string") break;
+      bgEinloesen(d.code).then(r => {
+        c.send({t: "geschenk-da", code: d.code});
+        if (r.fehler) { if (!/schon eingelöst/.test(r.fehler)) fHinweis(`Geschenk von ${wer} konnte nicht eingelöst werden: ${esc(r.fehler)}`); return; }
+        fHinweis(`🎁 ${wer} hat dir ${r.karten.length === 1 ? `„${esc(r.karten[0].titel)}“` : `${r.karten.length} Karten`} geschenkt!`);
+        try { gLeisteZeigen(); } catch {}
+      }); break;
+    case "geschenk-da": { const x = fStand(); x.geschenke = x.geschenke.filter(gs => gs.code !== d.code); fSpeichern(x); fNeu(); break; }
+  }
+}
+function fAnfrage(id, ja) {
+  const me = fStand(), a = me.anfragen.find(x => x.id === id);
+  me.anfragen = me.anfragen.filter(x => x.id !== id);
+  if (ja && a && !me.liste.some(f => f.id === id)) me.liste.push({id, name: a.name, seit: Date.now()});
+  fSpeichern(me);
+  if (ja) { fSenden(id, {t: "hallo", id: me.id, name: fName()}); fStarten(); } else fn.conns[id]?.close();
+  fNeu();
+}
+
+// ----- Profil -----
+function fMeinProfil() {
+  const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
+  return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
+    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
+}
+function fProfilPruefen(p) {
+  if (!p || typeof p !== "object") return null;
+  const zahl = x => Math.max(0, Math.min(1e6, Math.floor(+x || 0)));
+  return {name: String(p.name || "").slice(0, 20), karten: zahl(p.karten), gesamt: zahl(p.gesamt), shiny: zahl(p.shiny), siege: zahl(p.siege), niederlagen: zahl(p.niederlagen), sets: zahl(p.sets),
+    vitrine: (Array.isArray(p.vitrine) ? p.vitrine : []).slice(0, 6).filter(e => e && typeof e.id === "string").map(e => ({id: e.id, shiny: !!e.shiny}))};
+}
+
+// ----- Live-Tausch -----
+const fAngebotLeer = () => ({karten: {}, staub: 0});
+function fAngebotPruefen(a) {
+  const out = fAngebotLeer(); if (!a || typeof a !== "object") return out;
+  let n = 0;
+  for (const [id, x] of Object.entries(a.karten || {})) { const k = Math.min(F_TAUSCH_MAX, Math.floor(+x || 0)); if (k > 0 && g.nachId[id] && n + k <= F_TAUSCH_MAX) { out.karten[id] = k; n += k; } }
+  out.staub = Math.max(0, Math.min(100000, Math.floor(+a.staub || 0)));
+  return out;
+}
+const fSig = (gebe, bekomme) => JSON.stringify([Object.entries(gebe.karten).sort(), gebe.staub, Object.entries(bekomme.karten).sort(), bekomme.staub]);
+function fTauschBeginnen(id, wartet) {
+  fn.tausch = {fid: id, mein: fAngebotLeer(), sein: fAngebotLeer(), meinOk: null, seinOk: null, wartet: !!wartet, fertig: false, suche: ""};
+  gachaOeffnen("freunde");
+}
+function fAngebotSenden() { const t = fn.tausch; t.meinOk = t.seinOk = null; fSenden(t.fid, {t: "tausch-angebot", angebot: t.mein}); fNeu(); }
+function fKannGeben(a) {
+  const s = gStand();
+  return Object.entries(a.karten).every(([id, n]) => normal(s, id) >= n) && s.staub >= a.staub;
+}
+function fTauschPruefen() {
+  const t = fn.tausch; if (!t || t.fertig || !t.meinOk || !t.seinOk) return;
+  if (t.seinOk !== fSig(t.sein, t.mein) || t.meinOk !== fSig(t.mein, t.sein)) return;
+  if (!fKannGeben(t.mein)) { fSenden(t.fid, {t: "tausch-weg"}); fn.tausch = null; fHinweis("Du hast die angebotenen Karten nicht mehr – Tausch abgebrochen."); fNeu(); return; }
+  const st = gStand();
+  for (const [id, n] of Object.entries(t.mein.karten)) { st.karten[id] -= n; if (st.karten[id] <= 0) { delete st.karten[id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== id); } }
+  for (const [id, n] of Object.entries(t.sein.karten)) st.karten[id] = (st.karten[id] || 0) + n;
+  st.staub = st.staub - t.mein.staub + t.sein.staub;
+  gSpeichern(st); t.fertig = true;
+  try { gLeisteZeigen(); } catch {}
+}
+
+// ----- Duell-Einladung -----
+async function fDuellEinladen(id) {
+  if (!fOnline(id)) return;
+  gZu(); await duellOeffnen();
+  dHosten(code => fSenden(id, {t: "duell", code}));
+}
+async function fDuellAnnehmen(code) {
+  try { gZu(); } catch {}
+  await duellOeffnen(); dBeitreten(code);
+}
+
+// ----- Geschenke (auch offline: Code wird zugestellt, sobald der Freund online ist) -----
+function fGeschenkeSenden(id) {
+  for (const gs of fStand().geschenke.filter(x => x.an === id)) fSenden(id, {t: "geschenk", code: gs.code});
+}
+function fGeschenkMachen(id, wahl) {
+  const st = gStand(), ks = [];
+  for (const [kid, n] of Object.entries(wahl)) { const k = g.nachId[kid]; if (!k || normal(st, kid) < n) return null; for (let i = 0; i < n; i++) ks.push(k); }
+  if (!ks.length) return null;
+  for (const k of ks) { st.karten[k.id]--; if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); } }
+  gSpeichern(st);
+  const code = codeBauen(ks), me = fStand();
+  me.geschenke.push({an: id, code, n: ks.length, zeit: Date.now()}); fSpeichern(me);
+  fGeschenkeSenden(id); gLeisteZeigen();
+  return code;
+}
+
+// ----- Hinweise (unten links, mit Knöpfen) -----
+function fHinweis(html, knoepfe = [], dauer = 9000) {
+  const box = document.getElementById("fHinweise"), el = document.createElement("div");
+  el.className = "f-hinweis"; el.innerHTML = `<p>${html}</p>${knoepfe.length ? `<div class="f-hinweis-knoepfe">${knoepfe.map(([t], i) => `<button type="button" data-i="${i}"${i ? ' class="grau"' : ""}>${esc(t)}</button>`).join("")}</div>` : ""}<button type="button" class="f-hinweis-zu" aria-label="Hinweis schließen">×</button>`;
+  const weg = () => { el.classList.add("weg"); setTimeout(() => el.remove(), 250); };
+  el.querySelectorAll("[data-i]").forEach(b => b.addEventListener("click", () => { weg(); knoepfe[+b.dataset.i][1](); }));
+  el.querySelector(".f-hinweis-zu").addEventListener("click", weg);
+  box.append(el); setTimeout(weg, dauer);
+}
+
+// ----- Ansicht im Gacha-Tab „Freunde“ -----
+function fNeu() {
+  const me = fStand(), punkt = document.getElementById("fTabPunkt");
+  if (punkt) punkt.hidden = !me.anfragen.length && !me.liste.some(f => fOnline(f.id));
+  if (g.el.classList.contains("offen") && g.tab === "freunde") gFreundeZeigen();
+}
+function fKartenWahl(wahl, s, suche, attr) {
+  const liste = g.karten.filter(k => normal(s, k.id) > 0 && (!suche || k.titel.toLowerCase().includes(suche.toLowerCase())))
+    .sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  return `<div class="g-tausch-karten f-wahl">${liste.map(k => { const rest = normal(s, k.id) - (wahl[k.id] || 0);
+    return `<button type="button" ${attr}="${esc(k.id)}" ${rest <= 0 ? "disabled" : ""} aria-label="${esc(k.titel)} hinzufügen (${rest}×)"><span class="gk-klein">${karteHTML(k, {anzahl: rest})}</span></button>`; }).join("") || '<p class="info">Keine Karten gefunden.</p>'}</div>`;
+}
+const fKartenReihe = (karten, attr) => {
+  const e = Object.entries(karten).filter(([id, n]) => n > 0 && g.nachId[id]);
+  return e.length ? `<div class="g-tausch-karten" style="max-height:none;margin:0">${e.map(([id, n]) => `<${attr ? `button type="button" ${attr}="${esc(id)}" aria-label="Eine ${esc(g.nachId[id].titel)} zurücklegen"` : "span"} class="f-karte"><span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: n})}</span></${attr ? "button" : "span"}>`).join("")}</div>` : "";
+};
+function gFreundeZeigen() {
+  const me = fStand(), s = gStand();
+  if (fn.peer == null && fn.status !== "doppelt") fStarten();
+  // --- Tauschfenster ---
+  const t = fn.tausch;
+  if (t) {
+    const f = fFreund(t.fid), name = esc(f?.name || "Freund");
+    if (t.fertig) {
+      g.inhalt.innerHTML = `<div class="f-tausch fertig"><h3>Tausch mit ${name} abgeschlossen! 🎉</h3>
+        <div class="f-tausch-spalten"><section><h4>Du hast gegeben</h4>${fKartenReihe(t.mein.karten) || ""}${t.mein.staub ? `<p>${t.mein.staub} ✨</p>` : ""}</section>
+        <section><h4>Du hast bekommen</h4>${fKartenReihe(t.sein.karten) || ""}${t.sein.staub ? `<p>${t.sein.staub} ✨</p>` : ""}</section></div>
+        <div class="g-knoepfe"><button type="button" id="ftFertig">Fertig</button></div></div>`;
+      document.getElementById("ftFertig").addEventListener("click", () => { fn.tausch = null; gFreundeZeigen(); });
+      return;
+    }
+    const nMein = Object.values(t.mein.karten).reduce((a, n) => a + n, 0);
+    const gleich = t.seinOk && t.seinOk === fSig(t.sein, t.mein);
+    g.inhalt.innerHTML = `<div class="f-tausch"><h3>Tausch mit ${name} ${fOnline(t.fid) ? '<span class="f-punkt an"></span>' : '<span class="f-punkt"></span>'}</h3>
+      ${t.wartet ? `<p class="info-text">Warte, bis ${name} die Anfrage annimmt …</p>` : ""}
+      <div class="f-tausch-spalten">
+        <section class="${t.meinOk ? "ok" : ""}"><h4>Du gibst ${t.meinOk ? "✓" : ""}</h4>
+          <div class="g-ablage f-ablage">${fKartenReihe(t.mein.karten, "data-raus") || '<span class="platzhalter">Tipp unten Karten an</span>'}</div>
+          <label class="f-staub">Sternenstaub: <input type="number" id="ftStaub" min="0" max="${s.staub}" value="${t.mein.staub}"> <small>von ${s.staub} ✨</small></label></section>
+        <section class="${gleich ? "ok" : ""}"><h4>${name} gibt ${gleich ? "✓" : ""}</h4>
+          <div class="g-ablage f-ablage">${fKartenReihe(t.sein.karten) || '<span class="platzhalter">Noch nichts angeboten</span>'}</div>
+          ${t.sein.staub ? `<p class="f-staub">+ ${t.sein.staub} ✨ Sternenstaub</p>` : ""}</section>
+      </div>
+      <div class="g-knoepfe"><button type="button" id="ftOk"${t.wartet || t.meinOk || (!nMein && !t.mein.staub && !Object.keys(t.sein.karten).length && !t.sein.staub) ? " disabled" : ""}>${t.meinOk ? (gleich ? "Wird getauscht …" : "Warte auf Bestätigung …") : "Tausch bestätigen"}</button><button type="button" class="grau" id="ftAb">Abbrechen</button></div>
+      <p class="info-text">Getauscht wird erst, wenn ihr beide bestätigt habt. Ändert jemand sein Angebot, muss neu bestätigt werden. Shiny-Karten können nicht getauscht werden.</p>
+      <div class="g-filter" style="margin:12px 0 0"><input id="ftSuche" placeholder="Eigene Karte suchen …" value="${esc(t.suche)}" aria-label="Karte suchen" style="min-width:220px"></div>
+      ${fKartenWahl(t.mein.karten, s, t.suche, "data-rein")}</div>`;
+    g.inhalt.querySelectorAll("[data-rein]").forEach(b => b.addEventListener("click", () => {
+      const id = b.dataset.rein, n = Object.values(t.mein.karten).reduce((a, x) => a + x, 0);
+      if (n >= F_TAUSCH_MAX || (t.mein.karten[id] || 0) >= normal(gStand(), id)) return;
+      t.mein.karten[id] = (t.mein.karten[id] || 0) + 1; fAngebotSenden();
+    }));
+    g.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; if (--t.mein.karten[id] <= 0) delete t.mein.karten[id]; fAngebotSenden(); }));
+    document.getElementById("ftStaub").addEventListener("change", e => { t.mein.staub = Math.max(0, Math.min(gStand().staub, Math.floor(+e.target.value || 0))); fAngebotSenden(); });
+    document.getElementById("ftOk").addEventListener("click", () => {
+      if (!fKannGeben(t.mein)) return fHinweis("Du hast nicht mehr alles, was du anbietest.");
+      t.meinOk = fSig(t.mein, t.sein); fSenden(t.fid, {t: "tausch-ok", sig: fSig(t.mein, t.sein)}); fTauschPruefen(); fNeu();
+    });
+    document.getElementById("ftAb").addEventListener("click", () => { fSenden(t.fid, {t: "tausch-weg"}); fn.tausch = null; gFreundeZeigen(); });
+    const su = document.getElementById("ftSuche");
+    su.addEventListener("input", () => { t.suche = su.value; const pos = su.selectionStart; gFreundeZeigen(); const n = document.getElementById("ftSuche"); n?.focus(); n?.setSelectionRange(pos, pos); });
+    return;
+  }
+  // --- Profil eines Freundes ---
+  if (fn.ansicht) {
+    const f = fFreund(fn.ansicht); if (!f) { fn.ansicht = null; return gFreundeZeigen(); }
+    const p = f.profil;
+    g.inhalt.innerHTML = `<div class="f-profil"><h3>${esc(f.name)} ${fOnline(f.id) ? '<span class="f-punkt an"></span>' : '<span class="f-punkt"></span>'}</h3>
+      ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
+        <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
+        ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
+      : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
+      <div class="g-knoepfe"><button type="button" class="grau" id="fpZurueck">Zurück</button></div></div>`;
+    document.getElementById("fpZurueck").addEventListener("click", () => { fn.ansicht = null; gFreundeZeigen(); });
+    return;
+  }
+  // --- Geschenk zusammenstellen ---
+  if (fn.geschenk) {
+    const gs = fn.geschenk, f = fFreund(gs.an), n = Object.values(gs.wahl).reduce((a, x) => a + x, 0);
+    g.inhalt.innerHTML = `<div class="f-tausch"><h3>Geschenk für ${esc(f?.name || "Freund")}</h3>
+      <p class="info-text">${fOnline(gs.an) ? "Dein Freund ist online und bekommt das Geschenk sofort." : "Dein Freund ist offline. Das Geschenk wird automatisch zugestellt, sobald ihr beide gleichzeitig online seid. Du bekommst außerdem einen Code, den du ihm auch selbst schicken kannst."}</p>
+      <div class="g-ablage f-ablage">${fKartenReihe(gs.wahl, "data-raus") || '<span class="platzhalter">Tipp unten Karten an</span>'}</div>
+      <div class="g-knoepfe"><button type="button" id="fgGeben"${n ? "" : " disabled"}>${n ? `${n} ${n === 1 ? "Karte" : "Karten"} verschenken` : "Karten wählen"}</button><button type="button" class="grau" id="fgAb">Abbrechen</button></div>
+      <div id="fgAus"></div>
+      <div class="g-filter" style="margin:12px 0 0"><input id="fgSuche" placeholder="Eigene Karte suchen …" value="${esc(gs.suche)}" aria-label="Karte suchen" style="min-width:220px"></div>
+      ${fKartenWahl(gs.wahl, s, gs.suche, "data-rein")}</div>`;
+    g.inhalt.querySelectorAll("[data-rein]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.rein; if (n < F_TAUSCH_MAX && (gs.wahl[id] || 0) < normal(gStand(), id)) { gs.wahl[id] = (gs.wahl[id] || 0) + 1; gFreundeZeigen(); } }));
+    g.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; if (--gs.wahl[id] <= 0) delete gs.wahl[id]; gFreundeZeigen(); }));
+    document.getElementById("fgAb").addEventListener("click", () => { fn.geschenk = null; gFreundeZeigen(); });
+    document.getElementById("fgGeben").addEventListener("click", () => {
+      const code = fGeschenkMachen(gs.an, gs.wahl); if (!code) return;
+      fn.geschenk = null; gFreundeZeigen();
+      fHinweis(`🎁 Geschenk für <b>${esc(f?.name || "Freund")}</b> ist unterwegs!`);
+    });
+    const su = document.getElementById("fgSuche");
+    su.addEventListener("input", () => { gs.suche = su.value; const pos = su.selectionStart; gFreundeZeigen(); const x = document.getElementById("fgSuche"); x?.focus(); x?.setSelectionRange(pos, pos); });
+    return;
+  }
+  // --- Übersicht ---
+  const statusText = {aus: "", laedt: "Verbinde …", an: "", fehler: "Online-Status gerade nicht erreichbar – Freundesliste und Geschenk-Codes funktionieren trotzdem.", doppelt: "Die Seite ist in einem anderen Tab schon mit deinem Freundescode verbunden – nutz Freunde dort."}[fn.status] || "";
+  const liste = [...me.liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || a.name.localeCompare(b.name));
+  const offen = me.geschenke;
+  g.inhalt.innerHTML = `<div class="f-freunde">
+    <section class="f-ich"><h3>Dein Freundescode</h3><div class="f-code">${fCode(me.id)}</div>
+      <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button></div>
+      <label class="f-name">Dein Name: <input id="fName" maxlength="20" value="${esc(fName())}" placeholder="Name für Freunde & Rangliste"></label>
+      ${statusText ? `<p class="info-text">${statusText}</p>` : ""}</section>
+    <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
+      <div id="fNeuAus" class="info-text"></div>
+      ${me.anfragen.length ? `<h4>Anfragen</h4>${me.anfragen.map(a => `<div class="f-zeile"><span class="f-punkt an"></span><b>${esc(a.name)}</b><span class="f-knoepfe"><button type="button" data-ja="${a.id}">Annehmen</button><button type="button" class="grau" data-nein="${a.id}">Ablehnen</button></span></div>`).join("")}` : ""}</section>
+    <section class="f-liste-box"><h3>Freunde <small>${liste.filter(f => fOnline(f.id)).length} online</small></h3>
+      ${liste.length ? liste.map(f => { const on = fOnline(f.id);
+        return `<div class="f-zeile"><span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span><b>${esc(f.name)}</b>
+          <span class="f-knoepfe"><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
+        : '<p class="info-text">Noch keine Freunde. Schick deinen Code an Freunde oder gib ihren Code oben ein.</p>'}
+      <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen.</p></section>
+    ${offen.length ? `<section><h3>Unterwegs</h3>${offen.map(gs => `<div class="f-zeile"><span>🎁 ${gs.n} ${gs.n === 1 ? "Karte" : "Karten"} an <b>${esc(fFreund(gs.an)?.name || "?")}</b></span><span class="f-knoepfe"><button type="button" class="grau" data-code="${esc(gs.code)}">Code kopieren</button></span></div>`).join("")}
+      <p class="info-text">Wird automatisch zugestellt, sobald ihr beide online seid – oder schick den Code selbst.</p></section>` : ""}
+  </div>`;
+  const kopieren = async (text, b) => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert ✓"; } catch { b.textContent = text; } };
+  document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id), e.target));
+  document.getElementById("fName").addEventListener("change", e => {
+    lsSet("gachaName", e.target.value.trim().slice(0, 20));
+    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName()});
+  });
+  const hinzu = () => {
+    const code = document.getElementById("fNeuCode").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
+    if (!/^[A-Z0-9]{8}$/.test(code)) { aus.textContent = "Ein Freundescode hat 8 Zeichen, z. B. ABCD-2345."; return; }
+    if (code === x.id) { aus.textContent = "Das ist dein eigener Code 😄"; return; }
+    if (x.liste.some(f => f.id === code)) { aus.textContent = "Ist schon in deiner Liste."; return; }
+    const anfrage = x.anfragen.find(a => a.id === code);
+    x.liste.push({id: code, name: anfrage?.name || fCode(code), seit: Date.now()}); x.anfragen = x.anfragen.filter(a => a.id !== code); fSpeichern(x);
+    fStarten(); delete fn.versuch[code]; if (fn.status === "an") fVerbindeAlle();
+    gFreundeZeigen(); document.getElementById("fNeuAus").textContent = "Hinzugefügt! Sobald ihr beide online seid, seht ihr euch.";
+  };
+  document.getElementById("fNeuOk").addEventListener("click", hinzu);
+  document.getElementById("fNeuCode").addEventListener("keydown", e => { if (e.key === "Enter") hinzu(); });
+  g.inhalt.querySelectorAll("[data-ja]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.ja, true)));
+  g.inhalt.querySelectorAll("[data-nein]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.nein, false)));
+  g.inhalt.querySelectorAll("[data-profil]").forEach(b => b.addEventListener("click", () => { fn.ansicht = b.dataset.profil; fSenden(fn.ansicht, {t: "profil?"}); gFreundeZeigen(); }));
+  g.inhalt.querySelectorAll("[data-tausch]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.tausch; if (!fOnline(id) || fn.tausch) return;
+    fSenden(id, {t: "tausch?"}); fTauschBeginnen(id, true);
+  }));
+  g.inhalt.querySelectorAll("[data-duell]").forEach(b => b.addEventListener("click", () => fDuellEinladen(b.dataset.duell)));
+  g.inhalt.querySelectorAll("[data-geschenk]").forEach(b => b.addEventListener("click", () => { fn.geschenk = {an: b.dataset.geschenk, wahl: {}, suche: ""}; gFreundeZeigen(); }));
+  g.inhalt.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => kopieren(b.dataset.code, b)));
+  g.inhalt.querySelectorAll("[data-weg]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.sicher !== "1") { b.dataset.sicher = "1"; b.textContent = "Wirklich?"; return; }
+    const x = fStand(), id = b.dataset.weg; x.liste = x.liste.filter(f => f.id !== id); fSpeichern(x); fn.conns[id]?.close(); delete fn.conns[id]; gFreundeZeigen();
+  }));
+}
+
+// Beim Laden: wer Freunde hat, ist automatisch online (für Einladungen, Tausch und Geschenke)
+setTimeout(() => { if (fStand().liste.length) fStarten(); }, 1500);

@@ -818,14 +818,15 @@ function dWarteZeigen(html) {
   document.getElementById("dlAbbruch").addEventListener("click", () => { dVerbindungTrennen(); dStartZeigen(); });
 }
 const dCodeNeu = () => Array.from({length: 5}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-async function dHosten() {
+async function dHosten(beiOffen) {
+  if (typeof beiOffen !== "function") beiOffen = null;
   dWarteZeigen("<p>Verbinde …</p>");
   try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
   dVerbindungTrennen();
   const code = dCodeNeu(), peer = new Peer(D_PEER_PREFIX + code); du.peer = peer;
   peer.on("open", () => dWarteZeigen(`<h3>Raum erstellt</h3><p>Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
-    <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`) || document.getElementById("dlKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code)));
-  peer.on("error", e => { if (e.type === "unavailable-id") dHosten(); else dStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
+    <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`) || document.getElementById("dlKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code)) || beiOffen?.(code));
+  peer.on("error", e => { if (e.type === "unavailable-id") dHosten(beiOffen); else dStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
   peer.on("connection", conn => {
     if (du.conn) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
     du.conn = conn; dVerbindungEinrichten(conn, "host");
