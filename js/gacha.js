@@ -446,11 +446,12 @@ const STILE = [
   {id: "weltall", name: "Weltall", preis: 200},
   {id: "ff7", name: "Final Fantasy VII", preis: 300},
   {id: "smt", name: "SMT III Nocturne", preis: 300},
+  {id: "p3", name: "Persona 3", preis: 300},
   {id: "aa", name: "Ace Attorney", preis: 300},
   {id: "katze", name: "Katzenpfoten", preis: 500},
   {id: "gold", name: "Gold", preis: 1000},
 ];
-const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", aa: "⚖", katze: "🐾", gold: "★"};
+const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", katze: "🐾", gold: "★"};
 function gStileZeigen() {
   const s = gStand(), hat = new Set(["standard", ...(s.stile || [])]);
   const pack = s.packStil || "standard", rueck = s.rueckStil || "standard";
@@ -582,7 +583,7 @@ function gTab(tab) {
   g.tab = tab;
   g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   gLeisteZeigen();
-  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen})[tab]();
+  ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen})[tab]();
 }
 if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen");
 addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen"); });
@@ -654,6 +655,81 @@ function gFutterZeigen(nachricht) {
     }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
   });
 }
+
+// ===== Opferaltar: 5 Karten derselben Seltenheit opfern -> 1 neue Karte dieser Seltenheit =====
+// 95 %: eine Karte, die man schon hat (auch eine der geopferten). 5 %: eine brandneue, falls es noch welche gibt.
+const OPFER_ANZAHL = 5, OPFER_NEU = 0.05;
+const opferErlaubt = k => k.id !== "ORIG:katze";
+function gOpferZeigen(ergebnis) {
+  const s = gStand();
+  g.opferWahl = g.opferWahl && typeof g.opferWahl === "object" ? g.opferWahl : {};
+  for (const [id, n] of Object.entries(g.opferWahl)) { const max = normal(s, id); if (max <= 0 || !g.nachId[id]) delete g.opferWahl[id]; else g.opferWahl[id] = Math.min(n, max); }
+  const wahl = Object.entries(g.opferWahl).flatMap(([id, n]) => Array(n).fill(id));
+  const typ = wahl.length ? g.nachId[wahl[0]].r : (g.opferFilter || "");
+  const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
+    .sort((a, b) => R[a.r].i - R[b.r].i || normal(s, b.id) - normal(s, a.id) || a.titel.localeCompare(b.titel));
+  const neuUebrig = typ ? g.karten.filter(k => opferErlaubt(k) && k.r === typ && !s.karten[k.id]).length : 0;
+  const letzte = Object.entries(g.opferWahl).filter(([id, n]) => n >= normal(s, id)).map(([id]) => g.nachId[id].titel);
+  const plaetze = Array.from({length: OPFER_ANZAHL}, (_, i) => wahl[i]
+    ? `<button type="button" class="g-opfer-platz voll" data-raus="${esc(wahl[i])}" aria-label="${esc(g.nachId[wahl[i]].titel)} zurücknehmen"><span class="gk-klein">${karteHTML(g.nachId[wahl[i]])}</span></button>`
+    : `<span class="g-opfer-platz" aria-hidden="true"></span>`).join("");
+  g.inhalt.innerHTML = `<div class="g-opfer">
+    <section class="g-altar${wahl.length === OPFER_ANZAHL ? " bereit" : ""}" ${typ ? `style="--rc:${R[typ].c}"` : ""}>
+      <h3>Opferaltar</h3>
+      <p class="g-opfer-text">Lege <b>${OPFER_ANZAHL} Karten derselben Seltenheit</b> auf den Altar und erhalte <b>eine</b> Karte dieser Seltenheit zurück.<br>
+        <span>95 %: eine, die du schon besitzt (auch eine der geopferten) · <b>5 %: eine brandneue</b></span></p>
+      <div class="g-opfer-plaetze">${plaetze}</div>
+      <div class="g-opfer-info">${typ ? `Seltenheit: <b style="color:${R[typ].c}">${R[typ].n}</b> · ${wahl.length}/${OPFER_ANZAHL} · ${neuUebrig ? `noch ${neuUebrig} neue ${R[typ].n}-Karten zu entdecken` : `du hast schon alle ${R[typ].n}-Karten`}` : "Wähle Karten aus deiner Sammlung."}
+        ${letzte.length ? `<br>⚠ Deine letzte: ${letzte.map(esc).join(", ")} – könnte danach fehlen.` : ""}</div>
+      <div class="g-knoepfe"><button type="button" id="goOpfern" class="g-opfer-knopf"${wahl.length === OPFER_ANZAHL ? "" : " disabled"}>🕯 Opfern</button>
+        <button type="button" class="grau" id="goLeeren"${wahl.length ? "" : " disabled"}>Altar leeren</button></div>
+      <div id="goErgebnis">${ergebnis || ""}</div>
+    </section>
+    <section>
+      <div class="g-filter" style="margin:0 0 8px">
+        <select id="goTyp" aria-label="Seltenheit"${wahl.length ? " disabled" : ""}><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${typ === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+        <input id="goSuche" placeholder="Karte suchen …" value="${esc(g.opferSuche || "")}" aria-label="Karte suchen">
+      </div>
+      <p class="info-text" style="margin:0 0 6px">Karte antippen = auf den Altar legen. Shiny-Karten können nicht geopfert werden.</p>
+      <div class="g-tausch-karten" id="goKarten" style="max-height:460px">${liste.map(k => { const rest = normal(s, k.id) - (g.opferWahl[k.id] || 0);
+        return `<button type="button" data-id="${esc(k.id)}" ${rest <= 0 || wahl.length >= OPFER_ANZAHL ? "disabled" : ""} aria-label="${esc(k.titel)} opfern (${rest}× übrig)"><span class="gk-klein">${karteHTML(k, {anzahl: rest})}</span></button>`; }).join("")
+        || '<p class="info">Keine passenden Karten.</p>'}</div>
+    </section></div>`;
+  g.inhalt.querySelector("#goKarten").addEventListener("click", e => {
+    const b = e.target.closest("button[data-id]"); if (!b || b.disabled) return;
+    const id = b.dataset.id, k = g.nachId[id], st = gStand();
+    const summe = Object.values(g.opferWahl).reduce((a, n) => a + n, 0);
+    if (summe >= OPFER_ANZAHL || (typ && k.r !== typ) || (g.opferWahl[id] || 0) >= normal(st, id)) return;
+    g.opferWahl[id] = (g.opferWahl[id] || 0) + 1; gOpferZeigen();
+  });
+  g.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; if (--g.opferWahl[id] <= 0) delete g.opferWahl[id]; gOpferZeigen(); }));
+  document.getElementById("goLeeren").addEventListener("click", () => { g.opferWahl = {}; gOpferZeigen(); });
+  document.getElementById("goTyp").addEventListener("change", e => { g.opferFilter = e.target.value; gOpferZeigen(); });
+  const suche = document.getElementById("goSuche");
+  suche.addEventListener("input", () => { g.opferSuche = suche.value; const pos = suche.selectionStart; gOpferZeigen(); const n = document.getElementById("goSuche"); n.focus(); n.setSelectionRange(pos, pos); });
+  document.getElementById("goOpfern").addEventListener("click", () => opfern(typ));
+}
+function opfern(typ) {
+  const st = gStand(), wahl = Object.entries(g.opferWahl);
+  if (wahl.reduce((a, [, n]) => a + n, 0) !== OPFER_ANZAHL || wahl.some(([id, n]) => g.nachId[id]?.r !== typ || normal(st, id) < n)) return;
+  // Was man vorher besaß (inkl. der geopferten) – daraus kommt die 95-%-Karte
+  const bekannt = g.karten.filter(k => opferErlaubt(k) && k.r === typ && st.karten[k.id] > 0);
+  const neu = g.karten.filter(k => opferErlaubt(k) && k.r === typ && !st.karten[k.id]);
+  const brandneu = neu.length > 0 && Math.random() < OPFER_NEU;
+  const pool = brandneu ? neu : bekannt, k = pool[Math.floor(Math.random() * pool.length)];
+  for (const [id, n] of wahl) { st.karten[id] -= n; if (st.karten[id] <= 0) delete st.karten[id]; }
+  st.karten[k.id] = (st.karten[k.id] || 0) + 1; st.geopfert = (st.geopfert || 0) + OPFER_ANZAHL;
+  gSpeichern(st); g.opferWahl = {}; gLeisteZeigen();
+  const altar = g.inhalt.querySelector(".g-altar"); altar.classList.add("opfert");
+  setTimeout(() => {
+    gOpferZeigen(`<div class="g-opfer-ergebnis${brandneu ? " brandneu" : ""}" role="status">
+      <div class="g-opfer-titel">${brandneu ? "✦ BRANDNEU! ✦" : "Der Altar gibt dir zurück:"}</div>
+      <div class="g-opfer-karte">${karteHTML(k)}</div>
+      <p>${brandneu ? `„${esc(k.titel)}“ ist neu in deinem Album!` : `„${esc(k.titel)}“ – jetzt ${st.karten[k.id]}× in deinem Album.`}</p></div>`);
+    if (brandneu) try { aaWackeln(); } catch {}
+  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1400);
+}
+
 // Letzte Karte: einmal nachfragen (Knopf auf der Karte statt Browser-Dialog)
 function confirmLetzte(el) {
   if (el.dataset.sicher) return true;

@@ -235,21 +235,105 @@ body.wackeln{animation:wackeln2 .35s}
 .g-tausch-karten button.zieht{opacity:.4}
 
 /* Gacha-Stile: Pack-Designs + Kartenrücken */
-.g-pack.stil-weltall{background:radial-gradient(circle at 30% 25%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,#fff 0 1px,transparent 2px),radial-gradient(circle at 45% 80%,#cfd6ff 0 1px,transparent 2px),linear-gradient(160deg,#0b0d2a,#3a1f6b 55%,#0b0d2a);background-size:auto;box-shadow:0 10px 40px rgba(120,90,255,.5)}
-.g-pack.stil-ff7{background:linear-gradient(180deg,#2a55d6,#0a1a6b 70%,#050c3a);border:3px solid #dfe6ff;box-shadow:0 10px 40px rgba(60,255,140,.35);animation:none}
-.g-pack.stil-ff7 span{font-family:Cinzel,serif;color:#e8f0ff}
-.g-pack.stil-smt{background:radial-gradient(circle at 50% 40%,#fff 0 18%,#d9e4ea 19% 21%,transparent 22%),linear-gradient(180deg,#1a1d22,#0b0d10);border:2px solid #e9ecef;border-radius:3px;animation:none;color:#111;text-shadow:none}
+/* ===== Stile für Packs und Kartenrücken (Babachu = Standard bleibt wie er ist) ===== */
+.g-pack[class*="stil-"],.g-rueck[class*="stil-"]:not(.stil-standard){isolation:isolate;overflow:hidden}
+.g-pack[class*="stil-"] span{position:relative;z-index:2}
+:where(.g-pack[class*="stil-"]:not(.stil-standard))::after,:where(.g-rueck[class*="stil-"]:not(.stil-standard))::before,:where(.g-rueck[class*="stil-"]:not(.stil-standard))::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+
+/* Weltall: Sternfeld, das vorbeizieht, Planet mit Ring / rotierende Galaxie */
+.g-pack.stil-weltall{background:
+ radial-gradient(circle at 78% 22%,#ffd9a8 0 9%,#e07a4a 10% 13%,transparent 13.5%),
+ radial-gradient(ellipse 30% 5% at 78% 22%,transparent 60%,rgba(255,230,200,.8) 62% 70%,transparent 72%),
+ radial-gradient(60% 40% at 30% 75%,rgba(120,80,255,.45),transparent 70%),
+ linear-gradient(160deg,#06071c,#22134a 55%,#06071c);animation:none;box-shadow:0 10px 40px rgba(120,90,255,.55)}
+.g-pack.stil-weltall::after{background-image:radial-gradient(1px 1px at 10% 20%,#fff,transparent),radial-gradient(1px 1px at 40% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 65% 40%,#cfd6ff,transparent),radial-gradient(1px 1px at 85% 85%,#fff,transparent),radial-gradient(1px 1px at 25% 50%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 90%,#fff,transparent);
+ background-size:60px 60px;animation:stilSterne 12s linear infinite,stilFunkeln 2.4s ease-in-out infinite alternate}
+.g-rueck.stil-weltall{background:linear-gradient(160deg,#06071c,#1a0f3c);border-color:#7d6bff;color:#fff;text-shadow:0 0 10px #a594ff}
+.g-rueck.stil-weltall::before{inset:-30%;background:conic-gradient(from 0deg,transparent,rgba(160,130,255,.55),transparent 25%,rgba(255,140,220,.4) 50%,transparent 60%,rgba(120,180,255,.5) 80%,transparent);
+ -webkit-mask:radial-gradient(closest-side,#000 10%,transparent 70%);mask:radial-gradient(closest-side,#000 10%,transparent 70%);animation:stilDrehen 18s linear infinite}
+.g-rueck.stil-weltall::after{background-image:radial-gradient(1px 1px at 20% 15%,#fff,transparent),radial-gradient(1px 1px at 75% 30%,#fff,transparent),radial-gradient(1px 1px at 30% 80%,#fff,transparent),radial-gradient(1px 1px at 85% 75%,#fff,transparent);background-size:40px 40px;animation:stilFunkeln 1.8s ease-in-out infinite alternate}
+
+/* Final Fantasy VII: blaues Menüfenster, aufsteigender Lebensstrom, leuchtende Materia */
+.g-pack.stil-ff7{background:
+ radial-gradient(circle at 50% 30%,#eaffef 0 3%,#7dff9e 4% 9%,#1f9e55 10% 13%,transparent 14%),
+ linear-gradient(180deg,#2a55d6,#0a1a6b 70%,#050c3a);
+ border:3px solid #dfe6ff;box-shadow:inset 0 0 0 2px #0a1a6b,inset 0 0 0 4px #8ea4ff,0 10px 40px rgba(60,255,140,.4);animation:none}
+.g-pack.stil-ff7::after{background:repeating-linear-gradient(170deg,transparent 0 14px,rgba(125,255,158,.25) 15px 17px,transparent 18px 30px);background-size:100% 200%;
+ -webkit-mask:linear-gradient(0deg,#000,transparent 75%);mask:linear-gradient(0deg,#000,transparent 75%);animation:stilStrom 3s linear infinite}
+.g-pack.stil-ff7 span{font-family:Cinzel,serif;color:#e8f0ff;align-self:end;margin-bottom:18%;text-shadow:0 0 12px #7dff9e,0 2px 4px #000}
+.g-rueck.stil-ff7{background:linear-gradient(180deg,#2a55d6,#0a1a6b);border-color:#dfe6ff;box-shadow:inset 0 0 0 2px #0a1a6b,inset 0 0 0 4px #8ea4ff;color:transparent}
+.g-rueck.stil-ff7::before{background:radial-gradient(circle at 42% 40%,#fff 0 4%,#c8ffd6 5% 9%,#5df08a 10% 20%,#1a8a48 21% 26%,rgba(125,255,158,.35) 27% 34%,transparent 36%);animation:stilPuls 2.2s ease-in-out infinite}
+.g-rueck.stil-ff7::after{inset:-20%;background:repeating-conic-gradient(rgba(125,255,158,.22) 0 6deg,transparent 6deg 30deg);
+ -webkit-mask:radial-gradient(closest-side,transparent 30%,#000 40%,transparent 70%);mask:radial-gradient(closest-side,transparent 30%,#000 40%,transparent 70%);animation:stilDrehen 14s linear infinite reverse}
+
+/* SMT III: pulsierende Kagutsuchi, schwebende Steinblöcke / Lichtkranz */
+.g-pack.stil-smt{background:
+ radial-gradient(circle at 50% 30%,#fff 0 14%,rgba(230,242,250,.75) 17%,rgba(200,220,235,.25) 28%,transparent 40%),
+ linear-gradient(180deg,#3a434b,#1a1d22 60%,#0b0d10);border:2px solid #e9ecef;border-radius:3px;animation:none}
+.g-pack.stil-smt::after{background:
+ linear-gradient(#eef3f6 0 2px,#8d969d 2px) 18% 62%/14px 10px no-repeat,
+ linear-gradient(#eef3f6 0 2px,#8d969d 2px) 80% 54%/22px 8px no-repeat,
+ linear-gradient(#eef3f6 0 2px,#8d969d 2px) 66% 78%/10px 10px no-repeat,
+ linear-gradient(#eef3f6 0 2px,#8d969d 2px) 30% 86%/26px 6px no-repeat,
+ linear-gradient(#eef3f6 0 2px,#8d969d 2px) 88% 88%/8px 12px no-repeat;animation:stilSchweben 4s ease-in-out infinite}
 .g-pack.stil-smt span{font-family:"Marcellus SC",serif;color:#fff;text-shadow:0 2px 6px #000;align-self:end;margin-bottom:14%}
-.g-pack.stil-aa{background:linear-gradient(180deg,#1d48a8,#0e2463);border:4px solid #f4f1ea;animation:none}
-.g-pack.stil-aa span{font-family:"Arial Black",system-ui;color:#ffd65d;text-shadow:2px 2px 0 #000}
-.g-pack.stil-katze{background:radial-gradient(circle at 30% 35%,#ffd0dd 0 7%,transparent 8%),radial-gradient(circle at 70% 35%,#ffd0dd 0 7%,transparent 8%),radial-gradient(circle at 50% 60%,#ffb3c8 0 13%,transparent 14%),linear-gradient(160deg,#ff8fb1,#ffb86b);animation:none;color:#fff}
-.g-pack.stil-gold{background:linear-gradient(135deg,#7a5a12,#ffe27a 35%,#fff6c9 50%,#c9961d 65%,#7a5a12);background-size:250% 250%;box-shadow:0 10px 40px rgba(255,215,90,.6);color:#3a2a00;text-shadow:0 1px 0 #fff6c9}
-.g-rueck.stil-weltall{background:radial-gradient(circle at 25% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 75% 65%,#fff 0 1px,transparent 2px),linear-gradient(160deg,#0b0d2a,#3a1f6b);border-color:#7d6bff;color:#cfc2ff}
-.g-rueck.stil-ff7{background:radial-gradient(circle,#7dff9e 0 12%,#2a9e5a 13% 20%,transparent 21%),linear-gradient(180deg,#2a55d6,#0a1a6b);border-color:#dfe6ff;color:transparent}
-.g-rueck.stil-smt{background:radial-gradient(circle,#fff 0 22%,#cfd8de 23% 25%,#14171b 26%);border-color:#e9ecef;border-radius:3px;color:transparent}
-.g-rueck.stil-aa{background:linear-gradient(180deg,#1d48a8,#0e2463);border-color:#f4f1ea;color:#ffd65d}
-.g-rueck.stil-katze{background:linear-gradient(160deg,#ff8fb1,#ffb86b);border-color:#fff;color:#fff}
-.g-rueck.stil-gold{background:linear-gradient(135deg,#7a5a12,#ffe27a 40%,#fff6c9 50%,#c9961d 60%,#7a5a12);border-color:#fff6c9;color:#3a2a00}
+.g-rueck.stil-smt{background:radial-gradient(circle,#fff 0 14%,#cfd8de 16% 18%,#2a3036 19% 30%,#14171b 31%);border-color:#e9ecef;border-radius:3px;color:transparent}
+.g-rueck.stil-smt::before{inset:-30%;background:repeating-conic-gradient(rgba(255,255,255,.35) 0 2deg,transparent 2deg 15deg);
+ -webkit-mask:radial-gradient(closest-side,transparent 18%,#000 25%,transparent 60%);mask:radial-gradient(closest-side,transparent 18%,#000 25%,transparent 60%);animation:stilDrehen 24s linear infinite}
+.g-rueck.stil-smt::after{background:radial-gradient(circle,rgba(255,255,255,.5),transparent 35%);animation:stilPuls 3s ease-in-out infinite}
+
+/* Ace Attorney: Speedlines + Anwaltsabzeichen / Einspruch-Strahlen */
+.g-pack.stil-aa{background:radial-gradient(circle at 50% 34%,#fff3b0 0 10%,#e0a12a 11% 15%,#8a5a10 16% 17%,transparent 18%),linear-gradient(180deg,#1d48a8,#0e2463);border:4px solid #f4f1ea;animation:none}
+.g-pack.stil-aa::after{background:repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.18) 18px 21px,transparent 21px 40px);background-size:200% 100%;animation:stilSpeed .6s linear infinite}
+.g-pack.stil-aa span{font-family:"Arial Black",system-ui;color:#ffd65d;text-shadow:2px 2px 0 #000;align-self:end;margin-bottom:16%}
+.g-pack.stil-aa span::before{content:"⚖";position:absolute;left:50%;top:-4.05em;translate:-50% 0;font-size:1.05em;color:#5a3a06;text-shadow:none}
+.g-rueck.stil-aa{background:#1d48a8;border-color:#f4f1ea;color:#ffd65d;text-shadow:2px 2px 0 #0a1238;font-size:28px}
+.g-rueck.stil-aa::before{inset:-40%;background:repeating-conic-gradient(#f4f1ea 0 7deg,#2b55c8 7deg 20deg);animation:stilDrehen 10s linear infinite}
+.g-rueck.stil-aa::after{background:radial-gradient(circle,#e0261b 0 22%,#a81a12 23% 25%,transparent 26%)}
+
+/* Katzenpfoten: Ohren, wandernde Pfotenabdrücke / große Pfote */
+.g-pack.stil-katze{background:linear-gradient(160deg,#ff8fb1,#ffb86b);animation:none;color:#fff;text-shadow:0 2px 0 #d65a86}
+.g-pack.stil-katze::after{--pf:rgba(255,255,255,.38);background:
+ radial-gradient(circle at 50% 62%,var(--pf) 0 9px,transparent 10px),radial-gradient(circle at 34% 40%,var(--pf) 0 4px,transparent 5px),
+ radial-gradient(circle at 50% 34%,var(--pf) 0 4px,transparent 5px),radial-gradient(circle at 66% 40%,var(--pf) 0 4px,transparent 5px);
+ background-size:44px 44px;animation:stilPfoten 6s linear infinite}
+.g-rueck.stil-katze{background:linear-gradient(160deg,#ff8fb1,#ffb86b);border-color:#fff;color:#fff;font-size:30px;text-shadow:0 2px 0 #d65a86}
+.g-rueck.stil-katze::before{--pf:rgba(255,255,255,.3);background:radial-gradient(circle at 50% 62%,var(--pf) 0 6px,transparent 7px),radial-gradient(circle at 34% 40%,var(--pf) 0 3px,transparent 4px),radial-gradient(circle at 50% 34%,var(--pf) 0 3px,transparent 4px),radial-gradient(circle at 66% 40%,var(--pf) 0 3px,transparent 4px);background-size:30px 30px;animation:stilPfoten 8s linear infinite}
+.g-rueck.stil-katze::after{background:radial-gradient(circle,rgba(255,255,255,.35),transparent 45%);animation:stilPuls 1.4s ease-in-out infinite}
+
+/* Gold: Folie mit Lichtstreifen, Funkeln, geprägter Rand */
+.g-pack.stil-gold{background:linear-gradient(135deg,#7a5a12,#ffe27a 35%,#fff6c9 50%,#c9961d 65%,#7a5a12);background-size:250% 250%;
+ box-shadow:inset 0 0 0 3px #fff6c9,inset 0 0 0 6px #a37a18,0 10px 40px rgba(255,215,90,.65);color:#3a2a00;text-shadow:0 1px 0 #fff6c9}
+.g-pack.stil-gold::after{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.85) 48%,transparent 56%),
+ radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 75% 20%,#fff,transparent),radial-gradient(2px 2px at 60% 80%,#fff,transparent);
+ background-size:300% 100%,100% 100%,100% 100%,100% 100%;background-repeat:no-repeat;animation:stilGlanz 2.8s ease-in-out infinite,stilFunkeln 1.2s ease-in-out infinite alternate}
+.g-rueck.stil-gold{background:repeating-conic-gradient(from 45deg,#c9961d 0 25%,#e8c25a 0 50%) 0 0/18px 18px,#c9961d;border-color:#fff6c9;color:#3a2a00;font-size:30px;text-shadow:0 1px 0 #fff6c9}
+.g-rueck.stil-gold::before{background:radial-gradient(circle,#fff6c9 0 20%,#ffe27a 21% 28%,transparent 29%),radial-gradient(circle,transparent 30%,rgba(122,90,18,.6) 31% 33%,transparent 34%)}
+.g-rueck.stil-gold::after{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.8) 50%,transparent 60%);background-size:300% 100%;animation:stilGlanz 2.8s ease-in-out infinite}
+
+/* Persona 3: Wasser mit Wellen und Mond / Dark-Hour-Mond mit Ringen */
+.g-pack.stil-p3{background:
+ radial-gradient(circle at 70% 24%,#fbfff0 0 9%,#d6efa5 10% 13%,rgba(200,240,160,.25) 15% 22%,transparent 23%),
+ linear-gradient(180deg,#0a2a6b,#04123a 55%,#020a1f);animation:none;box-shadow:0 10px 40px rgba(63,208,255,.45);font-style:italic}
+.g-pack.stil-p3::after{top:58%;background:
+ radial-gradient(ellipse 60% 10px at 50% 0,rgba(127,230,255,.55),transparent) 0 0/60px 20px repeat-x,
+ linear-gradient(180deg,rgba(26,123,216,.7),rgba(3,30,90,.95));animation:stilWelle 3s linear infinite}
+.g-pack.stil-p3 span{color:#7fe6ff;text-shadow:0 0 10px rgba(63,208,255,.8),0 2px 3px #000;align-self:end;margin-bottom:10%}
+.g-rueck.stil-p3{background:radial-gradient(circle,#fbfff0 0 12%,#c9e89a 13% 17%,transparent 18%),linear-gradient(180deg,#0a2a6b,#020a1f);border-color:#7fe6ff;color:transparent}
+.g-rueck.stil-p3::before{background:radial-gradient(circle,transparent 20%,rgba(127,230,255,.6) 21% 22%,transparent 23%);animation:stilRing 2.6s ease-out infinite}
+.g-rueck.stil-p3::after{background:radial-gradient(circle,transparent 20%,rgba(127,230,255,.6) 21% 22%,transparent 23%);animation:stilRing 2.6s ease-out 1.3s infinite}
+
+.g-stil .vorschau @keyframes stilSterne{to{background-position:60px 120px}}
+@keyframes stilFunkeln{from{opacity:.5}to{opacity:1}}
+@keyframes stilDrehen{to{rotate:360deg}}
+@keyframes stilStrom{to{background-position:0 -100%}}
+@keyframes stilPuls{0%,100%{opacity:.75;scale:1}50%{opacity:1;scale:1.06}}
+@keyframes stilSchweben{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes stilSpeed{to{background-position:-100% 0}}
+@keyframes stilPfoten{to{background-position:44px -88px}}
+@keyframes stilGlanz{0%{background-position:150% 0}60%,100%{background-position:-50% 0}}
+@keyframes stilWelle{to{background-position:60px 0,0 0}}
+@keyframes stilRing{from{scale:.6;opacity:1}to{scale:2.4;opacity:0}}
 .g-stile{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;max-width:900px;margin:0 auto}
 .g-stil{padding:14px;border-radius:14px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:10px}
 .g-stil h3{margin:0;font-size:16px}
@@ -677,7 +761,7 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-knoepfe button.grau{background:rgba(255,255,255,.12)}
 .g-knoepfe button:disabled{opacity:.45;cursor:default}
 .g-filter{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
-.g-filter select,.g-tausch input,.g-tausch select{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}
+.g-filter select,.g-tausch input,.g-tausch select,.g-opfer input{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}
 .g-album{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;justify-items:center}
 .g-tausch{max-width:520px;margin:0 auto;display:grid;gap:18px}
 .g-tausch section{background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:16px}
@@ -688,7 +772,7 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-code{font:700 18px ui-monospace,monospace;letter-spacing:.08em;background:#0b0c18;border-radius:8px;padding:10px;margin-top:10px;text-align:center;word-break:break-all}
 .g-tabelle{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:12px;color:#aab;margin-top:14px}
 .g-tabelle span{padding:3px 8px;border-radius:6px;border:1px solid var(--c)}
-@media (prefers-reduced-motion:reduce){.g-pack,.g-slot,.g-rueck{animation:none!important}.g-dreh{transition:none}}
+@media (prefers-reduced-motion:reduce){.g-pack,.g-slot,.g-rueck,.g-pack::after,.g-rueck::before,.g-rueck::after{animation:none!important}.g-dreh{transition:none}}
 .gk.r-mythisch{--rc:#ff4fd8;border:3px solid transparent;background:linear-gradient(160deg,#2a1240,#12081f) padding-box,conic-gradient(from var(--w,0deg),#ff4fd8,#7afcff,#fff67a,#7aff9b,#ff4fd8) border-box;
  box-shadow:0 0 30px rgba(255,79,216,.6),0 0 60px rgba(122,252,255,.3);animation:mythRand 3s linear infinite}
 .gk.r-mythisch .gk-r{background:linear-gradient(90deg,#ff4fd8,#7afcff,#fff67a);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -781,3 +865,41 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-v-wahl:focus-visible,.g-v-platz:focus-visible{outline:2px solid #8fa0ff;outline-offset:3px}
 @media(max-width:600px){.g-vitrine-reihe.ansehen .gk{transform:none;margin:0}}
 @media (prefers-reduced-motion:reduce){.gk.shiny::before,.gk .funken,.g-set-lohn button{animation:none}}
+
+/* ===== Opferaltar ===== */
+.g-opfer{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+.g-altar{--rc:#8a7a9a;position:sticky;top:0;text-align:center;padding:18px 16px 20px;border-radius:16px;overflow:hidden;
+ background:radial-gradient(70% 45% at 50% 100%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%),linear-gradient(180deg,#1a1320,#0c0a10);
+ border:1px solid color-mix(in srgb,var(--rc) 55%,#333);box-shadow:inset 0 -30px 60px rgba(0,0,0,.6)}
+.g-altar h3{margin:0 0 6px;font-family:"Marcellus SC",serif;font-size:22px;letter-spacing:.08em;color:#f0e6ff;text-shadow:0 0 14px var(--rc)}
+.g-opfer-text{margin:0 0 14px;font-size:13.5px;color:#cbbfd8}
+.g-opfer-text span{color:#9a8fae;font-size:12.5px}
+.g-opfer-plaetze{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:16px 2px 26px;margin:0 auto;
+ background:linear-gradient(180deg,transparent 78%,#3a2f40 78% 82%,#2a2130 82%);}
+.g-opfer-plaetze::before,.g-opfer-plaetze::after{content:"🕯";position:absolute;bottom:20px;font-size:22px;filter:drop-shadow(0 0 8px #ffb347);animation:kerze 1.6s ease-in-out infinite alternate}
+.g-opfer-plaetze::before{left:-2px}.g-opfer-plaetze::after{right:-2px;animation-delay:-.8s}
+@keyframes kerze{from{opacity:.75;scale:1}to{opacity:1;scale:1.08}}
+.g-opfer-platz{width:70px;height:106px;border-radius:9px;border:2px dashed color-mix(in srgb,var(--rc) 60%,#555);background:rgba(255,255,255,.03);padding:0;display:block;overflow:hidden}
+.g-opfer-platz.voll{border:0;background:none;cursor:pointer;box-shadow:0 0 14px color-mix(in srgb,var(--rc) 70%,transparent)}
+.g-opfer-platz .gk-klein{width:70px;height:106px}
+.g-opfer-platz .gk-klein .gk{transform:scale(.466)}
+.g-opfer-platz.voll:hover{outline:2px solid #fff;outline-offset:2px}
+.g-opfer-info{font-size:13px;color:#cbbfd8;margin:6px 0 10px;min-height:20px}
+.g-altar.bereit .g-opfer-plaetze{animation:altarGlut 1.6s ease-in-out infinite}
+@keyframes altarGlut{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 16px var(--rc))}}
+.g-opfer-knopf:not(:disabled){background:linear-gradient(180deg,#8a1d2a,#4a0c14)!important;border-color:#ff7a5a!important;box-shadow:0 0 18px rgba(255,90,60,.45)}
+.g-altar.opfert .g-opfer-platz.voll{animation:opferFlug 1.3s ease-in forwards}
+.g-altar.opfert::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,#fff,var(--rc) 25%,transparent 60%);opacity:0;animation:opferBlitz 1.4s ease-in forwards;pointer-events:none}
+@keyframes opferFlug{60%{opacity:1}100%{transform:translateY(-30px) scale(.2) rotate(30deg);opacity:0;filter:brightness(3)}}
+@keyframes opferBlitz{0%,60%{opacity:0}85%{opacity:.9}100%{opacity:0}}
+.g-opfer-ergebnis{margin-top:14px;animation:auftauchen .5s}
+.g-opfer-titel{font-weight:800;font-size:16px;margin-bottom:8px;color:#e8dcff}
+.g-opfer-ergebnis.brandneu .g-opfer-titel{font-size:22px;color:#ffe27a;text-shadow:0 0 14px #ffb347,0 0 30px #ff4fd8;animation:brandneuPuls 1s ease-in-out infinite alternate}
+@keyframes brandneuPuls{to{scale:1.08}}
+.g-opfer-karte{display:flex;justify-content:center}
+.g-opfer-karte .gk{animation:opferKarte .7s cubic-bezier(.2,1.4,.4,1)}
+.g-opfer-ergebnis.brandneu .g-opfer-karte .gk{box-shadow:0 0 30px 8px rgba(255,226,122,.7)}
+@keyframes opferKarte{from{transform:rotateY(180deg) scale(.4);opacity:0}to{transform:none;opacity:1}}
+.g-opfer-ergebnis p{margin:8px 0 0;font-size:13.5px;color:#cbbfd8}
+@media(max-width:760px){.g-opfer{grid-template-columns:1fr}.g-altar{position:static}}
+@media (prefers-reduced-motion:reduce){.g-opfer *,.g-altar,.g-altar::after{animation:none!important}}
