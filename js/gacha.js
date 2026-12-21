@@ -590,15 +590,22 @@ async function gachaOeffnen(tab) {
 }
 function gTab(tab) {
   g.tab = tab;
-  g.el.querySelectorAll(".g-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  g.el.querySelectorAll(".g-tabs button[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  const aktiv = g.el.querySelector(`.g-tabs button[data-tab="${tab}"]`), nn = document.getElementById("gNavName");
+  if (nn) nn.textContent = aktiv ? aktiv.textContent.replace(/^\S+\s/, "") : "Bereiche";
+  g.el.querySelector(".g-nav")?.classList.remove("auf"); document.getElementById("gNavAuf")?.setAttribute("aria-expanded", "false");
   gLeisteZeigen();
-  const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null})[tab];
+  const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null, profil: typeof gProfilZeigen === "function" ? gProfilZeigen : null})[tab];
   if (ansicht) ansicht();
   else g.inhalt.innerHTML = '<p class="info" style="text-align:center">Dieser Bereich konnte nicht geladen werden. Bitte lade die Seite neu (Strg + F5).</p>';
 }
 if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen");
 addEventListener("hashchange", () => { if (/^#vitrine=/.test(location.hash)) gachaOeffnen("ansehen"); });
-g.el.querySelector(".g-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab); });
+g.el.querySelector(".g-tabs").addEventListener("click", e => {
+  if (e.target.closest("#gNavAuf")) { const n = g.el.querySelector(".g-nav"), auf = n.classList.toggle("auf"); e.target.closest("#gNavAuf").setAttribute("aria-expanded", String(auf)); return; }
+  if (e.target.closest("[data-gduell]")) { gZu(); duellOeffnen(); return; }
+  const b = e.target.closest("button[data-tab]"); if (b && g.karten) gTab(b.dataset.tab);
+});
 menu.addEventListener("click", e => { const b = e.target.closest("button[data-gacha]"); if (b) gachaOeffnen(b.dataset.gacha); });
 const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow = ""; };
 document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });

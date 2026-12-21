@@ -520,29 +520,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") setTimeout(h
 addEventListener("storage", e => { if (e.key === "gacha") hauptVitrineZeigen(); });
 hauptVitrineZeigen();
 
-// ===== Menü: Gacha-Status (Gratis-Pack da? sonst Countdown) + Kacheln =====
-let mUhr = null;
-async function menuGachaZeigen() {
-  const s = gStand(), knopf = document.querySelector(".m-pack-knopf"), pack = document.getElementById("mPack");
-  const gratis = gratisDa(s), bonus = s.bonusPacks || 0, extra = s.staub >= PACK_PREIS;
-  pack.className = `g-pack stil-${s.packStil || "standard"}`;
-  knopf.classList.toggle("bereit", gratis || bonus > 0); knopf.classList.toggle("zu", !gratis && !bonus && !extra);
-  const status = document.getElementById("mStatus"), unter = document.getElementById("mUnterzeile");
-  if (gratis) status.innerHTML = "🎁 Dein Gratis-Pack ist da!";
-  else if (bonus) status.innerHTML = `🎁 ${bonus} geschenkte${bonus === 1 ? "s Pack" : " Packs"} warten!`;
-  else {
-    const sek = bisNaechstesFenster(), naechste = (berlinJetzt().h - berlinJetzt().h % GRATIS_STUNDEN + GRATIS_STUNDEN) % 24;
-    const hh = Math.floor(sek / 3600), mm = Math.floor(sek % 3600 / 60), ss = sek % 60;
-    status.innerHTML = `Nächstes Gratis-Pack um ${naechste} Uhr<br><span class="uhr">${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}</span>`;
-  }
-  const gesammelt = Object.keys(s.karten).filter(id => s.karten[id] > 0).length;
-  unter.textContent = `${gesammelt} ${gesammelt === 1 ? "Karte" : "Karten"} gesammelt${g.karten ? ` von ${g.karten.length}` : ""} · ${s.staub} ✨` +
-    (!gratis && !bonus ? (extra ? ` · Extra-Pack für ${PACK_PREIS} ✨ möglich` : "") : "");
-}
-burger.addEventListener("click", () => {
-  clearInterval(mUhr);
-  if (menu.classList.contains("offen")) { menuGachaZeigen(); mUhr = setInterval(() => { if (menu.classList.contains("offen")) menuGachaZeigen(); else clearInterval(mUhr); }, 1000); }
-});
+// ===== Menü: Klick auf den freien Hintergrund schließt =====
 menu.addEventListener("click", e => {
   if (e.target === menu || e.target.classList.contains("m-inhalt")) { menuZu(); return; }   // Klick auf den freien Hintergrund schließt
   const b = e.target.closest("[data-menu-oeffnen]");

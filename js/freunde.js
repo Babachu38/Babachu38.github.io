@@ -215,7 +215,7 @@ const pbMein = () => pbPruefen(fStand().bild);
 function pbSpeichern(b) {
   const x = fStand(); x.bild = b; fSpeichern(x);
   for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: x.id, name: fName(), tun: fTaetigkeit(), bild: b});
-  fBoxZeigen();
+  fBoxZeigen(); pbKnopfZeigen();
 }
 function gProfilbildZeigen() {
   const s = gStand(), e = fn.bildEditor;
@@ -248,9 +248,9 @@ function gProfilbildZeigen() {
   }));
   const su = document.getElementById("pbSuche");
   su.addEventListener("input", () => { e.suche = su.value; const pos = su.selectionStart; gProfilbildZeigen(); const n = document.getElementById("pbSuche"); n.focus(); n.setSelectionRange(pos, pos); });
-  document.getElementById("pbAb").addEventListener("click", () => { fn.bildEditor = null; gFreundeZeigen(); });
-  document.getElementById("pbWeg")?.addEventListener("click", () => { pbSpeichern(null); fn.bildEditor = null; gFreundeZeigen(); });
-  document.getElementById("pbOk").addEventListener("click", () => { const m = pbMasse(e.b); pbSpeichern({...e.b, x: +m.x.toFixed(4), y: +m.y.toFixed(4), z: +(+e.b.z).toFixed(2)}); fn.bildEditor = null; gFreundeZeigen(); });
+  document.getElementById("pbAb").addEventListener("click", () => { fn.bildEditor = null; gTab(g.tab); });
+  document.getElementById("pbWeg")?.addEventListener("click", () => { pbSpeichern(null); fn.bildEditor = null; gTab(g.tab); });
+  document.getElementById("pbOk").addEventListener("click", () => { const m = pbMasse(e.b); pbSpeichern({...e.b, x: +m.x.toFixed(4), y: +m.y.toFixed(4), z: +(+e.b.z).toFixed(2)}); fn.bildEditor = null; gTab(g.tab); });
   const zoom = document.getElementById("pbZoom");
   zoom?.addEventListener("input", () => { e.b.z = +zoom.value; const m = pbMasse(e.b); e.b.x = m.x; e.b.y = m.y; neuZeichnen(); });
   const flaeche = document.getElementById("pbFlaeche");
@@ -376,11 +376,8 @@ function gFreundeZeigen() {
   const liste = [...me.liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || a.name.localeCompare(b.name));
   const offen = me.geschenke;
   g.inhalt.innerHTML = `<div class="f-freunde">
-    <section class="f-ich"><div class="f-ich-kopf"><button type="button" class="pb-knopf" id="fBild" title="Profilbild ändern">${pbHTML(pbPruefen(me.bild), 72, fName())}<span>✎</span></button>
-      <div><h3>Dein Profil</h3><button type="button" class="pb-link" id="fBild2">${me.bild ? "Profilbild ändern" : "Profilbild aus einer Karte machen"}</button></div></div>
-      <h4>Dein Freundescode</h4><div class="f-code">${fCode(me.id)}</div>
-      <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button></div>
-      <label class="f-name">Dein Name: <input id="fName" maxlength="20" value="${esc(fName())}" placeholder="Name für Freunde & Rangliste"></label>
+    <section class="f-ich"><h3>Dein Freundescode</h3><div class="f-code">${fCode(me.id)}</div>
+      <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button><button type="button" class="grau" id="fZumProfil">Mein Profil</button></div>
       ${statusText ? `<p class="info-text">${statusText}</p>` : ""}</section>
     <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
       <div id="fNeuAus" class="info-text"></div>
@@ -396,12 +393,7 @@ function gFreundeZeigen() {
   </div>`;
   const kopieren = async (text, b) => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert ✓"; } catch { b.textContent = text; } };
   document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id), e.target));
-  const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gFreundeZeigen(); };
-  document.getElementById("fBild").addEventListener("click", bildAuf); document.getElementById("fBild2").addEventListener("click", bildAuf);
-  document.getElementById("fName").addEventListener("change", e => {
-    lsSet("gachaName", e.target.value.trim().slice(0, 20));
-    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName(), tun: fTaetigkeit(), bild: fStand().bild || null});
-  });
+  document.getElementById("fZumProfil").addEventListener("click", () => gTab("profil"));
   const hinzu = () => {
     const code = document.getElementById("fNeuCode").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
     if (!/^[A-Z0-9]{8}$/.test(code)) { aus.textContent = "Ein Freundescode hat 8 Zeichen, z. B. ABCD-2345."; return; }
@@ -480,3 +472,39 @@ function fBoxZeigen() {
 fBoxZeigen();
 setInterval(() => { if (!document.hidden) fBoxZeigen(); }, 20000);
 gLaden().then(fBoxZeigen).catch(() => {});
+
+// ===== Eigenes Profil (Gacha-Bereich „Profil“) =====
+function gProfilZeigen() {
+  const me = fStand(), s = gStand();
+  if (!me.aktiv) { me.aktiv = true; fSpeichern(me); fStarten(); }
+  if (fn.bildEditor) return gProfilbildZeigen();
+  const p = fMeinProfil(), vit = (s.vitrine || []).filter(e => g.nachId[e.id]);
+  const online = me.liste.filter(f => fOnline(f.id)).length;
+  g.inhalt.innerHTML = `<div class="f-profil mein-profil">
+    <div class="f-ich-kopf"><button type="button" class="pb-knopf" id="pfBild" title="Profilbild ändern">${pbHTML(pbPruefen(me.bild), 96, fName())}<span>✎</span></button>
+      <div class="pf-name"><label>Dein Name<input id="pfName" maxlength="20" value="${esc(fName())}" placeholder="Name für Freunde & Rangliste"></label>
+        <button type="button" class="pb-link" id="pfBild2">${me.bild ? "Profilbild ändern" : "Profilbild aus einer Karte machen"}</button></div></div>
+    <div class="f-werte"><div><b>${p.karten}</b><small>von ${g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
+    <div class="pf-zeile"><div><h4>Freundescode</h4><div class="f-code klein">${fCode(me.id)}</div></div>
+      <div class="g-knoepfe"><button type="button" id="pfKopie">Code kopieren</button><button type="button" class="grau" id="pfFreunde">Freunde (${online} online)</button></div></div>
+    <h4>Meine Vitrine</h4>${vit.length ? `<div class="reihe f-vitrine">${vit.map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
+    <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
+    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine und Sammlungsstand.</p></div>`;
+  const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gProfilZeigen(); };
+  document.getElementById("pfBild").addEventListener("click", bildAuf); document.getElementById("pfBild2").addEventListener("click", bildAuf);
+  document.getElementById("pfName").addEventListener("change", e => {
+    lsSet("gachaName", e.target.value.trim().slice(0, 20));
+    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName(), tun: fTaetigkeit(), bild: fStand().bild || null});
+    pbKnopfZeigen(); fBoxZeigen();
+  });
+  document.getElementById("pfKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(fCode(me.id)); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = fCode(me.id); } });
+  document.getElementById("pfFreunde").addEventListener("click", () => gTab("freunde"));
+  document.getElementById("pfVitrine").addEventListener("click", () => gTab("vitrine"));
+}
+// Profilbild oben links (neben den drei Strichen)
+function pbKnopfZeigen() {
+  const k = document.getElementById("profilKnopf"); if (!k) return;
+  k.innerHTML = pbHTML(pbPruefen(fStand().bild), 44, fName());
+}
+document.getElementById("profilKnopf")?.addEventListener("click", () => gachaOeffnen("profil"));
+pbKnopfZeigen(); gLaden().then(pbKnopfZeigen).catch(() => {});
