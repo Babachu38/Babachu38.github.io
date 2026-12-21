@@ -229,7 +229,7 @@ function dNeuesSpiel(spieler) {
   const st = {runde: 1, ende: null, p: spieler.map(s => {
     const deck = mischen(s.karten.map(dInst));
     const lp = s.karten.filter(d => d.art === "m").reduce((a, d) => a + d.lp, 0);
-    return {name: s.name, lp, lpStart: lp, deck, hand: deck.splice(0, D_HAND), grab: [], m: [null, null, null], z: [null, null, null], mischen: 1};
+    return {name: s.name, bild: s.bild || null, lp, lpStart: lp, deck, hand: deck.splice(0, D_HAND), grab: [], m: [null, null, null], z: [null, null, null], mischen: 1};
   })};
   return st;
 }
@@ -409,7 +409,7 @@ function dEndePruefen(st, zeit) {
 const dKarteDaten = c => c && (c.art === "m" ? {uid: c.uid, art: "m", id: c.def.id, atk: c.atk, hp: c.hp, panzer: c.panzer, schild: c.schild} : {uid: c.uid, art: "z", id: c.def.id});
 // Was Spieler p sehen darf
 function dSicht(st, p) {
-  const s = (x, offen) => ({name: x.name, lp: x.lp, lpStart: x.lpStart, deck: x.deck.length, grab: x.grab.length, mischen: x.mischen,
+  const s = (x, offen) => ({name: x.name, bild: x.bild || null, lp: x.lp, lpStart: x.lpStart, deck: x.deck.length, grab: x.grab.length, mischen: x.mischen,
     hand: offen ? x.hand.map(dKarteDaten) : x.hand.length, m: x.m.map(dKarteDaten), z: x.z.map(dKarteDaten)});
   return {runde: st.runde, ende: st.ende, ich: s(st.p[p], true), geg: s(st.p[1 - p], false)};
 }
@@ -630,10 +630,12 @@ function dDeckZeigen() {
 }
 
 // ----- Spiel gegen KI -----
+const dMeinBild = () => typeof fStand === "function" ? (fStand().bild || null) : null;
+const dBild = (b, name) => typeof pbHTML === "function" ? pbHTML(typeof pbPruefen === "function" ? pbPruefen(b) : null, 34, name) : "";
 function dKiStarten(i) {
   const x = D_GEGNER[i], {ids, leih} = dAktuellesDeck();
   du.modus = "ki"; du.ich = 0; du.gegner = x; du.leihAktiv = leih;
-  du.st = dNeuesSpiel([{name: (lsGet("gachaName", "") || "Du").slice(0, 20), karten: ids.map(dDefAus).filter(Boolean)}, {name: x.name, karten: dZufallsDeck(x.mix, x.zauber)}]);
+  du.st = dNeuesSpiel([{name: (lsGet("gachaName", "") || "Du").slice(0, 20), bild: dMeinBild(), karten: ids.map(dDefAus).filter(Boolean)}, {name: x.name, bild: {url: x.bild}, karten: dZufallsDeck(x.mix, x.zauber)}]);
   dSpielBeginnen(dSicht(du.st, 0));
 }
 // Alle Kartenbilder einmal vorladen und im Speicher behalten -> kein Flackern beim Neuzeichnen
@@ -667,13 +669,13 @@ function dBrettZeigen() {
   };
   const gewaehlt = du.wahl ? ich.hand.find(c => c.uid === du.wahl) : null;
   dEl.inhalt.innerHTML = `<div class="dl-spielbereich"><aside class="dl-seite" aria-label="Stärken und Schwächen"><h4>Attribute</h4><div id="dlAttr">${dAttrGrafik(gewaehlt && dDefAus(gewaehlt.id)?.attr)}</div></aside><div class="dl-brett${du.wartet ? " wartet" : ""}">
-    <div class="dl-spieler geg"><b>${esc(geg.name)}</b>${lpBalken(geg)}<div class="dl-stapel"><span title="Handkarten">✋ ${geg.hand}</span><span title="Deck">🂠 ${geg.deck}</span><span title="Friedhof">🪦 ${geg.grab}</span></div>
+    <div class="dl-spieler geg">${dBild(geg.bild, geg.name)}<b>${esc(geg.name)}</b>${lpBalken(geg)}<div class="dl-stapel"><span title="Handkarten">✋ ${geg.hand}</span><span title="Deck">🂠 ${geg.deck}</span><span title="Friedhof">🪦 ${geg.grab}</span></div>
       <span class="dl-bereit${du.gegBereit ? " an" : ""}">${s.ende || du.modus === "ki" ? "" : du.gegBereit ? "✓ BAM gedrückt" : "überlegt …"}</span></div>
     <div class="dl-feld geg"><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("geg", "z", ch)).join("")}</div><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("geg", "m", ch)).join("")}</div></div>
     <div class="dl-mitte"><span class="dl-runde">Runde ${Math.min(s.runde, D_RUNDEN)}/${D_RUNDEN}</span><div class="dl-log" id="dlLog" role="status" aria-live="polite"></div>
       <button type="button" class="dl-bam" id="dlBam"${du.wartet || s.ende ? " disabled" : ""}>${du.wartet ? "Warte …" : "BAM!"}</button></div>
     <div class="dl-feld ich"><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("ich", "m", ch)).join("")}</div><div class="dl-reihe3">${[0, 1, 2].map(ch => platz("ich", "z", ch)).join("")}</div></div>
-    <div class="dl-spieler ich"><b>${esc(ich.name)}</b>${lpBalken(ich)}<div class="dl-stapel"><span title="Deck">🂠 ${ich.deck}</span><span title="Friedhof">🪦 ${ich.grab}</span></div></div>
+    <div class="dl-spieler ich">${dBild(ich.bild, ich.name)}<b>${esc(ich.name)}</b>${lpBalken(ich)}<div class="dl-stapel"><span title="Deck">🂠 ${ich.deck}</span><span title="Friedhof">🪦 ${ich.grab}</span></div></div>
     <div class="dl-hand">${ich.hand.filter(c => !geplant.has(c.uid)).map(c => `<button type="button" class="dl-handkarte${du.wahl === c.uid ? " gewaehlt" : ""}" data-hand="${c.uid}" aria-pressed="${du.wahl === c.uid}"${du.wartet || s.ende ? " disabled" : ""}>${dKarteHTML(c)}</button>`).join("") || '<p class="dl-klein">Keine Handkarten.</p>'}</div>
     <div class="dl-unten"><div class="dl-detail" id="dlDetail">${dDetailHTML(du.wahl ? ich.hand.find(c => c.uid === du.wahl) : null)}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="dlMischen"${!ich.mischen || du.wartet || s.ende || Object.keys(du.plan).length ? " disabled" : ""}>Hand neu mischen (${ich.mischen}×)</button>
@@ -852,7 +854,7 @@ function dVerbindungEinrichten(conn, rolle) {
   const name = (lsGet("gachaName", "") || "").slice(0, 20) || (rolle === "host" ? "Host" : "Gast");
   conn.on("open", () => {
     const {ids} = dAktuellesDeck();
-    if (rolle === "gast") conn.send({t: "hallo", name, deck: ids});
+    if (rolle === "gast") conn.send({t: "hallo", name, deck: ids, bild: dMeinBild()});
   });
   conn.on("data", async d => {
     if (!d || typeof d !== "object") return;
@@ -862,7 +864,7 @@ function dVerbindungEinrichten(conn, rolle) {
         const gDeck = geg.filter(x => x.art === "m").length >= D_MIN_MONSTER ? geg : dLeihDeck().map(dDefAus);
         const {ids, leih} = dAktuellesDeck();
         du.modus = "host"; du.ich = 0; du.zuege = [null, null]; du.leihAktiv = leih;
-        du.st = dNeuesSpiel([{name, karten: ids.map(dDefAus).filter(Boolean)}, {name: String(d.name || "Gast").slice(0, 20), karten: gDeck}]);
+        du.st = dNeuesSpiel([{name, bild: dMeinBild(), karten: ids.map(dDefAus).filter(Boolean)}, {name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, karten: gDeck}]);
         conn.send({t: "start", sicht: dSicht(du.st, 1)});
         dSpielBeginnen(dSicht(du.st, 0));
       } else if (d.t === "zug" && du.laeuft && !du.zuege[1]) {

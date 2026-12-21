@@ -1166,3 +1166,29 @@ body[data-design=aa] .hg-knoepfe button{border:2px solid #f4f1ea}
 body[data-design=aa] .fb-liste button{border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238;background:rgba(14,24,64,.92)}
 body[data-design=p3] .fb-liste button{background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border-radius:4px 14px 4px 14px;animation:p3schwapp 5.4s ease-in-out infinite}
 body[data-design=smt] .fb-liste button{border:1px solid rgba(240,244,246,.55);border-radius:2px;background:rgba(6,7,9,.82)}
+
+/* ===== Profilbilder ===== */
+.pb{position:relative;display:inline-block;flex:none;border-radius:50%;overflow:hidden;background:#1b1d33;box-shadow:0 0 0 2px rgba(255,255,255,.25);vertical-align:middle}
+.pb img{position:absolute;max-width:none;display:block;pointer-events:none;user-select:none}
+.pb.leer{display:inline-grid;place-items:center;background:linear-gradient(135deg,#5865F2,#b05cff);color:#fff;font-weight:800}
+.pb-mit-punkt{position:relative;display:inline-flex;flex:none}
+.pb-mit-punkt .f-punkt{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border:2px solid #14162b}
+.f-ich-kopf{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.f-ich-kopf h3{margin:0 0 4px}
+.pb-knopf{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:50%}
+.pb-knopf>span:last-child{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#5865F2;color:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 0 0 2px #14162b}
+.pb-knopf:hover .pb{box-shadow:0 0 0 3px #8fa0ff}
+.pb-link{padding:0;border:0;background:none;color:#8fa0ff;font:600 13.5px system-ui;cursor:pointer;text-decoration:underline}
+.f-ich h4{margin:8px 0 2px;font-size:13px;color:#99a}
+.pb-oben{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.pb-zuschnitt{position:relative;width:240px;height:240px;border-radius:12px;overflow:hidden;background:#0a0b16;cursor:grab;touch-action:none;flex:none}
+.pb-zuschnitt.zieht{cursor:grabbing}
+.pb-zuschnitt .pb{width:240px!important;height:240px!important;border-radius:0;box-shadow:none;overflow:visible}
+.pb-maske{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(5,6,15,.6),inset 0 0 0 2px #ffd65d;pointer-events:none}
+.pb-seite{flex:1;min-width:220px}
+.pb-zoom{display:flex;align-items:center;gap:10px;font-size:14px;margin:6px 0 12px}
+.pb-zoom input{flex:1}
+.pb-vorschau{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.f-wahl button.gewaehlt .gk{box-shadow:0 0 0 3px #ffd65d}
+.dl-spieler .pb{margin-right:-4px}
+.f-profil h3 .pb{margin-right:6px}

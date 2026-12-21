@@ -39,7 +39,7 @@ function fVerbindeAlle() {
 }
 function fSenden(id, d) { const c = fn.conns[id]; if (c?.open) { c.send(d); return true; } return false; }
 function fConnEinrichten(c) {
-  c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName(), tun: fTaetigkeit()}));
+  c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName(), tun: fTaetigkeit(), bild: fStand().bild || null}));
   c.on("data", d => { try { fNachricht(c, d); } catch (e) { console.warn(e); } });
   c.on("close", () => {
     if (!c._fid || fn.conns[c._fid] !== c) return;
@@ -62,9 +62,9 @@ function fNachricht(c, d) {
     c._fid = d.id; fn.conns[d.id] = c; delete fn.versuch[d.id];
     const name = String(d.name || "").slice(0, 20) || "Unbekannt", f = me.liste.find(x => x.id === d.id);
     if (typeof d.tun === "string") fn.tun[d.id] = d.tun.slice(0, 80);
-    if (f) { f.name = name; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
+    if (f) { f.name = name; f.bild = d.bild ? (gLaden(), d.bild) : null; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
     else if (!me.anfragen.some(a => a.id === d.id)) {
-      me.anfragen.push({id: d.id, name}); fSpeichern(me);
+      me.anfragen.push({id: d.id, name, bild: d.bild || null}); fSpeichern(me);
       fHinweis(`<b>${esc(name)}</b> möchte dich als Freund hinzufügen.`, [["Annehmen", () => fAnfrage(d.id, true)], ["Ablehnen", () => fAnfrage(d.id, false)]]);
     }
     fNeu(); return;
@@ -100,7 +100,7 @@ function fNachricht(c, d) {
 function fAnfrage(id, ja) {
   const me = fStand(), a = me.anfragen.find(x => x.id === id);
   me.anfragen = me.anfragen.filter(x => x.id !== id);
-  if (ja && a && !me.liste.some(f => f.id === id)) me.liste.push({id, name: a.name, seit: Date.now()});
+  if (ja && a && !me.liste.some(f => f.id === id)) me.liste.push({id, name: a.name, bild: a.bild || null, seit: Date.now()});
   fSpeichern(me);
   if (ja) { fSenden(id, {t: "hallo", id: me.id, name: fName()}); fStarten(); } else fn.conns[id]?.close();
   fNeu();
@@ -187,6 +187,89 @@ function fHinweis(html, knoepfe = [], dauer = 9000) {
   box.append(el); setTimeout(weg, dauer);
 }
 
+
+// ===== Profilbilder: ein Kreis aus einer eigenen Karte =====
+// Gespeichert wird nur {id, x, y, z, a}: welche Karte, Mittelpunkt (0–1), Zoom und Seitenverhältnis – kein Bild.
+function pbPruefen(b) {
+  if (!b || typeof b !== "object") return null;
+  if (typeof b.url === "string") return {url: b.url};   // nur intern (KI-Gegner)
+  const k = typeof b.id === "string" && g.nachId?.[b.id];
+  if (k ? !k.bild : typeof b.id !== "string") return null;
+  const zahl = (x, min, max, std) => Number.isFinite(+x) ? Math.min(max, Math.max(min, +x)) : std;
+  return {id: b.id, x: zahl(b.x, 0, 1, .5), y: zahl(b.y, 0, 1, .5), z: zahl(b.z, 1, 4, 1), a: zahl(b.a, .2, 5, .7)};
+}
+function pbMasse(b) {   // Bildgröße und -lage in % des Kreises
+  const W = b.z * (b.a >= 1 ? b.a : 1) * 100, H = b.z * (b.a >= 1 ? 1 : 1 / b.a) * 100;
+  const x = Math.min(1 - 50 / W, Math.max(50 / W, b.x)), y = Math.min(1 - 50 / H, Math.max(50 / H, b.y));
+  return {W, H, L: 50 - x * W, T: 50 - y * H, x, y};
+}
+function pbHTML(b, groesse = 32, name = "") {
+  const st = `width:${groesse}px;height:${groesse}px`;
+  if (b?.url) return `<span class="pb" style="${st}"><img src="${esc(b.url)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`;
+  const k = b && g.nachId?.[b.id];
+  if (!k?.bild) return `<span class="pb leer" style="${st};font-size:${Math.round(groesse * .45)}px" aria-hidden="true">${esc((name || "?").trim().charAt(0).toUpperCase() || "?")}</span>`;
+  const m = pbMasse(b);
+  return `<span class="pb" style="${st}"><img src="${esc(k.bild)}" alt="" draggable="false" style="width:${m.W.toFixed(2)}%;height:${m.H.toFixed(2)}%;left:${m.L.toFixed(2)}%;top:${m.T.toFixed(2)}%"></span>`;
+}
+const pbMein = () => pbPruefen(fStand().bild);
+function pbSpeichern(b) {
+  const x = fStand(); x.bild = b; fSpeichern(x);
+  for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: x.id, name: fName(), tun: fTaetigkeit(), bild: b});
+  fBoxZeigen();
+}
+function gProfilbildZeigen() {
+  const s = gStand(), e = fn.bildEditor;
+  const mitBild = g.karten.filter(k => k.bild && s.karten[k.id] > 0 && (!e.suche || k.titel.toLowerCase().includes(e.suche.toLowerCase())))
+    .sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  const k = e.b && g.nachId[e.b.id];
+  g.inhalt.innerHTML = `<div class="f-tausch pb-editor"><h3>Profilbild</h3>
+    <div class="pb-oben">
+      <div class="pb-zuschnitt" id="pbFlaeche" ${k ? "" : "hidden"}>${k ? pbHTML(e.b, 240) : ""}<span class="pb-maske" aria-hidden="true"></span></div>
+      <div class="pb-seite">
+        ${k ? `<p class="info-text">Zieh das Bild, um den Ausschnitt zu verschieben. Mit dem Regler zoomst du.</p>
+          <label class="pb-zoom">Zoom <input type="range" id="pbZoom" min="1" max="4" step="0.05" value="${e.b.z}"></label>
+          <div class="pb-vorschau">${pbHTML(e.b, 96)}${pbHTML(e.b, 48)}${pbHTML(e.b, 28)}</div>
+          <p class="info-text">Karte: <b>${esc(k.titel)}</b></p>` : `<p class="info-text">Wähl unten eine deiner Karten aus. Nur Karten, die du besitzt, gehen.</p>`}
+        <div class="g-knoepfe"><button type="button" id="pbOk"${k ? "" : " disabled"}>Speichern</button><button type="button" class="grau" id="pbAb">Abbrechen</button>${pbMein() ? '<button type="button" class="grau" id="pbWeg">Entfernen</button>' : ""}</div>
+      </div>
+    </div>
+    <div class="g-filter" style="margin:14px 0 0"><input id="pbSuche" placeholder="Karte suchen …" value="${esc(e.suche)}" aria-label="Karte suchen" style="min-width:220px"></div>
+    <div class="g-tausch-karten f-wahl">${mitBild.map(x => `<button type="button" data-pbk="${esc(x.id)}" class="${e.b?.id === x.id ? "gewaehlt" : ""}" aria-label="${esc(x.titel)} als Profilbild"><span class="gk-klein">${karteHTML(x)}</span></button>`).join("") || '<p class="info">Du hast noch keine Karten mit Bild – öffne ein paar Booster!</p>'}</div></div>`;
+  const neuZeichnen = () => {   // nur Vorschau aktualisieren (ohne alles neu zu bauen)
+    const f = document.getElementById("pbFlaeche"); if (!f) return;
+    f.querySelector(".pb").outerHTML = pbHTML(e.b, 240);
+    g.inhalt.querySelector(".pb-vorschau").innerHTML = pbHTML(e.b, 96) + pbHTML(e.b, 48) + pbHTML(e.b, 28);
+  };
+  g.inhalt.querySelectorAll("[data-pbk]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.pbk, img = new Image();
+    img.onload = () => { e.b = {id, x: .5, y: .42, z: 1, a: img.naturalWidth / img.naturalHeight || .7}; gProfilbildZeigen(); };
+    img.onerror = () => fHinweis("Das Bild dieser Karte lässt sich gerade nicht laden.");
+    img.src = g.nachId[id].bild;
+  }));
+  const su = document.getElementById("pbSuche");
+  su.addEventListener("input", () => { e.suche = su.value; const pos = su.selectionStart; gProfilbildZeigen(); const n = document.getElementById("pbSuche"); n.focus(); n.setSelectionRange(pos, pos); });
+  document.getElementById("pbAb").addEventListener("click", () => { fn.bildEditor = null; gFreundeZeigen(); });
+  document.getElementById("pbWeg")?.addEventListener("click", () => { pbSpeichern(null); fn.bildEditor = null; gFreundeZeigen(); });
+  document.getElementById("pbOk").addEventListener("click", () => { const m = pbMasse(e.b); pbSpeichern({...e.b, x: +m.x.toFixed(4), y: +m.y.toFixed(4), z: +(+e.b.z).toFixed(2)}); fn.bildEditor = null; gFreundeZeigen(); });
+  const zoom = document.getElementById("pbZoom");
+  zoom?.addEventListener("input", () => { e.b.z = +zoom.value; const m = pbMasse(e.b); e.b.x = m.x; e.b.y = m.y; neuZeichnen(); });
+  const flaeche = document.getElementById("pbFlaeche");
+  if (flaeche && k) {
+    let start = null;
+    flaeche.addEventListener("pointerdown", ev => { start = {px: ev.clientX, py: ev.clientY, x: e.b.x, y: e.b.y}; flaeche.setPointerCapture(ev.pointerId); flaeche.classList.add("zieht"); });
+    flaeche.addEventListener("pointermove", ev => {
+      if (!start) return;
+      const m = pbMasse(e.b), D = flaeche.getBoundingClientRect().width;
+      e.b.x = start.x - (ev.clientX - start.px) / (m.W / 100 * D);
+      e.b.y = start.y - (ev.clientY - start.py) / (m.H / 100 * D);
+      const n = pbMasse(e.b); e.b.x = n.x; e.b.y = n.y; neuZeichnen();
+    });
+    const ende = () => { start = null; flaeche.classList.remove("zieht"); };
+    flaeche.addEventListener("pointerup", ende); flaeche.addEventListener("pointercancel", ende);
+    flaeche.addEventListener("wheel", ev => { ev.preventDefault(); e.b.z = Math.min(4, Math.max(1, e.b.z - ev.deltaY / 500)); if (zoom) zoom.value = e.b.z; const m = pbMasse(e.b); e.b.x = m.x; e.b.y = m.y; neuZeichnen(); }, {passive: false});
+  }
+}
+
 // ----- Ansicht im Gacha-Tab „Freunde“ -----
 function fNeu() {
   const me = fStand(), punkt = document.getElementById("fTabPunkt");
@@ -208,6 +291,7 @@ function gFreundeZeigen() {
   const me = fStand(), s = gStand();
   if (!me.aktiv) { me.aktiv = true; fSpeichern(me); }   // ab jetzt immer erreichbar (auch ohne Freunde)
   if (fn.peer == null && fn.status !== "doppelt") fStarten();
+  if (fn.bildEditor) return gProfilbildZeigen();
   // --- Tauschfenster ---
   const t = fn.tausch;
   if (t) {
@@ -256,7 +340,7 @@ function gFreundeZeigen() {
   if (fn.ansicht) {
     const f = fFreund(fn.ansicht); if (!f) { fn.ansicht = null; return gFreundeZeigen(); }
     const p = f.profil;
-    g.inhalt.innerHTML = `<div class="f-profil"><h3>${esc(f.name)} ${fOnline(f.id) ? '<span class="f-punkt an"></span>' : '<span class="f-punkt"></span>'}</h3>
+    g.inhalt.innerHTML = `<div class="f-profil"><h3>${pbHTML(pbPruefen(f.bild), 64, f.name)} ${esc(f.name)} ${fOnline(f.id) ? '<span class="f-punkt an"></span>' : '<span class="f-punkt"></span>'}</h3>
       ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
         <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
@@ -292,16 +376,18 @@ function gFreundeZeigen() {
   const liste = [...me.liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || a.name.localeCompare(b.name));
   const offen = me.geschenke;
   g.inhalt.innerHTML = `<div class="f-freunde">
-    <section class="f-ich"><h3>Dein Freundescode</h3><div class="f-code">${fCode(me.id)}</div>
+    <section class="f-ich"><div class="f-ich-kopf"><button type="button" class="pb-knopf" id="fBild" title="Profilbild ändern">${pbHTML(pbPruefen(me.bild), 72, fName())}<span>✎</span></button>
+      <div><h3>Dein Profil</h3><button type="button" class="pb-link" id="fBild2">${me.bild ? "Profilbild ändern" : "Profilbild aus einer Karte machen"}</button></div></div>
+      <h4>Dein Freundescode</h4><div class="f-code">${fCode(me.id)}</div>
       <div class="g-knoepfe"><button type="button" id="fKopie">Code kopieren</button></div>
       <label class="f-name">Dein Name: <input id="fName" maxlength="20" value="${esc(fName())}" placeholder="Name für Freunde & Rangliste"></label>
       ${statusText ? `<p class="info-text">${statusText}</p>` : ""}</section>
     <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
       <div id="fNeuAus" class="info-text"></div>
-      ${me.anfragen.length ? `<h4>Anfragen</h4>${me.anfragen.map(a => `<div class="f-zeile"><span class="f-punkt an"></span><b>${esc(a.name)}</b><span class="f-knoepfe"><button type="button" data-ja="${a.id}">Annehmen</button><button type="button" class="grau" data-nein="${a.id}">Ablehnen</button></span></div>`).join("")}` : ""}</section>
+      ${me.anfragen.length ? `<h4>Anfragen</h4>${me.anfragen.map(a => `<div class="f-zeile">${pbHTML(pbPruefen(a.bild), 30, a.name)}<b>${esc(a.name)}</b><span class="f-knoepfe"><button type="button" data-ja="${a.id}">Annehmen</button><button type="button" class="grau" data-nein="${a.id}">Ablehnen</button></span></div>`).join("")}` : ""}</section>
     <section class="f-liste-box"><h3>Freunde <small>${liste.filter(f => fOnline(f.id)).length} online</small></h3>
       ${liste.length ? liste.map(f => { const on = fOnline(f.id);
-        return `<div class="f-zeile"><span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span><b>${esc(f.name)}</b>
+        return `<div class="f-zeile"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span></span><b>${esc(f.name)}</b>
           <span class="f-knoepfe"><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
         : '<p class="info-text">Noch keine Freunde. Schick deinen Code an Freunde oder gib ihren Code oben ein.</p>'}
       <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen.</p></section>
@@ -310,9 +396,11 @@ function gFreundeZeigen() {
   </div>`;
   const kopieren = async (text, b) => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert ✓"; } catch { b.textContent = text; } };
   document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id), e.target));
+  const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gFreundeZeigen(); };
+  document.getElementById("fBild").addEventListener("click", bildAuf); document.getElementById("fBild2").addEventListener("click", bildAuf);
   document.getElementById("fName").addEventListener("change", e => {
     lsSet("gachaName", e.target.value.trim().slice(0, 20));
-    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName(), tun: fTaetigkeit()});
+    for (const id of Object.keys(fn.conns)) fSenden(id, {t: "hallo", id: me.id, name: fName(), tun: fTaetigkeit(), bild: fStand().bild || null});
   });
   const hinzu = () => {
     const code = document.getElementById("fNeuCode").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
@@ -383,7 +471,7 @@ function fBoxZeigen() {
     const n = liste.filter(f => fOnline(f.id)).length;
     box.innerHTML = `<h2>Freunde <small>${n ? `${n} online` : fn.status === "laedt" ? "verbinde …" : "niemand online"}</small></h2>
       <ul class="fb-liste">${liste.slice(0, 10).map(f => { const on = fOnline(f.id);
-        return `<li><button type="button" data-fb class="${on ? "an" : ""}"><span class="f-punkt${on ? " an" : ""}"></span><span class="fb-text"><b>${esc(f.name)}</b>
+        return `<li><button type="button" data-fb class="${on ? "an" : ""}"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}"></span></span><span class="fb-text"><b>${esc(f.name)}</b>
           <small>${on ? esc(fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : "offline"}</small></span></button></li>`; }).join("")}</ul>
       ${me.anfragen.length ? `<button type="button" class="fb-knopf" data-fb>${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen</button>` : ""}`;
   }
@@ -391,3 +479,4 @@ function fBoxZeigen() {
 }
 fBoxZeigen();
 setInterval(() => { if (!document.hidden) fBoxZeigen(); }, 20000);
+gLaden().then(fBoxZeigen).catch(() => {});
