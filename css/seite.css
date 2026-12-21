@@ -1246,3 +1246,14 @@ body[data-design=aa] .profil-knopf .pb{border-radius:0!important;box-shadow:0 0 
 .g-gross-text{max-width:380px}
 .dl-detail p b,.g-gross-duell p b{display:inline;font-size:inherit}
 .g-gross{background:rgba(3,4,12,.9)}
+
+/* ===== Bad Apple!! ===== */
+.ba-buehne{width:100%;max-width:1100px;display:flex;justify-content:center;margin-top:6px}
+#baLeinwand{display:block;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6);background:#f3f1ec}
+.ba-steuerung{width:100%;max-width:760px;display:flex;align-items:center;gap:12px;margin-top:14px}
+.ba-play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#f3f1ec;color:#111;font-size:20px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.ba-play:hover{transform:scale(1.06)}
+#baZeit{flex:1;accent-color:#f3f1ec}
+.ba-check{display:flex;align-items:center;gap:6px;font-size:14px;color:#ccd;white-space:nowrap}
+.ba-info{margin:10px 0 0;color:#99a;font-size:13.5px;text-align:center}
+.ba-info code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px}

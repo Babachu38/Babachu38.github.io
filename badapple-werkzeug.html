@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bad-Apple-Werkzeug</title>
+<style>
+  body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0d0e1a;color:#e8e8f0;display:flex;justify-content:center;padding:24px 16px}
+  main{max-width:760px;width:100%}
+  h1{font-size:22px;margin:0 0 6px}
+  p,li{color:#b8bacb}
+  section{background:#16182b;border:1px solid #2a2d48;border-radius:14px;padding:16px;margin:14px 0}
+  label{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+  select,input[type=number]{background:#0d0e1a;color:#fff;border:1px solid #3a3d60;border-radius:8px;padding:6px 8px;font:inherit}
+  button{min-height:42px;padding:0 18px;border-radius:10px;border:0;background:#5865F2;color:#fff;font:700 15px system-ui;cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  .zeile{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  canvas{image-rendering:pixelated;background:#fff;border-radius:6px;border:1px solid #3a3d60}
+  progress{width:100%;height:12px}
+  code{background:#0d0e1a;padding:1px 6px;border-radius:5px}
+  .ok{color:#5ef08a}.fehler{color:#ff6b6b}
+  video{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Bad-Apple-Werkzeug</h1>
+  <p>Wandelt <b>deine eigene Videodatei</b> in die kleine Datei <code>musik/badapple.bin</code> um, aus der die Seite das Karten-Mosaik abspielt.
+     Das Video selbst kommt nicht ins Repo – nur winzige Schwarz-Weiß-Daten (meist 50–200 KB). Alles passiert nur in deinem Browser.</p>
+
+  <section>
+    <label>1. Video wählen: <input type="file" id="datei" accept="video/*"></label>
+    <div class="zeile">
+      <label>Breite (Kacheln)
+        <select id="breite"><option>32</option><option selected>48</option><option>64</option><option>80</option></select></label>
+      <label>Bilder pro Sekunde
+        <select id="fps"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
+      <label>Schwelle <input type="range" id="schwelle" min="20" max="235" value="128"> <span id="schwelleWert">128</span></label>
+    </div>
+    <p id="masse"></p>
+    <div class="zeile"><div><small>Vorschau (Video an dieser Stelle):</small><br><canvas id="vorschau" width="48" height="36" style="width:288px"></canvas></div>
+      <label>Stelle <input type="range" id="vorschauZeit" min="0" max="1000" value="300" style="width:200px"></label></div>
+  </section>
+
+  <section>
+    <button id="los" disabled>2. Umwandeln</button>
+    <p id="status">Wähle zuerst ein Video.</p>
+    <progress id="fortschritt" value="0" max="1" hidden></progress>
+  </section>
+
+  <section>
+    <p>3. Die heruntergeladene <code>badapple.bin</code> und deine <code>badapple.mp3</code> in den Ordner <code>musik/</code> deines Repos legen. Fertig – im Menü unter „Bad Apple!!“ läuft das Video aus den Karten.</p>
+  </section>
+  <video id="video" muted playsinline preload="auto"></video>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const video = $("video"), klein = document.createElement("canvas"), kx = klein.getContext("2d", {willReadFrequently: true});
+let groesse = {w: 48, h: 36};
+
+function masse() {
+  const w = +$("breite").value, h = video.videoWidth ? Math.max(1, Math.round(w * video.videoHeight / video.videoWidth)) : Math.round(w * 3 / 4);
+  groesse = {w, h}; klein.width = w; klein.height = h;
+  $("vorschau").width = w; $("vorschau").height = h; $("vorschau").style.width = (w * 6) + "px";
+  if (video.duration) $("masse").textContent = `${w}×${h} Kacheln · ${Math.ceil(video.duration * +$("fps").value)} Bilder · Länge ${Math.floor(video.duration / 60)}:${String(Math.round(video.duration % 60)).padStart(2, "0")}`;
+  if (w * h > 65535) $("masse").innerHTML += ' <span class="fehler">– zu groß, bitte kleinere Breite.</span>';
+}
+// ein Bild abtasten -> Bitfeld (1 = dunkel = Karte)
+function abtasten() {
+  kx.imageSmoothingEnabled = true; kx.imageSmoothingQuality = "high";
+  kx.drawImage(video, 0, 0, groesse.w, groesse.h);
+  const d = kx.getImageData(0, 0, groesse.w, groesse.h).data, s = +$("schwelle").value, bits = new Uint8Array(groesse.w * groesse.h);
+  for (let i = 0; i < bits.length; i++) bits[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) < s ? 1 : 0;
+  return bits;
+}
+function vorschauMalen(bits) {
+  const c = $("vorschau").getContext("2d"), img = c.createImageData(groesse.w, groesse.h);
+  bits.forEach((b, i) => { const v = b ? 0 : 255; img.data.set([v, v, v, 255], i * 4); });
+  c.putImageData(img, 0, 0);
+}
+const springen = t => new Promise(ok => { const fertig = () => { video.removeEventListener("seeked", fertig); ok(); }; video.addEventListener("seeked", fertig); video.currentTime = t; });
+async function vorschau() { if (!video.duration) return; await springen(video.duration * $("vorschauZeit").value / 1000); vorschauMalen(abtasten()); }
+
+$("datei").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  video.src = URL.createObjectURL(f);
+  video.onloadedmetadata = () => { masse(); $("los").disabled = false; $("status").textContent = "Bereit."; vorschau(); };
+  video.onerror = () => { $("status").innerHTML = '<span class="fehler">Dieses Video kann dein Browser nicht öffnen – versuch eine MP4-Datei.</span>'; };
+});
+["breite", "fps"].forEach(id => $(id).addEventListener("change", () => { masse(); vorschau(); }));
+$("schwelle").addEventListener("input", () => { $("schwelleWert").textContent = $("schwelle").value; vorschau(); });
+$("vorschauZeit").addEventListener("input", vorschau);
+
+// Varint (7 Bit pro Byte)
+function varint(arr, x) { while (x > 127) { arr.push((x & 127) | 128); x >>>= 7; } arr.push(x); }
+
+$("los").addEventListener("click", async () => {
+  masse();
+  const {w, h} = groesse, fps = +$("fps").value, n = Math.min(65535, Math.floor(video.duration * fps));
+  if (w * h > 65535) return;
+  $("los").disabled = true; $("fortschritt").hidden = false; $("fortschritt").max = n;
+  const aus = [..."BAPL"].map(c => c.charCodeAt(0));
+  aus.push(1, w, h, fps, n & 255, n >> 8);
+  let vorher = new Uint8Array(w * h);
+  for (let f = 0; f < n; f++) {
+    await springen((f + .5) / fps);
+    const jetzt = abtasten();
+    // Abschnitte geänderter Zellen: (übersprungen, Länge)
+    const abschnitte = []; let i = 0, pos = 0;
+    while (i < jetzt.length) {
+      if (jetzt[i] === vorher[i]) { i++; continue; }
+      const start = i; while (i < jetzt.length && jetzt[i] !== vorher[i]) i++;
+      abschnitte.push(start - pos, i - start); pos = i;
+    }
+    varint(aus, abschnitte.length / 2); abschnitte.forEach(x => varint(aus, x));
+    vorher = jetzt;
+    if (f % 10 === 0) { $("fortschritt").value = f; $("status").textContent = `Bild ${f} von ${n} …`; vorschauMalen(jetzt); }
+  }
+  // gzip-packen (spart meist noch einmal 60–80 %)
+  const roh = new Uint8Array(aus);
+  const gepackt = new Uint8Array(await new Response(new Blob([roh]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([gepackt], {type: "application/octet-stream"})); a.download = "badapple.bin"; a.click();
+  $("fortschritt").value = n;
+  $("status").innerHTML = `<span class="ok">Fertig! badapple.bin: ${(gepackt.length / 1024).toFixed(0)} KB (ungepackt ${(roh.length / 1024).toFixed(0)} KB).</span> Lege die Datei in <code>musik/</code>.`;
+  $("los").disabled = false;
+});
+</script>
+</body>
+</html>

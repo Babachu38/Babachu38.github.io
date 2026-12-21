@@ -6,7 +6,7 @@
 <title>Babachu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/seite.css?v=20261221-0625">
+<link rel="stylesheet" href="css/seite.css?v=20261221-1800">
 </head>
 <body>
 <div class="nebel"></div>
@@ -29,6 +29,7 @@
       <button type="button" class="m-kachel" data-menu-oeffnen="radFenster"><i style="background:#5b4bd6">🎡</i><b>Glücksrad</b><small>Was schaue ich als Nächstes?</small></button>
       <button type="button" class="m-kachel" data-menu-oeffnen="matchFenster"><i style="background:#b2457a">❤</i><b>Match-Test</b><small>Wie gut passen wir?</small></button>
       <button type="button" class="m-kachel" data-duell><i style="background:linear-gradient(135deg,#7a1a1a,#2b55c8);color:#ffd65d">⚔</i><b>Kartenduell</b><small>Mit deinen Gacha-Karten</small></button>
+      <button type="button" class="m-kachel" data-badapple><i style="background:#f3f1ec;color:#111">🍎</i><b>Bad Apple!!</b><small>Aus deinen Karten</small></button>
     </div>
     <h3>Rätsel</h3>
     <div class="m-gitter">
@@ -86,6 +87,16 @@
     <div class="r-kopf"><span>Serie <b id="werSerie">0</b></span><span>Rekord <b id="werRekord">0</b></span></div>
     <div id="werInhalt"></div>
   </div>
+</div>
+<div class="spiel" id="baFenster" role="dialog" aria-modal="true" aria-labelledby="baTitel">
+  <div class="spiel-kopf fenster-box breit"><h2 id="baTitel">Bad Apple!!</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="ba-buehne" id="baBuehne"><canvas id="baLeinwand" width="48" height="36"></canvas></div>
+  <div class="ba-steuerung">
+    <button type="button" class="ba-play" id="baPlay" aria-label="Abspielen">▶</button>
+    <input type="range" id="baZeit" min="0" max="1" value="0" aria-label="Stelle im Video">
+    <label class="ba-check"><input type="checkbox" id="baUmkehren"> Umkehren</label>
+  </div>
+  <p class="ba-info" id="baInfo"></p>
 </div>
 <div class="spiel" id="duellFenster" role="dialog" aria-modal="true" aria-labelledby="duellTitel">
   <div class="spiel-kopf fenster-box breit"><h2 id="duellTitel">Kartenduell</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
@@ -254,14 +265,15 @@
 </div>
 
 
-<script src="js/basis.js?v=20261221-0625" defer></script>
-<script src="js/menue.js?v=20261221-0625" defer></script>
-<script src="js/dle.js?v=20261221-0625" defer></script>
-<script src="js/musik-design.js?v=20261221-0625" defer></script>
-<script src="js/gacha.js?v=20261221-0625" defer></script>
-<script src="js/duell.js?v=20261221-0625" defer></script>
-<script src="js/freunde.js?v=20261221-0625" defer></script>
-<script src="js/hintergrund.js?v=20261221-0625" defer></script>
-<script src="js/extras.js?v=20261221-0625" defer></script>
+<script src="js/basis.js?v=20261221-1800" defer></script>
+<script src="js/menue.js?v=20261221-1800" defer></script>
+<script src="js/dle.js?v=20261221-1800" defer></script>
+<script src="js/musik-design.js?v=20261221-1800" defer></script>
+<script src="js/gacha.js?v=20261221-1800" defer></script>
+<script src="js/duell.js?v=20261221-1800" defer></script>
+<script src="js/badapple.js?v=20261221-1800" defer></script>
+<script src="js/freunde.js?v=20261221-1800" defer></script>
+<script src="js/hintergrund.js?v=20261221-1800" defer></script>
+<script src="js/extras.js?v=20261221-1800" defer></script>
 </body>
 </html>
