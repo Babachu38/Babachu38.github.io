@@ -6,7 +6,7 @@
 <title>Babachu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/seite.css?v=20261222-0045">
+<link rel="stylesheet" href="css/seite.css?v=20261222-0110">
 </head>
 <body>
 <div class="nebel"></div>
@@ -102,6 +102,10 @@
 <div class="spiel" id="duellFenster" role="dialog" aria-modal="true" aria-labelledby="duellTitel">
   <div class="spiel-kopf fenster-box breit"><h2 id="duellTitel">Kartenduell</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
   <div class="fenster-box breit dl" id="duellInhalt"></div>
+</div>
+<div class="spiel" id="topEigenFenster" role="dialog" aria-modal="true" aria-labelledby="topEigenTitel">
+  <div class="spiel-kopf fenster-box breit"><h2 id="topEigenTitel">Deine Top 4</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="fenster-box breit" id="topEigenInhalt"></div>
 </div>
 <div class="spiel" id="schachFenster" role="dialog" aria-modal="true" aria-labelledby="schachTitel">
   <div class="spiel-kopf fenster-box breit"><h2 id="schachTitel">Schach</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
@@ -248,7 +252,9 @@
   </section>
 </div>
 
-<aside class="top" id="top" aria-label="Meine Top 4">
+<aside class="top" id="top" aria-label="Top 4">
+  <section class="top-eigen" id="topEigen"></section>
+  <h2 class="top-titel">Babachus Top 4</h2>
   <div class="top-seite" data-seite="top4">
   <section><h2>Top 4 Artists</h2><div class="top-reihe rund" id="topArtists"></div></section>
   <section><h2>Top 4 Games</h2><div class="top-reihe" id="topGames"></div></section>
@@ -271,17 +277,18 @@
 </div>
 
 
-<script src="js/basis.js?v=20261222-0045" defer></script>
-<script src="js/menue.js?v=20261222-0045" defer></script>
-<script src="js/dle.js?v=20261222-0045" defer></script>
-<script src="js/musik-design.js?v=20261222-0045" defer></script>
-<script src="js/gacha.js?v=20261222-0045" defer></script>
-<script src="js/duell.js?v=20261222-0045" defer></script>
-<script src="js/schach-regeln.js?v=20261222-0045" defer></script>
-<script src="js/schach.js?v=20261222-0045" defer></script>
-<script src="js/badapple.js?v=20261222-0045" defer></script>
-<script src="js/freunde.js?v=20261222-0045" defer></script>
-<script src="js/hintergrund.js?v=20261222-0045" defer></script>
-<script src="js/extras.js?v=20261222-0045" defer></script>
+<script src="js/basis.js?v=20261222-0110" defer></script>
+<script src="js/menue.js?v=20261222-0110" defer></script>
+<script src="js/dle.js?v=20261222-0110" defer></script>
+<script src="js/musik-design.js?v=20261222-0110" defer></script>
+<script src="js/gacha.js?v=20261222-0110" defer></script>
+<script src="js/duell.js?v=20261222-0110" defer></script>
+<script src="js/schach-regeln.js?v=20261222-0110" defer></script>
+<script src="js/schach.js?v=20261222-0110" defer></script>
+<script src="js/badapple.js?v=20261222-0110" defer></script>
+<script src="js/top4.js?v=20261222-0110" defer></script>
+<script src="js/freunde.js?v=20261222-0110" defer></script>
+<script src="js/hintergrund.js?v=20261222-0110" defer></script>
+<script src="js/extras.js?v=20261222-0110" defer></script>
 </body>
 </html>
