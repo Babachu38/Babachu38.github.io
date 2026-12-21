@@ -1785,17 +1785,20 @@ function gAlbumZeigen() {
 }
 
 // Tauschcode: BG-<Karte>-<Zufall>-<Prüfziffer>
-const codeBauen = k => { const a = hash(k.id).toString(36), b = Math.random().toString(36).slice(2, 7); return `BG-${a}-${b}-${(hash(a + b) % 1296).toString(36).padStart(2, "0")}`.toUpperCase(); };
+// Tauschcode für eine oder mehrere Karten: BG-<karte>.<karte>…-<zufall>-<prüfzeichen>
+const codeBauen = ks => { ks = [].concat(ks); const a = ks.map(k => hash(k.id).toString(36)).join("."), b = Math.random().toString(36).slice(2, 7); return `BG-${a}-${b}-${(hash(a + b) % 1296).toString(36).padStart(2, "0")}`.toUpperCase(); };
+const TAUSCH_MAX = 30;
 function gTauschZeigen() {
   const s = gStand();
   const tauschbar = g.karten.filter(k => normal(s, k.id) > 0).sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
-  if (g.tauschWahl && !(normal(s, g.tauschWahl) > 0)) g.tauschWahl = null;
+  g.tauschWahl = g.tauschWahl && typeof g.tauschWahl === "object" ? g.tauschWahl : {};
+  for (const [id, n] of Object.entries(g.tauschWahl)) { const max = normal(s, id); if (max <= 0) delete g.tauschWahl[id]; else g.tauschWahl[id] = Math.min(n, max); }
   g.inhalt.innerHTML = `<div class="g-tausch breit">
-    <section><h3>Karte verschenken</h3><p>Zieh eine deiner Karten in das Feld (oder tipp sie an). Du bekommst einen Code für deinen Freund – die Karte verschwindet dann aus deinem Album. Ist es deine letzte, ist sie danach weg. Shiny-Karten kann man nicht verschenken.</p>
+    <section><h3>Karte verschenken</h3><p>Zieh Karten in das Feld (oder tipp sie an) – auch mehrere oder mehrmals dieselbe. Du bekommst <b>einen</b> Code für alle zusammen, den du deinem Freund schickst. Die Karten verschwinden dann aus deinem Album; ist es deine letzte, ist sie weg. Shiny-Karten kann man nicht verschenken.</p>
       ${tauschbar.length ? `<div class="g-ablage" id="gtAblage"></div>
       <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:220px"></div>
       <div class="g-tausch-karten" id="gtKarten">${tauschbar.filter(k => !g.tSuche || k.titel.toLowerCase().includes(g.tSuche.toLowerCase())).map(k =>
-        `<button type="button" draggable="true" data-id="${esc(k.id)}" class="${g.tauschWahl === k.id ? "gewaehlt" : ""}" aria-label="${esc(k.titel)} auswählen (${normal(s, k.id)}×)"><span class="gk-klein">${karteHTML(k, {anzahl: normal(s, k.id)})}</span></button>`).join("") || '<p class="info">Keine Karte gefunden.</p>'}</div>` : '<p class="info">Du hast noch keine Karten.</p>'}
+        `<button type="button" draggable="true" data-id="${esc(k.id)}" aria-label="${esc(k.titel)} hinzufügen (${normal(s, k.id)}×)"><span class="gk-klein">${karteHTML(k, {anzahl: normal(s, k.id)})}</span></button>`).join("") || '<p class="info">Keine Karte gefunden.</p>'}</div>` : '<p class="info">Du hast noch keine Karten.</p>'}
       <div id="gtAus"></div></section>
     <section><h3>Code einlösen</h3><p>Hast du von jemandem einen Code bekommen? Hier eingeben.</p>
       <div class="zeile"><input id="gtCode" placeholder="BG-…" autocomplete="off" aria-label="Tauschcode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtNehmen">Einlösen</button></div></div>
@@ -1803,25 +1806,40 @@ function gTauschZeigen() {
   </div>`;
   const ablage = () => {
     const el = document.getElementById("gtAblage"); if (!el) return;
-    const st = gStand(), k = g.tauschWahl && g.nachId[g.tauschWahl];
-    el.innerHTML = k ? `<span class="gk-klein">${karteHTML(k, {anzahl: normal(st, k.id)})}</span>
-      <div class="info-text"><b>${esc(k.titel)}</b>${normal(st, k.id) === 1 ? "⚠ Das ist deine einzige – nach dem Verschenken fehlt sie in deinem Album." : `Du hast ${normal(st, k.id)} Stück, eine davon wird verschenkt.`}
-        <div class="g-knoepfe" style="margin-top:10px;justify-content:flex-start"><button type="button" id="gtGeben">Code erstellen</button><button type="button" class="grau" id="gtAbwahl">Zurücklegen</button></div></div>`
-      : '<span class="platzhalter">Karte hierher ziehen</span>';
-    document.querySelectorAll("#gtKarten button").forEach(b => b.classList.toggle("gewaehlt", b.dataset.id === g.tauschWahl));
-    document.getElementById("gtAbwahl")?.addEventListener("click", () => { g.tauschWahl = null; ablage(); });
+    const st = gStand(), wahl = Object.entries(g.tauschWahl).filter(([id, n]) => g.nachId[id] && n > 0);
+    const summe = wahl.reduce((x, [, n]) => x + n, 0);
+    const letzte = wahl.filter(([id, n]) => n >= normal(st, id)).map(([id]) => g.nachId[id].titel);
+    el.innerHTML = summe ? `<div style="flex:1;min-width:0">
+        <div class="g-tausch-karten" style="max-height:none;margin:0">${wahl.map(([id, n]) => `<button type="button" data-raus="${esc(id)}" aria-label="Eine ${esc(g.nachId[id].titel)} zurücklegen" title="Antippen zum Zurücklegen">
+          <span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: n})}</span></button>`).join("")}</div>
+        <div class="info-text" style="margin-top:8px"><b>${summe} ${summe === 1 ? "Karte" : "Karten"} im Paket</b>${letzte.length ? `⚠ Deine letzte: ${letzte.map(esc).join(", ")} – fehlt danach in deinem Album.` : "Antippen nimmt eine Karte wieder raus."}
+          <div class="g-knoepfe" style="margin-top:10px;justify-content:flex-start"><button type="button" id="gtGeben">Code für ${summe} ${summe === 1 ? "Karte" : "Karten"} erstellen</button><button type="button" class="grau" id="gtAbwahl">Alle zurücklegen</button></div></div></div>`
+      : '<span class="platzhalter">Karten hierher ziehen oder antippen</span>';
+    document.querySelectorAll("#gtKarten button").forEach(b => {
+      const n = g.tauschWahl[b.dataset.id] || 0, rest = normal(st, b.dataset.id) - n;
+      b.classList.toggle("gewaehlt", n > 0); b.disabled = rest <= 0; b.style.opacity = rest <= 0 ? ".35" : "";
+    });
+    el.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; g.tauschWahl[id]--; if (g.tauschWahl[id] <= 0) delete g.tauschWahl[id]; ablage(); }));
+    document.getElementById("gtAbwahl")?.addEventListener("click", () => { g.tauschWahl = {}; ablage(); });
     document.getElementById("gtGeben")?.addEventListener("click", geben);
   };
-  const waehlen = id => { g.tauschWahl = id; ablage(); document.getElementById("gtAblage")?.scrollIntoView({block: "nearest", behavior: "smooth"}); };
+  const waehlen = id => {
+    const n = g.tauschWahl[id] || 0, summe = Object.values(g.tauschWahl).reduce((x, y) => x + y, 0);
+    if (n >= normal(gStand(), id) || summe >= TAUSCH_MAX) return;
+    g.tauschWahl[id] = n + 1; ablage();
+  };
   const geben = () => {
-    const st = gStand(), k = g.nachId[g.tauschWahl];
-    if (!k || normal(st, k.id) < 1) return;
-    st.karten[k.id]--;
-    if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); }
-    gSpeichern(st); g.tauschWahl = null;
-    const code = codeBauen(k);
+    const st = gStand(), ks = [];
+    for (const [id, n] of Object.entries(g.tauschWahl)) {
+      const k = g.nachId[id]; if (!k || normal(st, id) < n) return;
+      for (let i = 0; i < n; i++) ks.push(k);
+    }
+    if (!ks.length) return;
+    for (const k of ks) { st.karten[k.id]--; if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); } }
+    gSpeichern(st); g.tauschWahl = {};
+    const code = codeBauen(ks);
     gTauschZeigen();
-    document.getElementById("gtAus").innerHTML = `<div class="g-code">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">„${esc(k.titel)}“ wurde aus deinem Album genommen.</p>`;
+    document.getElementById("gtAus").innerHTML = `<div class="g-code" style="word-break:break-all">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">${ks.length === 1 ? `„${esc(ks[0].titel)}“ wurde` : `${ks.length} Karten wurden`} aus deinem Album genommen.</p>`;
     document.getElementById("gtKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
     gLeisteZeigen();
   };
@@ -1839,14 +1857,17 @@ function gTauschZeigen() {
   document.getElementById("gtNehmen").addEventListener("click", () => {
     const aus = document.getElementById("gtNehmenAus");
     const eingabe = document.getElementById("gtCode"), code = eingabe.value.trim().toUpperCase();
-    const m = code.match(/^BG-([0-9A-Z]+)-([0-9A-Z]+)-([0-9A-Z]{2})$/);
+    const m = code.match(/^BG-([0-9A-Z.]+)-([0-9A-Z]+)-([0-9A-Z]{2})$/);
     if (!m || (hash(m[1].toLowerCase() + m[2].toLowerCase()) % 1296).toString(36).padStart(2, "0").toUpperCase() !== m[3]) { aus.textContent = "Dieser Code ist ungültig – Tippfehler?"; return; }
-    const k = g.nachHash[m[1].toLowerCase()];
+    const ks = m[1].toLowerCase().split(".").map(x => g.nachHash[x]);
     const st = gStand();
-    if (!k) { aus.textContent = "Diese Karte gibt es nicht (mehr)."; return; }
+    if (!ks.length || ks.length > TAUSCH_MAX || ks.some(k => !k)) { aus.textContent = "Mindestens eine Karte in diesem Code gibt es nicht (mehr)."; return; }
     if (st.eingeloest.includes(code)) { aus.textContent = "Diesen Code hast du schon eingelöst."; return; }
-    st.karten[k.id] = (st.karten[k.id] || 0) + 1; st.eingeloest.push(code); gSpeichern(st);
-    aus.innerHTML = ""; aus.insertAdjacentHTML("beforeend", `<div style="display:flex;justify-content:center;margin-bottom:8px">${karteHTML(k)}</div>Du hast „${esc(k.titel)}“ bekommen!`);
+    for (const k of ks) st.karten[k.id] = (st.karten[k.id] || 0) + 1;
+    st.eingeloest.push(code); gSpeichern(st);
+    const zaehl = {}; ks.forEach(k => zaehl[k.id] = (zaehl[k.id] || 0) + 1);
+    aus.innerHTML = `<div class="g-tausch-karten" style="justify-content:center;max-height:none">${Object.keys(zaehl).map(id => `<span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: zaehl[id]})}</span>`).join("")}</div>
+      ${ks.length === 1 ? `Du hast „${esc(ks[0].titel)}“ bekommen!` : `Du hast ${ks.length} Karten bekommen!`}`;
     eingabe.value = ""; gLeisteZeigen();
   });
 }
