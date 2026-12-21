@@ -340,12 +340,18 @@ function gTauschZeigen() {
     const st = gStand();
     if (!ks.length || ks.length > TAUSCH_MAX || ks.some(k => !k)) { aus.textContent = "Mindestens eine Karte in diesem Code gibt es nicht (mehr)."; return; }
     if (st.eingeloest.includes(code)) { aus.textContent = "Diesen Code hast du schon eingelöst."; return; }
-    for (const k of ks) st.karten[k.id] = (st.karten[k.id] || 0) + 1;
-    st.eingeloest.push(code); gSpeichern(st);
+    // Weltweit nur einmal einlösbar: der Zähldienst merkt sich jeden benutzten Code
+    aus.textContent = "Prüfe Code …";
+    sha256(code).then(h => fetch(`${UMF_API}/hit/babachu38-tauschcodes/bg-${h.slice(0, 40)}`)).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+      if (d.value !== 1) { aus.textContent = "Dieser Code wurde schon von jemandem eingelöst."; return; }
+      const st = gStand();
+      for (const k of ks) st.karten[k.id] = (st.karten[k.id] || 0) + 1;
+      st.eingeloest.push(code); gSpeichern(st);
     const zaehl = {}; ks.forEach(k => zaehl[k.id] = (zaehl[k.id] || 0) + 1);
     aus.innerHTML = `<div class="g-tausch-karten" style="justify-content:center;max-height:none">${Object.keys(zaehl).map(id => `<span class="gk-klein">${karteHTML(g.nachId[id], {anzahl: zaehl[id]})}</span>`).join("")}</div>
       ${ks.length === 1 ? `Du hast „${esc(ks[0].titel)}“ bekommen!` : `Du hast ${ks.length} Karten bekommen!`}`;
-    eingabe.value = ""; gLeisteZeigen();
+      eingabe.value = ""; gLeisteZeigen();
+    }).catch(() => { aus.textContent = "Der Code konnte gerade nicht geprüft werden – versuch es gleich nochmal."; });
   });
 }
 

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pack-Codes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#05060f;color:#eee;font:15px/1.45 system-ui,sans-serif;padding:32px 16px}
+main{max-width:720px;margin:0 auto;display:grid;gap:18px}
+h1{margin:0;font-size:24px}
+section{background:#14162b;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:18px}
+h2{margin:0 0 10px;font-size:17px}
+p{margin:0 0 10px;color:#aab}
+.zeile{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:#aab}
+input,textarea{background:#0b0c18;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:9px;font:15px system-ui;padding:10px}
+input{width:120px;min-height:44px}
+textarea{width:100%;min-height:130px;font:13px ui-monospace,monospace;resize:vertical}
+button,a.knopf{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#5865F2;color:#fff;font:700 15px system-ui;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.grau{background:rgba(255,255,255,.1)}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px}
+ol{margin:0;padding-left:22px}
+li{margin:6px 0}
+code{font:600 16px ui-monospace,monospace;letter-spacing:.04em;color:#ffd65d}
+.status{font-size:12px;padding:2px 8px;border-radius:8px;margin-left:8px}
+.offen{background:rgba(93,255,160,.15);color:#5dffa0}.weg{background:rgba(255,93,122,.15);color:#ff8fa8}.unklar{background:rgba(255,255,255,.08);color:#aab}
+li button{min-height:30px;padding:0 10px;font-size:12px;margin-left:8px}
+.schritt{display:grid;gap:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎁 Pack-Codes erstellen</h1>
+
+  <section>
+    <h2>1. Codes erstellen</h2>
+    <div class="zeile">
+      <label>Wie viele Codes?<input id="anzahl" type="number" min="1" max="50" value="1"></label>
+      <label>Packs pro Code<input id="packs" type="number" min="1" max="50" value="1"></label>
+      <button type="button" id="los">Erstellen</button>
+    </div>
+  </section>
+
+  <section id="ergebnis" hidden>
+    <h2>2. Diese Codes verschenken</h2>
+    <ol id="neueCodes"></ol>
+    <p style="margin-top:10px"><button type="button" class="grau" id="alleKopieren">Alle Codes kopieren</button></p>
+  </section>
+
+  <section id="datei" hidden class="schritt">
+    <h2>3. Codes freischalten</h2>
+    <p>Ersetze den <b>kompletten Inhalt</b> von <code style="font-size:13px">gacha/packcodes.json</code> durch diesen Text (alte Codes sind schon drin) und klick auf GitHub auf „Commit changes“. Nach 1–2 Minuten funktionieren die Codes.</p>
+    <textarea id="json" readonly aria-label="Neuer Inhalt von packcodes.json"></textarea>
+    <div class="zeile">
+      <button type="button" id="jsonKopieren">Inhalt kopieren</button>
+      <a class="knopf" id="bearbeiten" href="https://github.com/Babachu38/Babachu38.github.io/edit/main/gacha/packcodes.json" target="_blank" rel="noopener">packcodes.json auf GitHub öffnen ↗</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Meine bisherigen Codes</h2>
+    <p>Nur in diesem Browser gespeichert. Der Status zeigt, ob ein Code schon eingelöst wurde.</p>
+    <ol id="verlauf"></ol>
+    <p id="leer">Noch keine Codes erstellt.</p>
+  </section>
+</main>
+<script>
+{
+  const ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const API = "https://abacus.jasoncameron.dev", NS = "babachu38-packcodes";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const sha256 = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const lesen = () => { try { return JSON.parse(localStorage.getItem("adminPackcodes")) || []; } catch { return []; } };
+  const schreiben = v => { try { localStorage.setItem("adminPackcodes", JSON.stringify(v)); } catch {} };
+  const kopieren = async (text, knopf) => { const alt = knopf.textContent; try { await navigator.clipboard.writeText(text); knopf.textContent = "Kopiert ✓"; } catch { knopf.textContent = "Ging nicht – bitte markieren"; } setTimeout(() => knopf.textContent = alt, 1800); };
+  let zuletzt = [];
+
+  async function verlaufZeigen() {
+    const v = lesen().slice().reverse();
+    $("leer").hidden = v.length > 0;
+    $("verlauf").innerHTML = v.map(c => `<li><code>${esc(c.code)}</code> · ${c.packs} ${c.packs === 1 ? "Pack" : "Packs"} <span class="status unklar" data-h="${c.h}">prüfe …</span><button type="button" class="grau" data-kopie="${esc(c.code)}">Kopieren</button></li>`).join("");
+    for (const el of $("verlauf").querySelectorAll("[data-h]")) {
+      fetch(`${API}/get/${NS}/bp-${el.dataset.h.slice(0, 40)}`).then(r => {
+        if (r.status === 404) { el.textContent = "noch offen"; el.className = "status offen"; return; }
+        if (!r.ok) throw 0;
+        return r.json().then(d => { const n = d.value || 0; el.textContent = n > 0 ? "eingelöst" : "noch offen"; el.className = "status " + (n > 0 ? "weg" : "offen"); });
+      }).catch(() => { el.textContent = "Status unbekannt"; });
+    }
+  }
+
+  $("los").addEventListener("click", async () => {
+    const anzahl = Math.min(50, Math.max(1, +$("anzahl").value || 1)), packs = Math.min(50, Math.max(1, +$("packs").value || 1));
+    zuletzt = [];
+    for (let i = 0; i < anzahl; i++) {
+      const z = crypto.getRandomValues(new Uint8Array(12));
+      const code = "BP-" + [0, 4, 8].map(o => [...z.slice(o, o + 4)].map(x => ZEICHEN[x % ZEICHEN.length]).join("")).join("-");
+      zuletzt.push({code, h: await sha256(code), packs, erstellt: new Date().toISOString()});
+    }
+    schreiben([...lesen(), ...zuletzt]);
+    $("neueCodes").innerHTML = zuletzt.map(c => `<li><code>${esc(c.code)}</code> · ${c.packs} ${c.packs === 1 ? "Pack" : "Packs"}<button type="button" class="grau" data-kopie="${esc(c.code)}">Kopieren</button></li>`).join("");
+    $("ergebnis").hidden = false;
+    // aktuelle packcodes.json von der Seite holen und die neuen Codes anhängen
+    let alt = [];
+    try { const r = await fetch("gacha/packcodes.json?t=" + Date.now()); if (r.ok) alt = await r.json(); } catch {}
+    if (!Array.isArray(alt)) alt = [];
+    const vorhanden = new Set(alt.map(e => e.h));
+    const alle = [...alt, ...zuletzt.filter(c => !vorhanden.has(c.h)).map(c => ({h: c.h, packs: c.packs}))];
+    $("json").value = "[\n" + alle.map(e => JSON.stringify(e)).join(",\n") + "\n]\n";
+    $("datei").hidden = false;
+    verlaufZeigen();
+  });
+  $("alleKopieren").addEventListener("click", e => kopieren(zuletzt.map(c => c.code).join("\n"), e.target));
+  $("jsonKopieren").addEventListener("click", e => kopieren($("json").value, e.target));
+  document.addEventListener("click", e => { const b = e.target.closest("[data-kopie]"); if (b) kopieren(b.dataset.kopie, b); });
+  verlaufZeigen();
+}
+</script>
+</body>
+</html>
