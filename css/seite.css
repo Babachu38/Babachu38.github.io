@@ -458,6 +458,83 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 @media (prefers-reduced-motion:reduce){.kagutsuchi{animation:none}}
 
 
+
+/* ===== Ace Attorney: DS-Pixel-Look ===== */
+#aaSaal{display:none;position:fixed;inset:0;z-index:-2;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges}
+body[data-design=aa] #aaSaal{display:block}
+body[data-design=aa] .nebel{display:none}
+body[data-design=aa] #weltall{display:none}
+body[data-design=aa],body[data-design=aa] *{font-family:"Pixelify Sans","DotGothic16",ui-monospace,monospace!important;-webkit-font-smoothing:none;font-smooth:never}
+body[data-design=aa] *:not(.song-platte):not(.song-platte *):not(.rund img):not(.rund .leer){border-radius:0!important}
+body[data-design=aa] :is(.liste img,.top-reihe img,.katze,.r-loesung img,.haupt-vitrine img,.g-karte img,.wer-bild img){filter:url(#aaPixel)}
+body[data-design=aa] .katze{border:4px solid #f4f1ea;transform:none;box-shadow:0 0 0 4px #0a1238,8px 8px 0 4px rgba(0,0,0,.5)}
+body[data-design=aa] h2,body[data-design=aa] h3{font-weight:700;text-shadow:2px 2px 0 #0a1238;letter-spacing:.04em}
+/* Pixel-Rahmen: weiß, dunkelblau, harter Schatten */
+body[data-design=aa] :is(.liste a,.liste .eintrag,.player,.burger,.top,.projekte li a,.karte,.dle-suche input,.dle-vorschlaege,.rang-liste li,.u-karte,.r-tipps li,.haupt-vitrine,.menu .m-kachel,.menu .m-gacha,.menu .m-design button,.menu .m-gacha-knoepfe button,.top-extra button,.socials a,.socials button,.spiel-kopf .zu){
+ border:3px solid #f4f1ea!important;box-shadow:0 0 0 3px #0a1238,5px 5px 0 3px rgba(0,0,0,.45)!important}
+body[data-design=aa] :is(.haupt-vitrine,.menu .m-kachel,.menu .m-gacha,.menu .m-design button,.menu .m-gacha-knoepfe button,.top-extra button){background:rgba(14,24,64,.92)}
+body[data-design=aa] :is(.menu .m-kachel,.top-extra button,.menu .m-gacha-knoepfe button,.projekte li a):hover{background:#1d48a8;border-color:#ffd65d!important}
+body[data-design=aa] .menu{background:rgba(10,8,4,.9)}
+/* Feeds als Dialogboxen: Überschrift = Namensschild, Einträge = Textzeilen, Pfeil unten rechts */
+body[data-design=aa] .spalten{gap:36px 24px}
+body[data-design=aa] .spalten section{position:relative;padding:28px 12px 26px;margin-top:14px;background:rgba(10,18,56,.9);border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5)}
+body[data-design=aa] .spalten section::before{content:"";position:absolute;inset:3px;border:1px solid rgba(143,170,255,.35);pointer-events:none}
+body[data-design=aa] .spalten h2{position:absolute;top:-17px;left:10px;margin:0;padding:3px 12px;font-size:15px;background:#2b55c8;border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+body[data-design=aa] .spalten section::after{content:"▼";position:absolute;right:10px;bottom:4px;color:#ffd65d;font-size:13px;animation:aaPfeil .8s steps(2,jump-none) infinite}
+@keyframes aaPfeil{from{transform:translateY(0)}to{transform:translateY(3px)}}
+body[data-design=aa] .spalten .liste a,body[data-design=aa] .spalten .liste .eintrag{background:transparent!important;border:0!important;box-shadow:none!important;border-bottom:2px dashed rgba(143,170,255,.25)!important;margin:0;padding:8px 4px}
+body[data-design=aa] .spalten .liste a:last-child{border-bottom:0!important}
+body[data-design=aa] .spalten .liste a:hover{background:rgba(255,214,93,.12)!important;outline:2px solid #ffd65d;outline-offset:-2px}
+body[data-design=aa] .spalten .liste a:hover b,body[data-design=aa] .spalten .liste a:hover span:first-of-type{color:#ffd65d}
+.einspruch{font-family:"Pixelify Sans",monospace!important;font-weight:700;border-radius:0!important;-webkit-text-stroke:0;color:#e0261b;
+ text-shadow:3px 0 #1d48a8,-3px 0 #1d48a8,0 3px #1d48a8,0 -3px #1d48a8,3px 3px #1d48a8,-3px -3px #1d48a8,3px -3px #1d48a8,-3px 3px #1d48a8,7px 7px 0 #0a1238;
+ clip-path:polygon(0 12%,8% 0,18% 9%,30% 0,42% 8%,55% 0,66% 9%,78% 0,88% 8%,100% 4%,94% 26%,100% 44%,93% 60%,100% 80%,90% 92%,100% 100%,78% 93%,64% 100%,52% 92%,38% 100%,26% 92%,12% 100%,4% 88%,0 70%,6% 52%,0 34%)}
+@media (prefers-reduced-motion:reduce){body[data-design=aa] .spalten section::after{animation:none}}
+
+/* ===== Minispiel: Beweis vorlegen! (immer im DS-Look) ===== */
+#beweisFenster{background:rgba(18,10,4,.96)}
+#beweisFenster h2,.bw,.bw *{font-family:"Pixelify Sans",ui-monospace,monospace!important}
+.bw{display:flex;flex-direction:column;gap:12px}
+.bw-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#d9cdb8;font-size:15px}
+.bw-kopf b{color:#ffd65d}
+.bw-leben{display:flex;gap:4px}
+.bw-leben i{width:18px;height:22px;background:#3fbf4f;box-shadow:inset 0 -5px #2a8a37,0 0 0 2px #0a1238;clip-path:polygon(25% 0,75% 0,100% 25%,100% 100%,0 100%,0 25%)}
+.bw-leben i.weg{background:#3a2a1a;box-shadow:inset 0 0 0 2px #5a4030}
+.bw-buehne{position:relative;height:220px;background:
+ linear-gradient(180deg,transparent 70%,#3a2414 70% 72%,#8c5329 72% 76%,#6e3f1c 76%),
+ repeating-linear-gradient(90deg,#6b3f1f 0 26px,#55301a 26px 28px,#80502b 28px 30px);
+ border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238;display:grid;place-items:end center;overflow:hidden}
+.bw-buehne img{width:200px;height:150px;object-fit:cover;margin-bottom:22px;border:3px solid #2a1608;filter:url(#aaPixel);image-rendering:pixelated}
+.bw-aussage-nr{position:absolute;top:8px;left:8px;padding:2px 8px;background:#e0a12a;color:#1a0e04;font-weight:700;border:2px solid #f4f1ea}
+.bw-text{position:relative;min-height:96px;padding:22px 16px 18px;background:rgba(10,18,56,.95);border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5);color:#fff;font-size:18px;line-height:1.35}
+.bw-text p{margin:0}
+.bw-text.aussage p{color:#5ef08a}
+.bw-text .bw-klein{margin-top:10px;font-size:14px;color:#c9d6ff}
+.bw-name{position:absolute;top:-16px;left:10px;padding:2px 12px;background:#2b55c8;border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238;font-size:14px}
+.bw-pfeil{position:absolute;right:10px;bottom:4px;color:#ffd65d;font-size:13px;animation:aaPfeil .8s steps(2,jump-none) infinite}
+.bw-steuerung{display:grid;grid-template-columns:56px 1fr 1fr 56px;gap:8px}
+.bw-knopf{min-height:46px;padding:0 12px;border:3px solid #f4f1ea;background:#2b55c8;color:#fff;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 0 0 3px #0a1238,4px 4px 0 3px rgba(0,0,0,.45);text-shadow:2px 2px 0 #0a1238}
+.bw-knopf:hover:not(:disabled){background:#3b6be8}
+.bw-knopf:active:not(:disabled){transform:translate(3px,3px);box-shadow:0 0 0 3px #0a1238}
+.bw-knopf:disabled{opacity:.4;cursor:default}
+.bw-knopf.rot{background:#c4261b}.bw-knopf.rot:hover:not(:disabled){background:#e0362a}
+.bw-knopf.gelb{background:#e0a12a;color:#1a0e04;text-shadow:none}
+.bw-titel{margin:6px 0 0;font-size:16px;color:#ffd65d;text-shadow:2px 2px 0 #0a1238}
+.bw-akte{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.bw-beweis{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px;background:#e9dcc0;color:#2a1608;border:3px solid #6e3f1c;box-shadow:0 0 0 3px #2a1608;cursor:pointer}
+.bw-beweis img{width:54px;height:76px;object-fit:cover;flex:none;border:2px solid #2a1608;filter:url(#aaPixel)}
+.bw-beweis span{display:flex;flex-direction:column;gap:2px}
+.bw-beweis b{font-size:15px;line-height:1.2}
+.bw-beweis small{font-size:13px;color:#5a3a1e}
+.bw-beweis:hover{background:#f6ecd2}
+.bw-beweis.gewaehlt{background:#ffe48a;border-color:#c4261b;box-shadow:0 0 0 3px #c4261b,0 0 18px rgba(255,214,93,.6)}
+.bw-urteil{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;padding:24px 0 10px;font-size:clamp(30px,7vw,58px);font-weight:700;color:#fff;text-shadow:4px 4px 0 #0a1238}
+.bw-urteil span{display:inline-block;animation:bwBuchstabe .35s steps(3) both}
+.bw-urteil:not(.sieg) span{color:#e0261b}
+@keyframes bwBuchstabe{from{transform:scale(3);opacity:0}to{transform:scale(1);opacity:1}}
+@media (max-width:520px){.bw-steuerung{grid-template-columns:46px 1fr 46px}.bw-steuerung [data-bw=nachhaken]{grid-column:1/-1;order:5}.bw-text{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.bw-urteil span,.bw-pfeil{animation:none}}
+
 /* ===== Theme: Persona 3 (Dark Hour, Wasser, schaukelnde Kacheln) ===== */
 .p3-mond,.p3-wasser{display:none}
 body[data-design=p3]{background:#020a1f;color:#e8f6ff}

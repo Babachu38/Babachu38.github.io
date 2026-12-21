@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Babachu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/seite.css">
 </head>
 <body>
@@ -14,6 +14,10 @@
 <div class="p3-mond" aria-hidden="true"></div>
 <div class="p3-wasser" aria-hidden="true"><i></i><i></i><i></i></div>
 <canvas id="weltall"></canvas>
+<canvas id="aaSaal" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="aaPixel" x="0" y="0">
+  <feFlood x="2" y="2" height="1" width="1"/><feComposite width="5" height="5"/><feTile result="a"/>
+  <feComposite in="SourceGraphic" in2="a" operator="in"/><feMorphology operator="dilate" radius="2.5"/></filter></svg>
 <button class="burger" id="burger" aria-label="Menü öffnen" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
 <aside class="menu" id="menu" aria-label="Menü">
  <div class="m-inhalt">
@@ -46,6 +50,7 @@
       <button type="button" class="m-kachel" data-raetsel="coverFenster"><i style="background:#2b3a6b">🖼</i><b>Cover-Rätsel</b><small>Verpixelte Cover</small></button>
       <button type="button" class="m-kachel" data-raetsel="werFenster"><i style="background:#5a2b6b">?</i><b>Wer bin ich?</b><small>Figuren erraten</small></button>
       <button type="button" class="m-kachel" data-raetsel="songFenster"><i style="background:#1db954">♪</i><b>Song-Quiz</b><small>Hörproben</small></button>
+      <button type="button" class="m-kachel" data-raetsel="beweisFenster"><i style="background:#1d48a8;color:#ffd65d">⚖</i><b>Beweis vorlegen!</b><small>Widersprüche aufdecken</small></button>
       <button type="button" class="m-kachel" id="umfrageKnopf"><i style="background:#3a2f6b">🗳</i><b>Abstimmen</b><small>Umfragen</small></button>
     </div>
     <h3>Design</h3>
@@ -96,6 +101,10 @@
     <div class="r-kopf"><span>Serie <b id="werSerie">0</b></span><span>Rekord <b id="werRekord">0</b></span></div>
     <div id="werInhalt"></div>
   </div>
+</div>
+<div class="spiel" id="beweisFenster" role="dialog" aria-modal="true" aria-labelledby="beweisTitel">
+  <div class="spiel-kopf fenster-box breit"><h2 id="beweisTitel">Beweis vorlegen!</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>
+  <div class="fenster-box breit bw" id="beweisInhalt"></div>
 </div>
 <div class="spiel" id="songFenster" role="dialog" aria-modal="true" aria-labelledby="songTitel">
   <div class="spiel-kopf fenster-box breit"><h2 id="songTitel">Song-Quiz</h2><button class="zu" data-schliessen aria-label="Schließen">×</button></div>

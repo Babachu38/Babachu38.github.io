@@ -77,16 +77,16 @@ function suchFeld(eingabe, liste, quelle, wahl) {
   liste.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); nehmen(treffer[+li.dataset.i]); } });
 }
 {
-  const START = {coverFenster: () => coverStart(), werFenster: () => werStart(), songFenster: () => songStart()};
+  const START = {coverFenster: () => coverStart(), werFenster: () => werStart(), songFenster: () => songStart(), beweisFenster: () => beweisStart()};
   const auf = id => { const f = document.getElementById(id); f.classList.add("offen"); document.body.style.overflow = "hidden"; menuZu(); START[id](); };
   const zu = f => { f.classList.remove("offen"); document.body.style.overflow = ""; if (f.id === "songFenster") songStopp(); };
   menu.addEventListener("click", e => { const b = e.target.closest("[data-raetsel]"); if (b) auf(b.dataset.raetsel); });
-  for (const id of ["coverFenster", "werFenster", "songFenster"]) {
+  for (const id of ["coverFenster", "werFenster", "songFenster", "beweisFenster"]) {
     const f = document.getElementById(id);
     f.querySelector("[data-schliessen]").addEventListener("click", () => zu(f));
     f.addEventListener("click", e => { if (e.target === f) zu(f); });
   }
-  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#coverFenster.offen,#werFenster.offen,#songFenster.offen").forEach(zu); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("#coverFenster.offen,#werFenster.offen,#songFenster.offen,#beweisFenster.offen").forEach(zu); });
 }
 
 // ===== Cover-Rätsel =====
@@ -368,23 +368,136 @@ document.addEventListener("keydown", e => {
 });
 
 // ===== Ace Attorney: „Einspruch!“ =====
+// Soundeffekte: lege die MP3s in den Ordner sounds/ (fehlt eine Datei, bleibt es einfach still)
+const AA_RUFE = [["Einspruch!", "sounds/einspruch.mp3"], ["Moment mal!", "sounds/moment-mal.mp3"], ["Nimm das!", "sounds/nimm-das.mp3"]];
+function aaRuf(text, ton) {
+  const el = document.createElement("div");
+  el.className = "einspruch"; el.setAttribute("aria-hidden", "true"); el.textContent = text;
+  try { const a = new Audio(ton); a.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5)); a.play().catch(() => {}); } catch {}
+  document.body.append(el); aaWackeln();
+  setTimeout(() => el.remove(), 1200);
+}
+function aaWackeln() { document.body.classList.remove("wackeln"); void document.body.offsetWidth; document.body.classList.add("wackeln"); setTimeout(() => document.body.classList.remove("wackeln"), 400); }
 {
   let zuletzt = 0;
-  // Soundeffekte: lege die MP3s in den Ordner sounds/ (fehlt eine Datei, bleibt es einfach still)
-  const RUFE = [["Einspruch!", "sounds/einspruch.mp3"], ["Moment mal!", "sounds/moment-mal.mp3"], ["Nimm das!", "sounds/nimm-das.mp3"]];
   document.addEventListener("click", e => {
-    if (document.body.dataset.design !== "aa" || !e.target.closest("a,button") || Date.now() - zuletzt < 7000 || Math.random() > .35) return;
+    if (document.body.dataset.design !== "aa" || !e.target.closest("a,button") || e.target.closest("#beweisFenster") || Date.now() - zuletzt < 7000 || Math.random() > .35) return;
     zuletzt = Date.now();
-    const el = document.createElement("div");
-    el.className = "einspruch"; el.setAttribute("aria-hidden", "true");
-    const [text, ton] = RUFE[Math.floor(Math.random() * RUFE.length)];
-    el.textContent = text;
-    try { const a = new Audio(ton); a.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5)); a.play().catch(() => {}); } catch {}
-    document.body.append(el); document.body.classList.add("wackeln");
-    setTimeout(() => document.body.classList.remove("wackeln"), 400);
-    setTimeout(() => el.remove(), 1200);
+    aaRuf(...AA_RUFE[Math.floor(Math.random() * AA_RUFE.length)]);
   });
 }
+
+// ===== Beweis vorlegen! (Zeugin: die Katze) =====
+// Eine Aussage über meine Anime/Spiele ist falsch – finde sie und lege das passende Beweismittel vor.
+const BW_LEBEN = 5;
+const bw = {bereit: false, fall: null, serie: 0};
+const bwZufall = a => a[Math.floor(Math.random() * a.length)];
+const bwName = a => a.titel_en || a.titel;
+const bwSterne = w => String(w).replace(".", ",");
+async function beweisStart() {
+  if (!bw.bereit) {
+    await TOP.fertig;
+    const dle = await fetch("data/dle-mal.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []);
+    bw.anime = dle.filter(a => a.bild && a.titel && a.wertung > 0);
+    bw.spiele = (TOP.gg || []).filter(x => x.bild && x.wert > 0);
+    bw.studios = [...new Set(bw.anime.flatMap(a => a.studios || []))];
+    bw.bereit = true;
+  }
+  if (bw.anime.length < 6) { document.getElementById("beweisInhalt").innerHTML = '<p class="info" style="text-align:center">Noch keine Daten – die GitHub Action muss erst laufen.</p>'; return; }
+  if (!bw.fall) bwNeu(); else bwZeigen();
+}
+// Mögliche Aussagen zu einem Beweismittel: [wahr, falsch]
+function bwAussagen(e) {
+  const n = `„${bwName(e.d)}“`, a = e.d, l = [];
+  if (e.art === "spiel") {
+    const andere = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].filter(w => w !== a.wert);
+    l.push([`Babachu hat ${n} ${bwSterne(a.wert)} von 5 Sternen gegeben.`, `Babachu hat ${n} ${bwSterne(bwZufall(andere))} von 5 Sternen gegeben.`]);
+    return l;
+  }
+  const andereW = [3, 4, 5, 6, 7, 8, 9, 10].filter(w => w !== a.wertung && Math.abs(w - a.wertung) <= 4);
+  l.push([`Babachu hat ${n} mit ${a.wertung}/10 bewertet.`, `Babachu hat ${n} mit ${bwZufall(andereW)}/10 bewertet.`]);
+  if (a.jahr) { const jetzt = new Date().getFullYear(), j = bwZufall([-5, -4, -3, -2, 2, 3, 4].map(d => a.jahr + d).filter(x => x <= jetzt && x > 1960)); if (j) l.push([`${n} ist ${a.jahr} erschienen.`, `${n} ist ${j} erschienen.`]); }
+  if (a.folgen > 1) { const f = bwZufall([12, 13, 24, 25, 26, 50, 64].filter(x => x !== a.folgen)); l.push([`${n} hat ${a.folgen} Folgen.`, `${n} hat ${f} Folgen.`]); }
+  if (a.studios?.length && bw.studios.length > 3) { const st = bwZufall(bw.studios.filter(x => !a.studios.includes(x))); l.push([`${n} ist von Studio ${a.studios[0]}.`, `${n} ist von Studio ${st}.`]); }
+  if (a.typ === "Movie") l.push([`${n} ist ein Film.`, `${n} ist eine TV-Serie.`]);
+  if (a.typ === "TV") l.push([`${n} ist eine TV-Serie.`, `${n} ist ein Film.`]);
+  return l;
+}
+const bwBeschreibung = e => e.art === "spiel" ? ["Spiel", `Meine Wertung: ${e.d.anzeige || bwSterne(e.d.wert) + " ★"}`]
+  : ["Anime", [e.d.typ, e.d.jahr, e.d.folgen > 1 ? `${e.d.folgen} Folgen` : "", e.d.studios?.[0] ? `Studio ${e.d.studios[0]}` : ""].filter(Boolean).join(" · "), `Meine Wertung: ${e.d.wertung}/10`];
+function bwNeu() {
+  const anime = mischen(bw.anime).slice(0, bw.spiele.length ? 3 : 4).map(d => ({art: "anime", d}));
+  const spiele = bw.spiele.length ? [{art: "spiel", d: bwZufall(bw.spiele)}] : [];
+  const akte = mischen([...anime, ...spiele]);
+  const luege = Math.floor(Math.random() * akte.length);
+  const aussagen = akte.map((e, i) => { const [w, f] = bwZufall(bwAussagen(e)); return {text: i === luege ? f : w, wahr: w, beweis: i, falsch: i === luege}; });
+  bw.fall = {akte, aussagen, i: 0, leben: BW_LEBEN, wahl: null, modus: "aussage", text: null, ende: null};
+  bwZeigen();
+}
+const BW_NACHHAKEN = ["Miau! Da bin ich mir ganz sicher!", "Das stand doch so auf MyAnimeList … glaube ich.", "Ich lag die ganze Zeit neben Babachu, als er das eingetragen hat!", "Mrrr … zweifelst du etwa an einer Katze?", "*putzt sich die Pfote* Nächste Frage."];
+function bwZeigen() {
+  const f = bw.fall, box = document.getElementById("beweisInhalt");
+  const leben = `<div class="bw-leben" aria-label="Glaubwürdigkeit ${f.leben} von ${BW_LEBEN}">${Array.from({length: BW_LEBEN}, (_, i) => `<i class="${i < f.leben ? "" : "weg"}"></i>`).join("")}</div>`;
+  const kopf = `<div class="bw-kopf"><span>Fall-Serie <b>${bw.serie}</b> · Rekord <b>${lsGet("beweisRekord", 0)}</b></span>${leben}</div>`;
+  if (f.ende) {
+    const sieg = f.ende === "sieg", wort = sieg ? "NICHT SCHULDIG" : "SCHULDIG", a = f.aussagen.find(x => x.falsch);
+    box.innerHTML = `${kopf}<div class="bw-urteil ${sieg ? "sieg" : ""}" aria-label="${wort}">${[...wort].map((c, i) => `<span style="animation-delay:${i * .07}s">${c === " " ? "&nbsp;" : esc(c)}</span>`).join("")}</div>
+      <div class="bw-text"><b class="bw-name">Richter</b><p>${sieg ? "Das Gericht erkennt den Widerspruch an. Babachus Listen sind entlastet!" : "Die Verteidigung hat keine Glaubwürdigkeit mehr."}</p>
+      <p class="bw-klein">Die falsche Aussage war: ${esc(a.text)}<br>Richtig ist: ${esc(a.wahr)}</p></div>
+      <div class="r-knoepfe"><button type="button" class="bw-knopf gelb" data-bw="neu">Nächster Fall ▶</button></div>`;
+    return;
+  }
+  const a = f.aussagen[f.i];
+  const sprecher = f.text ? f.text[0] : "Mieze (Zeugin)", zeile = f.text ? f.text[1] : a.text;
+  const zeuge = `<div class="bw-buehne"><img src="katze.png" alt="Die Zeugin: eine getigerte Katze"><span class="bw-aussage-nr">Aussage ${f.i + 1}/${f.aussagen.length}</span></div>`;
+  const text = `<div class="bw-text${f.text ? "" : " aussage"}"><b class="bw-name">${esc(sprecher)}</b><p>${esc(zeile)}</p><span class="bw-pfeil">▼</span></div>`;
+  if (f.modus === "akte") {
+    box.innerHTML = `${kopf}${text}<h3 class="bw-titel">Gerichtsakte – welches Beweismittel widerlegt die Aussage?</h3>
+      <div class="bw-akte">${f.akte.map((e, i) => { const [art, ...zeilen] = bwBeschreibung(e); return `<button type="button" class="bw-beweis${f.wahl === i ? " gewaehlt" : ""}" data-beweis="${i}" aria-pressed="${f.wahl === i}">
+        <img src="${esc(e.d.bild)}" alt=""><span><small>${art}</small><b>${esc(bwName(e.d))}</b>${zeilen.map(z => `<small>${esc(z)}</small>`).join("")}</span></button>`; }).join("")}</div>
+      <div class="r-knoepfe"><button type="button" class="bw-knopf" data-bw="zurueck">Zurück</button><button type="button" class="bw-knopf rot" data-bw="vorlegen" ${f.wahl === null ? "disabled" : ""}>Vorlegen!</button></div>`;
+    return;
+  }
+  box.innerHTML = `${kopf}${zeuge}${text}
+    <div class="bw-steuerung"><button type="button" class="bw-knopf" data-bw="zurueckAussage" aria-label="Vorige Aussage" ${f.i === 0 ? "disabled" : ""}>◀</button>
+    <button type="button" class="bw-knopf" data-bw="nachhaken">Nachhaken</button>
+    <button type="button" class="bw-knopf rot" data-bw="akte">Beweis vorlegen</button>
+    <button type="button" class="bw-knopf" data-bw="weiterAussage" aria-label="Nächste Aussage" ${f.i === f.aussagen.length - 1 ? "disabled" : ""}>▶</button></div>
+    <p class="hinweis">Eine Aussage ist gelogen. Geh zu ihr und lege das Beweismittel vor, das ihr widerspricht.</p>`;
+}
+document.getElementById("beweisInhalt").addEventListener("click", e => {
+  const f = bw.fall; if (!f) return;
+  const be = e.target.closest("[data-beweis]");
+  if (be) { f.wahl = +be.dataset.beweis; return bwZeigen(); }
+  const b = e.target.closest("[data-bw]"); if (!b || b.disabled) return;
+  const was = b.dataset.bw;
+  if (was === "neu") return bwNeu();
+  if (was === "zurueckAussage") { f.i--; f.text = null; }
+  else if (was === "weiterAussage") { f.i++; f.text = null; }
+  else if (was === "nachhaken") f.text = ["Mieze (Zeugin)", bwZufall(BW_NACHHAKEN)];
+  else if (was === "akte") { f.modus = "akte"; f.wahl = null; }
+  else if (was === "zurueck") f.modus = "aussage";
+  else if (was === "vorlegen" && f.wahl !== null) {
+    const a = f.aussagen[f.i];
+    f.modus = "aussage";
+    if (a.falsch && a.beweis === f.wahl) {
+      aaRuf(...AA_RUFE[0]);
+      bw.serie++; if (bw.serie > lsGet("beweisRekord", 0)) lsSet("beweisRekord", bw.serie);
+      f.text = ["Mieze (Zeugin)", "M-M-MIAAAU?! *fällt vom Zeugenstand*"];
+      bwZeigen(); setTimeout(() => { if (bw.fall === f) { f.ende = "sieg"; bwZeigen(); } }, 1600);
+      return;
+    }
+    f.leben--; aaWackeln();
+    f.text = ["Richter", a.falsch ? "Die Aussage stimmt nicht – aber dieses Beweismittel beweist das nicht! Strafe!" : "Diese Aussage ist doch gar nicht widersprüchlich! Strafe!"];
+    if (f.leben <= 0) { bw.serie = 0; f.ende = "niederlage"; }
+  }
+  bwZeigen();
+});
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("beweisFenster").classList.contains("offen") || !bw.fall || bw.fall.ende || bw.fall.modus !== "aussage" || e.target.closest("input")) return;
+  const knopf = {ArrowLeft: "zurueckAussage", ArrowRight: "weiterAussage"}[e.key];
+  if (knopf) document.querySelector(`#beweisInhalt [data-bw="${knopf}"]:not(:disabled)`)?.click();
+});
 
 // ===== Meine Vitrine auf der Startseite =====
 async function hauptVitrineZeigen() {

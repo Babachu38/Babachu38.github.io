@@ -40,3 +40,86 @@ function zeichne() {
   requestAnimationFrame(zeichne);
 }
 addEventListener("resize", groesse); groesse(); zeichne();
+
+// ===== Ace Attorney: Gerichtssaal in Pixel-Optik (wie auf dem DS, 192 Pixel hoch) =====
+// Die Szene ist breiter als der Bildschirm: beim Scrollen schwenkt die "Kamera"
+// von der Verteidigung über den Richter bis zur Anklage.
+{
+  const leinwand = document.getElementById("aaSaal"), ctx = leinwand.getContext("2d");
+  const H = 192, WW = 720;          // Welt: 720 × 192 Pixel
+  const welt = document.createElement("canvas"); welt.width = WW; welt.height = H;
+  const g = welt.getContext("2d");
+  const r = (f, x0, y0, b, h) => { g.fillStyle = f; g.fillRect(Math.round(x0), Math.round(y0), Math.round(b), Math.round(h)); };
+  const raster = (f, x0, y0, b, h) => { g.fillStyle = f; for (let y = y0; y < y0 + h; y++) for (let x = x0 + (y % 2); x < x0 + b; x += 2) g.fillRect(x, y, 1, 1); };
+
+  function pult(mx, top, breite, hoehe) {      // Holzpult mit Kassetten
+    const x0 = mx - breite / 2;
+    r("#2a1608", x0 - 1, top - 1, breite + 2, hoehe + 2);
+    r("#b47a42", x0, top, breite, 5); r("#d39a5a", x0, top, breite, 1);
+    r("#7a4520", x0, top + 5, breite, hoehe - 5);
+    raster("#5e3414", x0, top + hoehe - 6, breite, 6);
+    const n = Math.max(2, Math.round(breite / 34)), fb = (breite - 8) / n;
+    for (let i = 0; i < n; i++) {
+      const px = x0 + 4 + i * fb;
+      r("#5e3414", px + 2, top + 10, fb - 4, hoehe - 20); r("#8c5329", px + 4, top + 12, fb - 8, hoehe - 24);
+      r("#a3663a", px + 4, top + 12, fb - 8, 1);
+    }
+  }
+  function zeichneWelt() {
+    // Decke + obere Wand
+    r("#1c0f06", 0, 0, WW, H);
+    r("#2e1a0b", 0, 0, WW, 34); r("#4a2a12", 0, 30, WW, 4); r("#6b3f1f", 0, 34, WW, 2);
+    for (let x = 0; x < WW; x += 60) r("#24140a", x, 0, 4, 34);
+    // Wandvertäfelung
+    r("#6b3f1f", 0, 36, WW, 96);
+    for (let x = 0; x < WW; x += 30) {
+      r("#55301a", x, 36, 2, 96); r("#80502b", x + 2, 36, 1, 96);
+      r("#5e3519", x + 6, 46, 18, 34); r("#77462a", x + 7, 47, 16, 32);
+      r("#5e3519", x + 6, 88, 18, 34); r("#77462a", x + 7, 89, 16, 32);
+    }
+    raster("#2a1608", 0, 36, WW, 4);
+    // Wappen mit Waage über dem Richter
+    const mx = WW / 2;
+    r("#3a2410", mx - 22, 40, 44, 40); r("#c99a3a", mx - 20, 42, 40, 36); r("#8a6420", mx - 18, 44, 36, 32);
+    r("#f2d07a", mx - 1, 48, 2, 22); r("#f2d07a", mx - 13, 52, 26, 2);
+    r("#f2d07a", mx - 15, 54, 1, 8); r("#f2d07a", mx + 14, 54, 1, 8);
+    r("#f2d07a", mx - 18, 62, 7, 2); r("#f2d07a", mx + 11, 62, 7, 2); r("#f2d07a", mx - 6, 70, 12, 2);
+    // Richterstuhl
+    r("#2a0c0c", mx - 20, 70, 40, 40); r("#7a1a1a", mx - 18, 72, 36, 38); r("#9c2a24", mx - 16, 74, 32, 2);
+    r("#c99a3a", mx - 18, 72, 36, 1);
+    // Richterpult (erhöht) + Hammer
+    r("#3a2410", mx - 76, 150, 152, 6);
+    pult(mx, 96, 140, 56);
+    r("#4a2a12", mx + 30, 92, 18, 4); r("#8c5329", mx + 34, 88, 10, 4); r("#5e3414", mx + 38, 86, 2, 2);
+    // Geländer
+    for (const [a, b] of [[0, mx - 80], [mx + 80, WW]]) {
+      r("#8c5329", a, 126, b - a, 4); r("#b47a42", a, 126, b - a, 1); r("#5e3414", a, 148, b - a, 3);
+      for (let x = a + 3; x < b; x += 8) { r("#6e3f1c", x, 130, 3, 18); r("#9a6033", x, 130, 1, 18); }
+    }
+    // Boden
+    for (let y = 152, z = 0; y < H; y += 8, z++) for (let x = (z % 2) * 10; x < WW; x += 20) { r("#4a2e1a", x, y, 10, 8); r("#3a2414", x + 10, y, 10, 8); }
+    raster("#120a05", 0, 152, WW, 2);
+    // Verteidigung (links) und Anklage (rechts)
+    pult(110, 132, 110, 52); pult(WW - 110, 132, 110, 52);
+    r("#2b55c8", 92, 136, 36, 6); r("#ffd65d", 93, 137, 34, 1);     // Namensschild blau
+    r("#a82020", WW - 128, 136, 36, 6); r("#ffd65d", WW - 127, 137, 34, 1); // Namensschild rot
+    // Lichtkegel von oben + Abdunkeln
+    g.fillStyle = "rgba(255,220,150,.06)"; g.beginPath(); g.moveTo(mx - 40, 0); g.lineTo(mx + 40, 0); g.lineTo(mx + 120, H); g.lineTo(mx - 120, H); g.fill();
+    g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, 0, WW, H);
+  }
+  zeichneWelt();
+
+  let vw = 0;
+  function saal() {
+    if (document.body.dataset.design !== "aa") return;
+    const neu = Math.min(WW, Math.max(120, Math.round(H * innerWidth / innerHeight)));
+    if (neu !== vw) { vw = neu; leinwand.width = vw; leinwand.height = H; }
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const f = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : .5;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(welt, Math.round(f * (WW - vw)), 0, vw, H, 0, 0, vw, H);
+  }
+  addEventListener("scroll", saal, {passive: true}); addEventListener("resize", saal);
+  new MutationObserver(saal).observe(document.body, {attributes: true, attributeFilter: ["data-design"]});
+  saal();
+}
