@@ -1119,3 +1119,30 @@ span.f-karte{cursor:default}
 @media(max-width:640px){.f-tausch-spalten{grid-template-columns:1fr}.f-werte{grid-template-columns:repeat(2,1fr)}}
 .f-ich .g-knoepfe{justify-content:flex-start}
 .f-tab-punkt[hidden]{display:none}
+
+/* ===== Gacha-Bereich auf der Startseite ===== */
+.haupt-gacha{width:100%;max-width:1000px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;padding:18px 20px;border-radius:18px;
+ background:linear-gradient(135deg,rgba(88,101,242,.18),rgba(20,22,40,.75) 55%);backdrop-filter:blur(6px);border:1px solid rgba(143,160,255,.25);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.hg-pack{padding:0;border:0;background:none;cursor:pointer;border-radius:14px}
+.hg-pack .g-pack{width:130px;height:186px;font-size:19px;display:grid;transition:transform .2s,filter .2s}
+.hg-pack .g-pack small{font-size:8px}
+.hg-pack .g-pack::before{top:12px;height:7px}
+.hg-pack:hover .g-pack{transform:translateY(-4px) rotate(-1deg)}
+.hg-pack.zu .g-pack{filter:grayscale(.85) brightness(.55);animation:none}
+.hg-pack.bereit .g-pack{animation:glanz 4s linear infinite,mPochen 1.6s ease-in-out infinite}
+.hg-rechts h2{margin:0 0 6px;font-size:20px;color:#fff}
+.hg-status{margin:0 0 8px;font:700 17px/1.35 system-ui;color:#fff}
+.hg-status .uhr{font-variant-numeric:tabular-nums;color:#ffd65d}
+.hg-fortschritt{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;max-width:420px}
+.hg-fortschritt i{display:block;height:100%;background:linear-gradient(90deg,#5865F2,#ff4fd8);transition:width .5s}
+.hg-unter{margin:6px 0 12px;color:#aab;font-size:13.5px}
+.hg-knoepfe{display:flex;flex-wrap:wrap;gap:6px}
+.hg-knoepfe button{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#eee;font:600 13.5px system-ui;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.hg-knoepfe button:hover{background:rgba(143,160,255,.18);border-color:rgba(143,160,255,.5)}
+.hg-knoepfe .hg-haupt{background:#5865F2;border-color:#5865F2;color:#fff}
+@media(max-width:640px){.haupt-gacha{grid-template-columns:1fr;justify-items:center;text-align:center}.hg-knoepfe{justify-content:center}.hg-fortschritt{margin:0 auto}}
+body[data-design=ff7] .haupt-gacha{background:linear-gradient(180deg,rgba(35,72,184,.7),rgba(5,15,60,.85));border:2px solid #dfe6ff}
+body[data-design=smt] .haupt-gacha{background:rgba(6,7,9,.82);border:1px solid rgba(240,244,246,.55);border-radius:2px}
+body[data-design=p3] .haupt-gacha{background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border:1px solid rgba(127,230,255,.35);border-radius:4px 22px 4px 22px;animation:p3schwapp 6s ease-in-out infinite}
+body[data-design=aa] .haupt-gacha{background:rgba(10,18,56,.92);border:3px solid #f4f1ea;box-shadow:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5)}
+body[data-design=aa] .hg-knoepfe button{border:2px solid #f4f1ea}

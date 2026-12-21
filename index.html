@@ -6,7 +6,7 @@
 <title>Babachu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/seite.css?v=20261221-0510">
+<link rel="stylesheet" href="css/seite.css?v=20261221-0520">
 </head>
 <body>
 <div class="nebel"></div>
@@ -185,23 +185,28 @@
   <aside class="haupt-vitrine" id="hauptVitrine" aria-label="Meine Vitrine" hidden></aside>
 </div>
 
-<aside class="top" id="top" aria-label="Meine Top 4">
-  <div class="top-seite" data-seite="top4">
-  <section><h2>Top 4 Artists</h2><div class="top-reihe rund" id="topArtists"></div></section>
-  <section><h2>Top 4 Games</h2><div class="top-reihe" id="topGames"></div></section>
-  <section><h2>Top 4 Filme</h2><div class="top-reihe" id="topFilme"></div></section>
-  <section><h2>Top 4 Anime</h2><div class="top-reihe" id="topAnime"></div></section>
+<section class="haupt-gacha" id="hauptGacha" aria-labelledby="hgTitel">
+  <button type="button" class="hg-pack" data-hg="pack" aria-label="Booster öffnen"><span class="g-pack" id="hgPack"><span>BABACHU<small>BOOSTER · 5 KARTEN</small></span></span></button>
+  <div class="hg-rechts">
+    <h2 id="hgTitel">Babachu-Gacha</h2>
+    <p class="hg-status" id="hgStatus" aria-live="polite"></p>
+    <div class="hg-fortschritt" aria-hidden="true"><i id="hgBalken"></i></div>
+    <p class="hg-unter" id="hgUnter"></p>
+    <div class="hg-knoepfe">
+      <button type="button" data-hg="pack" class="hg-haupt">🃏 Booster</button>
+      <button type="button" data-hg="album">📖 Album</button>
+      <button type="button" data-hg="tausch">🔁 Tauschen</button>
+      <button type="button" data-hg="freunde">👥 Freunde<span class="f-tab-punkt" id="hgFreundPunkt" hidden></span></button>
+      <button type="button" data-hg="duell">⚔ Kartenduell</button>
+      <button type="button" data-hg="opfer">🕯 Opferaltar</button>
+      <button type="button" data-hg="futter">🐟 Katze füttern</button>
+      <button type="button" data-hg="sets">📚 Sets</button>
+      <button type="button" data-hg="vitrine">🖼 Vitrine</button>
+      <button type="button" data-hg="stile">🎨 Stile</button>
+      <button type="button" data-hg="rang">🏆 Rangliste</button>
+    </div>
   </div>
-  <div class="top-extra">
-    <button type="button" data-oeffnen="radFenster"><i>🎡</i>Glücksrad</button>
-    <button type="button" data-oeffnen="matchFenster"><i>❤</i>Match-Test</button>
-  </div>
-</aside>
-
-<aside class="projekte" id="projekte" aria-label="Projekte" hidden>
-  <h2>Projekte</h2>
-  <ul id="projektListe"></ul>
-</aside>
+</section>
 
 <div class="spalten">
   <section>
@@ -226,14 +231,33 @@
   </section>
 </div>
 
-<script src="js/basis.js?v=20261221-0510" defer></script>
-<script src="js/menue.js?v=20261221-0510" defer></script>
-<script src="js/dle.js?v=20261221-0510" defer></script>
-<script src="js/musik-design.js?v=20261221-0510" defer></script>
-<script src="js/gacha.js?v=20261221-0510" defer></script>
-<script src="js/duell.js?v=20261221-0510" defer></script>
-<script src="js/freunde.js?v=20261221-0510" defer></script>
-<script src="js/hintergrund.js?v=20261221-0510" defer></script>
-<script src="js/extras.js?v=20261221-0510" defer></script>
+<aside class="top" id="top" aria-label="Meine Top 4">
+  <div class="top-seite" data-seite="top4">
+  <section><h2>Top 4 Artists</h2><div class="top-reihe rund" id="topArtists"></div></section>
+  <section><h2>Top 4 Games</h2><div class="top-reihe" id="topGames"></div></section>
+  <section><h2>Top 4 Filme</h2><div class="top-reihe" id="topFilme"></div></section>
+  <section><h2>Top 4 Anime</h2><div class="top-reihe" id="topAnime"></div></section>
+  </div>
+  <div class="top-extra">
+    <button type="button" data-oeffnen="radFenster"><i>🎡</i>Glücksrad</button>
+    <button type="button" data-oeffnen="matchFenster"><i>❤</i>Match-Test</button>
+  </div>
+</aside>
+
+<aside class="projekte" id="projekte" aria-label="Projekte" hidden>
+  <h2>Projekte</h2>
+  <ul id="projektListe"></ul>
+</aside>
+
+
+<script src="js/basis.js?v=20261221-0520" defer></script>
+<script src="js/menue.js?v=20261221-0520" defer></script>
+<script src="js/dle.js?v=20261221-0520" defer></script>
+<script src="js/musik-design.js?v=20261221-0520" defer></script>
+<script src="js/gacha.js?v=20261221-0520" defer></script>
+<script src="js/duell.js?v=20261221-0520" defer></script>
+<script src="js/freunde.js?v=20261221-0520" defer></script>
+<script src="js/hintergrund.js?v=20261221-0520" defer></script>
+<script src="js/extras.js?v=20261221-0520" defer></script>
 </body>
 </html>

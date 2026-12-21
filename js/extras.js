@@ -601,3 +601,39 @@ menu.addEventListener("click", e => {
   document.addEventListener("click", () => setTimeout(bald, 60));
   bald();
 }
+
+// ===== Gacha-Bereich auf der Startseite (unter der Vitrine) =====
+{
+  const el = document.getElementById("hauptGacha");
+  async function hauptGachaZeigen() {
+    if (!el) return;
+    const s = gStand(), pack = document.getElementById("hgPack"), knopf = el.querySelector(".hg-pack");
+    const gratis = gratisDa(s), bonus = s.bonusPacks || 0, extra = s.staub >= PACK_PREIS;
+    pack.className = `g-pack stil-${s.packStil || "standard"}`;
+    knopf.classList.toggle("bereit", gratis || bonus > 0); knopf.classList.toggle("zu", !gratis && !bonus && !extra);
+    const status = document.getElementById("hgStatus");
+    if (gratis) status.innerHTML = "🎁 Dein Gratis-Pack ist da!";
+    else if (bonus) status.innerHTML = `🎁 ${bonus} geschenkte${bonus === 1 ? "s Pack" : " Packs"} warten!`;
+    else {
+      const sek = bisNaechstesFenster(), naechste = (berlinJetzt().h - berlinJetzt().h % GRATIS_STUNDEN + GRATIS_STUNDEN) % 24;
+      const hh = Math.floor(sek / 3600), mm = Math.floor(sek % 3600 / 60), ss = sek % 60;
+      status.innerHTML = `Nächstes Gratis-Pack um ${naechste} Uhr · <span class="uhr">${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}</span>`;
+    }
+    const gesammelt = Object.keys(s.karten).filter(id => s.karten[id] > 0 && (!g.karten || g.nachId[id])).length, gesamt = g.karten?.length || 0;
+    document.getElementById("hgBalken").style.width = gesamt ? Math.min(100, gesammelt / gesamt * 100) + "%" : "0%";
+    document.getElementById("hgUnter").textContent = `${gesammelt}${gesamt ? ` von ${gesamt}` : ""} Karten gesammelt · ${s.staub} ✨ Sternenstaub` +
+      (!gratis && !bonus && extra ? ` · Extra-Pack für ${PACK_PREIS} ✨ möglich` : "");
+    const punkt = document.getElementById("hgFreundPunkt");
+    if (punkt && typeof fStand === "function") { const f = fStand(); punkt.hidden = !f.anfragen.length && !f.liste.some(x => fOnline(x.id)); }
+  }
+  if (el) {
+    el.addEventListener("click", e => {
+      const b = e.target.closest("[data-hg]"); if (!b) return;
+      if (b.dataset.hg === "duell") duellOeffnen(); else gachaOeffnen(b.dataset.hg);
+    });
+    hauptGachaZeigen();
+    gLaden().then(hauptGachaZeigen).catch(() => {});
+    setInterval(() => { if (document.visibilityState === "visible") hauptGachaZeigen(); }, 1000);
+    addEventListener("storage", e => { if (e.key === "gacha") hauptGachaZeigen(); });
+  }
+}
