@@ -210,6 +210,30 @@ body.wackeln{animation:wackeln2 .35s}
 @keyframes wackeln2{20%{transform:translate(-8px,3px)}40%{transform:translate(7px,-4px)}60%{transform:translate(-5px,2px)}80%{transform:translate(3px,-1px)}}
 @media (prefers-reduced-motion:reduce){body.wackeln{animation:none}.einspruch{animation-duration:1.4s}}
 
+/* Kleine Karten (Vitrine auf der Startseite, Tausch-Auswahl) */
+.gk-klein{display:block;width:90px;height:136px;flex:none;position:relative}
+.gk-klein .gk{transform:scale(.6);transform-origin:top left;position:absolute;top:0;left:0;pointer-events:none}
+.kopf-reihe{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;width:100%;max-width:1000px}
+.haupt-vitrine{padding:12px 14px;border-radius:14px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);max-width:min(100%,520px)}
+.haupt-vitrine h2{margin:0 0 8px;font-size:15px}
+.haupt-vitrine .reihe{display:flex;gap:8px;flex-wrap:wrap}
+.haupt-vitrine button.gk-klein{padding:0;border:0;background:none;cursor:pointer;border-radius:8px}
+.haupt-vitrine button.gk-klein:hover{transform:translateY(-3px)}
+.haupt-vitrine button.gk-klein:focus-visible{outline:2px solid #8fa0ff;outline-offset:3px}
+.haupt-vitrine .leer-text{color:#99a;font-size:13px;margin:0 0 8px;max-width:240px}
+.haupt-vitrine .hv-knopf{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:600 13px system-ui;cursor:pointer}
+.g-tausch.breit{max-width:760px}
+.g-ablage{display:flex;align-items:center;gap:14px;min-height:150px;padding:10px 14px;border-radius:12px;border:2px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.03);transition:border-color .15s,background .15s}
+.g-ablage.drueber{border-color:#8fa0ff;background:rgba(143,160,255,.12)}
+.g-ablage .platzhalter{color:#99a;flex:1;text-align:center}
+.g-ablage .info-text{flex:1;font-size:14px;color:#ccd}
+.g-ablage .info-text b{display:block;font-size:16px;color:#fff;margin-bottom:4px}
+.g-tausch-karten{display:flex;flex-wrap:wrap;gap:8px;max-height:330px;overflow-y:auto;padding:4px;margin-top:10px}
+.g-tausch-karten button{padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:grab}
+.g-tausch-karten button.gewaehlt{border-color:#8fa0ff}
+.g-tausch-karten button:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px}
+.g-tausch-karten button.zieht{opacity:.4}
+
 /* Menü */
 .burger{position:fixed;top:12px;left:12px;z-index:8;width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.8);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-content:center;gap:5px;padding:0}
 .burger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:transform .2s,opacity .2s}
@@ -686,7 +710,10 @@ body[data-design=smt] .karte.falsch{border-color:#d33}
 <nav class="socials" id="socials" aria-label="Meine Socials"></nav>
 <div class="toast" id="toast" role="status"></div>
 
-<img class="katze" src="katze.png" alt="Getigerte Katze, die auf einer Decke liegt">
+<div class="kopf-reihe">
+  <img class="katze" src="katze.png" alt="Getigerte Katze, die auf einer Decke liegt">
+  <aside class="haupt-vitrine" id="hauptVitrine" aria-label="Meine Vitrine" hidden></aside>
+</div>
 
 <aside class="top" id="top" aria-label="Meine Top 4">
   <div class="top-seite" data-seite="top4">
@@ -1445,7 +1472,8 @@ document.addEventListener("click", e => { if (!dle.suche.contains(e.target)) dle
 const MUSIK = {
   weltall: [ {titel: "Rooms 144 amin", kuenstler: "@Blunt", datei: "musik/Rooms144aminBlunt.mp3"}, {titel: "Surreal 151 151 ", kuenstler: "@Blunt", datei: "musik/Surreal151151dminBlunt.mp3"} ],
   ff7:     [ {spotify: "https://open.spotify.com/playlist/2NcC3QhbmsY6ISVila9uwp?si=953e2887e9034902"}],
-  smt:     [ {spotify: "https://open.spotify.com/playlist/2Tvb4stfHjmDYf6IjNk2sI?si=245910ca44d34c98"}]
+  smt:     [ {spotify: "https://open.spotify.com/playlist/2Tvb4stfHjmDYf6IjNk2sI?si=245910ca44d34c98"}],
+  aa:      [ {spotify: "https://open.spotify.com/playlist/0lHluJny1Q5Rq5IIG0benK?si=e1f06ef4844f420d"}]
 };
 
 // ===== Design =====
@@ -1761,31 +1789,53 @@ const codeBauen = k => { const a = hash(k.id).toString(36), b = Math.random().to
 function gTauschZeigen() {
   const s = gStand();
   const tauschbar = g.karten.filter(k => normal(s, k.id) > 0).sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
-  g.inhalt.innerHTML = `<div class="g-tausch">
-    <section><h3>Karte verschenken</h3><p>Du kannst jede deiner Karten an Freunde verschenken. Du bekommst einen Code, den du ihnen schickst – die Karte verschwindet dann aus deinem Album. Ist es deine letzte, ist sie danach weg. Shiny-Karten kann man nicht verschenken.</p>
-      ${tauschbar.length ? `<div class="zeile"><select id="gtKarte" aria-label="Karte zum Verschenken">${tauschbar.map(k => `<option value="${esc(k.id)}">${esc(k.titel)} (${R[k.r].n}, ${normal(s, k.id) > 1 ? "×" + normal(s, k.id) : "deine letzte!"})</option>`).join("")}</select>
-      <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtGeben">Code erstellen</button></div></div>
-      <p id="gtWarnung" class="info" style="margin:8px 0 0"></p>` : '<p class="info">Du hast noch keine Karten.</p>'}
+  if (g.tauschWahl && !(normal(s, g.tauschWahl) > 0)) g.tauschWahl = null;
+  g.inhalt.innerHTML = `<div class="g-tausch breit">
+    <section><h3>Karte verschenken</h3><p>Zieh eine deiner Karten in das Feld (oder tipp sie an). Du bekommst einen Code für deinen Freund – die Karte verschwindet dann aus deinem Album. Ist es deine letzte, ist sie danach weg. Shiny-Karten kann man nicht verschenken.</p>
+      ${tauschbar.length ? `<div class="g-ablage" id="gtAblage"></div>
+      <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:220px"></div>
+      <div class="g-tausch-karten" id="gtKarten">${tauschbar.filter(k => !g.tSuche || k.titel.toLowerCase().includes(g.tSuche.toLowerCase())).map(k =>
+        `<button type="button" draggable="true" data-id="${esc(k.id)}" class="${g.tauschWahl === k.id ? "gewaehlt" : ""}" aria-label="${esc(k.titel)} auswählen (${normal(s, k.id)}×)"><span class="gk-klein">${karteHTML(k, {anzahl: normal(s, k.id)})}</span></button>`).join("") || '<p class="info">Keine Karte gefunden.</p>'}</div>` : '<p class="info">Du hast noch keine Karten.</p>'}
       <div id="gtAus"></div></section>
     <section><h3>Code einlösen</h3><p>Hast du von jemandem einen Code bekommen? Hier eingeben.</p>
       <div class="zeile"><input id="gtCode" placeholder="BG-…" autocomplete="off" aria-label="Tauschcode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gtNehmen">Einlösen</button></div></div>
       <div id="gtNehmenAus" class="g-ergebnis" style="margin-top:10px"></div></section>
   </div>`;
-  const warnung = () => { const sel = document.getElementById("gtKarte"), w = document.getElementById("gtWarnung"); if (!sel || !w) return;
-    w.textContent = normal(gStand(), sel.value) === 1 ? "⚠ Das ist deine einzige – nach dem Verschenken fehlt sie in deinem Album." : ""; };
-  document.getElementById("gtKarte")?.addEventListener("change", warnung); warnung();
-  document.getElementById("gtGeben")?.addEventListener("click", () => {
-    const st = gStand(), k = g.nachId[document.getElementById("gtKarte").value];
+  const ablage = () => {
+    const el = document.getElementById("gtAblage"); if (!el) return;
+    const st = gStand(), k = g.tauschWahl && g.nachId[g.tauschWahl];
+    el.innerHTML = k ? `<span class="gk-klein">${karteHTML(k, {anzahl: normal(st, k.id)})}</span>
+      <div class="info-text"><b>${esc(k.titel)}</b>${normal(st, k.id) === 1 ? "⚠ Das ist deine einzige – nach dem Verschenken fehlt sie in deinem Album." : `Du hast ${normal(st, k.id)} Stück, eine davon wird verschenkt.`}
+        <div class="g-knoepfe" style="margin-top:10px;justify-content:flex-start"><button type="button" id="gtGeben">Code erstellen</button><button type="button" class="grau" id="gtAbwahl">Zurücklegen</button></div></div>`
+      : '<span class="platzhalter">Karte hierher ziehen</span>';
+    document.querySelectorAll("#gtKarten button").forEach(b => b.classList.toggle("gewaehlt", b.dataset.id === g.tauschWahl));
+    document.getElementById("gtAbwahl")?.addEventListener("click", () => { g.tauschWahl = null; ablage(); });
+    document.getElementById("gtGeben")?.addEventListener("click", geben);
+  };
+  const waehlen = id => { g.tauschWahl = id; ablage(); document.getElementById("gtAblage")?.scrollIntoView({block: "nearest", behavior: "smooth"}); };
+  const geben = () => {
+    const st = gStand(), k = g.nachId[g.tauschWahl];
     if (!k || normal(st, k.id) < 1) return;
     st.karten[k.id]--;
     if (st.karten[k.id] <= 0) { delete st.karten[k.id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== k.id); }
-    gSpeichern(st);
+    gSpeichern(st); g.tauschWahl = null;
     const code = codeBauen(k);
     gTauschZeigen();
     document.getElementById("gtAus").innerHTML = `<div class="g-code">${code}</div><div class="g-knoepfe" style="margin-top:8px"><button type="button" class="grau" id="gtKopie">Code kopieren</button></div><p style="margin-top:8px">„${esc(k.titel)}“ wurde aus deinem Album genommen.</p>`;
     document.getElementById("gtKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
     gLeisteZeigen();
-  });
+  };
+  const karten = document.getElementById("gtKarten"), feld = document.getElementById("gtAblage");
+  if (karten) {
+    karten.addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) waehlen(b.dataset.id); });
+    karten.addEventListener("dragstart", e => { const b = e.target.closest("button[data-id]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.id); e.dataTransfer.effectAllowed = "move"; b.classList.add("zieht"); });
+    karten.addEventListener("dragend", e => e.target.closest("button")?.classList.remove("zieht"));
+    feld.addEventListener("dragover", e => { e.preventDefault(); feld.classList.add("drueber"); });
+    feld.addEventListener("dragleave", () => feld.classList.remove("drueber"));
+    feld.addEventListener("drop", e => { e.preventDefault(); feld.classList.remove("drueber"); const id = e.dataTransfer.getData("text/plain"); if (g.nachId[id]) waehlen(id); });
+    document.getElementById("gtSuche").addEventListener("input", e => { g.tSuche = e.target.value; const pos = e.target.selectionStart; gTauschZeigen(); const f = document.getElementById("gtSuche"); f.focus(); f.setSelectionRange(pos, pos); });
+    ablage();
+  }
   document.getElementById("gtNehmen").addEventListener("click", () => {
     const aus = document.getElementById("gtNehmenAus");
     const eingabe = document.getElementById("gtCode"), code = eingabe.value.trim().toUpperCase();
@@ -2466,6 +2516,27 @@ document.addEventListener("keydown", e => {
     setTimeout(() => el.remove(), 1200);
   });
 }
+
+// ===== Meine Vitrine auf der Startseite =====
+async function hauptVitrineZeigen() {
+  const box = document.getElementById("hauptVitrine"), s = gStand();
+  const eintraege = (s.vitrine || []).filter(e => s.karten[e.id]);
+  if (!eintraege.length) {
+    box.innerHTML = `<h2>Meine Vitrine</h2><p class="leer-text">Noch leer – sammle im Babachu-Gacha Karten und stell deine Lieblinge hier aus.</p>
+      <button type="button" class="hv-knopf" data-hv="pack">Zum Gacha</button>`;
+    box.hidden = false; return;
+  }
+  if (!g.karten) { try { await gLaden(); } catch { return; } }
+  const karten = eintraege.map(e => ({k: g.nachId[e.id], shiny: e.shiny})).filter(x => x.k);
+  box.innerHTML = `<h2>Meine Vitrine</h2><div class="reihe">${karten.map(({k, shiny}) =>
+    `<button type="button" class="gk-klein" data-hv="vitrine" aria-label="${esc(k.titel)} – Vitrine bearbeiten">${karteHTML(k, {shiny})}</button>`).join("")}</div>`;
+  box.hidden = false;
+}
+document.getElementById("hauptVitrine").addEventListener("click", e => { const b = e.target.closest("[data-hv]"); if (b) gachaOeffnen(b.dataset.hv); });
+document.getElementById("gZu").addEventListener("click", hauptVitrineZeigen);
+document.addEventListener("keydown", e => { if (e.key === "Escape") setTimeout(hauptVitrineZeigen, 0); });
+addEventListener("storage", e => { if (e.key === "gacha") hauptVitrineZeigen(); });
+hauptVitrineZeigen();
 }
 </script>
 </body>
