@@ -277,6 +277,9 @@ document.getElementById("werModus").addEventListener("click", e => {
 
 // ===== Song-Quiz (Hörproben aus stats.fm) =====
 const SONG_RUNDEN = 10, SONG_ZEIT = 15;
+const SONG_GRUPPEN = {leftovers: "Deutsch", muse: "Rock & Metal", top: "Indie & Alternative", patd: "Indie & Alternative", mitski: "Indie & Alternative", gaga: "Pop", charli: "Pop", "100gecs": "Pop",
+  miku: "Anime & Japan", arcane: "Soundtracks & Games", minecraft: "Soundtracks & Games", p3: "Soundtracks & Games", p4: "Soundtracks & Games", p5: "Soundtracks & Games"};
+const SONG_GRUPPEN_REIHE = ["Deutsch", "Rock & Metal", "Indie & Alternative", "Pop", "Hip-Hop", "Türkisch", "Anime & Japan", "Soundtracks & Games", "Weitere"];
 const song = {listen: null, liste: [], modus: "alle", runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
 const songAudio = document.getElementById("songAudio"), songBox = document.getElementById("songInhalt");
 const songRekordKey = () => song.modus === "alle" ? "songRekord" : song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord-" + song.modus;
@@ -285,25 +288,79 @@ async function songStart() {
   if (!song.listen) {
     const holen = u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null);
     const [alle, lo, kat] = await Promise.all(["data/songquiz.json", "data/songquiz-leftovers.json", "data/songquiz-kategorien.json"].map(holen));
-    song.listen = {alle: alle || []}; song.namen = {}; song.kategorien = [];
-    for (const k of kat?.kategorien || []) if (k.songs?.length >= 4) { song.listen[k.id] = k.songs; song.namen[k.id] = k.name; song.kategorien.push(k.id); }
-    if (!song.listen.leftovers && (lo || []).length >= 4) { song.listen.leftovers = lo; song.namen.leftovers = "Leftovers"; song.kategorien.unshift("leftovers"); }
+    song.listen = {alle: alle || []}; song.namen = {}; song.kategorien = []; song.gruppe = {}; song.mitKuenstler = {miku: true}; song.suchtext = {};
+    for (const k of kat?.kategorien || []) if (k.songs?.length >= 4) {
+      song.listen[k.id] = k.songs; song.namen[k.id] = k.name; song.kategorien.push(k.id); song.gruppe[k.id] = k.gruppe || SONG_GRUPPEN[k.id] || "Weitere";
+      if (k.kuenstler) song.mitKuenstler[k.id] = true;
+      if (k.bild) (song.bilder ??= {})[k.id] = k.bild;
+    }
+    if (!song.listen.leftovers && (lo || []).length >= 4) { song.listen.leftovers = lo; song.namen.leftovers = "Leftovers"; song.gruppe.leftovers = "Deutsch"; song.kategorien.unshift("leftovers"); }
+    const norm = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    for (const id of song.kategorien) song.suchtext[id] = norm([song.namen[id], song.gruppe[id], ...new Set(song.listen[id].flatMap(x => String(x.kuenstler || "").split(", ")))].join(" "));
+    song.norm = norm;
   }
   songStopp();
   if (song.listen.alle.length < 4 && !song.kategorien.length) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
   const rekord = id => lsGet(id === "alle" ? "songRekord" : id === "leftovers" ? "songRekordLeftovers" : "songRekord-" + id, 0);
-  songBox.innerHTML = `<div class="song-start"><div class="song-buehne"><div class="song-platte"></div></div>
-    <p>${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
-    <div class="song-modi">
-      <button type="button" class="alle" data-modus="alle" ${song.listen.alle.length < 4 ? "disabled" : ""}>Alle Songs<small>meine meistgehörten · Rekord ${rekord("alle")}</small></button>
-    </div>
-    ${song.kategorien.length ? `<p style="margin:16px 0 8px">…oder eine Kategorie (alle Antworten aus derselben Kategorie):</p>
-    <div class="song-kategorien">${song.kategorien.map(id => `<button type="button" data-modus="${esc(id)}" class="kat-${esc(id)}">${esc(song.namen[id])}<small>${song.listen[id].length} Songs · Rekord ${rekord(id)}</small></button>`).join("")}</div>` : ""}
-  </div>`;
-  songBox.querySelectorAll("button[data-modus]").forEach(b => b.addEventListener("click", () => {
-    song.modus = b.dataset.modus; song.liste = [...song.listen[song.modus]];
+  // Auswahl wie bei Smash: links die Schallplatte mit dem gewählten Artist, rechts die Artist-Kacheln
+  const ids = [...(song.listen.alle.length >= 4 ? ["alle"] : []), ...song.kategorien];
+  const name = id => id === "alle" ? "Alle Songs" : song.namen[id];
+  const unter = id => id === "alle" ? "Meine meistgehörten" : song.gruppe[id];
+  const gruppen = [...new Set(song.kategorien.map(id => song.gruppe[id] || "Weitere"))].sort((a, b) => (SONG_GRUPPEN_REIHE.indexOf(a) + 99) % 99 - (SONG_GRUPPEN_REIHE.indexOf(b) + 99) % 99);
+  const kachel = id => `<button type="button" class="song-kachel kat-${esc(id)}" data-modus="${esc(id)}" aria-pressed="false" title="${esc(name(id))}">
+    ${songKatBild(id) ? `<img src="${esc(songKatBild(id))}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : ""}<span class="song-kachel-ersatz">${esc(name(id).charAt(0))}</span><b>${esc(name(id))}</b></button>`;
+  if (!ids.includes(song.wahl)) song.wahl = ids.includes(lsGet("songWahl", "")) ? lsGet("songWahl", "") : ids[0];
+  songBox.innerHTML = `<div class="song-wahl">
+    <aside class="song-links">
+      <div class="song-platte gross dreht" id="songWahlPlatte"><span class="song-etikett" id="songEtikett"></span></div>
+      <div class="song-wahl-name" id="songWahlName" aria-live="polite"></div>
+      <button type="button" class="song-los" id="songLos">Los geht's!</button>
+      <p class="song-hinweis">${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
+    </aside>
+    <div class="song-rechts">
+      <input type="search" id="songSuche" class="song-suche" placeholder="🔍 Artist, Anime oder Kategorie suchen …" aria-label="Artist suchen" autocomplete="off">
+      <p class="song-nichts" id="songNichts" hidden>Nichts gefunden.</p>
+      <div class="song-raster-box">
+        ${ids[0] === "alle" ? `<section class="song-gruppe"><div class="song-raster">${kachel("alle")}</div></section>` : ""}
+        ${gruppen.map(gr => `<section class="song-gruppe" data-gruppe="${esc(gr)}"><h4>${esc(gr)}</h4>
+          <div class="song-raster">${song.kategorien.filter(id => (song.gruppe[id] || "Weitere") === gr).map(kachel).join("")}</div></section>`).join("")}
+      </div>
+    </div></div>`;
+  const zeigen = (neu) => {
+    const id = song.wahl, bild = songKatBild(id);
+    songBox.querySelectorAll(".song-kachel").forEach(b => { const an = b.dataset.modus === id; b.classList.toggle("an", an); b.setAttribute("aria-pressed", String(an)); });
+    document.getElementById("songEtikett").innerHTML = bild ? `<img src="${esc(bild)}" alt="" draggable="false">` : `<b>${id === "alle" ? "♪" : esc(name(id).charAt(0))}</b>`;
+    document.getElementById("songWahlName").innerHTML = `<b>${esc(name(id))}</b><small>${esc(unter(id))} · ${song.listen[id].length} Songs · Rekord ${rekord(id)}</small>`;
+    if (neu) { const p = document.getElementById("songWahlPlatte"); p.classList.remove("neu"); void p.offsetWidth; p.classList.add("neu"); }
+  };
+  const los = () => {
+    song.modus = song.wahl; lsSet("songWahl", song.wahl); song.liste = [...song.listen[song.modus]];
     song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde();
-  }));
+  };
+  zeigen(false);
+  const suche = document.getElementById("songSuche");
+  suche.addEventListener("input", () => {
+    const q = song.norm(suche.value.trim()); let treffer = 0;
+    songBox.querySelectorAll(".song-gruppe").forEach(gr => {
+      let da = 0;
+      gr.querySelectorAll(".song-kachel").forEach(b => { const id = b.dataset.modus; const ok = !q || (id === "alle" ? song.norm("alle songs").includes(q) : song.suchtext[id].includes(q)); b.hidden = !ok; da += ok; });
+      gr.hidden = !da; treffer += da;
+    });
+    document.getElementById("songNichts").hidden = treffer > 0;
+  });
+  suche.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault(); const erste = songBox.querySelector(".song-kachel:not([hidden])"); if (erste) { song.wahl = erste.dataset.modus; zeigen(true); erste.scrollIntoView({block: "nearest"}); } });
+  songBox.querySelectorAll(".song-kachel").forEach(b => {
+    b.addEventListener("click", () => { if (song.wahl === b.dataset.modus && b.classList.contains("an")) return los(); song.wahl = b.dataset.modus; zeigen(true); });
+    b.addEventListener("dblclick", los);
+  });
+  document.getElementById("songLos").addEventListener("click", los);
+}
+// Profilbild einer Kategorie: Artistbild aus stats.fm, sonst ein Albumcover daraus
+function songKatBild(id) {
+  if (id === "alle") return "";
+  const k = song.bilder?.[id]; if (k) return k;
+  const liste = song.listen[id] || [];
+  return (liste.find(x => x.gehoert && x.bild) || liste.find(x => x.bild))?.bild || "";
 }
 function songStopp() { clearInterval(song.timer); songAudio.pause(); songAudio.removeAttribute("src"); }
 function songRunde() {
@@ -317,7 +374,7 @@ function songRunde() {
   song.aktuell = {ziel, optionen: mischen([ziel, ...andere]), quelle: 0, fertig: false};
   songBox.innerHTML = `<div class="r-kopf"><span>${songName() ? esc(songName()) + " · " : ""}Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
     <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
-    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "alle" || song.modus === "miku" ? `<small>${esc(s.kuenstler)}</small>` : ""}</button>`).join("")}</div>
+    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "alle" || song.mitKuenstler?.[song.modus] ? `<small>${esc(s.kuenstler)}</small>` : ""}</button>`).join("")}</div>
     <div class="song-info" id="songInfo" role="status">Hör genau hin …</div>`;
   songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
   songAudio.src = ziel.vorschau[0];

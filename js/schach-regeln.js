@@ -54,9 +54,11 @@ function schFigur(c, t, def, s) {
 function schNeu(aufstellung = [{}, {}]) {
   const b = new Array(64).fill(null);
   for (let c = 0; c < 2; c++) for (let f = 0; f < 8; f++) {
-    const linie = "abcdefgh"[f], grund = c ? 56 + f : f, bauer = c ? 48 + f : 8 + f;
-    b[grund] = schFigur(c, SCH_GRUND[f], aufstellung[c]?.[linie + "1"], grund);
-    b[bauer] = schFigur(c, "P", aufstellung[c]?.[linie + "2"], bauer);
+    // Schwarz sieht das Brett gedreht: Aufstellung spiegeln, damit links aus eigener Sicht links bleibt (Dame und König bleiben)
+    const grund = c ? 56 + f : f, bauer = c ? 48 + f : 8 + f;
+    const lg = "abcdefgh"[c && f !== 3 && f !== 4 ? 7 - f : f], lb = "abcdefgh"[c ? 7 - f : f];
+    b[grund] = schFigur(c, SCH_GRUND[f], aufstellung[c]?.[lg + "1"], grund);
+    b[bauer] = schFigur(c, "P", aufstellung[c]?.[lb + "2"], bauer);
   }
   return {b, am: 0, ep: -1, epP: -1, ply: 0, halb: 0, k: [4, 60]};
 }

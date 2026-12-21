@@ -185,7 +185,7 @@ function scAufstZeigen() {
   const anzahl = Object.fromEntries("PNBRQK".split("").map(f => [f, eigene.filter(d => d.fig === f).length]));
   scEl.inhalt.innerHTML = `<div class="dl-start">
     <section class="dl-box"><h3>Figuren aufstellen <span class="${punkte > SCH_MAX_PUNKTE ? "rot" : "gruen"}">${punkte}/${SCH_MAX_PUNKTE} Punkte</span></h3>
-      <p class="dl-klein">Tipp auf eine Figur und wähl eine passende Karte. Jede Karte nur einmal. Episch 1 · Legendär 2 · Mythisch 3 Punkte.</p>
+      <p class="dl-klein">Tipp auf eine Figur und wähl eine passende Karte. Jede Karte nur einmal. Episch 1 · Legendär 2 · Mythisch 3 Punkte. Spielst du Schwarz, wird alles gespiegelt – aus deiner Sicht steht jede Karte an derselben Stelle.</p>
       <div class="sc-aufst" role="group" aria-label="Deine Figuren">${SCH_SLOT_REIHE.slice(8).concat(SCH_SLOT_REIHE.slice(0, 8)).map(s =>
         `<button type="button" class="sc-slot-knopf${s === slot ? " an" : ""}" data-slot="${s}" aria-label="${SCH_FIG[schSlotFig(s)].n} ${s}${a[s] ? ": " + esc(schDef(a[s])?.titel || "") : ""}">${scSlotHTML(s, a[s], 0)}<small>${s}</small></button>`).join("")}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="scSpeichern">Speichern</button><button type="button" class="dl-knopf" id="scAuto">Automatisch</button><button type="button" class="dl-knopf grau" id="scLeeren">Alle entfernen</button><button type="button" class="dl-knopf grau" id="scZurueck">Zurück</button></div></section>

@@ -707,7 +707,7 @@ jobs:
               except Exception as e: print("Suche", q, e); return []
           raus = []
           for kid, name, regel, gruppe in KATEGORIEN:
-              songs = {}
+              songs = {}; profilbild = ""
               def dazu(liste, gehoert, passt=None):
                   for t in liste:
                       if passt and not passt(((t.get("albums") or [{}])[0]).get("name")): continue
@@ -716,14 +716,18 @@ jobs:
               try:
                   if "artists" in regel:
                       gesucht = {norm(n) for n in regel["artists"]}
-                      ids = [a["id"] for a in artists if norm(a.get("name")) in gesucht][:3]
+                      objs = [a for a in artists if norm(a.get("name")) in gesucht][:3]
+                      ids = [a["id"] for a in objs]
+                      if objs: profilbild = objs[0].get("image") or ""
                       for aid in ids:   # 1) Songs, die ich selbst gehört habe
                           dazu([it.get("track") or {} for it in hol(f"{U}/top/artists/{aid}/tracks?range=lifetime&limit=200").get("items", [])], True)
                       if not ids:       # Artist höre ich (noch) nicht -> über die Suche finden
                           treffer = []
                           for n in regel["artists"][:2]:
                               treffer += [a for a in suche("artist", n) if norm(a.get("name")) in gesucht]
-                          ids = [max(treffer, key=lambda a: a.get("followers") or 0)["id"]] if treffer else []
+                          bester = max(treffer, key=lambda a: a.get("followers") or 0) if treffer else None
+                          ids = [bester["id"]] if bester else []
+                          if bester: profilbild = bester.get("image") or ""
                       for aid in ids[:1]:   # 2) Restliche Songs des Artists (auch ungehörte)
                           dazu(hol(f"{API}/artists/{aid}/tracks?limit=500").get("items", []), False)
                   elif "lieder" in regel:   # einzelne Songs über die Suche (Artist muss passen)
@@ -751,7 +755,7 @@ jobs:
               for s in liste: s.pop("pop", None)
               print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
               if len(liste) >= 4:
-                  k = {"id": kid, "name": name, "gruppe": gruppe, "songs": liste}
+                  k = {"id": kid, "name": name, "gruppe": gruppe, "bild": profilbild, "songs": liste}
                   if "lieder" in regel or regel.get("kuenstler"): k["kuenstler"] = True
                   raus.append(k)
           if raus:
