@@ -280,21 +280,28 @@ document.getElementById("werModus").addEventListener("click", e => {
 const SONG_RUNDEN = 10, SONG_ZEIT = 15;
 const song = {listen: null, liste: [], modus: "alle", runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
 const songAudio = document.getElementById("songAudio"), songBox = document.getElementById("songInhalt");
-const songRekordKey = () => song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord";
+const songRekordKey = () => song.modus === "alle" ? "songRekord" : song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord-" + song.modus;
+const songName = () => song.namen?.[song.modus] || "";
 async function songStart() {
   if (!song.listen) {
-    const [alle, lo] = await Promise.all(["data/songquiz.json", "data/songquiz-leftovers.json"].map(u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])));
-    song.listen = {alle: alle || [], leftovers: lo || []};
+    const holen = u => fetch(u + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [alle, lo, kat] = await Promise.all(["data/songquiz.json", "data/songquiz-leftovers.json", "data/songquiz-kategorien.json"].map(holen));
+    song.listen = {alle: alle || []}; song.namen = {}; song.kategorien = [];
+    for (const k of kat?.kategorien || []) if (k.songs?.length >= 4) { song.listen[k.id] = k.songs; song.namen[k.id] = k.name; song.kategorien.push(k.id); }
+    if (!song.listen.leftovers && (lo || []).length >= 4) { song.listen.leftovers = lo; song.namen.leftovers = "Leftovers"; song.kategorien.unshift("leftovers"); }
   }
   songStopp();
-  if (song.listen.alle.length < 4 && song.listen.leftovers.length < 4) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
+  if (song.listen.alle.length < 4 && !song.kategorien.length) { songBox.innerHTML = '<p class="info" style="text-align:center">Noch keine Songs – die GitHub Action muss erst laufen.</p>'; return; }
+  const rekord = id => lsGet(id === "alle" ? "songRekord" : id === "leftovers" ? "songRekordLeftovers" : "songRekord-" + id, 0);
   songBox.innerHTML = `<div class="song-start"><div class="song-buehne"><div class="song-platte"></div></div>
     <p>${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
     <div class="song-modi">
-      <button type="button" data-modus="alle" ${song.listen.alle.length < 4 ? "disabled" : ""}>Alle Songs<small>meine meistgehörten · Rekord ${lsGet("songRekord", 0)}</small></button>
-      <button type="button" class="lo" data-modus="leftovers" ${song.listen.leftovers.length < 4 ? "disabled" : ""}>Leftovers<small>nur Leftovers-Songs · Rekord ${lsGet("songRekordLeftovers", 0)}</small></button>
-    </div></div>`;
-  songBox.querySelectorAll(".song-modi button").forEach(b => b.addEventListener("click", () => {
+      <button type="button" class="alle" data-modus="alle" ${song.listen.alle.length < 4 ? "disabled" : ""}>Alle Songs<small>meine meistgehörten · Rekord ${rekord("alle")}</small></button>
+    </div>
+    ${song.kategorien.length ? `<p style="margin:16px 0 8px">…oder eine Kategorie (alle Antworten aus derselben Kategorie):</p>
+    <div class="song-kategorien">${song.kategorien.map(id => `<button type="button" data-modus="${esc(id)}" class="kat-${esc(id)}">${esc(song.namen[id])}<small>${song.listen[id].length} Songs · Rekord ${rekord(id)}</small></button>`).join("")}</div>` : ""}
+  </div>`;
+  songBox.querySelectorAll("button[data-modus]").forEach(b => b.addEventListener("click", () => {
     song.modus = b.dataset.modus; song.liste = [...song.listen[song.modus]];
     song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde();
   }));
@@ -309,9 +316,9 @@ function songRunde() {
   song.gespielt.add(ziel.titel + ziel.kuenstler);
   const andere = mischen(song.liste.filter(s => s !== ziel && s.titel !== ziel.titel)).slice(0, 3);
   song.aktuell = {ziel, optionen: mischen([ziel, ...andere]), quelle: 0, fertig: false};
-  songBox.innerHTML = `<div class="r-kopf"><span>${song.modus === "leftovers" ? "Leftovers · " : ""}Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
+  songBox.innerHTML = `<div class="r-kopf"><span>${songName() ? esc(songName()) + " · " : ""}Runde <b>${song.runde + 1}/${SONG_RUNDEN}</b></span><span>Punkte <b>${song.punkte}</b></span></div>
     <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
-    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "leftovers" ? "" : `<small>${esc(s.kuenstler)}</small>`}</button>`).join("")}</div>
+    <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "alle" || song.modus === "miku" ? `<small>${esc(s.kuenstler)}</small>` : ""}</button>`).join("")}</div>
     <div class="song-info" id="songInfo" role="status">Hör genau hin …</div>`;
   songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
   songAudio.src = ziel.vorschau[0];

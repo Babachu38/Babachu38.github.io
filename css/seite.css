@@ -147,7 +147,14 @@ body[data-design=smt] .projekte li a:hover{border-color:#4dffa6}
 /* Song-Quiz */
 .song-start{text-align:center;color:#ccd;max-width:460px;margin:0 auto}
 .song-start p{margin:0 0 16px;line-height:1.5}
-.song-modi{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:460px;margin:0 auto}
+.song-modi{display:grid;grid-template-columns:1fr;gap:10px;max-width:460px;margin:0 auto}
+.song-kategorien{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-width:680px;margin:0 auto}
+.song-kategorien button{min-height:64px;border-radius:12px;border:2px solid rgba(255,255,255,.12);background:rgba(20,22,40,.9);color:#fff;font:700 14px system-ui;cursor:pointer;padding:8px}
+.song-kategorien button small{display:block;font-weight:400;color:#99a;font-size:11.5px;margin-top:3px}
+.song-kategorien button:hover{border-color:#8fa0ff}
+.song-kategorien .kat-leftovers{background:linear-gradient(135deg,rgba(60,20,20,.95),rgba(20,20,20,.95));border-color:rgba(255,120,90,.45)}
+.song-kategorien .kat-p3{border-color:rgba(70,140,255,.5)}.song-kategorien .kat-p4{border-color:rgba(255,215,0,.45)}.song-kategorien .kat-p5{border-color:rgba(230,30,40,.55)}
+.song-kategorien .kat-miku{border-color:rgba(57,197,187,.55)}.song-kategorien .kat-charli{border-color:rgba(138,206,0,.55)}.song-kategorien .kat-arcane{border-color:rgba(70,200,255,.45)}.song-kategorien .kat-minecraft{border-color:rgba(110,180,60,.55)}
 .song-modi button{min-height:74px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(20,22,40,.9);color:#fff;font:700 16px system-ui;cursor:pointer}
 .song-modi button small{display:block;font-weight:400;color:#99a;font-size:12px;margin-top:4px}
 .song-modi button:hover{border-color:#8fa0ff}

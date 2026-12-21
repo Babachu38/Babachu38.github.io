@@ -572,6 +572,91 @@ jobs:
               json.dump(list(lo.values()), open("data/songquiz-leftovers.json", "w", encoding="utf-8"), ensure_ascii=False)
           print("Song-Quiz Leftovers:", len(lo), "Songs")
 
+      - name: Song-Quiz-Kategorien (Artists + Soundtracks, stats.fm)
+        shell: python
+        run: |
+          import json, re, time, urllib.request, urllib.parse
+          API = "https://api.stats.fm/api/v1"
+          U = API + "/users/m1edzmgfqgp5cq3cvlrealmab"
+          def hol(url):
+              time.sleep(.4)
+              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "BabachuProfilseite/1.0"}), timeout=40))
+          # Kategorien: Artists (Name) oder Soundtracks (Stichwörter im Albumnamen + Suchbegriffe für Alben, die ich nicht höre)
+          KATEGORIEN = [
+              ("leftovers", "Leftovers", {"artists": ["leftovers"]}),
+              ("100gecs", "100 gecs", {"artists": ["100 gecs"]}),
+              ("muse", "Muse", {"artists": ["muse"]}),
+              ("top", "Twenty One Pilots", {"artists": ["twenty one pilots"]}),
+              ("miku", "Hatsune Miku", {"artists": ["hatsune miku", "初音ミク"]}),
+              ("patd", "Panic! At The Disco", {"artists": ["panic! at the disco"]}),
+              ("mitski", "Mitski", {"artists": ["mitski"]}),
+              ("gaga", "Lady Gaga", {"artists": ["lady gaga"]}),
+              ("charli", "Charli xcx", {"artists": ["charli xcx"]}),
+              ("arcane", "Arcane OST", {"alben": ["arcane"], "suche": ["Arcane League of Legends Soundtrack", "Arcane League of Legends Season 2"]}),
+              ("minecraft", "Minecraft OST", {"alben": ["minecraft"], "suche": ["Minecraft Volume Alpha", "Minecraft Volume Beta"]}),
+              ("p3", "Persona 3 OST", {"alben": ["persona 3", "persona3", "ペルソナ3"], "suche": ["Persona 3 Original Soundtrack", "Persona 3 Reload Original Soundtrack"]}),
+              ("p4", "Persona 4 OST", {"alben": ["persona 4", "persona4", "ペルソナ4"], "suche": ["Persona 4 Original Soundtrack", "Persona 4 Golden Soundtrack"]}),
+              ("p5", "Persona 5 OST", {"alben": ["persona 5", "persona5", "ペルソナ5"], "suche": ["Persona 5 Original Soundtrack"]}),
+          ]
+          MAX_SONGS = 150
+          klein = lambda s: (s or "").lower().strip()
+          try:
+              artists = [x["artist"] for x in hol(U + "/top/artists?range=lifetime&limit=1000").get("items", [])]
+              alben = [x["album"] for x in hol(U + "/top/albums?range=lifetime&limit=1000").get("items", [])]
+          except Exception as e:
+              raise SystemExit(f"stats.fm nicht erreichbar: {e}")
+          def song(t, gehoert):
+              vorschau = [u for u in (t.get("spotifyPreview"), t.get("appleMusicPreview")) if u]
+              titel = re.split(r" - | \(", t.get("name") or "")[0].strip()   # "Life Will Change - instrumental" -> "Life Will Change"
+              if not vorschau or not titel: return None
+              return {"titel": titel, "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])[:2]),
+                      "bild": ((t.get("albums") or [{}])[0]).get("image", ""),
+                      "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau,
+                      "gehoert": gehoert, "pop": t.get("spotifyPopularity") or 0}
+          def suche(art, q):
+              try: return hol(f"{API}/search/elastic?type={art}&limit=5&query=" + urllib.parse.quote(q))["items"].get(art + "s", [])
+              except Exception as e: print("Suche", q, e); return []
+          raus = []
+          for kid, name, regel in KATEGORIEN:
+              songs = {}
+              def dazu(liste, gehoert, passt=None):
+                  for t in liste:
+                      if passt and not passt(((t.get("albums") or [{}])[0]).get("name")): continue
+                      s = song(t, gehoert)
+                      if s: songs.setdefault(klein(s["titel"]), s)
+              try:
+                  if "artists" in regel:
+                      ids = [a["id"] for a in artists if klein(a.get("name")) in regel["artists"]][:3]
+                      for aid in ids:   # 1) Songs, die ich selbst gehört habe
+                          dazu([it.get("track") or {} for it in hol(f"{U}/top/artists/{aid}/tracks?range=lifetime&limit=200").get("items", [])], True)
+                      if not ids:       # Artist höre ich (noch) nicht -> über die Suche finden
+                          treffer = [a for a in suche("artist", regel["artists"][0]) if klein(a.get("name")) in regel["artists"]]
+                          ids = [max(treffer, key=lambda a: a.get("followers") or 0)["id"]] if treffer else []
+                      for aid in ids[:1]:   # 2) Restliche Songs des Artists (auch ungehörte)
+                          dazu(hol(f"{API}/artists/{aid}/tracks?limit=500").get("items", []), False)
+                  else:
+                      passt = lambda n: any(w in klein(n) for w in regel["alben"])
+                      gehoert_alben = [al for al in alben if passt(al.get("name"))][:6]
+                      for al in gehoert_alben:
+                          dazu([it.get("track") or {} for it in hol(f"{U}/top/albums/{al['id']}/tracks?range=lifetime&limit=200").get("items", [])], True, passt)
+                      weitere = list(gehoert_alben)
+                      for q in regel.get("suche", []):
+                          weitere += [al for al in suche("album", q) if passt(al.get("name"))][:2]
+                      fertig = set()
+                      for al in weitere:   # ganze Soundtracks, auch Lieder, die ich nie gehört habe
+                          if al["id"] in fertig: continue
+                          fertig.add(al["id"])
+                          dazu(hol(f"{API}/albums/{al['id']}/tracks").get("items", []), False, passt)
+              except Exception as e:
+                  print(name, "fehlgeschlagen:", e)
+              liste = sorted(songs.values(), key=lambda s: (not s["gehoert"], -s["pop"]))[:MAX_SONGS]
+              for s in liste: s.pop("pop", None)
+              print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
+              if len(liste) >= 4:
+                  raus.append({"id": kid, "name": name, "songs": liste})
+          if raus:
+              json.dump({"kategorien": raus}, open("data/songquiz-kategorien.json", "w", encoding="utf-8"), ensure_ascii=False)
+
       - name: Bilder und Links für meine Top 4 (Artists + Filme)
         shell: python
         run: |
