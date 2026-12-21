@@ -6,6 +6,8 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
  radial-gradient(40% 35% at 60% 15%,rgba(170,40,110,.25),transparent 70%),
  #05060f}
 #weltall{position:fixed;inset:0;z-index:-1;width:100%;height:100%;display:block}
+.katze-rahmen{position:relative;display:block;line-height:0;max-width:100%}
+.katze-aura{display:none}
 .katze{max-width:min(90vw,500px);max-height:60vh;border-radius:12px;box-shadow:0 0 40px rgba(120,140,255,.35)}
 .spalten{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
 h2{font-size:18px;margin:0 0 12px;color:#bbb;font-weight:600}
@@ -456,6 +458,36 @@ body[data-design=smt] .menu button.aktiv,body[data-design=smt] .menu button:hove
 body[data-design=smt] .karte.richtig{border-color:#4dffa6;box-shadow:0 0 20px rgba(77,255,166,.4)}
 body[data-design=smt] .karte.falsch{border-color:#d33}
 @media (prefers-reduced-motion:reduce){.kagutsuchi{animation:none}}
+/* Katze als Gottheit: schwebt, Strahlenkranz, kreisende Steine, Schatten darunter */
+body[data-design=smt] .katze-rahmen{animation:gottSchweben 6s ease-in-out infinite;margin:30px 0 40px;isolation:isolate}
+body[data-design=smt] .katze{position:relative;z-index:2;filter:drop-shadow(0 0 18px rgba(255,255,255,.55)) contrast(1.05);box-shadow:0 0 0 1px #f0f4f6,0 0 0 6px rgba(240,244,246,.12),0 0 80px rgba(220,240,255,.55)}
+body[data-design=smt] .katze-aura{display:block;position:absolute;inset:-28%;z-index:1;pointer-events:none}
+body[data-design=smt] .katze-aura::before{content:"";position:absolute;inset:0;border-radius:50%;
+ background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.5) 0 2deg,transparent 2deg 12deg);
+ -webkit-mask:radial-gradient(closest-side,transparent 30%,#000 45%,transparent 100%);mask:radial-gradient(closest-side,transparent 30%,#000 45%,transparent 100%);
+ animation:gottDrehen 40s linear infinite}
+body[data-design=smt] .katze-aura::after{content:"";position:absolute;inset:14%;border-radius:50%;border:2px solid rgba(240,248,255,.55);
+ box-shadow:0 0 30px rgba(220,240,255,.5),inset 0 0 40px rgba(220,240,255,.25);
+ background:radial-gradient(closest-side,rgba(255,255,255,.22),rgba(200,225,245,.06) 60%,transparent);animation:gottPuls 6s ease-in-out infinite}
+/* drei kreisende Steinblöcke (Ellipse aus zwei Schwingungen) */
+body[data-design=smt] .katze-aura i{position:absolute;left:50%;top:50%;width:0;height:0;--r:min(40vw,280px);--d:12s;animation:orbX calc(var(--d) / 2) cubic-bezier(.37,0,.63,1) infinite alternate}
+body[data-design=smt] .katze-aura i::before{content:"";position:absolute;width:22px;height:18px;margin:-9px 0 0 -11px;rotate:12deg;
+ background:linear-gradient(180deg,#eef3f6 0 22%,#a9b2b8 22%,#4c535a);box-shadow:5px -4px 0 #636b72,0 0 12px rgba(255,255,255,.4);
+ animation:orbY calc(var(--d) / 2) cubic-bezier(.37,0,.63,1) calc(var(--d) / -4) infinite alternate}
+body[data-design=smt] .katze-aura i:nth-child(2){--d:17s;--r:min(36vw,250px);animation-delay:-5s}
+body[data-design=smt] .katze-aura i:nth-child(2)::before{width:14px;height:12px;rotate:-8deg;animation-delay:calc(-5s - 17s / 4)}
+body[data-design=smt] .katze-aura i:nth-child(3){--d:9s;--r:min(42vw,300px);animation-delay:-2s}
+body[data-design=smt] .katze-aura i:nth-child(3)::before{width:30px;height:10px;rotate:0deg;animation-delay:calc(-2s - 9s / 4)}
+@keyframes orbX{from{translate:calc(var(--r) * -1) 0}to{translate:var(--r) 0}}
+@keyframes orbY{from{translate:0 -60px}to{translate:0 60px}}
+body[data-design=smt] .katze-rahmen::after{content:"";position:absolute;left:15%;right:15%;bottom:-46px;height:18px;border-radius:50%;
+ background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:gottSchatten 6s ease-in-out infinite}
+@keyframes gottSchweben{0%,100%{translate:0 0}50%{translate:0 -18px}}
+@keyframes gottSchatten{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(.75) translateY(18px);opacity:.45}}
+@keyframes gottDrehen{to{rotate:360deg}}
+@keyframes gottPuls{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){body[data-design=smt] :is(.katze-rahmen,.katze-rahmen::after,.katze-aura::before,.katze-aura::after,.katze-aura i,.katze-aura i::before){animation:none}}
+
 
 
 

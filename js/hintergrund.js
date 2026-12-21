@@ -10,9 +10,44 @@ function groesse() {
     t: Math.random() * 6.28, s: Math.random() * .02 + .005, v: Math.random() * .15 + .02
   }));
 }
+// SMT III: schwebende Steinblöcke wie im Turm der Kagutsuchi
+let bloecke = [];
+function bloeckeBauen() {
+  bloecke = Array.from({length: Math.round(Math.min(64, 16 + w * h / 30000))}, () => {
+    const z = Math.random() * .8 + .2, art = Math.random();
+    return {x: Math.random() * w, y: Math.random() * h * 1.4 - h * .2, z,
+      b: (art < .25 ? 90 : 30) * z * (Math.random() * .8 + .6),            // Breite
+      hh: (art < .25 ? 16 : art > .85 ? 70 : 30) * z * (Math.random() * .6 + .7), // Höhe (Platten, Würfel, Säulen)
+      t: Math.random() * 6.28, s: Math.random() * .006 + .003, v: (Math.random() - .5) * .08};
+  }).sort((a, b) => a.z - b.z);
+}
+function block(k) {
+  const bob = Math.sin(k.t) * 10 * k.z, py = k.y + bob - scrollY * .25 * k.z, px = k.x;
+  const tief = k.b * .45, a = .25 + .65 * k.z;
+  x.globalAlpha = a;
+  // Oberseite (vom Licht der Kagutsuchi angestrahlt)
+  x.fillStyle = "#eef3f6"; x.beginPath();
+  x.moveTo(px, py); x.lineTo(px + k.b, py); x.lineTo(px + k.b + tief * .6, py - tief * .5); x.lineTo(px + tief * .6, py - tief * .5); x.fill();
+  // Vorderseite
+  const gr = x.createLinearGradient(0, py, 0, py + k.hh); gr.addColorStop(0, "#a9b2b8"); gr.addColorStop(1, "#4c535a");
+  x.fillStyle = gr; x.fillRect(px, py, k.b, k.hh);
+  // rechte Seite
+  x.fillStyle = "#636b72"; x.beginPath();
+  x.moveTo(px + k.b, py); x.lineTo(px + k.b + tief * .6, py - tief * .5); x.lineTo(px + k.b + tief * .6, py - tief * .5 + k.hh); x.lineTo(px + k.b, py + k.hh); x.fill();
+  // Kanten + Risse
+  x.strokeStyle = "rgba(20,24,28,.5)"; x.lineWidth = 1; x.strokeRect(px + .5, py + .5, k.b - 1, k.hh - 1);
+  if (k.b > 40) { x.beginPath(); x.moveTo(px + k.b * .3, py); x.lineTo(px + k.b * .38, py + k.hh * .5); x.lineTo(px + k.b * .3, py + k.hh); x.stroke(); }
+  // Lichtkante oben
+  x.globalAlpha = a * .8; x.fillStyle = "#fff"; x.fillRect(px, py, k.b, 1);
+}
 function zeichne() {
   x.clearRect(0, 0, w, h);
   const d = document.body.dataset.design;
+  if (d === "smt") for (const k of bloecke) {
+    k.t += k.s; k.x += k.v * k.z;
+    if (k.x > w + 120) k.x = -k.b - 80; if (k.x < -k.b - 120) k.x = w + 80;
+    block(k);
+  }
   for (const s of liste) {
     if (d === "ff7") {          // Lebensstrom: grüne Lichtpunkte steigen auf
       s.t += s.s; s.y -= s.v * 4; s.x += Math.sin(s.t) * .3;
@@ -39,7 +74,7 @@ function zeichne() {
   }
   requestAnimationFrame(zeichne);
 }
-addEventListener("resize", groesse); groesse(); zeichne();
+addEventListener("resize", () => { groesse(); bloeckeBauen(); }); groesse(); bloeckeBauen(); zeichne();
 
 // ===== Ace Attorney: Gerichtssaal in Pixel-Optik (wie auf dem DS, 192 Pixel hoch) =====
 // Die Szene ist breiter als der Bildschirm: beim Scrollen schwenkt die "Kamera"
