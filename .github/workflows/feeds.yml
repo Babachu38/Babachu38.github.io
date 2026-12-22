@@ -707,7 +707,8 @@ jobs:
               return {"titel": titel, "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])[:2]),
                       "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
                       "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau,
-                      "gehoert": gehoert, "pop": t.get("spotifyPopularity") or 0}
+                      "gehoert": gehoert, "pop": t.get("spotifyPopularity") or 0,
+                      "_alben": [(al.get("name") or "", al.get("image") or "") for al in (t.get("albums") or []) if al.get("name")]}
           def suche(art, q):
               try: return hol(f"{API}/search/elastic?type={art}&limit=5&query=" + urllib.parse.quote(q))["items"].get(art + "s", [])
               except Exception as e: print("Suche", q, e); return []
@@ -758,7 +759,14 @@ jobs:
               except Exception as e:
                   print(name, "fehlgeschlagen:", e)
               liste = sorted(songs.values(), key=lambda s: (not s["gehoert"], -s["pop"]))[:MAX_SONGS]
-              for s in liste: s.pop("pop", None)
+              # Steht ein Song auf mehreren Alben (z. B. Single + Album), das Album nehmen, auf dem die meisten Songs der Kategorie sind
+              zaehler = {}
+              for s in liste:
+                  for n, _ in s["_alben"]: zaehler[n.lower()] = zaehler.get(n.lower(), 0) + 1
+              for s in liste:
+                  wahl = sorted(s["_alben"], key=lambda a: (-zaehler.get(a[0].lower(), 0), a[0].lower() == s["titel"].lower()))
+                  if wahl: s["album"] = wahl[0][0]; s["bild"] = wahl[0][1] or s["bild"]
+              for s in liste: s.pop("pop", None); s.pop("_alben", None)
               print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
               if len(liste) >= 4:
                   k = {"id": kid, "name": name, "gruppe": gruppe, "bild": profilbild, "songs": liste}

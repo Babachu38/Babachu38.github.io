@@ -1,6 +1,21 @@
 // Eigene Top 4 der Besucher (Artists, Games, Filme, Anime) – gespeichert im Browser, sichtbar im eigenen Profil und für Freunde
 const MT_KAT = [["artists", "Artists", "🎤"], ["games", "Games", "🎮"], ["filme", "Filme", "🎬"], ["anime", "Anime", "📺"]];
-const MT_BILD_OK = /^https:\/\/(cdn\.myanimelist\.net|d2d2z3qzqjizpf\.cloudfront\.net|i\.scdn\.co|a\.ltrbxd\.com|is\d+-ssl\.mzstatic\.com)\//;
+const MT_BILD_OK = /^https:\/\/(cdn\.myanimelist\.net|d2d2z3qzqjizpf\.cloudfront\.net|i\.scdn\.co|a\.ltrbxd\.com|is\d+-ssl\.mzstatic\.com|upload\.wikimedia\.org)\//;
+// Online-Suche für alles, was nicht in meinen Listen ist: Anime über MyAnimeList (Jikan), der Rest über Wikipedia
+const MT_WIKI_HINWEIS = {artists: "", games: " video game", filme: " film"};
+const MT_WIKI_ZUSATZ = / \((\d{4} )?(film|video game|game|band|musician|singer|rapper|singer-songwriter|group|duo|[a-z]+ band|[a-z]+ musician|[a-z]+ singer|[a-z]+ rapper|soundtrack|series|franchise)\)$/i;
+async function mtOnlineSuchen(k, wort) {
+  if (k === "anime") {
+    const d = await fetch("https://api.jikan.moe/v4/anime?limit=6&sfw=true&q=" + encodeURIComponent(wort)).then(r => r.ok ? r.json() : null);
+    return (d?.data || []).map(a => ({n: a.title_english || a.title, b: a.images?.jpg?.image_url || "", info: [a.type, a.year].filter(Boolean).join(" · ")}));
+  }
+  const url = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&gsrnamespace=0&prop=pageimages|description&piprop=thumbnail&pithumbsize=300&pilicense=any&gsrsearch="
+    + encodeURIComponent(wort + MT_WIKI_HINWEIS[k]);
+  const d = await fetch(url).then(r => r.ok ? r.json() : null);
+  return Object.values(d?.query?.pages || {}).sort((a, b) => a.index - b.index)
+    .filter(p => !/disambiguation|Begriffsklärung|list of/i.test((p.description || "") + p.title))
+    .map(p => ({n: p.title.replace(MT_WIKI_ZUSATZ, ""), b: p.thumbnail?.source || "", info: p.description || ""}));
+}
 function mtPruefen(t) {   // auch für Daten von Freunden
   const out = {};
   for (const [k] of MT_KAT) {
@@ -68,7 +83,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && mt.el.clas
 
 function mtEditorZeigen() {
   const t = mt.t, fokus = document.activeElement?.closest?.(".mt-zeile"), fk = fokus && [fokus.dataset.k, fokus.dataset.i];
-  mt.inhalt.innerHTML = `<p class="info-text" style="text-align:center;margin:0 0 12px">Tipp einen Namen ein – bei bekannten Titeln gibt's das Bild gleich dazu. Alles wird nur in deinem Browser gespeichert und deinen Freunden im Profil gezeigt.</p>
+  mt.inhalt.innerHTML = `<p class="info-text" style="text-align:center;margin:0 0 12px">Tipp einen Namen ein und wähl einen Vorschlag – die Seite sucht auch online (MyAnimeList und Wikipedia), damit fast alles ein Bild bekommt. Nichts Passendes dabei? Dann „… eintragen“ wählen. Alles wird nur in deinem Browser gespeichert und deinen Freunden im Profil gezeigt.</p>
     <div class="mt-editor">${MT_KAT.map(([k, name, s]) => `<section class="mt-ed-kat"><h4>${s} Top 4 ${name}</h4>
       ${[0, 1, 2, 3].map(i => { const e = t[k][i];
         return `<div class="mt-zeile" data-k="${k}" data-i="${i}"><span class="mt-nr">${i + 1}</span><span class="mt-bild">${e?.b ? `<img src="${esc(e.b)}" alt="">` : `<i>${e ? esc(e.n.charAt(0).toUpperCase()) : ""}</i>`}</span>
@@ -86,28 +101,33 @@ function mtSetzen(k, i, e) {
 }
 function mtZeileBinden(z) {
   const k = z.dataset.k, i = +z.dataset.i, inp = z.querySelector("input"), vor = z.querySelector(".mt-vorschlaege");
-  let treffer = [], aktiv = -1, timer = 0;
+  let treffer = [], aktiv = -1, timer = 0, laedt = false;
+  // Eigener Text als letzter Vorschlag – so kann man auch alles eintragen, was nirgends gefunden wird
+  const mitFrei = liste => { const n = inp.value.trim(); return n && !liste.some(x => mtNorm(x.n) === mtNorm(n)) ? [...liste, {n, b: "", frei: true}] : liste; };
   const zeigen = () => {
-    vor.hidden = !treffer.length;
-    vor.innerHTML = treffer.map((x, j) => `<button type="button" role="option" class="${j === aktiv ? "an" : ""}" data-j="${j}">${x.b ? `<img src="${esc(x.b)}" alt="" loading="lazy">` : "<i></i>"}<span>${esc(x.n)}</span></button>`).join("");
+    vor.hidden = !treffer.length && !laedt;
+    vor.innerHTML = treffer.map((x, j) => `<button type="button" role="option" class="${j === aktiv ? "an" : ""}${x.frei ? " frei" : ""}" data-j="${j}">${x.frei ? "<i>＋</i>" : x.b ? `<img src="${esc(x.b)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i></i>"}<span>${x.frei ? `„${esc(x.n)}“ eintragen` : esc(x.n)}${x.info ? `<small>${esc(x.info)}</small>` : ""}</span></button>`).join("")
+      + (laedt ? '<p class="mt-laedt">Suche online …</p>' : "");
   };
-  const waehlen = x => { mtSetzen(k, i, {n: x.n, b: x.b}); mtEditorZeigen(); };
+  const waehlen = x => { mtSetzen(k, Math.min(i, mt.t[k].length), {n: x.n, b: x.b}); mtEditorZeigen(); };
   const suchen = () => {
     const q = mtNorm(inp.value); aktiv = -1;
     if (q.length < 1) { treffer = []; zeigen(); return; }
     const liste = mt.quellen[k];
-    treffer = [...liste.filter(x => mtNorm(x.n).startsWith(q)), ...liste.filter(x => !mtNorm(x.n).startsWith(q) && mtNorm(x.n).includes(q))].slice(0, 7);
+    const lokal = [...liste.filter(x => mtNorm(x.n).startsWith(q)), ...liste.filter(x => !mtNorm(x.n).startsWith(q) && mtNorm(x.n).includes(q))].slice(0, 5);
+    treffer = mitFrei(lokal);
+    clearTimeout(timer);
+    const wort = inp.value.trim(), nr = ++mt.jikan;
+    laedt = wort.length >= 2;
     zeigen();
-    // Anime, die nicht in meiner Liste sind: bei MyAnimeList nachschauen (Jikan)
-    if (k === "anime" && treffer.length < 4 && inp.value.trim().length >= 3) {
-      clearTimeout(timer);
-      const wort = inp.value.trim(), nr = ++mt.jikan;
-      timer = setTimeout(() => fetch("https://api.jikan.moe/v4/anime?limit=5&sfw=true&q=" + encodeURIComponent(wort)).then(r => r.ok ? r.json() : null).then(d => {
-        if (nr !== mt.jikan || document.activeElement !== inp) return;
-        for (const a of d?.data || []) { const x = {n: a.title_english || a.title, b: a.images?.jpg?.image_url || ""}; if (!treffer.some(y => mtNorm(y.n) === mtNorm(x.n))) treffer.push(x); }
-        treffer = treffer.slice(0, 7); zeigen();
-      }).catch(() => {}), 450);
-    }
+    if (!laedt) return;
+    // Alles, was nicht in meinen Listen ist: online suchen
+    timer = setTimeout(() => mtOnlineSuchen(k, wort).then(online => {
+      if (nr !== mt.jikan || document.activeElement !== inp) return;
+      laedt = false;
+      const neu = [...lokal]; for (const x of online) if (x.n && !neu.some(y => mtNorm(y.n) === mtNorm(x.n))) neu.push(x);
+      treffer = mitFrei(neu.slice(0, 9)); zeigen();
+    }).catch(() => { if (nr === mt.jikan) { laedt = false; zeigen(); } }), 400);
   };
   inp.addEventListener("input", suchen);
   inp.addEventListener("focus", () => { if (inp.value) suchen(); });

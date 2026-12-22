@@ -344,7 +344,7 @@ async function songStart() {
     const an = alben.filter(a => !aus.has(a.key)).length;
     box.innerHTML = `<div class="song-alben-kopf"><b>Alben</b><small>${an}/${alben.length} an · ${anz} Songs</small><button type="button" data-alle="1">Alle</button><button type="button" data-alle="0">Keine</button></div>
       <div class="song-alben-liste">${alben.map(a => `<button type="button" class="song-album${aus.has(a.key) ? "" : " an"}" data-album="${esc(a.key)}" aria-pressed="${!aus.has(a.key)}" title="${esc(a.songs.slice(0, 6).map(x => x.titel).join(" · "))}">
-        ${a.bild ? `<img src="${esc(a.bild)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i>♪</i>"}<span><b>${esc(a.name || a.songs[0].titel + " …")}</b><small>${a.songs.length} ${a.songs.length === 1 ? "Song" : "Songs"}</small></span></button>`).join("")}</div>`;
+        ${a.bild ? `<img src="${esc(a.bild)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i>♪</i>"}<span><b>${esc(a.name || a.songs[0].titel + " …")}</b><small>${a.songs.length} ${a.songs.length === 1 ? "Song" : "Songs"}${a.single ? " · einzeln veröffentlicht" : ""}</small></span></button>`).join("")}</div>`;
     box.querySelectorAll("[data-album]").forEach(b => b.addEventListener("click", () => {
       const x = new Set(songAlbenAus(id)); x.has(b.dataset.album) ? x.delete(b.dataset.album) : x.add(b.dataset.album);
       songAlbenSetzen(id, [...x]); albenZeigen();
@@ -374,16 +374,32 @@ async function songStart() {
   });
   document.getElementById("songLos").addEventListener("click", los);
 }
-// Alben einer Kategorie (nach Albumname, sonst nach Cover gruppiert)
-const songAlbumKey = x => x.album ? "n:" + x.album.toLowerCase() : x.bild ? "b:" + x.bild : "?";
-function songAlben(id) {
-  const m = new Map();
-  for (const x of song.listen[id] || []) { const k = songAlbumKey(x); if (!m.has(k)) m.set(k, {key: k, name: x.album || "", bild: x.bild || "", songs: []}); m.get(k).songs.push(x); }
-  return [...m.values()].sort((a, b) => b.songs.length - a.songs.length);
+// Alben einer Kategorie (nach Albumname, sonst nach Cover gruppiert). Singles (Album heißt wie ein Song darauf, höchstens 3 Songs)
+// kommen zusammen in einen Eintrag „Singles & EPs“.
+const songAlbenCache = {};
+function songAlbenDaten(id) {
+  if (songAlbenCache[id]) return songAlbenCache[id];
+  const m = new Map(), n = t => String(t || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+  for (const x of song.listen[id] || []) {
+    const k = x.album ? "n:" + x.album.toLowerCase() : x.bild ? "b:" + x.bild : "?";
+    if (!m.has(k)) m.set(k, {key: k, name: x.album || "", bild: x.bild || "", songs: []});
+    m.get(k).songs.push(x);
+  }
+  const singles = {key: "singles", name: "Singles & EPs", bild: "", songs: [], single: true}, alben = [];
+  for (const a of m.values()) {
+    if (a.songs.length <= 3 && (!a.name || a.songs.some(x => n(x.titel) === n(a.name) || n(a.name).startsWith(n(x.titel))))) { singles.songs.push(...a.songs); singles.bild ||= a.bild; }
+    else alben.push(a);
+  }
+  alben.sort((a, b) => b.songs.length - a.songs.length);
+  if (singles.songs.length) alben.push(singles);
+  const schluessel = new Map(); for (const a of alben) for (const x of a.songs) schluessel.set(x, a.key);
+  return songAlbenCache[id] = {alben, schluessel};
 }
+const songAlben = id => songAlbenDaten(id).alben;
+const songAlbumKey = (x, id) => songAlbenDaten(id).schluessel.get(x) || "?";
 const songAlbenAus = id => lsGet("songAlbenAus", {})[id] || [];
 const songAlbenSetzen = (id, liste) => { const x = lsGet("songAlbenAus", {}); if (liste.length) x[id] = liste; else delete x[id]; lsSet("songAlbenAus", x); };
-const songAuswahl = id => { const aus = new Set(songAlbenAus(id)); return (song.listen[id] || []).filter(x => !aus.has(songAlbumKey(x))); };
+const songAuswahl = id => { const aus = new Set(songAlbenAus(id)); return (song.listen[id] || []).filter(x => !aus.has(songAlbumKey(x, id))); };
 // Profilbild einer Kategorie: Artistbild aus stats.fm, sonst ein Albumcover daraus
 function songKatBild(id) {
   if (id === "alle") return "";
