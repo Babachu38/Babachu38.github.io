@@ -1085,6 +1085,76 @@
       "bild": "gacha/diewendeltreppe.webp",
       "seltenheit": "mythisch",
       "text": "owo"
+    },
+    {
+      "id": "robertpattinson",
+      "titel": "Robert Pattinson",
+      "bild": "gacha/robertpattinson.webp",
+      "seltenheit": "selten",
+      "text": "Hot vampire daddy"
+    },
+    {
+      "id": "ludwigvanbeethoven",
+      "titel": "Ludwig van Beethoven",
+      "bild": "gacha/ludwigvanbeethoven.webp",
+      "seltenheit": "gewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "kanyewest",
+      "titel": "Kanye West",
+      "bild": "gacha/kanyewest.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "ladygaga",
+      "titel": "Lady Gaga",
+      "bild": "gacha/ladygaga.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "franksinatra",
+      "titel": "Frank Sinatra",
+      "bild": "gacha/franksinatra.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "leftoversband",
+      "titel": "Leftovers (band)",
+      "bild": "gacha/leftoversband.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "mahatmagandhi",
+      "titel": "Mahatma Gandhi",
+      "bild": "gacha/mahatmagandhi.webp",
+      "seltenheit": "gewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "kimkardashian",
+      "titel": "Kim Kardashian",
+      "bild": "gacha/kimkardashian.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "krisjenner",
+      "titel": "Kris Jenner",
+      "bild": "gacha/krisjenner.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "diesuki",
+      "titel": "Die Suki",
+      "bild": "gacha/diesuki.webp",
+      "seltenheit": "mythisch",
+      "text": ""
     }
   ]
 }
