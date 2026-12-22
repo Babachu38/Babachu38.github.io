@@ -1548,3 +1548,29 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .g-check{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#ddd;font:15px system-ui;cursor:pointer}
 .g-check input{width:18px;height:18px}
 .g-filter #gvSuche{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}
+/* Sets */
+.g-set-schon{color:#99a;font-size:12px}
+/* Mythische Karte: Vollbild-Animation */
+.myth-anim{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 55%,#2a0630 0%,#09010d 55%,#000 100%);animation:mythEin .45s ease-out both;cursor:pointer}
+.myth-anim.weg{animation:mythAus .45s ease-in forwards}
+@keyframes mythEin{from{opacity:0}to{opacity:1}}
+@keyframes mythAus{to{opacity:0}}
+.myth-strahlen{position:absolute;width:220vmax;height:220vmax;left:50%;top:55%;translate:-50% -50%;background:repeating-conic-gradient(from 0deg,rgba(255,79,216,.0) 0deg 7deg,rgba(255,79,216,.22) 9deg,rgba(255,226,122,.0) 13deg 18deg);animation:mythDreh 9s linear infinite,mythStrahl 3.9s ease-out both;mask-image:radial-gradient(circle,#000 0%,transparent 55%)}
+@keyframes mythDreh{to{rotate:360deg}}
+@keyframes mythStrahl{0%{opacity:0;scale:.2}35%{opacity:1}100%{opacity:1;scale:1}}
+.myth-ring{position:absolute;left:50%;top:55%;width:40vmin;height:40vmin;translate:-50% -50%;border-radius:50%;border:3px solid rgba(255,79,216,.8);box-shadow:0 0 40px #ff4fd8,inset 0 0 40px #ff4fd8;animation:mythRing 1.3s ease-out .5s infinite}
+@keyframes mythRing{from{scale:.3;opacity:1}to{scale:2.6;opacity:0}}
+.myth-funken i{position:absolute;bottom:-20px;left:var(--x);width:calc(6px * var(--s));height:calc(6px * var(--s));border-radius:50%;background:#ffe27a;box-shadow:0 0 10px #ff4fd8,0 0 4px #fff;animation:mythFunke 2.6s ease-in var(--d) infinite}
+@keyframes mythFunke{from{translate:0 0;opacity:0}15%{opacity:1}to{translate:calc((var(--s) - 1) * 120px) -105vh;opacity:0}}
+.myth-karte{position:relative;width:min(46vw,250px,34vh);margin-bottom:8vh;aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:#140018;box-shadow:0 0 0 3px #ff4fd8,0 0 60px rgba(255,79,216,.9),0 0 140px rgba(255,79,216,.5);animation:mythKarte 3.9s cubic-bezier(.2,.8,.2,1) both}
+.myth-karte img{width:100%;height:100%;object-fit:cover;filter:brightness(0) drop-shadow(0 0 0 #000);animation:mythTeaser 3.9s ease-in both}
+@keyframes mythKarte{0%{translate:0 70vh;rotate:-12deg;scale:.6}35%{translate:0 0;rotate:4deg;scale:1}45%{rotate:-3deg}52%{rotate:2deg;translate:-4px 0}56%{translate:5px 0}60%{translate:-5px 0;rotate:0deg}64%{translate:4px 0}68%{translate:0 0}82%{scale:1.04}100%{scale:1.12}}
+@keyframes mythTeaser{0%,55%{filter:brightness(0)}80%{filter:brightness(.12) saturate(.4) blur(3px)}100%{filter:brightness(.32) saturate(.6) blur(3px)}}
+.myth-glanz{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%);animation:mythGlanz 1.4s ease-in-out .9s 2 both}
+@keyframes mythGlanz{from{translate:-60% 0}to{translate:60% 0}}
+.myth-text{position:absolute;bottom:9vh;left:0;right:0;text-align:center;font:900 clamp(34px,7vw,72px)/1 system-ui;letter-spacing:.18em;color:#fff;text-shadow:0 0 12px #ff4fd8,0 0 30px #ff4fd8,0 0 60px #ffe27a}
+.myth-text span{display:inline-block;opacity:0;animation:mythBuchstabe .5s cubic-bezier(.2,1.6,.4,1) calc(1.9s + var(--i) * .07s) both}
+@keyframes mythBuchstabe{from{opacity:0;translate:0 30px;scale:1.8}to{opacity:1;translate:0 0;scale:1}}
+.myth-blitz{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:mythBlitz 3.9s ease-out both}
+@keyframes mythBlitz{0%,86%{opacity:0}92%{opacity:.95}100%{opacity:0}}
+.myth-weiter{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:rgba(255,255,255,.45);font-size:12px}

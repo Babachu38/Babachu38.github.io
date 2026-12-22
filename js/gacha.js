@@ -61,6 +61,8 @@ function seltenheitLesen(s) {
   if (!treffer) console.warn("Unbekannte Seltenheit in karten.json:", s);
   return treffer || "selten";
 }
+const SET_MAX_LOHN = 500;
+const setFertig = (s, set) => set.karten.every(k => s.karten[k.id]);
 // Spielreihen für automatische Sets
 // Feste Zuordnung für Reihen, deren Titel sich nicht automatisch erkennen lassen
 const SERIEN_REGELN = [
@@ -157,7 +159,7 @@ async function gLadenIntern() {
   for (const s of auto) if (s.karten.length >= 2) g.sets.push({...s, eigen: true, auto: true});
   const gesehen = new Set();
   g.sets = g.sets.filter(x => { const k = x.name.toLowerCase(); if (gesehen.has(k)) return false; gesehen.add(k); return true; });
-  g.sets.forEach(s => { if (!s.belohnung) s.belohnung = Math.max(100, s.karten.length * 25); });
+  g.sets.forEach(s => { if (!s.belohnung) s.belohnung = Math.max(100, s.karten.length * 25); s.belohnung = Math.min(SET_MAX_LOHN, s.belohnung); });
 }
 
 function karteHTML(k, {anzahl = 0, fehlt = false, shiny = false} = {}) {
@@ -176,7 +178,7 @@ function gLeisteZeigen() {
   const s = gStand();
   const gesammelt = Object.keys(s.karten).filter(id => g.nachId[id]).length;
   const shinys = Object.values(s.shiny).filter(n => n > 0).length;
-  const sets = (g.sets || []).filter(x => s.sets[x.name]).length;
+  const sets = (g.sets || []).filter(x => setFertig(s, x)).length;
   g.leiste.innerHTML = `<span>Gesammelt <b>${gesammelt}/${g.karten.length}</b> (${g.karten.length ? Math.floor(gesammelt / g.karten.length * 100) : 0} %)</span><span>Sternenstaub <b>${s.staub}</b> ✨</span>${shinys ? `<span>Shiny <b>${shinys}</b> ✦</span>` : ""}${g.sets?.length ? `<span>Sets <b>${sets}/${g.sets.length}</b></span>` : ""}${s.bonusPacks ? `<span>Geschenkte Packs <b>${s.bonusPacks}</b> 🎁</span>` : ""}`;
 }
 
@@ -236,9 +238,27 @@ function gPackZeigen() {
     st.staub += staubNeu; gSpeichern(st);
     g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
     const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
-    const weiter = () => { pack.classList.remove("wackeln"); pack.classList.add("reissen"); setTimeout(gZugZeigen, 430); };
+    const mythisch = zug.find(k => k.r === "mythisch");
+    const weiter = () => { pack.classList.remove("wackeln"); pack.classList.add("reissen"); setTimeout(() => mythisch ? gMythischZeigen(mythisch, gZugZeigen) : gZugZeigen(), 430); };
     matchMedia("(prefers-reduced-motion: reduce)").matches ? gZugZeigen() : setTimeout(weiter, 1000);
   });
+}
+
+// Vollbild-Animation bei einer mythischen Karte: die Karte wird nur angeteased (Silhouette), aufgedeckt wird danach
+function gMythischZeigen(k, fertig) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { fertig(); return; }
+  const el = document.createElement("div");
+  el.className = "myth-anim"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Eine mythische Karte!");
+  el.innerHTML = `<div class="myth-strahlen"></div><div class="myth-ring"></div>
+    <div class="myth-funken">${Array.from({length: 26}, (_, i) => `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 1.6).toFixed(2)}s;--s:${(0.6 + Math.random() * 0.9).toFixed(2)}"></i>`).join("")}</div>
+    <div class="myth-karte">${k.bild ? `<img src="${esc(k.bild)}" alt="">` : ""}<span class="myth-glanz"></span></div>
+    <div class="myth-text">${"MYTHISCH".split("").map((c, i) => `<span style="--i:${i}">${c}</span>`).join("")}</div>
+    <div class="myth-blitz"></div><small class="myth-weiter">Tippen zum Überspringen</small>`;
+  document.body.appendChild(el);
+  let fertigGerufen = false;
+  const ende = () => { if (fertigGerufen) return; fertigGerufen = true; el.classList.add("weg"); fertig(); setTimeout(() => el.remove(), 450); };
+  const t = setTimeout(ende, 3900);
+  el.addEventListener("click", () => { clearTimeout(t); ende(); });
 }
 
 function gZugZeigen() {
@@ -320,13 +340,20 @@ const codeBauen = ks => { ks = [].concat(ks); const a = ks.map(k => hash(k.id).t
 const TAUSCH_MAX = 30;
 function gTauschZeigen() {
   const s = gStand();
-  const tauschbar = g.karten.filter(k => normal(s, k.id) > 0).sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  const tf = g.tF ||= {r: "", q: "", sort: "selten", doppelt: false};
+  const tauschbar = g.karten.filter(k => normal(s, k.id) > 0 && (!tf.r || k.r === tf.r) && (!tf.q || k.quelle === tf.q) && (!tf.doppelt || s.karten[k.id] > 1))
+    .sort((a, b) => tf.sort === "name" ? a.titel.localeCompare(b.titel) : tf.sort === "anzahl" ? normal(s, b.id) - normal(s, a.id) : R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
+  const hatKarten = g.karten.some(k => normal(s, k.id) > 0);
   g.tauschWahl = g.tauschWahl && typeof g.tauschWahl === "object" ? g.tauschWahl : {};
   for (const [id, n] of Object.entries(g.tauschWahl)) { const max = normal(s, id); if (max <= 0) delete g.tauschWahl[id]; else g.tauschWahl[id] = Math.min(n, max); }
   g.inhalt.innerHTML = `<div class="g-tausch breit">
     <section><h3>Karte verschenken</h3><p>Zieh Karten in das Feld (oder tipp sie an) – auch mehrere oder mehrmals dieselbe. Du bekommst <b>einen</b> Code für alle zusammen, den du deinem Freund schickst. Die Karten verschwinden dann aus deinem Album; ist es deine letzte, ist sie weg. Shiny-Karten kann man nicht verschenken.</p>
-      ${tauschbar.length ? `<div class="g-ablage" id="gtAblage"></div>
-      <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:220px"></div>
+      ${hatKarten ? `<div class="g-ablage" id="gtAblage"></div>
+      <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:200px">
+        <select id="gtR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${tf.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+        <select id="gtQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${tf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${tf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="ORIG"${tf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
+        <select id="gtSort" aria-label="Sortierung"><option value="selten"${tf.sort === "selten" ? " selected" : ""}>Nach Seltenheit</option><option value="name"${tf.sort === "name" ? " selected" : ""}>Nach Name</option><option value="anzahl"${tf.sort === "anzahl" ? " selected" : ""}>Meiste zuerst</option></select>
+        <label class="g-check"><input type="checkbox" id="gtDoppelt"${tf.doppelt ? " checked" : ""}> nur doppelte</label></div>
       <div class="g-tausch-karten" id="gtKarten">${tauschbar.filter(k => !g.tSuche || k.titel.toLowerCase().includes(g.tSuche.toLowerCase())).map(k =>
         `<button type="button" draggable="true" data-id="${esc(k.id)}" aria-label="${esc(k.titel)} hinzufügen (${normal(s, k.id)}×)"><span class="gk-klein">${karteHTML(k, {anzahl: normal(s, k.id)})}</span></button>`).join("") || '<p class="info">Keine Karte gefunden.</p>'}</div>` : '<p class="info">Du hast noch keine Karten.</p>'}
       <div id="gtAus"></div></section>
@@ -382,6 +409,8 @@ function gTauschZeigen() {
     feld.addEventListener("dragleave", () => feld.classList.remove("drueber"));
     feld.addEventListener("drop", e => { e.preventDefault(); feld.classList.remove("drueber"); const id = e.dataTransfer.getData("text/plain"); if (g.nachId[id]) waehlen(id); });
     document.getElementById("gtSuche").addEventListener("input", e => { g.tSuche = e.target.value; const pos = e.target.selectionStart; gTauschZeigen(); const f = document.getElementById("gtSuche"); f.focus(); f.setSelectionRange(pos, pos); });
+    for (const [id, feld] of [["gtR", "r"], ["gtQ", "q"], ["gtSort", "sort"]]) document.getElementById(id).addEventListener("change", e => { g.tF[feld] = e.target.value; gTauschZeigen(); });
+    document.getElementById("gtDoppelt").addEventListener("change", e => { g.tF.doppelt = e.target.checked; gTauschZeigen(); });
     ablage();
   }
   document.getElementById("gtNehmen").addEventListener("click", () => {
@@ -415,14 +444,15 @@ function gSetsZeigen() {
   if (!g.sets.length) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Noch keine Sets vorhanden.</p>'; return; }
   const liste = g.sets.map(set => {
     const hat = set.karten.filter(k => s.karten[k.id]).length;
-    return {set, hat, fertig: hat === set.karten.length, abgeholt: !!s.sets[set.name]};
-  }).sort((a, b) => (a.abgeholt - b.abgeholt) || (b.fertig - a.fertig) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
+    const fertig = hat === set.karten.length, belohnt = !!s.sets[set.name];
+    return {set, hat, fertig, belohnt, abholbar: fertig && !belohnt, erledigt: fertig && belohnt};
+  }).sort((a, b) => (b.abholbar - a.abholbar) || (a.erledigt - b.erledigt) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
   g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spielreihen erkennt die Seite selbst.</p>
-    <div class="g-sets">${liste.map(({set, hat, fertig, abgeholt}, i) => `<section class="g-set${abgeholt ? " abgeholt" : fertig ? " fertig" : ""}">
+    <div class="g-sets">${liste.map(({set, hat, belohnt, abholbar, erledigt}, i) => `<section class="g-set${erledigt ? " abgeholt" : abholbar ? " fertig" : ""}">
       <div class="g-set-kopf"><div><h3>${esc(set.name)}</h3><small>${esc([set.text, set.eigen && !set.auto ? "eigenes Set" : ""].filter(Boolean).join(" · "))}</small></div>
-        <div class="g-set-lohn">${abgeholt ? "✓ Abgeholt" : fertig ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : `+${set.belohnung} ✨`}</div></div>
+        <div class="g-set-lohn">${erledigt ? "✓ Vervollständigt" : abholbar ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : belohnt ? '<small class="g-set-schon">Belohnung schon erhalten</small>' : `+${set.belohnung} ✨`}</div></div>
       <div class="g-balken"><span style="width:${hat / set.karten.length * 100}%"></span></div>
-      <div class="g-set-info">${hat}/${set.karten.length} Karten</div>
+      <div class="g-set-info">${hat}/${set.karten.length} Karten${belohnt && !erledigt ? " · neue Karten dazugekommen" : ""}</div>
       <div class="g-set-karten">${set.karten.map(k => `<span class="mini r-${k.r}${s.karten[k.id] ? "" : " fehlt"}" title="${esc(s.karten[k.id] ? k.titel : "Noch nicht gesammelt")}">${k.bild && s.karten[k.id] ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "?"}</span>`).join("")}</div>
     </section>`).join("")}</div>`;
   g.inhalt.querySelectorAll("button[data-set]").forEach(b => b.addEventListener("click", () => {
@@ -440,7 +470,7 @@ function rangWerte(s) {
   let punkte = 0, einzig = 0;
   for (const id of Object.keys(s.karten)) { const k = g.nachId[id]; if (!k || !s.karten[id]) continue; einzig++; r[k.r]++; punkte += RANG_PUNKTE[k.r] || 1; }
   const shiny = Object.keys(s.shiny).filter(id => s.shiny[id] > 0 && g.nachId[id]).length;
-  const sets = (g.sets || []).filter(x => s.sets[x.name]).length;
+  const sets = (g.sets || []).filter(x => setFertig(s, x)).length;
   punkte += shiny * 100 + sets * 50;
   return {p: punkte, u: einzig, t: g.karten.length, r: SELTENHEIT.map(([k]) => r[k]), sh: shiny, se: sets};
 }
