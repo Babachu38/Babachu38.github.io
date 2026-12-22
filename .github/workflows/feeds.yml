@@ -615,6 +615,8 @@ jobs:
               ("blond", "Blond", A("blond"), "Deutsch"),
               ("barankok", "Baran Kök", A("baran kök"), "Deutsch"),
               ("ssio", "SSIO", A("ssio"), "Deutsch"),
+              ("cro", "CRO", A("cro"), "Deutsch"),
+              ("ikkimel", "Ikkimel", A("ikkimel"), "Deutsch"),
               ("muse", "Muse", A("muse"), "Rock & Metal"),
               ("billytalent", "Billy Talent", A("billy talent"), "Rock & Metal"),
               ("sabaton", "Sabaton", A("sabaton"), "Rock & Metal"),
@@ -630,6 +632,11 @@ jobs:
               ("aliceinchains", "Alice in Chains", A("alice in chains"), "Rock & Metal"),
               ("nirvana", "Nirvana", A("nirvana"), "Rock & Metal"),
               ("godsmack", "Godsmack", A("godsmack"), "Rock & Metal"),
+              ("smashingpumpkins", "The Smashing Pumpkins", A("the smashing pumpkins", "smashing pumpkins"), "Rock & Metal"),
+              ("slipknot", "Slipknot", A("slipknot"), "Rock & Metal"),
+              ("paramore", "Paramore", A("paramore"), "Rock & Metal"),
+              ("queen", "Queen", A("queen"), "Rock & Metal"),
+              ("kmfdm", "KMFDM", A("kmfdm"), "Rock & Metal"),
               ("top", "Twenty One Pilots", A("twenty one pilots"), "Indie & Alternative"),
               ("patd", "Panic! At The Disco", A("panic! at the disco"), "Indie & Alternative"),
               ("mitski", "Mitski", A("mitski"), "Indie & Alternative"),
@@ -652,6 +659,14 @@ jobs:
               ("djo", "Djo", A("djo"), "Indie & Alternative"),
               ("imaginedragons", "Imagine Dragons", A("imagine dragons"), "Indie & Alternative"),
               ("tubeclash", "Tubeclash", A("tubeclash", "tube clash"), "Indie & Alternative"),
+              ("franzferdinand", "Franz Ferdinand", A("franz ferdinand"), "Indie & Alternative"),
+              ("blur", "Blur", A("blur"), "Indie & Alternative"),
+              ("gorillaz", "Gorillaz", A("gorillaz"), "Indie & Alternative"),
+              ("smiths", "The Smiths", A("the smiths"), "Indie & Alternative"),
+              ("tvgirl", "TV Girl", A("tv girl"), "Indie & Alternative"),
+              ("dresdendolls", "The Dresden Dolls", A("the dresden dolls"), "Indie & Alternative"),
+              ("brobecks", "The Brobecks", A("the brobecks"), "Indie & Alternative"),
+              ("boa", "bôa", {"artists": ["bôa"], "genau": True}, "Indie & Alternative"),   # die Band mit „Duvet“ (nicht BoA)
               ("gaga", "Lady Gaga", A("lady gaga"), "Pop"),
               ("charli", "Charli xcx", A("charli xcx"), "Pop"),
               ("100gecs", "100 gecs", A("100 gecs"), "Pop"),
@@ -662,19 +677,28 @@ jobs:
               ("ayesha", "Ayesha Erotica", A("ayesha erotica"), "Pop"),
               ("pinkpantheress", "PinkPantheress", A("pinkpantheress"), "Pop"),
               ("lorde", "Lorde", A("lorde"), "Pop"),
+              ("oliviarodrigo", "Olivia Rodrigo", A("olivia rodrigo"), "Pop"),
+              ("billieeilish", "Billie Eilish", A("billie eilish"), "Pop"),
+              ("lanadelrey", "Lana Del Rey", A("lana del rey"), "Pop"),
+              ("mj", "Michael Jackson", A("michael jackson"), "Pop"),
               ("kendrick", "Kendrick Lamar", A("kendrick lamar"), "Hip-Hop"),
               ("uzi", "Lil Uzi Vert", A("lil uzi vert"), "Hip-Hop"),
               ("jvb", "Joey Valence & Brae", A("joey valence & brae", "joey valence and brae"), "Hip-Hop"),
               ("travis", "Travis Scott", A("travis scott"), "Hip-Hop"),
               ("kanye", "Kanye West", A("kanye west", "ye"), "Hip-Hop"),
               ("2hollis", "2hollis", A("2hollis"), "Hip-Hop"),
+              ("lucki", "LUCKI", A("lucki"), "Hip-Hop"),
+              ("nas", "Nas", A("nas"), "Hip-Hop"),
+              ("izayatiji", "Izaya Tiji", A("izaya tiji", "izaija tiji"), "Hip-Hop"),
               ("morveotesi", "mor ve ötesi", A("mor ve ötesi"), "Türkisch"),
               ("duman", "Duman", A("duman"), "Türkisch"),
               ("sebnemferah", "Şebnem Ferah", A("şebnem ferah"), "Türkisch"),
               ("sakin", "Sakin", A("sakin"), "Türkisch"),
+              ("manga", "maNga", A("manga"), "Türkisch"),
               ("miku", "Hatsune Miku", A("hatsune miku", "初音ミク"), "Anime & Japan"),
               ("sigure", "Ling tosite sigure", A("ling tosite sigure", "凛として時雨"), "Anime & Japan"),
               ("denkare", "Denkare", A("denkare"), "Anime & Japan"),
+              ("centimillimental", "Centimillimental", A("centimillimental", "センチミリメンタル"), "Anime & Japan"),
               ("hololive", "hololive", {"artists": ["hololive idol project", "hololive"], "kuenstler": True}, "Anime & Japan"),
               ("naruto", "Naruto Openings", {"lieder": NARUTO}, "Anime & Japan"),
               ("bleach", "Bleach Openings", {"lieder": BLEACH}, "Anime & Japan"),
@@ -703,27 +727,56 @@ jobs:
           def song(t, gehoert):
               vorschau = [u for u in (t.get("spotifyPreview"), t.get("appleMusicPreview")) if u]
               titel = re.split(r" - | \(", t.get("name") or "")[0].strip()   # "Life Will Change - instrumental" -> "Life Will Change"
-              if not vorschau or not titel: return None
+              if not titel: return None
               return {"titel": titel, "kuenstler": ", ".join(a["name"] for a in t.get("artists", [])[:2]),
                       "bild": ((t.get("albums") or [{}])[0]).get("image", ""), "album": ((t.get("albums") or [{}])[0]).get("name", ""),
                       "spotify": ((t.get("externalIds") or {}).get("spotify") or [""])[0], "vorschau": vorschau,
                       "gehoert": gehoert, "pop": t.get("spotifyPopularity") or 0,
-                      "_alben": [(al.get("name") or "", al.get("image") or "") for al in (t.get("albums") or []) if al.get("name")]}
+                      "_alben": [(al.get("name") or "", al.get("image") or "", al.get("id")) for al in (t.get("albums") or []) if al.get("name")]}
           def suche(art, q):
               try: return hol(f"{API}/search/elastic?type={art}&limit=5&query=" + urllib.parse.quote(q))["items"].get(art + "s", [])
               except Exception as e: print("Suche", q, e); return []
+          # Album-Tracklisten ändern sich nicht -> zwischenspeichern, damit die stündlichen Läufe schnell bleiben
+          CACHE = "data/songquiz-alben-cache.json"
+          try: cache = json.load(open(CACHE, encoding="utf-8"))
+          except Exception: cache = {}
+          cache.setdefault("alben", {}); cache.setdefault("artists", {})
+          def artist_alben(aid):   # Alben eines Artists mit Typ (album/single) und Trackanzahl, eine Woche gültig
+              e = cache["artists"].get(str(aid))
+              if e and time.time() - e.get("zeit", 0) < 7 * 86400: return e["liste"]
+              try: items = hol(f"{API}/artists/{aid}/albums?limit=200").get("items", [])
+              except Exception as e2: print("Alben", aid, e2); return e["liste"] if e else []
+              liste = [[al.get("id"), al.get("type") or "", al.get("totalTracks") or 0, al.get("name") or "", al.get("image") or "",
+                        ((al.get("artists") or [{}])[0]).get("id")] for al in items if al.get("id")]
+              cache["artists"][str(aid)] = {"zeit": time.time(), "liste": liste}
+              return liste
+          def album_titel(alid):
+              k = str(alid)
+              if k not in cache["alben"]:
+                  try: cache["alben"][k] = sorted({klein(re.split(r" - | \(", t.get("name") or "")[0].strip()) for t in hol(f"{API}/albums/{alid}/tracks").get("items", [])} - {""})
+                  except Exception as e2: print("Tracks", alid, e2); return []
+              return cache["alben"][k]
           raus = []
           for kid, name, regel, gruppe in KATEGORIEN:
-              songs = {}; profilbild = ""
+              songs = {}; profilbild = ""; nur_alben = {}; haupt = None
               def dazu(liste, gehoert, passt=None):
                   for t in liste:
                       if passt and not passt(((t.get("albums") or [{}])[0]).get("name")): continue
                       s = song(t, gehoert)
-                      if s: songs.setdefault(klein(s["titel"]), s)
+                      if not s: continue
+                      k = klein(s["titel"])
+                      if not s["vorschau"]:   # ohne Hörprobe nicht spielbar – aber das Album merken (Single + Album = derselbe Song)
+                          nur_alben.setdefault(k, []).extend(s["_alben"]); continue
+                      if k in songs:          # weitere Version desselben Songs: Alben zusammenführen
+                          alt = songs[k]
+                          alt["_alben"] += [a for a in s["_alben"] if a not in alt["_alben"]]
+                          alt["gehoert"] = alt["gehoert"] or s["gehoert"]; alt["pop"] = max(alt["pop"], s["pop"])
+                      else: songs[k] = s
               try:
                   if "artists" in regel:
-                      gesucht = {norm(n) for n in regel["artists"]}
-                      objs = [a for a in artists if norm(a.get("name")) in gesucht][:3]
+                      vergl = klein if regel.get("genau") else norm
+                      gesucht = {vergl(n) for n in regel["artists"]}
+                      objs = [a for a in artists if vergl(a.get("name")) in gesucht][:3]
                       ids = [a["id"] for a in objs]
                       if objs: profilbild = objs[0].get("image") or ""
                       for aid in ids:   # 1) Songs, die ich selbst gehört habe
@@ -731,11 +784,12 @@ jobs:
                       if not ids:       # Artist höre ich (noch) nicht -> über die Suche finden
                           treffer = []
                           for n in regel["artists"][:2]:
-                              treffer += [a for a in suche("artist", n) if norm(a.get("name")) in gesucht]
+                              treffer += [a for a in suche("artist", n) if vergl(a.get("name")) in gesucht]
                           bester = max(treffer, key=lambda a: a.get("followers") or 0) if treffer else None
                           ids = [bester["id"]] if bester else []
                           if bester: profilbild = bester.get("image") or ""
                       for aid in ids[:1]:   # 2) Restliche Songs des Artists (auch ungehörte)
+                          haupt = aid
                           dazu(hol(f"{API}/artists/{aid}/tracks?limit=500").get("items", []), False)
                   elif "lieder" in regel:   # einzelne Songs über die Suche (Artist muss passen)
                       for titel, wer in regel["lieder"]:
@@ -758,13 +812,32 @@ jobs:
                           dazu(hol(f"{API}/albums/{al['id']}/tracks").get("items", []), False, passt)
               except Exception as e:
                   print(name, "fehlgeschlagen:", e)
+              for k, al in nur_alben.items():
+                  if k in songs: songs[k]["_alben"] += [a for a in al if a not in songs[k]["_alben"]]
               liste = sorted(songs.values(), key=lambda s: (not s["gehoert"], -s["pop"]))[:MAX_SONGS]
-              # Steht ein Song auf mehreren Alben (z. B. Single + Album), das Album nehmen, auf dem die meisten Songs der Kategorie sind
+              # Singles gehören ins Album: Ist ein Song auch auf einem richtigen Album, kommt er dorthin.
+              info = {}
+              try:
+                  if haupt: info = {x[0]: x for x in artist_alben(haupt)}
+              except Exception as e: print(name, "Alben:", e)
+              ist_klein = lambda n: re.search(r"\b(live|remix(es)?|karaoke|instrumental|acoustic|sped up|slowed)\b", n or "", re.I)
+              def single(a, s):
+                  x = info.get(a[2])
+                  if x: return x[1] != "album" or x[2] <= 3
+                  n, t = norm(a[0]), norm(s["titel"])
+                  return not n or n == t or n.startswith(t)
+              fehlt = {klein(s["titel"]): s for s in liste if s["_alben"] and all(single(a, s) for a in s["_alben"])}
+              if fehlt and info:   # in den Tracklisten der Alben nachsehen (größte zuerst, ohne Live/Remix)
+                  for x in sorted((x for x in info.values() if x[1] == "album" and x[2] >= 4 and x[5] == haupt and not ist_klein(x[3])), key=lambda x: -x[2])[:15]:
+                      if not fehlt: break
+                      for k in album_titel(x[0]):
+                          if k in fehlt: fehlt.pop(k)["_alben"].append((x[3], x[4], x[0]))
               zaehler = {}
               for s in liste:
-                  for n, _ in s["_alben"]: zaehler[n.lower()] = zaehler.get(n.lower(), 0) + 1
+                  for a in s["_alben"]:
+                      if not single(a, s): zaehler[a[0].lower()] = zaehler.get(a[0].lower(), 0) + 1
               for s in liste:
-                  wahl = sorted(s["_alben"], key=lambda a: (-zaehler.get(a[0].lower(), 0), a[0].lower() == s["titel"].lower()))
+                  wahl = sorted(s["_alben"], key=lambda a: (single(a, s), bool(ist_klein(a[0])), -zaehler.get(a[0].lower(), 0), -(info.get(a[2]) or [0, 0, 0])[2]))
                   if wahl: s["album"] = wahl[0][0]; s["bild"] = wahl[0][1] or s["bild"]
               for s in liste: s.pop("pop", None); s.pop("_alben", None)
               print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
@@ -772,6 +845,8 @@ jobs:
                   k = {"id": kid, "name": name, "gruppe": gruppe, "bild": profilbild, "songs": liste}
                   if "lieder" in regel or regel.get("kuenstler"): k["kuenstler"] = True
                   raus.append(k)
+          try: json.dump(cache, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+          except Exception as e: print("Cache:", e)
           if raus:
               json.dump({"kategorien": raus}, open("data/songquiz-kategorien.json", "w", encoding="utf-8"), ensure_ascii=False)
               # kleine Übersicht (für die Rangliste, ohne die vielen Songs)
