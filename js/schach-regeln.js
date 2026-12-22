@@ -768,6 +768,11 @@ const SCH_POOL = {
 const SCH_FIG_GEWICHT = "PPPPPPPNNNBBBRRRQQKK";
 // Fähigkeiten einer Karte: {name, fig, fx}; h = fester Hash der Karte
 function schFxFuer(id, r, h) {
+  const ang = typeof g !== "undefined" ? g.anpassung?.[id]?.schach : null;   // aus dem Karten-Builder
+  if (Array.isArray(ang) && "PNBRQK".includes(ang[1]) && ang[1].length === 1) {
+    const fx = ang.slice(2).filter(f => Array.isArray(f) && typeof f[0] === "string" && schFxText(f)).slice(0, 5);
+    if (fx.length) return {name: String(ang[0] || "Fähigkeit").slice(0, 40), fig: ang[1], fx};
+  }
   const e = SCH_EIGEN[id];
   if (e) return {name: e[0], fig: e[1], fx: e.slice(2)};
   const fig = SCH_FIG_GEWICHT[h % SCH_FIG_GEWICHT.length], pool = SCH_POOL[fig];

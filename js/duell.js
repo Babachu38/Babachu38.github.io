@@ -254,7 +254,21 @@ function dDef(id) {
   const lp = r50(b.lp + ((h >>> 10) % 5) * 50);
   const leben = r50(b.hp + ((h >>> 23) % 11) * 50 + (lvl - b.lvl) * 150 + (typ === "maschine" ? 200 : 0));
   const fx = dFxFuer(k, h);
-  return duell.defs[id] = {id, art: "m", titel: k.titel, bild: k.bild, r: k.r, lvl, atk, lp, leben, attr, typ, fxName: fx?.name || "", fx: fx?.fx || []};
+  const d = {id, art: "m", titel: k.titel, bild: k.bild, r: k.r, lvl, atk, lp, leben, attr, typ, fxName: fx?.name || "", fx: fx?.fx || []};
+  return duell.defs[id] = dAnpassen(d, g.anpassung?.[k.id]?.duell);
+}
+// Werte aus dem Karten-Builder übernehmen (nur gültige, in sinnvollen Grenzen)
+function dAnpassen(d, a) {
+  if (!a || typeof a !== "object") return d;
+  const zahl = (x, min, max) => Number.isFinite(+x) && x !== "" && x != null ? Math.max(min, Math.min(max, Math.round(+x))) : null;
+  for (const [f, min, max] of [["lvl", 1, 12], ["atk", 0, 9000], ["lp", 0, 5000], ["leben", 50, 12000]]) { const v = zahl(a[f], min, max); if (v != null) d[f] = v; }
+  if (D_ATTR[a.attr]) d.attr = a.attr;
+  if (D_TYPEN[a.typ]) d.typ = a.typ;
+  if (Array.isArray(a.fx)) {
+    const fx = a.fx.slice(1).filter(f => Array.isArray(f) && FX[f[0]]).map(f => f[0] === "jaeger" ? [f[0], zahl(f[1], 0, 5000) ?? 0, D_ATTR[f[2]] ? f[2] : "feuer"] : [f[0], zahl(f[1], 0, 5000) ?? 0]).slice(0, 4);
+    d.fx = fx; d.fxName = fx.length ? String(a.fx[0] || "Fähigkeit").slice(0, 40) : "";
+  }
+  return d;
 }
 const dZauberDef = id => D_ZAUBER[id] ? {id: "Z:" + id, zid: id, art: "z", ...D_ZAUBER[id]} : null;
 const dDefAus = id => id.startsWith("Z:") ? dZauberDef(id.slice(2)) : dDef(id);

@@ -121,6 +121,10 @@ async function gLadenIntern() {
       }
     }
   } catch {}
+  // Anpassungen aus dem Karten-Builder (gacha/anpassungen.json): Seltenheit, Duell- und Schachwerte pro Karte
+  g.anpassung = {};
+  try { const r = await fetch("gacha/anpassungen.json?t=" + Date.now()); if (r.ok) { const j = await r.json(); if (j && typeof j.karten === "object") g.anpassung = j.karten; g.vorlagen = j.vorlagen || {}; } } catch {}
+  for (const k of alle) { k.rOrig = k.r; const s = g.anpassung[k.id]?.seltenheit; if (s && R[s]) k.r = s; }
   alle.sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
   alle.forEach((k, i) => { k.nr = i + 1; g.nachId[k.id] = k; g.nachHash[hash(k.id).toString(36)] = k; });
   // Alte Staffel-Karten zeigen auf die Franchise-Karte (auch für alte Tauschcodes)

@@ -41,3 +41,7 @@ document.addEventListener("click", e => {
   if (typeof gGross !== "undefined") gGross.hidden = true;
   wikiOeffnen(b.dataset.wiki, b.dataset.wikiZiel || "", b.dataset.wikiKarte || "");
 }, true);
+// Karten-Builder: nur über babachu38.github.io/#builder erreichbar (speichern geht nur mit deinem GitHub-Token)
+function builderPruefen() { if (location.hash === "#builder") skriptLaden("builder").then(() => window.builderOeffnen?.()).catch(() => alert("Der Karten-Builder konnte nicht geladen werden.")); }
+addEventListener("hashchange", builderPruefen);
+addEventListener("DOMContentLoaded", builderPruefen);
