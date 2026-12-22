@@ -535,21 +535,26 @@ document.addEventListener("visibilitychange", fTunSenden);
 document.addEventListener("click", () => setTimeout(fTunSenden, 300));
 
 const fVorZeit = ms => { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return "gerade eben"; if (m < 60) return `vor ${m} Min.`; const h = Math.round(m / 60); if (h < 24) return `vor ${h} Std.`; const t = Math.round(h / 24); return t === 1 ? "gestern" : `vor ${t} Tagen`; };
+// Auf- und Zugeklappt-Zustand der Kästen auf der Startseite (bleibt pro Browser gespeichert)
+const fKlapp = (k, d) => { const x = lsGet("seiteKlapp", {}) || {}; return k in x ? !!x[k] : d; };
+const fKlappSetzen = (k, v) => lsSet("seiteKlapp", {...(lsGet("seiteKlapp", {}) || {}), [k]: !!v});
 function fBoxZeigen() {
   const box = document.getElementById("freundeBox"); if (!box) return;
-  const me = fStand();
+  const me = fStand(), offen = fKlapp("freunde", true);
+  const rahmen = (klein, inhalt) => `<details class="seite-klapp"${offen ? " open" : ""}><summary><h2>Freunde ${klein ? `<small>${klein}</small>` : ""}</h2></summary><div class="fb-inhalt">${inhalt}</div></details>`;
   if (!me.liste.length) {
-    box.innerHTML = `<h2>Freunde</h2><p class="fb-leer">Sammelt zusammen Karten, tauscht und duelliert euch! Dein Freundescode: <b>${fCode(me.id)}</b></p>
-      <button type="button" class="fb-knopf" data-fb>Freunde hinzufügen</button>`;
+    box.innerHTML = rahmen("", `<p class="fb-leer">Sammelt zusammen Karten, tauscht und duelliert euch! Dein Freundescode: <b>${fCode(me.id)}</b></p>
+      <button type="button" class="fb-knopf" data-fb>Freunde hinzufügen</button>`);
   } else {
     const liste = [...me.liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || (b.zuletzt || 0) - (a.zuletzt || 0));
     const n = liste.filter(f => fOnline(f.id)).length;
-    box.innerHTML = `<h2>Freunde <small>${n ? `${n} online` : fn.status === "laedt" ? "verbinde …" : "niemand online"}</small></h2>
+    box.innerHTML = rahmen(n ? `${n} online` : fn.status === "laedt" ? "verbinde …" : "niemand online", `
       <ul class="fb-liste">${liste.slice(0, 10).map(f => { const on = fOnline(f.id);
         return `<li><button type="button" data-fb class="${on ? "an" : ""}"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}"></span></span><span class="fb-text"><b>${esc(f.name)}</b>
           <small>${on ? esc(fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : "offline"}</small></span></button></li>`; }).join("")}</ul>
-      ${me.anfragen.length ? `<button type="button" class="fb-knopf" data-fb>${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen</button>` : ""}`;
+      ${me.anfragen.length ? `<button type="button" class="fb-knopf" data-fb>${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen</button>` : ""}`);
   }
+  const d = box.querySelector("details"); d.addEventListener("toggle", () => fKlappSetzen("freunde", d.open));
   box.querySelectorAll("[data-fb]").forEach(b => b.addEventListener("click", () => gachaOeffnen("freunde")));
 }
 fBoxZeigen();

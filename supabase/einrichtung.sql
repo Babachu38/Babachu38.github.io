@@ -62,12 +62,23 @@ create table if not exists public.partien (
 );
 create index if not exists partien_paar on public.partien (a, b, zeit);
 
+-- Song-Quiz: bester Punktestand pro Artist (vom Spieler selbst gemeldet, höchstens 10 × 1000 Punkte)
+create table if not exists public.song_rekorde (
+  id     uuid not null references auth.users on delete cascade,
+  artist text not null check (artist ~ '^[a-z0-9]{1,30}$'),
+  punkte integer not null check (punkte between 1 and 10000),
+  zeit   timestamptz not null default now(),
+  primary key (id, artist)
+);
+create index if not exists song_rekorde_artist on public.song_rekorde (artist, punkte desc);
+
+alter table public.song_rekorde enable row level security;
 alter table public.profile      enable row level security;
 alter table public.spielstaende enable row level security;
 alter table public.wertungen    enable row level security;
 alter table public.meldungen    enable row level security;
 alter table public.partien      enable row level security;
-revoke all on public.profile, public.spielstaende, public.wertungen, public.meldungen, public.partien from anon, authenticated;
+revoke all on public.profile, public.spielstaende, public.wertungen, public.meldungen, public.partien, public.song_rekorde from anon, authenticated;
 
 -- ----- Hilfen -----
 create or replace function public._ich() returns uuid language plpgsql stable as $$
@@ -242,6 +253,33 @@ language sql security definer set search_path = public stable as $$
   from public.profile where sichtbar and id = any(p_ids[1:200])
 $$;
 
+-- Song-Quiz-Rekorde melden: {"artistId": punkte, …} – gespeichert wird nur, was besser ist als bisher
+create or replace function public.song_rekorde_melden(p_rekorde jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); k text; v jsonb; n integer := 0; p integer;
+begin
+  if jsonb_typeof(p_rekorde) <> 'object' then raise exception 'ungueltig'; end if;
+  if not exists (select 1 from public.profile where id = u) then return 0; end if;
+  for k, v in select * from jsonb_each(p_rekorde) limit 400 loop
+    continue when k !~ '^[a-z0-9]{1,30}$' or jsonb_typeof(v) <> 'number';
+    p := least(floor((v #>> '{}')::numeric), 10000);
+    continue when p < 1;
+    insert into public.song_rekorde (id, artist, punkte) values (u, k, p)
+      on conflict (id, artist) do update set punkte = excluded.punkte, zeit = now() where song_rekorde.punkte < excluded.punkte;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.song_rangliste(p_artist text) returns jsonb
+language sql security definer set search_path = public stable as $$
+  select coalesce(jsonb_agg(x order by punkte desc, zeit), '[]'::jsonb) from (
+    select jsonb_build_object('name', p.name, 'bild', p.bild, 'punkte', s.punkte, 'ich', coalesce(p.id = auth.uid(), false)) as x, s.punkte, s.zeit
+    from public.song_rekorde s join public.profile p on p.id = s.id
+    where s.artist = p_artist and p.sichtbar
+    order by s.punkte desc, s.zeit limit 100) t
+$$;
+
 -- ----- Konto löschen (alles weg, auch der Login) -----
 create or replace function public.konto_loeschen() returns boolean
 language plpgsql security definer set search_path = public, auth as $$
@@ -256,8 +294,9 @@ end $$;
 revoke all on function public._ich(), public._profil_json(public.profile) from public, anon, authenticated;
 revoke all on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
-  public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]) from public;
+  public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]),
+  public.song_rekorde_melden(jsonb), public.song_rangliste(text) from public;
 grant execute on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
-  public.konto_loeschen() to authenticated;
-grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]) to anon, authenticated;
+  public.konto_loeschen(), public.song_rekorde_melden(jsonb) to authenticated;
+grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]), public.song_rangliste(text) to anon, authenticated;

@@ -102,15 +102,17 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && rlEl.fenst
 
 function rlZeigen() {
   const tab = rl.tab, sp = RL_SPIELE[tab], spieler = rlSpieler(), anzFreunde = spieler.length - 1;
-  const welt = (tab === "duell" || tab === "schach") && typeof kontoAktiv === "function" && kontoAktiv();
+  const welt = typeof kontoAktiv === "function" && kontoAktiv();
   let artistWahl = "";
   if (tab === "song") {
     // Artists, in denen mindestens einer einen Rekord hat (die meisten Mitspieler zuerst) + Suche
     const zahl = {};
     for (const x of spieler) for (const id of Object.keys(x.d.song)) zahl[id] = (zahl[id] || 0) + 1;
-    if (!zahl[rl.artist] && Object.keys(zahl).length) rl.artist = Object.keys(zahl).sort((a, b) => zahl[b] - zahl[a])[0];
+    const weltweit = rl.welt && typeof kontoAktiv === "function" && kontoAktiv();   // weltweit: jeder Artist wählbar
+    if (!zahl[rl.artist] && !(weltweit && rl.kat[rl.artist]) && Object.keys(zahl).length) rl.artist = Object.keys(zahl).sort((a, b) => zahl[b] - zahl[a])[0];
+    if (weltweit && !rl.kat[rl.artist]) rl.artist = "alle";
     const q = rl.suche.toLowerCase();
-    const ids = Object.keys(rl.kat).filter(id => q ? rl.kat[id].name.toLowerCase().includes(q) : zahl[id])
+    const ids = Object.keys(rl.kat).filter(id => q ? rl.kat[id].name.toLowerCase().includes(q) : zahl[id] || (weltweit && (id === "alle" || id === rl.artist)))
       .sort((a, b) => (zahl[b] || 0) - (zahl[a] || 0) || rl.kat[a].name.localeCompare(rl.kat[b].name)).slice(0, 60);
     artistWahl = `<div class="rl-artists"><input type="search" id="rlSuche" class="song-suche" placeholder="🔍 Artist suchen …" value="${esc(rl.suche)}" aria-label="Artist suchen" autocomplete="off">
       <div class="rl-artist-liste">${ids.map(id => { const k = rl.kat[id];
@@ -127,13 +129,13 @@ function rlZeigen() {
     <div class="rl-tabs" role="tablist">${Object.entries(RL_SPIELE).map(([k, s]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-rl-tab="${k}">${s.s} ${s.name}</button>`).join("")}</div>
     ${artistWahl}
     ${tab === "song" && rl.kat[rl.artist] ? `<h3 class="rl-titel">${esc(rl.kat[rl.artist].name)}</h3>` : ""}
-    ${welt ? `<div class="rl-tabs rl-unter" role="tablist"><button type="button" role="tab" aria-selected="${!rl.welt}" data-rl-welt="0">👥 Freunde</button><button type="button" role="tab" aria-selected="${rl.welt}" data-rl-welt="1">🌍 Weltweit (Elo)</button></div>` : ""}
+    ${welt ? `<div class="rl-tabs rl-unter" role="tablist"><button type="button" role="tab" aria-selected="${!rl.welt}" data-rl-welt="0">👥 Freunde</button><button type="button" role="tab" aria-selected="${rl.welt}" data-rl-welt="1">🌍 Weltweit${tab === "song" ? "" : " (Elo)"}</button></div>` : ""}
     ${welt && rl.welt ? '<div class="rl-liste" id="rlWelt"></div>' : `<div class="rl-liste">${liste.map(zeile).join("") || '<p class="info-text">Hier hat noch niemand gespielt.</p>'}
       ${ohne.length ? `<details class="rl-ohne"><summary>${ohne.length} ${ohne.length === 1 ? "Spieler" : "Spieler"} ohne Wertung</summary>${ohne.map(x => zeile(x, null)).join("")}</details>` : ""}</div>
     <p class="info-text">${anzFreunde ? "Die Rangliste zeigt dich und deine Freunde. Werte von Freunden, die gerade offline sind, sind vom letzten Mal, als ihr gleichzeitig online wart. Tipp auf jemanden, um sein Profil zu sehen." : "Noch keine Freunde in der Liste – füge Freunde hinzu, um dich mit ihnen zu messen!"}</p>
     ${anzFreunde ? "" : `<div class="g-knoepfe" style="justify-content:center"><button type="button" id="rlFreunde">Freunde hinzufügen</button></div>`}`}
   </div>`;
-  if (welt && rl.welt) kontoWeltZeigen(tab, document.getElementById("rlWelt"));
+  if (welt && rl.welt) kontoWeltZeigen(tab, document.getElementById("rlWelt"), rl.artist);
   rlEl.inhalt.querySelectorAll("[data-rl-welt]").forEach(b => b.addEventListener("click", () => { rl.welt = b.dataset.rlWelt === "1"; rlZeigen(); }));
   rlEl.inhalt.querySelectorAll("[data-rl-tab]").forEach(b => b.addEventListener("click", () => { rl.tab = b.dataset.rlTab; rlZeigen(); }));
   rlEl.inhalt.querySelectorAll("[data-artist]").forEach(b => b.addEventListener("click", () => { rl.artist = b.dataset.artist; rlZeigen(); }));

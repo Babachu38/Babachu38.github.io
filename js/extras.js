@@ -285,6 +285,15 @@ const SONG_GRUPPEN = {leftovers: "Deutsch", muse: "Rock & Metal", top: "Indie & 
 const SONG_GRUPPEN_REIHE = ["Deutsch", "Rock & Metal", "Indie & Alternative", "Pop", "Hip-Hop", "Türkisch", "Anime & Japan", "Soundtracks & Games", "Weitere"];
 const song = {listen: null, liste: [], modus: "alle", runde: 0, punkte: 0, aktuell: null, timer: null, start: 0};
 const songAudio = document.getElementById("songAudio"), songBox = document.getElementById("songInhalt");
+// Eigene Lautstärke fürs Song-Quiz (am Anfang wie der Musikplayer)
+function songLautWert() { const v = lsGet("songLaut", null); return v == null ? Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5)) : Math.min(1, Math.max(0, +v || 0)); }
+(() => {
+  const r = document.getElementById("songLaut"), icon = document.getElementById("songLautIcon"); if (!r) return;
+  const zeigen = v => { icon.textContent = v === 0 ? "🔇" : v < .4 ? "🔈" : v < .75 ? "🔉" : "🔊"; r.style.setProperty("--wert", v * 100 + "%"); };
+  r.value = songLautWert(); zeigen(+r.value);
+  r.addEventListener("input", () => { const v = +r.value; lsSet("songLaut", v); songAudio.volume = v; zeigen(v); });
+  icon.addEventListener("click", e => { e.preventDefault(); const v = +r.value ? 0 : .5; r.value = v; r.dispatchEvent(new Event("input")); });
+})();
 const songRekordKey = () => song.modus === "alle" ? "songRekord" : song.modus === "leftovers" ? "songRekordLeftovers" : "songRekord-" + song.modus;
 const songName = () => song.namen?.[song.modus] || "";
 async function songStart() {
@@ -427,7 +436,7 @@ function songRunde() {
     <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
     <div class="song-antworten">${song.aktuell.optionen.map((s, i) => `<button type="button" data-i="${i}">${esc(s.titel)}${song.modus === "alle" || song.mitKuenstler?.[song.modus] ? `<small>${esc(s.kuenstler)}</small>` : ""}</button>`).join("")}</div>
     <div class="song-info" id="songInfo" role="status">Hör genau hin …</div>`;
-  songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
+  songAudio.volume = songLautWert();
   songAudio.src = ziel.vorschau[0];
   songAudio.play().catch(() => {});
   song.start = performance.now();

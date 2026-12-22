@@ -153,7 +153,7 @@ function slFrageZeigen(i) {
     <div class="song-buehne"><div class="song-platte dreht" id="songPlatte"></div><div class="song-zeit"><span id="songZeit"></span></div></div>
     <div class="song-antworten sl-antworten">${f.o.map((s, j) => `<button type="button" data-sl="${j}">${esc(s.titel)}${sl.mitKuenstler ? `<small>${esc(s.kuenstler)}</small>` : ""}</button>`).join("")}</div>
     <div class="song-info" id="songInfo" role="status">Hör genau hin … <span class="sl-gegner" id="slGegner"></span></div>`;
-  songAudio.volume = Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
+  songAudio.volume = typeof songLautWert === "function" ? songLautWert() : Math.min(1, Math.max(.05, +lsGet("lautstaerke", .5) || .5));
   const z = f.o[f.z];
   if (z.vorschau[0]) { songAudio.src = z.vorschau[0]; songAudio.play().catch(() => slUhrStarten()); }
   sl.startNot = setTimeout(slUhrStarten, 3000);   // lädt die Hörprobe nicht, läuft die Zeit trotzdem

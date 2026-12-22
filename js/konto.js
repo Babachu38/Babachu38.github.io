@@ -6,7 +6,7 @@ const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https:
 const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
 const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
-const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke"];
+const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke", "songLaut", "seiteKlapp"];
 const KONTO_NAME_RE = /^[A-Za-z0-9ÄÖÜäöüß_.-]{3,20}$/;
 const KONTO_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -77,6 +77,7 @@ async function kontoNachLogin(gerade) {
   await kontoSyncStart();
   kontoProfilSenden(true);
   kontoOnlineMelden();
+  kontoSongSync();
   kontoNeu();
 }
 async function kontoAnmelden() {
@@ -88,10 +89,11 @@ async function kontoAnmelden() {
 }
 async function kontoAbmelden() {
   if (ko.dirty) await kontoHochladen().catch(() => {});
-  kontoOnlineAus();
   try { await ko.client?.auth.signOut(); } catch {}
   try { localStorage.removeItem(kontoSpeicherKey()); } catch {}
-  ko.user = null; ko.profil = undefined; ko.konflikt = null; ko.syncBereit = false; kontoNeu();
+  ko.user = null; ko.profil = undefined; ko.konflikt = null; ko.syncBereit = false;
+  kontoOnlineAus(); if (document.querySelector("#onlineBox details")?.open || ko.on?.auf) kontoOnlineStart();   // als Gast weiter zuschauen
+  kontoNeu();
 }
 
 // ----- Spielstand in der Cloud -----
@@ -139,9 +141,10 @@ async function kontoHochladen(erzwingen = false) {
   catch (e) { ko.dirty = true; ko.status = "Speichern fehlgeschlagen – neuer Versuch gleich."; kontoStatusZeigen(); kontoPlanen(30000); return; }
   if (!r?.ok) { try { kontoKonflikt(await kontoRpc("stand_laden")); } catch {} return; }
   ko.konflikt = null; kontoSyncMerken(r.version, h, kontoKern(d)); ko.status = "gespeichert"; kontoStatusZeigen();
-  kontoProfilSenden();
+  kontoProfilSenden(); kontoSongSync();
 }
-function kontoPlanen(ms = 8000) { if (!ko.user || ko.konflikt || !ko.syncBereit) return; clearTimeout(ko.timer); ko.timer = setTimeout(() => kontoHochladen(), ms); }
+// höchstens ein paar Sekunden nach der ersten Änderung speichern (weitere Änderungen schieben das nicht hinaus)
+function kontoPlanen(ms = 8000) { if (!ko.user || ko.konflikt || !ko.syncBereit || ko.timer) return; ko.timer = setTimeout(() => { ko.timer = null; kontoHochladen(); }, ms); }
 function kontoAnwenden(server) {
   ko.anwenden = true;
   const neu = server.daten?.k || {}, alt = [];
@@ -154,7 +157,7 @@ function kontoAnwenden(server) {
 }
 function kontoKonflikt(server) {
   if (!server) return;
-  ko.konflikt = server; ko.dirty = false; clearTimeout(ko.timer);
+  ko.konflikt = server; ko.dirty = false; clearTimeout(ko.timer); ko.timer = null;
   const a = kontoZusammenfassung(kontoSchnappschuss()), b = kontoZusammenfassung(server.daten);
   const text = z => `🃏 ${z.karten} Karten · ✨ ${z.staub} · 🏆 ${z.siege} Siege`;
   typeof fHinweis === "function" && fHinweis(`☁️ <b>Zwei verschiedene Spielstände</b><br>Cloud${server.geraet ? ` (${esc(server.geraet)})` : ""}: ${text(b)}<br>Dieser Browser: ${text(a)}`,
@@ -242,7 +245,7 @@ function kontoZeigen() {
       aus.textContent = "Speichert …";
       try { ko.profil = await kontoRpc("profil_anlegen", {p_name: n}); } catch (e) { aus.textContent = kontoFehlerText(e); return; }
       if (!lsGet("gachaName", "")) lsSet("gachaName", n);
-      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoOnlineMelden(); kontoZeigen();
+      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoOnlineMelden(); kontoSongSync(); kontoZeigen();
     };
     document.getElementById("koNameOk").addEventListener("click", ok);
     document.getElementById("koName").addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
@@ -348,21 +351,35 @@ function kontoSucheEinbauen() {
   }));
 }
 
-// Weltweite Elo-Rangliste (im Ranglisten-Fenster)
-async function kontoWeltZeigen(spiel, el) {
+// Weltweite Rangliste (im Ranglisten-Fenster): Elo für Schach/Duell, Rekorde fürs Song-Quiz je Artist
+async function kontoWeltZeigen(spiel, el, artist) {
   if (!el) return;
-  if (!ko.welt[spiel]) {
+  const song = spiel === "song", schluessel = song ? "song:" + artist : spiel;
+  if (song && !artist) { el.innerHTML = '<p class="info-text">Such oben einen Artist aus.</p>'; return; }
+  if (!ko.welt[schluessel]) {
     el.innerHTML = '<p class="info-text">Lädt …</p>';
-    try { ko.welt[spiel] = {liste: await kontoRpc("rangliste_welt", {p_spiel: spiel}), zeit: Date.now()}; } catch { el.innerHTML = '<p class="info-text">Die weltweite Rangliste konnte nicht geladen werden.</p>'; return; }
-    setTimeout(() => { delete ko.welt[spiel]; }, 60000);
+    try { ko.welt[schluessel] = {liste: await kontoRpc(song ? "song_rangliste" : "rangliste_welt", song ? {p_artist: artist} : {p_spiel: spiel})}; }
+    catch { if (el.isConnected) el.innerHTML = '<p class="info-text">Die weltweite Rangliste konnte nicht geladen werden.</p>'; return; }
+    setTimeout(() => { delete ko.welt[schluessel]; }, 60000);
   }
-  const medaille = i => ["🥇", "🥈", "🥉"][i] || i + 1, l = ko.welt[spiel].liste || [];
+  if (!el.isConnected) return;
+  const medaille = i => ["🥇", "🥈", "🥉"][i] || i + 1, l = ko.welt[schluessel].liste || [];
+  const werte = x => song ? `<span class="rl-wert"><b>${x.punkte}</b><small>Rekord</small></span>`
+    : `<span class="rl-wert"><b>${x.elo}</b><small>Elo</small></span><span class="rl-wert"><b>${x.siege}</b><small>Siege</small></span><span class="rl-wert"><b>${x.remis}</b><small>Remis</small></span><span class="rl-wert"><b>${x.niederlagen}</b><small>Niederl.</small></span>`;
   el.innerHTML = (l.length ? l.map((x, i) => `<button type="button" class="rl-zeile${x.ich ? " ich" : ""}" data-ks-profil="${esc(x.name)}">
-      <span class="rl-platz">${medaille(i)}</span>${pbHTML(pbPruefen(x.bild), 36, x.name)}<span class="rl-name"><b>${esc(x.name)}${x.ich ? " (du)" : ""}</b><small>Profil ansehen</small></span>
-      <span class="rl-wert"><b>${x.elo}</b><small>Elo</small></span><span class="rl-wert"><b>${x.siege}</b><small>Siege</small></span><span class="rl-wert"><b>${x.remis}</b><small>Remis</small></span><span class="rl-wert"><b>${x.niederlagen}</b><small>Niederl.</small></span></button>`).join("")
-    : '<p class="info-text">Noch keine gewerteten Partien.</p>')
-    + `<p class="info-text">Gewertet werden Live-Partien zwischen zwei angemeldeten Spielern, wenn beide Browser dasselbe Ergebnis melden – höchstens 10 pro Tag gegen denselben Gegner. Alle starten bei 1000 Elo.${kontoId() ? "" : " Melde dich unter Gacha → Account an, um mitzumachen."}</p>`;
+      <span class="rl-platz">${medaille(i)}</span>${pbHTML(pbPruefen(x.bild), 36, x.name)}<span class="rl-name"><b>${esc(x.name)}${x.ich ? " (du)" : ""}</b><small>Profil ansehen</small></span>${werte(x)}</button>`).join("")
+    : `<p class="info-text">${song ? "Hier hat noch niemand mit Account einen Rekord." : "Noch keine gewerteten Partien."}</p>`)
+    + `<p class="info-text">${song ? "Zählt der beste Durchgang (10 Songs, höchstens 10.000 Punkte) von allen Spielern mit öffentlichem Profil. Song-Rekorde meldet jeder Browser selbst." 
+      : "Gewertet werden Live-Partien zwischen zwei angemeldeten Spielern, wenn beide Browser dasselbe Ergebnis melden – höchstens 10 pro Tag gegen denselben Gegner. Alle starten bei 1000 Elo."}${kontoId() ? "" : " Melde dich unter Gacha → Account an, um mitzumachen."}</p>`;
   el.querySelectorAll("[data-ks-profil]").forEach(b => b.addEventListener("click", () => { if (typeof rlSchliessen === "function") rlSchliessen(); kontoSpielerOeffnen(b.dataset.ksProfil); }));
+}
+
+// Eigene Song-Quiz-Rekorde an die weltweite Rangliste melden (nur wenn sich etwas geändert hat)
+async function kontoSongSync() {
+  if (!ko.user || !ko.profil || typeof rlMeineDaten !== "function") return;
+  const rek = rlMeineDaten().song || {}, h = ko.user.id + ":" + kontoHash({k: Object.fromEntries(Object.entries(rek).map(([k, v]) => [k, String(v)]))});
+  if (!Object.keys(rek).length || lsGet("kontoSongHash", "") === h) return;
+  try { await kontoRpc("song_rekorde_melden", {p_rekorde: rek}); lsSet("kontoSongHash", h); for (const k of Object.keys(ko.welt)) if (k.startsWith("song:")) delete ko.welt[k]; } catch {}
 }
 
 // ----- Spieler online (Supabase Realtime Presence) -----
@@ -370,6 +387,7 @@ async function kontoWeltZeigen(spiel, el) {
 // Wer nur zuschaut, ist unsichtbar. Namen kommen aus der Datenbank, nicht von den anderen Browsern.
 function kontoOnlineKanal() {
   ko.on = ko.on || {ids: [], info: new Map(), auf: false, timer: null};
+  if (!ko.on.ch && ko.client) ko.on.bereit = false;
   if (ko.on.ch || !ko.client) return ko.on.ch;
   const ch = ko.client.channel("babachu-online", {config: {presence: {key: ko.user?.id || "gast-" + kontoPid()}}});
   ch.on("presence", {event: "sync"}, () => { ko.on.ids = Object.keys(ch.presenceState()).filter(k => KONTO_UUID_RE.test(k)); ko.on.bereit = true; kontoOnlineAuffrischen(); });
@@ -384,7 +402,7 @@ async function kontoOnlineMelden() {
   if (!ko.user || !ko.profil) return;
   try { await kontoLaden(); kontoOnlineKanal(); kontoOnlineTrack(); } catch {}
 }
-function kontoOnlineAus() { if (ko.on?.ch) { try { ko.client.removeChannel(ko.on.ch); } catch {} ko.on.ch = null; ko.on.ids = []; ko.on.bereit = false; } }
+function kontoOnlineAus() { if (ko.on?.ch) { try { ko.client.removeChannel(ko.on.ch); } catch {} ko.on.ch = null; ko.on.ids = []; ko.on.bereit = false; kontoHauptOnline(); } }
 function kontoOnlineAuffrischen() {
   clearTimeout(ko.on.timer);
   ko.on.timer = setTimeout(async () => {
@@ -396,10 +414,35 @@ function kontoOnlineAuffrischen() {
     kontoOnlineZeigen();
   }, 300);
 }
+const kontoOnlineLeute = () => (ko.on?.ids || []).map(id => ko.on.info.get(id)).filter(Boolean).sort((a, b) => b.ich - a.ich || a.name.localeCompare(b.name, "de"));
+const kontoOnlineStart = () => kontoLaden().then(kontoOnlineKanal).then(kontoOnlineZeigen).catch(() => {});
+// Kasten "Spieler online" auf der Startseite (rechts unter Freunde)
+function kontoHauptOnline() {
+  const box = document.getElementById("onlineBox"); if (!box || !kontoAktiv()) return;
+  box.hidden = false;
+  if (!box.querySelector("details")) {
+    const offen = typeof fKlapp === "function" ? fKlapp("online", !!kontoId()) : !!kontoId();
+    box.innerHTML = `<details class="seite-klapp"${offen ? " open" : ""}><summary><h2>🌍 Spieler online <small id="hpOnlineZahl"></small></h2></summary><div class="fb-inhalt" id="hpOnlineListe"></div></details>`;
+    const d = box.querySelector("details");
+    d.addEventListener("toggle", () => { if (typeof fKlappSetzen === "function") fKlappSetzen("online", d.open); if (d.open) kontoOnlineStart(); });
+    if (offen) kontoOnlineStart();
+  }
+  const liste = document.getElementById("hpOnlineListe"), zahl = document.getElementById("hpOnlineZahl"), leute = kontoOnlineLeute();
+  const me = typeof fStand === "function" ? fStand() : {liste: []};
+  zahl.textContent = ko.on?.bereit ? leute.length + " online" : "";
+  liste.innerHTML = !ko.on?.ch ? '<p class="fb-leer">Aufklappen, um zu sehen, wer gerade da ist.</p>' : !ko.on.bereit ? '<p class="fb-leer">Verbindet …</p>'
+    : (leute.length ? `<ul class="fb-liste">${leute.slice(0, 30).map(t => `<li><button type="button" class="an" data-hp-profil="${esc(t.name)}"><span class="pb-mit-punkt">${pbHTML(pbPruefen(t.bild), 34, t.name)}<span class="f-punkt an"></span></span>
+        <span class="fb-text"><b>${esc(t.name)}${t.ich ? " (du)" : ""}</b><small>${t.ich ? "das bist du" : me.liste.some(f => f.id === t.freundcode) ? "✓ Freund · Profil ansehen" : "Profil ansehen"}</small></span></button></li>`).join("")}</ul>${leute.length > 30 ? `<p class="fb-leer">… und ${leute.length - 30} weitere</p>` : ""}`
+      : '<p class="fb-leer">Gerade ist niemand mit Account online.</p>')
+    + (kontoId() ? "" : '<button type="button" class="fb-knopf" data-hp-konto>Mit Account hier erscheinen</button>');
+  liste.querySelectorAll("[data-hp-profil]").forEach(b => b.addEventListener("click", () => kontoSpielerOeffnen(b.dataset.hpProfil)));
+  liste.querySelector("[data-hp-konto]")?.addEventListener("click", () => gachaOeffnen("konto"));
+}
 function kontoOnlineZeigen() {
+  kontoHauptOnline();
   const liste = document.getElementById("koOnlineListe"), zahl = document.getElementById("koOnlineZahl"); if (!liste) return;
   const me = typeof fStand === "function" ? fStand() : {liste: [], id: ""};
-  const leute = (ko.on?.ids || []).map(id => ko.on.info.get(id)).filter(Boolean).sort((a, b) => b.ich - a.ich || a.name.localeCompare(b.name, "de"));
+  const leute = kontoOnlineLeute();
   if (zahl) zahl.textContent = ko.on?.bereit ? String(leute.length) : "";
   if (!ko.on?.bereit) { liste.innerHTML = '<p class="info-text">Verbindet …</p>'; return; }
   liste.innerHTML = (leute.length ? leute.map(t => {
@@ -420,9 +463,8 @@ function kontoOnlineEinbauen() {
   if (!kontoAktiv()) { el.remove(); return; }
   ko.on = ko.on || {ids: [], info: new Map(), auf: false, timer: null};
   el.open = ko.on.auf;
-  const starten = () => kontoLaden().then(kontoOnlineKanal).then(kontoOnlineZeigen).catch(() => { const l = document.getElementById("koOnlineListe"); if (l) l.innerHTML = '<p class="info-text">Konnte nicht verbinden.</p>'; });
-  el.addEventListener("toggle", () => { ko.on.auf = el.open; if (el.open) starten(); });
-  if (el.open || ko.on.ch) starten(); else kontoOnlineZeigen();
+  el.addEventListener("toggle", () => { ko.on.auf = el.open; if (el.open) kontoOnlineStart(); });
+  if (el.open || ko.on.ch) kontoOnlineStart(); else kontoOnlineZeigen();
 }
 
 // ----- Einhängen -----
@@ -433,6 +475,8 @@ function kontoRoute() {
 }
 if (kontoAktiv()) {
   addEventListener("hashchange", kontoRoute);
+  ko.on = {ids: [], info: new Map(), auf: false, timer: null};
+  kontoHauptOnline();
   kontoStart().then(kontoRoute);
   if (lsGet("kontoNeuGeladen", 0)) { lsSet("kontoNeuGeladen", 0); setTimeout(() => typeof fHinweis === "function" && fHinweis("☁️ Spielstand aus der Cloud geladen."), 800); }
 } else document.querySelectorAll('[data-tab="konto"]').forEach(b => b.remove());
