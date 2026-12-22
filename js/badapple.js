@@ -7,8 +7,12 @@
   const leinwand = document.getElementById("baLeinwand"), ctx = leinwand.getContext("2d", {alpha: false});
   const info = document.getElementById("baInfo"), knopf = document.getElementById("baPlay"), regler = document.getElementById("baZeit");
   const ton = new Audio(); ton.preload = "none";
+  // Schwarze Flächen werden zu großen Karten zusammengefasst: erst 16×16, dann 12×12 … bis 2×2.
+  // Jede Größe hat ihr festes Raster, darum bleibt eine große Karte stehen, solange ihre Fläche schwarz ist (kein Flackern).
+  const BA_GROESSEN = [16, 12, 8, 6, 4, 3, 2];
   const ba = {daten: null, w: 0, h: 0, fps: 15, bilder: 0, aenderungen: null, zustand: null, aktuell: -1,
-    kacheln: [], zuordnung: null, zelle: 8, dpr: 1, laeuft: false, start: 0, versatz: 0, mitTon: false, umkehren: false, raf: 0};
+    kacheln: [], quellen: [], zuordnung: null, besitzer: null, gross: lsGet("baGross", true) !== false,
+    zelle: 8, dpr: 1, laeuft: false, start: 0, versatz: 0, mitTon: false, umkehren: false, raf: 0};
 
   // ---------- Daten lesen ----------
   // Format (gzip-gepackt): "BAPL", Version, Breite, Höhe, fps, Bildanzahl (u16 LE),
@@ -43,15 +47,18 @@
   }
   function baKachelnBauen() {
     const karten = baKartenListe(), z = Math.max(4, Math.round(ba.zelle * ba.dpr));
+    ba.quellen = [];
     ba.kacheln = karten.map(k => {
       const c = document.createElement("canvas"); c.width = c.height = z;
       const x = c.getContext("2d"); x.fillStyle = "#151726"; x.fillRect(0, 0, z, z);
-      const img = new Image(); img.decoding = "async";
+      const img = new Image(), q = {img, fertig: false}; img.decoding = "async"; ba.quellen.push(q);
       img.onload = () => {   // quadratischer Ausschnitt aus der Mitte (Cover)
         const s = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - s) / 2, sy = (img.naturalHeight - s) * .35;
+        Object.assign(q, {s, sx, sy, fertig: true});
         x.imageSmoothingQuality = "medium"; x.drawImage(img, sx, sy, s, s, 0, 0, z, z);
         if (z >= 10) { x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = Math.max(1, z / 14); x.strokeRect(0, 0, z, z); }
         if (!ba.laeuft && ba.aktuell >= 0) baAllesMalen();
+        else if (ba.laeuft) ba.besitzer = null;   // beim nächsten Bild alles mit dem geladenen Bild neu malen
       };
       img.src = k.bild;
       return c;
@@ -74,26 +81,55 @@
     leinwand.style.width = ba.w * ba.zelle + "px"; leinwand.style.height = ba.h * ba.zelle + "px";
   }
   const WEISS = "#f3f1ec";
-  function baZelle(i) {
-    const z = leinwand.width / ba.w, x = (i % ba.w) * z, y = Math.floor(i / ba.w) * z;
-    const voll = ba.zustand[i] ^ (ba.umkehren ? 1 : 0);
-    if (voll && ba.kacheln.length) ctx.drawImage(ba.kacheln[ba.zuordnung[i]], x, y);
-    else { ctx.fillStyle = voll ? "#111" : WEISS; ctx.fillRect(x, y, z, z); }
+  const baMix = i => { let x = Math.imul(i + 1, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA77); x ^= x >>> 13; return x >>> 0; };
+  // Für jede Zelle: -1 = weiß, sonst Größe << 20 | erste Zelle des Blocks
+  function baAufteilen() {
+    const w = ba.w, h = ba.h, n = w * h, u = ba.umkehren ? 1 : 0, voll = new Uint8Array(n), b = new Int32Array(n);
+    for (let i = 0; i < n; i++) { voll[i] = ba.zustand[i] ^ u; b[i] = voll[i] ? (1 << 20) | i : -1; }
+    if (!ba.gross || !ba.kacheln.length) return b;
+    const W = w + 1, P = new Uint32Array(W * (h + 1));   // Summen für schnelle Rechteck-Prüfung
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) P[(y + 1) * W + x + 1] = voll[y * w + x] + P[y * W + x + 1] + P[(y + 1) * W + x] - P[y * W + x];
+    const belegt = new Uint8Array(n);
+    for (const s of BA_GROESSEN) {
+      if (s > w || s > h) continue;
+      for (let by = 0; by + s <= h; by += s) for (let bx = 0; bx + s <= w; bx += s) {
+        if (P[(by + s) * W + bx + s] - P[by * W + bx + s] - P[(by + s) * W + bx] + P[by * W + bx] !== s * s) continue;
+        let frei = true;
+        for (let y = by; y < by + s && frei; y++) for (let x = bx; x < bx + s; x++) if (belegt[y * w + x]) { frei = false; break; }
+        if (!frei) continue;
+        const code = (s << 20) | (by * w + bx);
+        for (let y = by; y < by + s; y++) for (let x = bx; x < bx + s; x++) { belegt[y * w + x] = 1; b[y * w + x] = code; }
+      }
+    }
+    return b;
   }
-  function baAllesMalen() { for (let i = 0; i < ba.w * ba.h; i++) baZelle(i); }
+  function baBlockMalen(code) {
+    const z = leinwand.width / ba.w, s = code >>> 20, o = code & 0xFFFFF, x = (o % ba.w) * z, y = Math.floor(o / ba.w) * z;
+    if (!ba.kacheln.length) { ctx.fillStyle = "#111"; ctx.fillRect(x, y, s * z, s * z); return; }
+    if (s === 1) { ctx.drawImage(ba.kacheln[ba.zuordnung[o]], x, y); return; }
+    const S = s * z, q = ba.quellen[baMix(code) % ba.quellen.length];
+    if (q?.fertig) { ctx.imageSmoothingQuality = "medium"; ctx.drawImage(q.img, q.sx, q.sy, q.s, q.s, x, y, S, S); }
+    else { ctx.fillStyle = "#151726"; ctx.fillRect(x, y, S, S); }
+    const lw = Math.max(1, z / 9); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = lw; ctx.strokeRect(x + lw / 2, y + lw / 2, S - lw, S - lw);
+  }
+  // malt nur, was sich seit dem letzten Bild geändert hat
+  function baMalen() {
+    const neu = baAufteilen(), alt = ba.besitzer, z = leinwand.width / ba.w, gemalt = new Set();
+    for (let i = 0; i < neu.length; i++) {
+      if (alt && alt[i] === neu[i]) continue;
+      if (neu[i] < 0) { ctx.fillStyle = WEISS; ctx.fillRect((i % ba.w) * z, Math.floor(i / ba.w) * z, z, z); }
+      else if (!gemalt.has(neu[i])) { gemalt.add(neu[i]); baBlockMalen(neu[i]); }
+    }
+    ba.besitzer = neu;
+  }
+  function baAllesMalen() { ba.besitzer = null; baMalen(); }
   // springt zu Bild f – vorwärts nur die Änderungen, rückwärts von vorn
   function baGeheZu(f) {
     f = Math.max(0, Math.min(ba.bilder - 1, f));
     if (f === ba.aktuell) return;
-    if (f < ba.aktuell || f - ba.aktuell > ba.fps * 5) {
-      if (f < ba.aktuell) { ba.zustand.fill(0); ba.aktuell = -1; }
-      for (let j = ba.aktuell + 1; j <= f; j++) for (const i of ba.aenderungen[j]) ba.zustand[i] ^= 1;
-      ba.aktuell = f; baAllesMalen(); return;
-    }
-    const neu = new Set();
-    for (let j = ba.aktuell + 1; j <= f; j++) for (const i of ba.aenderungen[j]) { ba.zustand[i] ^= 1; neu.add(i); }
-    ba.aktuell = f;
-    for (const i of neu) baZelle(i);
+    if (f < ba.aktuell) { ba.zustand.fill(0); ba.aktuell = -1; }
+    for (let j = ba.aktuell + 1; j <= f; j++) for (const i of ba.aenderungen[j]) ba.zustand[i] ^= 1;
+    ba.aktuell = f; baMalen();
   }
 
   // ---------- Abspielen ----------
@@ -154,6 +190,8 @@
     if (lief) baPlay();
   });
   document.getElementById("baUmkehren").addEventListener("change", e => { ba.umkehren = e.target.checked; baAllesMalen(); e.target.blur(); });
+  const grossKnopf = document.getElementById("baGross");
+  if (grossKnopf) { grossKnopf.checked = ba.gross; grossKnopf.addEventListener("change", e => { ba.gross = e.target.checked; lsSet("baGross", ba.gross); if (ba.daten) baAllesMalen(); e.target.blur(); }); }
   fenster.querySelector("[data-schliessen]").addEventListener("click", baSchliessen);
   document.addEventListener("keydown", e => {
     if (!fenster.classList.contains("offen")) return;
