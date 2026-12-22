@@ -176,7 +176,9 @@ const WKS_FX = {schild: ["Schild", "🛡"], bfest: ["Bauernfest", "♟✗"], fes
   rache: ["Rache", "💥"], frost: ["Schockstarre", "❄"], fluch: ["Blutfluch", "🩸"], satt: ["Nimmersatt", "🍖"], entern: ["Entern", "🏴‍☠️"], walze: ["Bauchklatscher", "🌊"],
   kleben: ["Klammergriff", "🧲"], schutz: ["Beschützer", "🛡"], frieden: ["Frieden", "☮"], tausch: ["Platztausch", "⇄"], heim: ["Heimsprung", "🏠"], teleport: ["Teleport", "✴"],
   bekehren: ["Bekehren", "↻"], bombe: ["Explodieren", "💣"], notop: ["Notoperation", "✚"], lied: ["Singen", "♪"], kroenung: ["Krönung", "👑"], durch: ["Geisterhaft", "👻"],
-  frueh: ["Frühreif", "⏫"]};
+  frueh: ["Frühreif", "⏫"], rufen: ["Beschwörung", "🪄"], zeitstopp: ["Zeitstopp", "⏸"], zeitreise: ["Zeitreise", "⏳"], rueckspul: ["Zurückspulen", "⏪"], mauer: ["Mauerbau", "🧱"],
+  loch: ["Feld löschen", "🕳"], anbau: ["Brett erweitern", "➕"], spur: ["Feuerspur", "🔥"], wildcard: ["Wildcard", "🃏"], hover: ["Schweben", "🫧"], druck: ["Druckwelle", "💨"],
+  seelentausch: ["Seelentausch", "👻"], medusa: ["Versteinern", "🗿"], schuss: ["Schütze", "🎯"], erbe: ["Erbe", "🕯"], aufstieg: ["Karriere", "⬆"]};
 const WKS_ARTEN = {
   z: ["Zieht & schlägt", "🎯", "Die Figur darf so zusätzlich ziehen und dabei auch schlagen. Goldene Punkte in der Vorschau."],
   zz: ["Nur ziehen", "👣", "Die Figur darf so zusätzlich ziehen – aber nicht schlagen. Ringe ohne Füllung in der Vorschau."],
@@ -189,12 +191,16 @@ const WKS_KAT = [
   {id: "kurz", n: "Kurze Schritte", i: "👣", t: "Kleine Bewegungen um die Figur herum.", k: "m:W m:F m:K m:D m:A m:H m:vor2 m:seit m:rueck m:dv m:dr"},
   {id: "spr", n: "Sprünge", i: "🐴", t: "Springen über andere Figuren hinweg.", k: "m:N m:C m:Z m:N2 m:NN m:G"},
   {id: "bahn", n: "Weite Bahnen", i: "🛤", t: "Gleiten über mehrere Felder, bis etwas im Weg steht.", k: "m:R2 m:R3 m:B2 m:B3 m:R m:B m:Q m:WT m:RJ"},
+  {id: "zeit", n: "Zeit & Beschwörung", i: "⏳", t: "Ruft neue Figuren herbei oder spielt mit der Zeit.", k: "rufen zeitstopp zeitreise rueckspul"},
+  {id: "brett", n: "Brett verändern", i: "🧱", t: "Bauen Mauern, löschen Felder oder vergrößern das Brett.", k: "mauer loch anbau spur"},
+  {id: "fern", n: "Fernwirkung", i: "🎯", t: "Wirken auf gegnerische Figuren, ohne sie direkt zu schlagen.", k: "schuss medusa seelentausch druck"},
+  {id: "verwandlung", n: "Verwandlung", i: "🃏", t: "Die Figur selbst verändert sich – oder gibt sich weiter.", k: "wildcard aufstieg erbe kroenung"},
   {id: "schutz", n: "Schutz", i: "🛡", t: "Machen die Figur schwerer zu schlagen.", k: "schild bfest fest rk anfang neutral"},
   {id: "rache", n: "Vergeltung", i: "⚡", t: "Bestrafen die Figur, die sie schlägt.", k: "rache frost fluch"},
   {id: "schlag", n: "Beim Schlagen", i: "🍖", t: "Lösen etwas aus, wenn die Figur selbst schlägt.", k: "satt entern walze"},
   {id: "aura", n: "Nachbarfelder", i: "🧲", t: "Wirken dauerhaft auf die 8 Felder rund um die Figur.", k: "kleben schutz frieden"},
-  {id: "einmal", n: "Einmal-Fähigkeiten", i: "✨", t: "Haben einen eigenen Knopf und gehen einmal pro Partie.", k: "tausch heim teleport bekehren bombe notop lied kroenung"},
-  {id: "sonst", n: "Bewegung & Umwandlung", i: "♟", t: "Kleine Sonderregeln.", k: "durch frueh"},
+  {id: "einmal", n: "Einmal-Fähigkeiten", i: "✨", t: "Haben einen eigenen Knopf und gehen einmal pro Partie.", k: "tausch heim teleport bekehren bombe notop lied"},
+  {id: "sonst", n: "Bewegung & Umwandlung", i: "♟", t: "Kleine Sonderregeln.", k: "durch frueh hover"},
   {id: "kombi", n: "Kombinationen", i: "🔗", t: "Legendäre und mythische Karten verbinden mehrere Fähigkeiten. Tipp auf einen Teil, um ihn nachzuschlagen."}
 ];
 const wksArt = f => f[0] === "e" ? "e" : f[0] === "rausch" ? "rausch" : f[2] === "z" ? "zz" : f[2] === "s" ? "zs" : "z";
@@ -210,6 +216,8 @@ function wkSchachDaten() {
         const p = prim[key] ??= neu();
         if (!p.karten.includes(k.id)) p.karten.push(k.id);
         if (typeof x[1] === "number") p.werte.add(x[1]);
+        if (x[0] === "schuss") p.werte.add(SCH_MUSTER_TEXT[x[1]] || x[1]);
+        if (x[0] === "rufen") p.werte.add(x[1] === "=" ? "eine Kopie" : SCH_FIG[x[1] || "P"].n);
         if (key.startsWith("m:")) p.arten.add(wksArt(x));
         p.figs[f.fig] = (p.figs[f.fig] || 0) + 1;
         if (f.fx.length === 1 && !key.startsWith("art:")) p.namen.add(f.name);
@@ -227,9 +235,13 @@ function wkSchachDaten() {
       eintraege.push({key, kat: kat.id, titel: WKS_TITEL[m] || m, icon: "➜", karten: p.karten, namen: [...p.namen],
         text: `Bewegt sich ${SCH_MUSTER_TEXT[m] || m}.`, arten: [...p.arten], fig: fig(p, bauer ? "P" : "N"), vs: {art: "brett", id: key, fig: fig(p, bauer ? "P" : "N")}});
     } else {
-      const w = [...p.werte].sort((a, b) => a - b);
+      const w = [...p.werte].sort((a, b) => typeof a === "number" ? a - b : String(a).localeCompare(String(b)));
+      const text = key === "schuss" ? "Schütze: schlägt gegnerische Figuren in ihrer Reichweite, ohne sich dabei zu bewegen. Geht so oft du willst (Knopf 🎯)."
+        : key === "rufen" ? "Einmal pro Partie: beschwört eine neue eigene Figur auf ein freies Nachbarfeld (welche, steht auf der Karte)."
+        : schFxText([key, w[0] ?? (key === "anfang" ? 8 : 1)]);
+      const wtext = key === "schuss" ? "Reichweite" : key === "rufen" ? "Beschwört" : "";
       eintraege.push({key, kat: kat.id, titel: WKS_FX[key]?.[0] || key, icon: WKS_FX[key]?.[1] || "✦", karten: p.karten, namen: [...p.namen],
-        text: schFxText([key, w[0] ?? (key === "anfang" ? 8 : 1)]), werte: w.length > 1 ? w : [], fig: fig(p, "R"), vs: {art: "brett", id: key, fig: fig(p, "R")}});
+        text, werte: w.length > 1 || (wtext && w.length) ? w : [], werteTitel: wtext, fig: fig(p, "R"), vs: {art: "brett", id: key, fig: fig(p, "R")}});
     }
   }
   kombi.sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
@@ -268,12 +280,12 @@ function wksZiele(m, n, cx, cy, steine = new Set()) {
 const WKS_BASIS = {P: [["vor", "b"], ["dv", "bs"]], N: [["N", "b"]], B: [["B", "b"]], R: [["R", "b"]], Q: [["Q", "b"]], K: [["K", "b"]]};
 function wksBrett({n = 5, f = [], h = [], c = "", ic = ""}) {
   const feld = new Map(), mk = new Map();
-  for (const [x, y, t, farbe, b, x2] of f) feld.set(x + "," + y, {t, farbe, b, x2});
+  for (const [x, y, t, farbe, b, x2, u] of f) feld.set(x + "," + y, {t, farbe, b, x2, u});
   for (const [x, y, k] of h) mk.set(x + "," + y, (mk.get(x + "," + y) || "") + " " + k);
   let html = "";
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const p = feld.get(x + "," + y), k = mk.get(x + "," + y) || "";
-    html += `<i class="${(x + y) % 2 ? "d" : ""}${k}">${p ? `<b class="${p.farbe ? "s" : "w"}${p.x2 ? " " + p.x2 : ""}">${WKS_GLYPH(p.t)}</b>${p.b ? `<sup>${p.b}</sup>` : ""}` : ""}</i>`;
+    html += `<i class="${(x + y) % 2 ? "d" : ""}${k}">${p?.u ? `<em class="${p.u[1] ? "s" : "w"}">${WKS_GLYPH(p.u[0])}</em>` : ""}${p ? `<b class="${p.farbe ? "s" : "w"}${p.x2 ? " " + p.x2 : ""}">${WKS_GLYPH(p.t)}</b>${p.b ? `<sup>${p.b}</sup>` : ""}` : ""}</i>`;
   }
   return `<div class="wb-box"><div class="wb" style="--n:${n}">${html}</div>${ic ? `<div class="wb-ic">${ic}</div>` : ""}${c ? `<small class="wv-c">${c}</small>` : ""}</div>`;
 }
@@ -314,7 +326,23 @@ const WKS_SZENE = {
   lied: {f: [[2, 2, "B", 0, "♪"], [0, 0, "R", 1, "❄"], [4, 1, "N", 1, "❄"], [1, 4, "P", 1, "❄"]], h: [[0, 0, "eis"], [4, 1, "eis"], [1, 4, "eis"], [2, 2, "rund"]], c: "alles im Umkreis 2 erstarrt"},
   kroenung: {f: [[2, 1, "P", 0, "→♕"]], h: [[0, 0, "halb"], [1, 0, "halb"], [2, 0, "halb"], [3, 0, "halb"], [4, 0, "halb"], [0, 1, "halb"], [1, 1, "halb"], [3, 1, "halb"], [4, 1, "halb"], [2, 1, "gruen"]], c: "in der gegnerischen Hälfte"},
   durch: {f: [[2, 4, "R", 0, "👻"], [2, 3, "P", 0]], h: [[2, 2, "z"], [2, 1, "z"], [2, 0, "z"]], c: "gleitet durch eigene Figuren"},
-  frueh: {f: [[2, 1, "P", 0, "⏫"]], h: [[0, 1, "halb"], [1, 1, "gruen"], [3, 1, "halb"], [4, 1, "halb"], [2, 0, "z"]], c: "eine Reihe früher umwandeln"}
+  frueh: {f: [[2, 1, "P", 0, "⏫"]], h: [[0, 1, "halb"], [1, 1, "gruen"], [3, 1, "halb"], [4, 1, "halb"], [2, 0, "z"]], c: "eine Reihe früher umwandeln"},
+  rufen: {f: [[2, 2, "B", 0, "🪄"], [3, 1, "N", 0, "✨"]], h: [[3, 1, "gruen"], [1, 1, "z"], [2, 1, "z"], [1, 2, "z"], [3, 2, "z"], [1, 3, "z"], [2, 3, "z"], [3, 3, "z"]], c: "neue Figur aufs Nachbarfeld"},
+  zeitstopp: {f: [[2, 4, "R", 0, "⏸", "geist"], [2, 2, "R", 0, "1", "geist"], [4, 2, "R", 0, "2"], [0, 0, "K", 1]], h: [[2, 3, "pfad"], [3, 2, "pfad"]], c: "danach zwei Züge am Stück"},
+  zeitreise: {f: [[2, 2, "N", 0, "⏳2", "geist"], [3, 0, "B", 1, "✗"]], h: [[2, 2, "eis"], [3, 1, "pfad"]], c: "kommt in 2 Runden zurück"},
+  rueckspul: {f: [[3, 1, "N", 0, "⏪"], [1, 2, "N", 0, "", "geist"]], h: [[1, 2, "z"], [2, 2, "pfad"]], c: "zurück aufs vorige Feld"},
+  mauer: {f: [[2, 4, "R", 0, "🧱"], [2, 0, "R", 1, "✗"], [4, 0, "N", 1, "↷"]], h: [[1, 2, "wo"], [2, 2, "wo"], [3, 2, "wo"], [1, 1, "wu"], [2, 1, "wu pfad"], [3, 1, "wu"], [3, 2, "z"]], c: "Mauer zwischen den Feldern"},
+  loch: {f: [[1, 3, "B", 0, "🕳"], [4, 0, "R", 1]], h: [[3, 1, "lochf"], [2, 2, "z"]], c: "Feld für immer weg"},
+  anbau: {f: [[1, 4, "R", 0, "➕"]], h: [[2, 0, "lochf"], [3, 0, "lochf"], [4, 0, "lochf"], [2, 1, "lochf"], [3, 1, "lochf"], [4, 1, "lochf"], [2, 2, "neu"], [3, 2, "neu"], [4, 2, "neu"], [2, 3, "neu"], [3, 3, "neu"], [4, 3, "neu"], [2, 4, "neu z"], [3, 4, "neu z"], [4, 4, "neu z"]], c: "3 × 3 Felder neben der Figur"},
+  spur: {f: [[3, 2, "R", 0, "🔥"]], h: [[1, 2, "feuerf"], [2, 2, "pfad"]], c: "verlassenes Feld brennt"},
+  wildcard: {f: [[0, 2, "P", 0, "", "geist"], [1, 2, "N", 0, "", "geist"], [2, 2, "B", 0, "🃏"], [3, 2, "R", 0, "", "geist"], [4, 2, "Q", 0, "2%", "geist"]], c: "jede Runde eine andere Figur"},
+  hover: {f: [[2, 2, "P", 0, "🫧", "", ["N", 1]], [2, 0, "R", 1]], h: [[2, 2, "ring"], [2, 1, "pfad"]], c: "schlägt man sie, fallen beide"},
+  druck: {f: [[2, 2, "Q", 0, "💨"], [2, 1, "N", 1, "↑"], [3, 2, "P", 1, "→"], [1, 3, "B", 1, "↙"]], h: [[2, 0, "halb"], [4, 2, "halb"], [0, 4, "halb"]], c: "Nachbarn fliegen weg"},
+  seelentausch: {f: [[1, 3, "B", 0, "👻"], [3, 1, "R", 1, "👻"]], h: [[1, 3, "gruen"], [3, 1, "gruen"]], c: "Platz mit Gegner tauschen"},
+  medusa: {f: [[1, 3, "B", 0, "🗿"], [3, 1, "R", 1, "🗿3", "stein"]], h: [[3, 1, "steinf"]], c: "3 Runden versteinert"},
+  schuss: {f: [[2, 3, "N", 0, "🎯"], [2, 1, "B", 1, "✗"]], h: [[2, 2, "pfad"], [2, 1, "rot"]], c: "trifft, ohne zu ziehen"},
+  erbe: {f: [[2, 2, "R", 0, "🕯", "geist"], [1, 2, "P", 0, "→♜"], [2, 0, "Q", 1]], h: [[1, 2, "gruen"], [2, 1, "pfad"]], c: "ein Bauer erbt alles"},
+  aufstieg: {f: [[2, 2, "P", 0, "⬆♞"], [2, 3, "N", 1, "", "geist"]], h: [[2, 2, "gruen"]], c: "♟ → ♞ → ♝ → ♜ → ♛"}
 };
 function wksVorschau(vs) {
   if (vs.kombi) {
@@ -323,7 +351,7 @@ function wksVorschau(vs) {
     const ic = [];
     for (const f of vs.kombi) {
       if (["z", "e", "rausch"].includes(f[0])) { const kl = {z: "z", zz: "zz", zs: "zs", e: "z", rausch: "zr"}[wksArt(f)]; for (const s of wksZiele(f[1], n, c, c)) { const [x, y] = s.split(",").map(Number); h.push([x, y, kl]); } }
-      else ic.push(`<span title="${esc(WKS_FX[f[0]]?.[0] || f[0])}">${WKS_FX[f[0]]?.[1] || "✦"}${f[0] === "schild" && f[1] > 1 ? "×" + f[1] : ""}</span>`);
+      else ic.push(`<span title="${esc(WKS_FX[f[0]]?.[0] || f[0])}">${WKS_FX[f[0]]?.[1] || "✦"}${f[0] === "schild" && f[1] > 1 ? "×" + f[1] : ""}${f[0] === "rufen" ? (f[1] === "=" ? "=" : WKS_GLYPH(f[1] || "P")) : ""}</span>`);
     }
     const badge = vs.kombi.some(f => f[0] === "e") ? "✦" : vs.kombi.some(f => f[0] === "rausch") ? "🔥" : "";
     return wksBrett({n, f: [[c, c, vs.fig, 0, badge]], h, ic: ic.join("")});
@@ -386,7 +414,7 @@ function wkEintragHTML(e, spiel) {
   const offen = e.basis || eigene.length > 0, nie = !e.basis && !(e.karten || []).length;
   const teile = e.teile ? `<div class="wk-teile">${e.teile.map(t => { const x = wk.daten[spiel].eintraege.find(y => y.key === (spiel === "duell" ? "fx:" + t : t)); return x ? `<a href="#" data-wk-ziel="${esc(x.key)}">${x.icon} ${esc(x.titel)}</a>` : ""; }).join("<i>+</i>")}</div>` : "";
   const arten = e.arten?.length ? `<div class="wk-werte">Kommt vor als: ${e.arten.map(a => `<a href="#" data-wk-ziel="art:${a}">${WKS_ARTEN[a][1]} ${WKS_ARTEN[a][0]}</a>`).join(" · ")}</div>` : "";
-  const werte = e.werte?.length ? `<div class="wk-werte">Werte je nach Karte: ${e.werte.join(" · ")}</div>` : "";
+  const werte = e.werte?.length ? `<div class="wk-werte">${e.werteTitel || "Werte"} je nach Karte: ${e.werte.map(esc).join(" · ")}</div>` : "";
   const namen = e.namen?.length ? `<div class="wk-werte">Heißt auf Karten z. B.: ${e.namen.slice(0, 6).map(esc).join(", ")}</div>` : "";
   const karten = e.basis && !(e.karten || []).length ? "" : nie ? `<div class="wk-k leer">Kommt noch auf keiner Karte vor.</div>`
     : `<div class="wk-k">${eigene.slice(0, 5).map(id => { const k = g.nachId[id]; return `<span class="wk-kk r-${k.r}" title="${esc(k.titel)}">${k.bild ? `<img src="${esc(k.bild)}" alt="" loading="lazy" decoding="async">` : "★"}</span>`; }).join("")}

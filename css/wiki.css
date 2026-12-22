@@ -153,3 +153,12 @@
   .wk-fortschritt{margin-left:0}
 }
 @media(max-width:420px){.wk-e{grid-template-columns:1fr}.wk-vs{justify-items:center}}
+.wb i.mauerf{background:#8b8b94;background-image:repeating-linear-gradient(0deg,transparent 0 23%,#55555e 23% 27%)}
+.wb i.lochf{background:repeating-linear-gradient(45deg,#120c08 0 3px,#22180f 3px 6px)}
+.wb i.neu{background:#cfe6f5}.wb i.neu.d{background:#93bcd6}
+.wb i.steinf{background:#b8b8bf}.wb i.steinf.d{background:#8e8e97}
+.wb b.stein{filter:grayscale(1)}
+.wb em{position:absolute;left:4%;bottom:2%;font:calc(var(--g)/var(--n)*.42)/1 "Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols 2",sans-serif;font-style:normal;font-variant-emoji:text;opacity:.8}
+.wb em.w{color:#fff;text-shadow:0 0 1px #000}.wb em.s{color:#111}
+.wb i.wo{box-shadow:inset 0 3px 0 #55555e}.wb i.wu{box-shadow:inset 0 -3px 0 #55555e}
+.wb i.feuerf{background:radial-gradient(circle at 50% 80%,#ffd65d 0 18%,#ff7a1a 40%,#b3260f 75%)}

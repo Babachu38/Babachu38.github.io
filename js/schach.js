@@ -12,7 +12,10 @@ const SCH_GEGNER = [
 const SCH_LOHN = 20, SCH_LOHN_PRO_TAG = 5, SCH_PEER = "babachu38-schach-";
 const SCH_NAME_DE = {P: "", N: "S", B: "L", R: "T", Q: "D", K: "K"};
 const SCH_FARBE = ["Weiß", "Schwarz"];
-const SCH_SPEZ = ["ta", "te", "be", "bo", "op", "li", "kr"], SCH_SELBST = ["bo", "op", "li", "kr"];   // Sonderzüge (mit Knopf) / ohne Zielfeld
+const SCH_SPEZ = ["ta", "te", "be", "bo", "op", "li", "kr", "ru", "zp", "zr", "rs", "ma", "lo", "an", "dw", "sw", "ve", "fs"], SCH_SELBST = ["bo", "op", "li", "kr", "zp", "zr", "an", "dw"];   // Sonderzüge (mit Knopf) / ohne Zielfeld
+const SCH_KNOPF_ICON = {bombe: "💥 ", lied: "♪ ", notop: "✚ ", kroenung: "👑 ", rufen: "🪄 ", zeitstopp: "⏸ ", zeitreise: "⏳ ", rueckspul: "⏪ ", mauer: "🧱 ", loch: "🕳 ",
+  anbau: "➕ ", druck: "💨 ", seelentausch: "👻 ", medusa: "🗿 ", schuss: "🎯 "};
+const SCH_LINIEN = "αβγabcdefghijk";   // Linien 0–13; a–h ist das Grundbrett (ab SO)
 const SCH_GLYPH = t => SCH_FIG[t].s + "\uFE0E";
 
 // ===== Karten -> Figuren =====
@@ -258,15 +261,16 @@ function scUhrTick() {
 const schNurKoenig = c => sc.st.b.every(p => !p || p.c !== c || p.t === "K");
 
 // ----- Brett -----
-const scFeldName = s => "abcdefgh"[s & 7] + ((s >> 3) + 1);
+const scFeldName = s => SCH_LINIEN[sF(s)] + (sR(s) - SO + 1);
 function scFigHTML(p, s) {
   if (!p) return "";
   const d = p.k && schDef(p.k);
   const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > sc.st.ply ? `<i class="sc-abz frost">❄</i>` : "",
     p.fx.some((f, i) => (f[0] === "e" || SCH_AKTIV.includes(f[0])) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
-    p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : ""].join("");
-  if (d) return scKarteFigHTML(p.t, p.c, d, abz);
-  return `<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
+    p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : "", p.stein > sc.st.ply ? `<i class="sc-abz stein">🗿${Math.ceil((p.stein - sc.st.ply) / 2)}</i>` : ""].join("");
+  const unter = p.unter ? `<span class="sc-unter ${p.unter.c ? "s" : "w"}" title="darunter: ${SCH_FARBE[p.unter.c]}er ${SCH_FIG[p.unter.t].n}">${SCH_GLYPH(p.unter.t)}</span>` : "";
+  if (d) return unter + scKarteFigHTML(p.t, p.c, d, abz);
+  return `${unter}<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
 }
 function scZieleVon(s) {
   return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && SCH_SPEZ.includes(m.k) : !SCH_SPEZ.includes(m.k)));
@@ -281,7 +285,8 @@ function scSpielerHTML(c, oben) {
 }
 function scGeschlagen(c) {   // Figuren, die Farbe c geschlagen hat
   const zahl = {P: 8, N: 2, B: 2, R: 2, Q: 1}, da = {P: 0, N: 0, B: 0, R: 0, Q: 0};
-  for (const p of sc.st.b) if (p && p.c !== c && p.t !== "K") da[p.t] = (da[p.t] || 0) + 1;
+  const zaehl = p => { if (!p) return; if (p.c !== c && p.t !== "K" && !p.gerufen) da[p.t] = (da[p.t] || 0) + 1; zaehl(p.unter); };
+  for (const p of sc.st.b) zaehl(p); for (const x of sc.st.zr || []) zaehl(x.p);
   let out = ""; for (const t of ["Q", "R", "B", "N", "P"]) for (let i = da[t]; i < zahl[t]; i++) out += SCH_GLYPH(t);
   return out ? `<span class="sc-fig ${c ? "w" : "s"}">${out}</span>` : "";
 }
@@ -290,21 +295,35 @@ function scBrettZeigen() {
   const ziele = wahl >= 0 && scIchAmZug() ? scZieleVon(wahl) : [];
   const zielSet = new Map(); for (const m of ziele) zielSet.set(m.t, m);
   const schachK = schImSchach(st) ? st.k[st.am] : -1;
+  // sichtbarer Ausschnitt: das 8×8-Grundbrett plus angebaute Felder
+  let f0 = SO, f1 = SE, r0 = SO, r1 = SE;
+  st.b.feld.forEach((v, s) => { if (v) { f0 = Math.min(f0, sF(s)); f1 = Math.max(f1, sF(s)); r0 = Math.min(r0, sR(s)); r1 = Math.max(r1, sR(s)); } });
+  const reihen = [], linien = [];
+  for (let r = r1; r >= r0; r--) reihen.push(r); for (let f = f0; f <= f1; f++) linien.push(f);
+  if (drehen) { reihen.reverse(); linien.reverse(); }
+  const zr = new Map((st.zr || []).map(x => [x.s, x]));
   let felder = "";
-  for (let i = 0; i < 64; i++) {
-    const r = drehen ? i >> 3 : 7 - (i >> 3), f = drehen ? 7 - (i & 7) : i & 7, s = r * 8 + f, p = st.b[s];
-    const m = zielSet.get(s);
-    const kl = ["sc-feld", (r + f) % 2 ? "hell" : "dunkel", s === wahl ? "wahl" : "", sc.letzte && (sc.letzte.f === s || sc.letzte.t === s) ? "letzt" : "", s === schachK ? "schach" : "",
-      m ? "ziel" + (m.x || m.k === "ab" ? " schlag" : "") + (m.e >= 0 ? " sonder" : "") : ""].filter(Boolean).join(" ");
-    const kante = (i & 7) === 0 ? `<span class="sc-koord z">${r + 1}</span>` : "";
-    const unten = i >> 3 === 7 ? `<span class="sc-koord b">${"abcdefgh"[f]}</span>` : "";
-    felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s)}${kante}${unten}</button>`;
-  }
+  reihen.forEach((r, ri) => linien.forEach((f, fi) => {
+    const s = sQ(f, r), p = st.b[s], v = st.b.feld[s], m = zielSet.get(s);
+    const kante = fi === 0 ? `<span class="sc-koord z">${r - SO + 1}</span>` : "";
+    const unten = ri === reihen.length - 1 ? `<span class="sc-koord b">${SCH_LINIEN[f]}</span>` : "";
+    if (v === 0) { const kern = f >= SO && f <= SE && r >= SO && r <= SE; felder += `<span class="sc-feld ${kern ? "loch" : "nichts"}" aria-hidden="true">${kante}${unten}</span>`; return; }
+    // Mauern an den Kanten (in Bildschirm-Richtung)
+    const oben = s + (drehen ? -SN : SN), rechts = s + (drehen ? -1 : 1), untenF = s + (drehen ? SN : -SN), links = s + (drehen ? 1 : -1);
+    const waende = st.b.wand ? [["w-o", oben], ["w-r", rechts], ["w-u", untenF], ["w-l", links]].filter(([, x]) => st.b.wand.has(schKante(s, x))).map(([k]) => k).join(" ") : "";
+    const kl = ["sc-feld", (r + f) % 2 ? "dunkel" : "hell", v === 2 ? "feuer" : "", waende, s === wahl ? "wahl" : "", sc.letzte && (sc.letzte.f === s || sc.letzte.t === s) ? "letzt" : "", s === schachK ? "schach" : "",
+      f < SO || f > SE || r < SO || r > SE ? "anbau" : "", m ? "ziel" + (m.x || m.k === "ab" ? " schlag" : "") + (m.e >= 0 ? " sonder" : "") + (m.k === "ho" ? " schweben" : "") : ""].filter(Boolean).join(" ");
+    const reise = zr.get(s), mauer = (st.mauern || []).find(w => w.t === s);
+    const extra = (reise ? `<i class="sc-abz reise" title="Zeitreisende Figur kommt hier zurück">⏳${Math.max(1, Math.ceil((reise.bis - st.ply) / 2))}</i>` : "")
+      + (mauer ? `<i class="sc-abz mauerzeit" title="Die Mauer hinter diesem Feld steht noch so viele Runden">🧱${Math.max(1, Math.ceil((mauer.bis - st.ply) / 2))}</i>` : "");
+    felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${v === 2 ? ", brennt" : ""}${waende ? ", Mauer am Rand" : ""}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") + (p.unter ? ", schwebt über " + SCH_FIG[p.unter.t].n : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s)}${extra}${kante}${unten}</button>`;
+  }));
+  const brettStil = `--sp:${linien.length};--zr:${reihen.length}`;
   const oben = 1 - sc.ich, unten = sc.ich;
   const status = sc.ende ? "" : sc.getrennt ? sc.trennText : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
   scEl.inhalt.innerHTML = `<div class="sc-spiel">
     <div class="sc-links">${scSpielerHTML(oben, true)}
-      <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett">${felder}</div>${sc.umw ? scUmwHTML() : ""}</div>
+      <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett" style="${brettStil}">${felder}</div>${sc.umw ? scUmwHTML() : ""}</div>
       ${scSpielerHTML(unten, false)}</div>
     <aside class="sc-seite">
       <div class="sc-status" aria-live="polite">${status}</div>
@@ -342,11 +361,14 @@ function scInfoHTML() {
       return `<li class="${weg ? "weg" : ""}">${esc(schFxText(f))}${weg ? " <small>(verbraucht)</small>" : ""}${f[0] === "schild" ? ` <small>(noch ${p.sch})</small>` : ""}${f[0] === "rausch" && p.ra ? " <small>(aktiv!)</small>" : ""}</li>`; }).join("")}</ul>`;
     if (eigene && scIchAmZug()) {
       const knoepfe = p.fx.map((f, i) => SCH_SONDER[f[0]] && sc.zuege.some(m => m.f === s && m.e === i && SCH_SPEZ.includes(m.k))
-        ? `<button type="button" class="dl-knopf${sc.sonder === i ? " gelb" : ""}" data-sonder="${i}">${sc.sonder === i ? "✕ Abbrechen" : ({bombe: "💥 ", lied: "♪ ", notop: "✚ ", kroenung: "👑 "}[f[0]] || "✦ ") + SCH_SONDER[f[0]]}</button>` : "").join("");
+        ? `<button type="button" class="dl-knopf${sc.sonder === i ? " gelb" : ""}" data-sonder="${i}">${sc.sonder === i ? "✕ Abbrechen" : (SCH_KNOPF_ICON[f[0]] || "✦ ") + SCH_SONDER[f[0]]}</button>` : "").join("");
       if (knoepfe) html += `<div class="dl-knoepfe">${knoepfe}</div>${sc.sonder >= 0 ? `<p class="dl-klein">Wähle das Zielfeld (✦).</p>` : ""}`;
     }
   }
-  if (p.fr > sc.st.ply) html += `<p class="dl-klein">❄ Gelähmt – kann gerade nicht ziehen.</p>`;
+  if (p.stein > sc.st.ply) html += `<p class="dl-klein">🗿 Versteinert – kann nicht ziehen und nicht geschlagen werden.</p>`;
+  else if (p.fr > sc.st.ply) html += `<p class="dl-klein">❄ Gelähmt – kann gerade nicht ziehen.</p>`;
+  if (p.unter) html += `<p class="dl-klein">🫧 Schwebt über ${p.unter.c === p.c ? "einem eigenen" : "einem gegnerischen"} ${SCH_FIG[p.unter.t].n} – wer sie schlägt, schlägt beide.</p>`;
+  if (sc.st.zug2 === sc.st.am && sc.st.am === sc.ich) html += `<p class="dl-klein">⏸ Zeit angehalten – du ziehst zweimal.</p>`;
   return html;
 }
 function scVerlaufHTML() {
@@ -363,7 +385,7 @@ function scKlick(s) {
   if (scIchAmZug() && sc.wahl >= 0) {
     let passend = scZieleVon(sc.wahl).filter(m => m.t === s);
     // Rochade auch per Klick auf den eigenen Turm; und sie geht vor anderen Königszügen aufs selbe Feld
-    if (!passend.length && p && p.c === sc.ich && p.t === "R" && sc.st.b[sc.wahl]?.t === "K") passend = scZieleVon(sc.wahl).filter(m => m.k === "ro" && ((s & 7) === 7 ? (m.t & 7) === 6 : (m.t & 7) === 2) && (s >> 3) === (m.t >> 3));
+    if (!passend.length && p && p.c === sc.ich && p.t === "R" && sc.st.b[sc.wahl]?.t === "K") passend = scZieleVon(sc.wahl).filter(m => m.k === "ro" && (sF(s) === SE ? sF(m.t) === SE - 1 : sF(m.t) === SO + 2) && sR(s) === sR(m.t));
     if (passend.some(m => m.k === "ro")) passend = passend.filter(m => m.k === "ro");
     if (passend.length) {
       if (passend.length > 1 && passend[0].u) { sc.umw = passend; scBrettZeigen(); return; }
@@ -463,7 +485,7 @@ function scZugMachen(m, still) {
 function scNotation(st, m, p, n, ende) {
   const name = SCH_NAME_DE[p.t], fx = p.k ? schDef(p.k) : null;
   let t;
-  if (m.k === "ro") t = (m.t & 7) === 6 ? "0-0" : "0-0-0";
+  if (m.k === "ro") t = sF(m.t) === SE - 1 ? "0-0" : "0-0-0";
   else if (m.k === "ta") t = `✦ ${name}${scFeldName(m.f)}⇄${scFeldName(m.t)}`;
   else if (m.k === "te") t = `✦ ${name}${scFeldName(m.f)}→${scFeldName(m.t)}`;
   else if (m.k === "be") t = `✦ ${name}${scFeldName(m.f)} bekehrt ${scFeldName(m.t)}`;
@@ -472,6 +494,18 @@ function scNotation(st, m, p, n, ende) {
   else if (m.k === "li") t = `♪ ${name}${scFeldName(m.f)} singt`;
   else if (m.k === "kr") t = `👑 ${scFeldName(m.f)}=D`;
   else if (m.k === "ab") t = `${name}${scFeldName(m.f)}×${scFeldName(m.t)} 🛡`;
+  else if (m.k === "ru") t = `🪄 ${name}${scFeldName(m.f)} ruft ${SCH_NAME_DE[n.b[m.t]?.t] || "B"}${scFeldName(m.t)}`;
+  else if (m.k === "zp") t = `⏸ ${name}${scFeldName(m.f)} Zeitstopp`;
+  else if (m.k === "zr") t = `⏳ ${name}${scFeldName(m.f)} reist in die Zukunft`;
+  else if (m.k === "rs") t = `⏪ ${name}${scFeldName(m.f)}→${scFeldName(m.t)}`;
+  else if (m.k === "ma") t = `🧱 Mauer hinter ${scFeldName(m.t)}`;
+  else if (m.k === "lo") t = `🕳 ${scFeldName(m.t)} gelöscht`;
+  else if (m.k === "an") t = `➕ Brett erweitert`;
+  else if (m.k === "dw") t = `💨 ${name}${scFeldName(m.f)} Druckwelle`;
+  else if (m.k === "sw") t = `👻 ${name}${scFeldName(m.f)}⇄${scFeldName(m.t)}`;
+  else if (m.k === "ve") t = `🗿 ${scFeldName(m.t)} versteinert`;
+  else if (m.k === "fs") t = `🎯 ${name}${scFeldName(m.f)}→×${scFeldName(m.t)}`;
+  else if (m.k === "ho") t = `🫧 ${name}${scFeldName(m.f)}↑${scFeldName(m.t)}`;
   else t = `${name}${scFeldName(m.f)}${m.x ? "×" : "–"}${scFeldName(m.t)}${m.k === "ep" ? " e.p." : ""}${m.u ? "=" + SCH_NAME_DE[m.u] : ""}${m.e >= 0 && !m.k.startsWith("t") ? " ✦" : ""}`;
   if (ende?.grund === "matt") t += "#"; else if (schImSchach(n)) t += "+";
   return `<span title="${esc(fx ? fx.titel : "")}">${esc(t)}</span>`;
@@ -495,6 +529,23 @@ function scEreignisText(ev, wer) {
     case "fluch": out.push(`🩸 Blutfluch! Der Angreifer verliert alle Fähigkeiten.`); break;
     case "walze": out.push(`💨 Bauchklatscher – ${e.anz} ${e.anz === 1 ? "Bauer fliegt" : "Bauern fliegen"} weg!`); break;
     case "ta": out.push(`✦ ${name(e.k)} tauscht den Platz.`); break;
+    case "ru": out.push(`🪄 ${name(e.k)} beschwört einen ${SCH_FIG[e.t]?.n || "Bauern"}!`); break;
+    case "zp": out.push(`⏸ ${name(e.k)} hält die Zeit an – jetzt zwei Züge hintereinander!`); break;
+    case "zr": out.push(`⏳ ${name(e.k)} verschwindet in die Zukunft …`); break;
+    case "zrda": out.push(`⏳ ${name(e.k)} ist zurück aus der Zukunft${e.opfer ? " und schlägt die Figur auf ihrem Feld" : ""}!`); break;
+    case "zrweg": out.push(`⏳ ${name(e.k)} findet keinen Platz und bleibt in der Zukunft verschollen.`); break;
+    case "rs": out.push(`⏪ ${name(e.k)} spult zurück.`); break;
+    case "ma": out.push(`🧱 ${name(e.k)} baut eine Mauer zwischen den Feldern – sie steht 3 Runden.`); break;
+    case "lo": out.push(`🕳 ${name(e.k)} löscht ein Feld vom Brett!`); break;
+    case "an": out.push(`➕ ${name(e.k)} baut ${e.anz === 9 ? "ein 3 × 3-Feld" : e.anz + " neue Felder"} an das Brett an!`); break;
+    case "dw": out.push(`💨 Druckwelle von ${name(e.k)}${e.anz ? ` – ${e.anz} ${e.anz === 1 ? "Figur fliegt" : "Figuren fliegen"} weg` : ""}!`); break;
+    case "sw": out.push(`👻 ${name(e.k)} tauscht die Seele mit einer gegnerischen Figur!`); break;
+    case "ve": out.push(`🗿 ${name(e.k)} versteinert eine Figur für 3 Runden!`); break;
+    case "ho": out.push(`🫧 ${name(e.k)} schwebt über einer Figur und blockiert sie.`); break;
+    case "wild": out.push(`🃏 ${name(e.k)} verwandelt sich in ${e.t === "Q" ? "eine Dame! (2 % Glück!)" : SCH_FIG[e.t].n === "Bauer" ? "einen Bauern" : "einen " + SCH_FIG[e.t].n}.`); break;
+    case "erbe": out.push(`🕯 Das Erbe von ${name(e.k)} geht an einen Bauern über!`); break;
+    case "aufstieg": out.push(`⬆ ${name(e.k)} steigt auf zum ${SCH_FIG[e.t].n}!`); break;
+    case "x": if (e.schuss) out.push(`🎯 Treffer aus der Ferne!`); else if (e.unter) out.push(`💥 Die schwebende Figur wird geschlagen – und die darunter gleich mit!`); break;
   }
   return out.join("<br>");
 }
@@ -520,7 +571,7 @@ function scKiPruefen() {
     const zeit = Math.max(150, Math.min(1500, rest / 35));
     const start = performance.now(), m = schKiZug(sc.st, sc.gegner.stufe, zeit);
     const warte = Math.max(0, 350 - (performance.now() - start));
-    setTimeout(() => { sc.denkt = false; if (sc.laeuft && m) scZugMachen(m); }, warte);
+    setTimeout(() => { sc.denkt = false; if (sc.laeuft && m) { scZugMachen(m); scKiPruefen(); } }, warte);
   }, 60);
 }
 
