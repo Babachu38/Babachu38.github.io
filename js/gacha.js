@@ -695,7 +695,8 @@ function gTab(tab) {
   if (nn) nn.textContent = aktiv ? aktiv.textContent.replace(/^\S+\s/, "") : "Bereiche";
   g.el.querySelector(".g-nav")?.classList.remove("auf"); document.getElementById("gNavAuf")?.setAttribute("aria-expanded", "false");
   gLeisteZeigen();
-  const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null, profil: typeof gProfilZeigen === "function" ? gProfilZeigen : null})[tab];
+  const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null, profil: typeof gProfilZeigen === "function" ? gProfilZeigen : null,
+    konto: typeof kontoZeigen === "function" ? kontoZeigen : null, spieler: typeof kontoSpielerZeigen === "function" ? kontoSpielerZeigen : null})[tab];
   if (ansicht) ansicht();
   else g.inhalt.innerHTML = '<p class="info" style="text-align:center">Dieser Bereich konnte nicht geladen werden. Bitte lade die Seite neu (Strg + F5).</p>';
 }

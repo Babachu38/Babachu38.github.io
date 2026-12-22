@@ -857,6 +857,7 @@ function dEndeZeigen(ende, aufgegeben) {
   if (du.modus === "host" || du.modus === "gast") lsSet("duellLive", null);
   du.laeuft = false; clearInterval(du.neuTimer); du.getrennt = false; dTrennBanner();
   const ichSieg = ende.sieger === du.ich, unent = ende.sieger === -1;
+  if ((du.modus === "host" || du.modus === "gast") && du.pid && typeof kontoErgebnis === "function") { kontoErgebnis("duell", du.pid, du.konten?.[1 - du.ich], unent ? 0.5 : ichSieg ? 1 : 0); du.pid = null; }
   const sp = dSpeicher(), heute = new Date().toLocaleDateString("de-DE");
   if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
   let lohn = 0;
@@ -901,7 +902,7 @@ const D_LIVE_MAX = 30 * 60000;
 function dLiveSichern() {
   if (du.modus !== "host" && du.modus !== "gast") return;
   if (!du.laeuft || du.sicht?.ende || du.st?.ende) { lsSet("duellLive", null); return; }
-  const x = {code: du.code, rolle: du.modus, zeit: Date.now()};
+  const x = {code: du.code, rolle: du.modus, zeit: Date.now(), pid: du.pid || null, konten: du.konten || null};
   if (du.modus === "host") Object.assign(x, {st: JSON.parse(JSON.stringify(du.st, (k, v) => k === "def" && v && typeof v === "object" ? {id: v.id} : v)), zuege: du.zuege, leih: !!du.leihAktiv});
   lsSet("duellLive", x);
 }
@@ -920,6 +921,7 @@ function dStandLaden(st) {   // gespeicherten Stand wieder mit den Kartendaten v
 }
 async function dFortsetzen() {
   const x = dLiveGespeichert(); if (!x) { dStartZeigen("Das Duell ist leider nicht mehr da."); return; }
+  du.pid = typeof x.pid === "string" ? x.pid : null; du.konten = Array.isArray(x.konten) ? x.konten.slice(0, 2) : [null, null];
   dWarteZeigen("<p>Lade das Duell …</p>");
   try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
   dVerbindungTrennen();
@@ -1038,7 +1040,7 @@ function dVerbindungEinrichten(conn, rolle) {
     du.zuletztDaten = Date.now();
     if (rolle === "gast") {
       if (du.laeuft || du.fortsetzen) conn.send({t: "wieder?"});
-      else { const {ids} = dAktuellesDeck(); conn.send({t: "hallo", name, deck: ids, bild: dMeinBild()}); }
+      else { const {ids} = dAktuellesDeck(); conn.send({t: "hallo", name, deck: ids, bild: dMeinBild(), konto: typeof kontoId === "function" ? kontoId() : null}); }
     }
   });
   conn.on("data", async d => {
@@ -1053,7 +1055,9 @@ function dVerbindungEinrichten(conn, rolle) {
         const {ids, leih} = dAktuellesDeck();
         du.modus = "host"; du.ich = 0; du.zuege = [null, null]; du.leihAktiv = leih;
         du.st = dNeuesSpiel([{name, bild: dMeinBild(), karten: ids.map(dDefAus).filter(Boolean)}, {name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, karten: gDeck}]);
-        conn.send({t: "start", sicht: dSicht(du.st, 1)});
+        du.pid = typeof kontoPid === "function" ? kontoPid() : null;   // für die weltweite Rangliste
+        du.konten = [typeof kontoId === "function" ? kontoId() : null, typeof kontoIdPruefen === "function" ? kontoIdPruefen(d.konto) : null];
+        conn.send({t: "start", sicht: dSicht(du.st, 1), pid: du.pid, konten: du.konten});
         dSpielBeginnen(dSicht(du.st, 0));
         dLiveSichern();
       } else if (d.t === "hallo") { conn.send({t: "voll"}); }
@@ -1071,7 +1075,7 @@ function dVerbindungEinrichten(conn, rolle) {
     } else {
       if (d.t === "voll") { du.fortsetzen = false; dStartZeigen("Der Raum ist schon voll."); }
       else if (d.t === "weg") { lsSet("duellLive", null); const lief = du.laeuft || du.fortsetzen; dVerbindungTrennen(); du.laeuft = false; dStartZeigen(lief ? "Das Duell gibt es leider nicht mehr – dein Gegner hat es nicht mehr offen." : "Der Raum ist nicht mehr da."); }
-      else if (d.t === "start") { du.modus = "gast"; du.ich = 1; dSpielBeginnen(d.sicht); dLiveSichern(); }
+      else if (d.t === "start") { du.modus = "gast"; du.ich = 1; du.pid = typeof d.pid === "string" ? d.pid : null; du.konten = Array.isArray(d.konten) ? d.konten.slice(0, 2) : [null, null]; dSpielBeginnen(d.sicht); dLiveSichern(); }
       else if (d.t === "wieder") {
         du.modus = "gast"; du.ich = 1;
         const neu = !du.laeuft; du.fortsetzen = false;

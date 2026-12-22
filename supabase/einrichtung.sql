@@ -1,0 +1,256 @@
+-- ============================================================================
+-- Babachu38 – Accounts (Supabase)
+-- Einmal komplett im Supabase-Dashboard unter "SQL Editor" einfügen und "Run".
+-- Kann gefahrlos noch einmal ausgeführt werden (z. B. nach einem Update).
+--
+-- Sicherheit: Alle Tabellen haben Row Level Security an und KEINE Policies.
+-- Niemand kann sie direkt lesen oder schreiben – nur über die Funktionen unten,
+-- die selbst prüfen, wer angemeldet ist (auth.uid()).
+-- ============================================================================
+
+-- ----- Tabellen -----
+create table if not exists public.profile (
+  id           uuid primary key references auth.users on delete cascade,
+  name         text not null check (name ~ '^[A-Za-z0-9ÄÖÜäöüß_.-]{3,20}$'),
+  name_klein   text generated always as (lower(name)) stored unique,
+  freundcode   text check (freundcode ~ '^[A-Z0-9]{8}$'),
+  bild         jsonb check (bild is null or octet_length(bild::text) < 2000),
+  daten        jsonb not null default '{}'::jsonb check (octet_length(daten::text) < 30000),
+  sichtbar     boolean not null default true,
+  erstellt     timestamptz not null default now(),
+  aktualisiert timestamptz not null default now()
+);
+
+create table if not exists public.spielstaende (
+  id           uuid primary key references auth.users on delete cascade,
+  daten        jsonb not null check (octet_length(daten::text) < 3000000),
+  version      bigint not null default 1,
+  geraet       text,
+  aktualisiert timestamptz not null default now()
+);
+
+create table if not exists public.wertungen (
+  id          uuid not null references auth.users on delete cascade,
+  spiel       text not null check (spiel in ('schach', 'duell')),
+  elo         integer not null default 1000,
+  siege       integer not null default 0,
+  remis       integer not null default 0,
+  niederlagen integer not null default 0,
+  primary key (id, spiel)
+);
+
+-- Jede Seite meldet ihr Ergebnis. Gewertet wird erst, wenn beide dasselbe melden.
+create table if not exists public.meldungen (
+  pid    text not null,
+  von    uuid not null references auth.users on delete cascade,
+  gegner uuid not null references auth.users on delete cascade,
+  spiel  text not null,
+  punkte numeric(2,1) not null,
+  zeit   timestamptz not null default now(),
+  primary key (pid, von)
+);
+
+create table if not exists public.partien (
+  pid      text primary key,
+  spiel    text not null,
+  a        uuid references auth.users on delete set null,
+  b        uuid references auth.users on delete set null,
+  punkte_a numeric(2,1),
+  elo_a    integer,   -- Elo-Änderung für a (b bekommt das Gegenteil)
+  status   text not null,   -- gewertet | ungewertet | streit
+  zeit     timestamptz not null default now()
+);
+create index if not exists partien_paar on public.partien (a, b, zeit);
+
+alter table public.profile      enable row level security;
+alter table public.spielstaende enable row level security;
+alter table public.wertungen    enable row level security;
+alter table public.meldungen    enable row level security;
+alter table public.partien      enable row level security;
+revoke all on public.profile, public.spielstaende, public.wertungen, public.meldungen, public.partien from anon, authenticated;
+
+-- ----- Hilfen -----
+create or replace function public._ich() returns uuid language plpgsql stable as $$
+declare u uuid := auth.uid();
+begin
+  if u is null then raise exception 'nicht_angemeldet'; end if;
+  return u;
+end $$;
+
+create or replace function public._profil_json(p public.profile) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'name', p.name, 'bild', p.bild, 'freundcode', p.freundcode, 'daten', p.daten, 'sichtbar', p.sichtbar,
+    'seit', p.erstellt, 'aktualisiert', p.aktualisiert,
+    'wertungen', coalesce((select jsonb_object_agg(w.spiel, jsonb_build_object('elo', w.elo, 'siege', w.siege, 'remis', w.remis, 'niederlagen', w.niederlagen))
+                           from public.wertungen w where w.id = p.id), '{}'::jsonb))
+$$;
+
+-- ----- Eigenes Konto -----
+create or replace function public.konto_ich() returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare p public.profile;
+begin
+  select * into p from public.profile where id = public._ich();
+  if not found then return null; end if;
+  return public._profil_json(p);
+end $$;
+
+create or replace function public.profil_anlegen(p_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); p public.profile;
+begin
+  p_name := btrim(coalesce(p_name, ''));
+  if p_name !~ '^[A-Za-z0-9ÄÖÜäöüß_.-]{3,20}$' then raise exception 'name_ungueltig'; end if;
+  if exists (select 1 from public.profile where name_klein = lower(p_name) and id <> u) then raise exception 'name_vergeben'; end if;
+  insert into public.profile (id, name) values (u, p_name)
+    on conflict (id) do update set name = excluded.name, aktualisiert = now()
+    returning * into p;
+  return public._profil_json(p);
+exception when unique_violation then raise exception 'name_vergeben';
+end $$;
+
+create or replace function public.profil_speichern(p_daten jsonb, p_bild jsonb, p_freundcode text, p_sichtbar boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if jsonb_typeof(coalesce(p_daten, '{}'::jsonb)) <> 'object' then raise exception 'daten_ungueltig'; end if;
+  update public.profile set
+    daten = coalesce(p_daten, daten),
+    bild = case when jsonb_typeof(p_bild) = 'object' then p_bild else null end,
+    freundcode = case when p_freundcode ~ '^[A-Z0-9]{8}$' then p_freundcode else freundcode end,
+    sichtbar = coalesce(p_sichtbar, sichtbar),
+    aktualisiert = now()
+  where id = public._ich();
+  return found;
+end $$;
+
+-- ----- Spielstand -----
+create or replace function public.stand_laden() returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare s public.spielstaende;
+begin
+  select * into s from public.spielstaende where id = public._ich();
+  if not found then return null; end if;
+  return jsonb_build_object('daten', s.daten, 'version', s.version, 'geraet', s.geraet, 'aktualisiert', s.aktualisiert);
+end $$;
+
+-- p_version = die Version, auf der dieser Browser aufbaut (0 = noch keine).
+-- Hat ein anderes Gerät inzwischen gespeichert, wird nichts überschrieben (außer p_erzwingen).
+create or replace function public.stand_speichern(p_daten jsonb, p_version bigint, p_geraet text, p_erzwingen boolean default false) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); alt bigint; neu bigint;
+begin
+  if jsonb_typeof(p_daten) <> 'object' then raise exception 'daten_ungueltig'; end if;
+  select version into alt from public.spielstaende where id = u for update;
+  if not found then
+    insert into public.spielstaende (id, daten, geraet) values (u, p_daten, left(p_geraet, 60)) returning version into neu;
+    return jsonb_build_object('ok', true, 'version', neu);
+  end if;
+  if alt <> coalesce(p_version, 0) and not coalesce(p_erzwingen, false) then
+    return jsonb_build_object('ok', false, 'version', alt);
+  end if;
+  update public.spielstaende set daten = p_daten, version = alt + 1, geraet = left(p_geraet, 60), aktualisiert = now()
+    where id = u returning version into neu;
+  return jsonb_build_object('ok', true, 'version', neu);
+end $$;
+
+-- ----- Faire Rangliste: Ergebnis melden -----
+-- p_punkte aus eigener Sicht: 1 Sieg, 0.5 Remis, 0 Niederlage.
+create or replace function public.ergebnis_melden(p_spiel text, p_pid text, p_gegner uuid, p_punkte numeric) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  u uuid := public._ich(); m public.meldungen; va uuid; vb uuid; pa numeric; heute integer;
+  ea integer; eb integer; erw numeric; d integer;
+begin
+  if p_spiel not in ('schach', 'duell') or p_pid !~ '^[a-f0-9]{16,32}$' or p_punkte not in (0, 0.5, 1) then raise exception 'ungueltig'; end if;
+  if p_gegner is null or p_gegner = u then raise exception 'ungueltig'; end if;
+  if not exists (select 1 from public.profile where id = p_gegner) or not exists (select 1 from public.profile where id = u) then return 'ohne_profil'; end if;
+  perform pg_advisory_xact_lock(hashtext('partie:' || p_pid));
+  if exists (select 1 from public.partien where pid = p_pid) then return 'schon_fertig'; end if;
+  insert into public.meldungen (pid, von, gegner, spiel, punkte) values (p_pid, u, p_gegner, p_spiel, p_punkte)
+    on conflict (pid, von) do nothing;
+  select * into m from public.meldungen where pid = p_pid and von = p_gegner;
+  if not found then return 'wartet'; end if;
+  if m.gegner <> u or m.spiel <> p_spiel then return 'streit'; end if;
+
+  -- feste Reihenfolge, damit beide Seiten dieselbe Partie beschreiben
+  if u < p_gegner then va := u; vb := p_gegner; pa := p_punkte; else va := p_gegner; vb := u; pa := m.punkte; end if;
+  if p_punkte + m.punkte <> 1 then
+    insert into public.partien (pid, spiel, a, b, status) values (p_pid, p_spiel, va, vb, 'streit');
+    delete from public.meldungen where pid = p_pid;
+    return 'streit';
+  end if;
+  -- höchstens 10 gewertete Partien pro Tag gegen denselben Gegner
+  select count(*) into heute from public.partien
+    where partien.a = va and partien.b = vb and partien.spiel = p_spiel and partien.status = 'gewertet' and partien.zeit > now() - interval '1 day';
+  insert into public.wertungen (id, spiel) values (va, p_spiel), (vb, p_spiel) on conflict do nothing;
+  if heute >= 10 then
+    insert into public.partien (pid, spiel, a, b, punkte_a, status) values (p_pid, p_spiel, va, vb, pa, 'ungewertet');
+    delete from public.meldungen where pid = p_pid;
+    return 'ungewertet';
+  end if;
+  select elo into ea from public.wertungen where id = va and spiel = p_spiel for update;
+  select elo into eb from public.wertungen where id = vb and spiel = p_spiel for update;
+  erw := 1 / (1 + power(10::numeric, (eb - ea) / 400.0));
+  d := round(32 * (pa - erw));
+  update public.wertungen set elo = elo + d,
+    siege = siege + (pa = 1)::int, remis = remis + (pa = 0.5)::int, niederlagen = niederlagen + (pa = 0)::int
+    where id = va and spiel = p_spiel;
+  update public.wertungen set elo = elo - d,
+    siege = siege + (pa = 0)::int, remis = remis + (pa = 0.5)::int, niederlagen = niederlagen + (pa = 1)::int
+    where id = vb and spiel = p_spiel;
+  insert into public.partien (pid, spiel, a, b, punkte_a, elo_a, status) values (p_pid, p_spiel, va, vb, pa, d, 'gewertet');
+  delete from public.meldungen where pid = p_pid;
+  return 'gewertet';
+end $$;
+
+-- ----- Öffentlich lesbar -----
+create or replace function public.profil_holen(p_name text) returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare p public.profile;
+begin
+  select * into p from public.profile where name_klein = lower(btrim(p_name));
+  if not found or (not p.sichtbar and p.id is distinct from auth.uid()) then return null; end if;
+  return public._profil_json(p) || jsonb_build_object('ich', coalesce(p.id = auth.uid(), false));
+end $$;
+
+create or replace function public.spieler_suchen(p_text text) returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare q text := lower(btrim(coalesce(p_text, '')));
+begin
+  if length(q) < 2 then return '[]'::jsonb; end if;
+  q := replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_');
+  return coalesce((select jsonb_agg(x) from (
+    select jsonb_build_object('name', name, 'bild', bild, 'freundcode', freundcode) as x
+    from public.profile
+    where sichtbar and name_klein like q || '%' escape '\'
+    order by name_klein limit 20) t), '[]'::jsonb);
+end $$;
+
+create or replace function public.rangliste_welt(p_spiel text) returns jsonb
+language sql security definer set search_path = public stable as $$
+  select coalesce(jsonb_agg(x order by elo desc), '[]'::jsonb) from (
+    select jsonb_build_object('name', p.name, 'bild', p.bild, 'elo', w.elo, 'siege', w.siege, 'remis', w.remis, 'niederlagen', w.niederlagen, 'ich', coalesce(p.id = auth.uid(), false)) as x, w.elo
+    from public.wertungen w join public.profile p on p.id = w.id
+    where w.spiel = p_spiel and p.sichtbar and w.siege + w.remis + w.niederlagen > 0
+    order by w.elo desc limit 100) t
+$$;
+
+-- ----- Konto löschen (alles weg, auch der Login) -----
+create or replace function public.konto_loeschen() returns boolean
+language plpgsql security definer set search_path = public, auth as $$
+declare u uuid := public._ich();
+begin
+  delete from public.meldungen where von = u or gegner = u;
+  delete from auth.users where id = u;   -- löscht über "on delete cascade" auch Profil, Spielstand und Wertungen
+  return true;
+end $$;
+
+-- ----- Rechte: nur die Funktionen sind aufrufbar -----
+revoke all on function public._ich(), public._profil_json(public.profile) from public, anon, authenticated;
+revoke all on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
+  public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
+  public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text) from public;
+grant execute on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
+  public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
+  public.konto_loeschen() to authenticated;
+grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text) to anon, authenticated;

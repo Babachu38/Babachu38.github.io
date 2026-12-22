@@ -21,7 +21,7 @@ function rlPruefen(x) {   // Daten von Freunden
 }
 
 // ----- Namen und Bilder der Song-Quiz-Kategorien -----
-const rl = {kat: null, tab: "duell", artist: "", suche: ""};
+const rl = {kat: null, tab: "duell", artist: "", suche: "", welt: false};
 async function rlKategorien() {
   if (rl.kat) return rl.kat;
   const holen = u => fetch(u + "?t=" + Math.floor(Date.now() / 3.6e6)).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -102,6 +102,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && rlEl.fenst
 
 function rlZeigen() {
   const tab = rl.tab, sp = RL_SPIELE[tab], spieler = rlSpieler(), anzFreunde = spieler.length - 1;
+  const welt = (tab === "duell" || tab === "schach") && typeof kontoAktiv === "function" && kontoAktiv();
   let artistWahl = "";
   if (tab === "song") {
     // Artists, in denen mindestens einer einen Rekord hat (die meisten Mitspieler zuerst) + Suche
@@ -126,11 +127,14 @@ function rlZeigen() {
     <div class="rl-tabs" role="tablist">${Object.entries(RL_SPIELE).map(([k, s]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-rl-tab="${k}">${s.s} ${s.name}</button>`).join("")}</div>
     ${artistWahl}
     ${tab === "song" && rl.kat[rl.artist] ? `<h3 class="rl-titel">${esc(rl.kat[rl.artist].name)}</h3>` : ""}
-    <div class="rl-liste">${liste.map(zeile).join("") || '<p class="info-text">Hier hat noch niemand gespielt.</p>'}
+    ${welt ? `<div class="rl-tabs rl-unter" role="tablist"><button type="button" role="tab" aria-selected="${!rl.welt}" data-rl-welt="0">👥 Freunde</button><button type="button" role="tab" aria-selected="${rl.welt}" data-rl-welt="1">🌍 Weltweit (Elo)</button></div>` : ""}
+    ${welt && rl.welt ? '<div class="rl-liste" id="rlWelt"></div>' : `<div class="rl-liste">${liste.map(zeile).join("") || '<p class="info-text">Hier hat noch niemand gespielt.</p>'}
       ${ohne.length ? `<details class="rl-ohne"><summary>${ohne.length} ${ohne.length === 1 ? "Spieler" : "Spieler"} ohne Wertung</summary>${ohne.map(x => zeile(x, null)).join("")}</details>` : ""}</div>
     <p class="info-text">${anzFreunde ? "Die Rangliste zeigt dich und deine Freunde. Werte von Freunden, die gerade offline sind, sind vom letzten Mal, als ihr gleichzeitig online wart. Tipp auf jemanden, um sein Profil zu sehen." : "Noch keine Freunde in der Liste – füge Freunde hinzu, um dich mit ihnen zu messen!"}</p>
-    ${anzFreunde ? "" : `<div class="g-knoepfe" style="justify-content:center"><button type="button" id="rlFreunde">Freunde hinzufügen</button></div>`}
+    ${anzFreunde ? "" : `<div class="g-knoepfe" style="justify-content:center"><button type="button" id="rlFreunde">Freunde hinzufügen</button></div>`}`}
   </div>`;
+  if (welt && rl.welt) kontoWeltZeigen(tab, document.getElementById("rlWelt"));
+  rlEl.inhalt.querySelectorAll("[data-rl-welt]").forEach(b => b.addEventListener("click", () => { rl.welt = b.dataset.rlWelt === "1"; rlZeigen(); }));
   rlEl.inhalt.querySelectorAll("[data-rl-tab]").forEach(b => b.addEventListener("click", () => { rl.tab = b.dataset.rlTab; rlZeigen(); }));
   rlEl.inhalt.querySelectorAll("[data-artist]").forEach(b => b.addEventListener("click", () => { rl.artist = b.dataset.artist; rlZeigen(); }));
   const su = document.getElementById("rlSuche");

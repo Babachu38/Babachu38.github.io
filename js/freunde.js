@@ -7,6 +7,17 @@ function fStand() {
   return x;
 }
 const fSpeichern = x => lsSet("freunde", x);
+// Freund per Code hinzufügen; gibt einen Fehlertext zurück oder "" wenn es geklappt hat
+function fHinzufuegen(code, name) {
+  const x = fStand();
+  if (!/^[A-Z0-9]{8}$/.test(code || "")) return "Ein Freundescode hat 8 Zeichen, z. B. ABCD-2345.";
+  if (code === x.id) return "Das ist dein eigener Code 😄";
+  if (x.liste.some(f => f.id === code)) return "Ist schon in deiner Liste.";
+  const anfrage = x.anfragen.find(a => a.id === code);
+  x.liste.push({id: code, name: anfrage?.name || String(name || "").slice(0, 20) || fCode(code), seit: Date.now()}); x.anfragen = x.anfragen.filter(a => a.id !== code); fSpeichern(x);
+  fStarten(); delete fn.versuch[code]; if (fn.status === "an") fVerbindeAlle();
+  return "";
+}
 const fCode = id => id.slice(0, 4) + "-" + id.slice(4);
 const fName = () => String(lsGet("gachaName", "") || "").trim().slice(0, 20);
 const fFreund = id => fStand().liste.find(f => f.id === id);
@@ -78,7 +89,7 @@ function fNachricht(c, d) {
     case "profil": f.profil = fProfilPruefen(d.profil); f.zuletzt = Date.now(); fSpeichern(me); if (fn.ansicht === id) fNeu(); break;
     case "duell": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Kartenduell heraus!`, [["Annehmen", () => fDuellAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "duell-nein"})]], 60000); break;
     case "duell-nein": fHinweis(`${wer} hat die Duell-Einladung abgelehnt.`); break;
-    case "schach": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zu einer Partie Schach heraus! <small>(${d.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${[5, 10].includes(d.zeit) ? d.zeit : 10} Min)</small>`, [["Annehmen", () => fSchachAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "schach-nein"})]], 60000); break;
+    case "schach": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zu einer Partie Schach heraus! <small>(${d.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${[5, 10, 20].includes(d.zeit) ? d.zeit + " Min" : d.zeit === 0 ? "ohne Uhr" : "10 Min"})</small>`, [["Annehmen", () => fSchachAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "schach-nein"})]], 60000); break;
     case "schach-nein": fHinweis(`${wer} hat die Schach-Einladung abgelehnt.`); break;
     case "song": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Song-Quiz heraus! <small>(${esc(String(d.kat || "").slice(0, 40))})</small>`, [["Annehmen", () => fSongAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "song-nein"})]], 60000); break;
     case "song-nein": fHinweis(`${wer} hat die Song-Quiz-Einladung abgelehnt.`); break;
@@ -439,6 +450,7 @@ function gFreundeZeigen() {
       ${statusText ? `<p class="info-text">${statusText}</p>` : ""}</section>
     <section><h3>Freund hinzufügen</h3><div class="zeile"><input id="fNeuCode" maxlength="60" placeholder="XXXX-XXXX" autocomplete="off" aria-label="Freundescode"><div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="fNeuOk">Hinzufügen</button></div></div>
       <div id="fNeuAus" class="info-text"></div>
+      ${typeof kontoAktiv === "function" && kontoAktiv() ? '<div id="kontoSuche" class="ko-suche"></div>' : ""}
       ${me.anfragen.length ? `<h4>Anfragen</h4>${me.anfragen.map(a => `<div class="f-zeile">${pbHTML(pbPruefen(a.bild), 30, a.name)}<b>${esc(a.name)}</b><span class="f-knoepfe"><button type="button" data-ja="${a.id}">Annehmen</button><button type="button" class="grau" data-nein="${a.id}">Ablehnen</button></span></div>`).join("")}` : ""}</section>
     <section class="f-liste-box"><h3>Freunde <small>${liste.filter(f => fOnline(f.id)).length} online</small></h3>
       ${liste.length ? liste.map(f => { const on = fOnline(f.id);
@@ -455,17 +467,13 @@ function gFreundeZeigen() {
   document.getElementById("fZumProfil").addEventListener("click", () => gTab("profil"));
   const hinzu = () => {
     const roh = document.getElementById("fNeuCode").value.trim(), treffer = roh.match(/([A-Za-z0-9]{4})\s*-?\s*([A-Za-z0-9]{4})(?![A-Za-z0-9])/);
-    const code = treffer ? (treffer[1] + treffer[2]).toUpperCase() : roh.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus"), x = fStand();
+    const code = treffer ? (treffer[1] + treffer[2]).toUpperCase() : roh.toUpperCase().replace(/[^A-Z0-9]/g, ""), aus = document.getElementById("fNeuAus");
     const mitName = (roh.match(/\(([^)]{1,20})\)/) || [])[1]?.trim();
-    if (!/^[A-Z0-9]{8}$/.test(code)) { aus.textContent = "Ein Freundescode hat 8 Zeichen, z. B. ABCD-2345."; return; }
-    if (code === x.id) { aus.textContent = "Das ist dein eigener Code 😄"; return; }
-    if (x.liste.some(f => f.id === code)) { aus.textContent = "Ist schon in deiner Liste."; return; }
-    const anfrage = x.anfragen.find(a => a.id === code);
-    x.liste.push({id: code, name: anfrage?.name || mitName || fCode(code), seit: Date.now()}); x.anfragen = x.anfragen.filter(a => a.id !== code); fSpeichern(x);
-    fStarten(); delete fn.versuch[code]; if (fn.status === "an") fVerbindeAlle();
+    const fehler = fHinzufuegen(code, mitName); if (fehler) { aus.textContent = fehler; return; }
     gFreundeZeigen(); document.getElementById("fNeuAus").textContent = "Hinzugefügt! Sobald ihr beide online seid, seht ihr euch.";
   };
   document.getElementById("fNeuOk").addEventListener("click", hinzu);
+  if (typeof kontoSucheEinbauen === "function") kontoSucheEinbauen();
   document.getElementById("fNeuCode").addEventListener("keydown", e => { if (e.key === "Enter") hinzu(); });
   g.inhalt.querySelectorAll("[data-ja]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.ja, true)));
   g.inhalt.querySelectorAll("[data-nein]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.nein, false)));

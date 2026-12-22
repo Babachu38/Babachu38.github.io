@@ -70,6 +70,10 @@ function schKiAufst(x) {
 }
 
 // ===== Speicher =====
+// Bedenkzeit in Minuten pro Spieler; 0 = ohne Uhr (auch live gegen Freunde)
+const SCH_ZEITEN = [5, 10, 20, 0];
+const schZeitOk = z => SCH_ZEITEN.includes(z) ? z : 10;
+const schZeitName = z => z ? z + " Min." : "ohne Uhr";
 const schSpeicher = () => ({aufst: {}, siege: 0, niederlagen: 0, remis: 0, heute: {tag: "", belohnt: 0}, modus: "karten", zeit: 10, ...lsGet("schach", {})});
 const schSpeichern = x => lsSet("schach", x);
 
@@ -143,7 +147,7 @@ function scStartZeigen(nachricht) {
         <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${SCH_GLYPH("N")} Klassisch</b><small>Ganz normales Schach</small></button>
         <button type="button" role="radio" aria-checked="${karten}" data-modus="karten" class="${karten ? "an" : ""}"><b>🃏 Karten-Schach</b><small>Deine Karten verändern deine Figuren</small></button></div>
       <h3 style="margin-top:12px">Bedenkzeit</h3>
-      <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${[5, 10, 0].map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "nur gegen die KI"}</small></button>`).join("")}</div></section>
+      <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${SCH_ZEITEN.map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "kein Zeitlimit"}</small></button>`).join("")}</div></section>
     ${karten ? `<section class="dl-box"><h3>Deine Figuren <small>${punkte}/${SCH_MAX_PUNKTE} Punkte · ${anzahl} Karten</small></h3>
       <div class="sc-aufst-vorschau">${SCH_SLOT_REIHE.slice(8).concat(SCH_SLOT_REIHE.slice(0, 8)).map(slot => scSlotHTML(slot, aufst[slot], 0)).join("")}</div>
       <p class="dl-klein">Karten ab <b>Episch</b> können Figuren werden – jede passt zu einer bestimmten Figur und gibt ihr besondere Fähigkeiten. Episch kostet 1 Punkt, Legendär 2, Mythisch 3.</p>
@@ -222,11 +226,14 @@ function scKiStarten(i) {
   sc.modus = "ki"; sc.gegner = x; sc.ich = ichWeiss ? 0 : 1;
   const ich = {name: scMeinName(), bild: scMeinBild(), aufst: sp.modus === "klassisch" ? {} : scMeineAufst()};
   const ki = {name: x.name, bild: {url: g.nachId[x.karte]?.bild || "katze.png"}, aufst: sp.modus === "klassisch" ? {} : schKiAufst(x)};
-  scPartieBeginnen({karten: sp.modus !== "klassisch", zeit: sp.zeit, spieler: ichWeiss ? [ich, ki] : [ki, ich]});
+  scPartieBeginnen({karten: sp.modus !== "klassisch", zeit: schZeitOk(sp.zeit), spieler: ichWeiss ? [ich, ki] : [ki, ich]});
 }
 // spieler: [weiß, schwarz] je {name, bild, aufst}
-function scPartieBeginnen({karten, zeit, spieler}) {
+function scPartieBeginnen({karten, zeit, spieler, pid}) {
   sc.karten = karten; sc.zeit = zeit;
+  // Für die weltweite Rangliste: Partie-ID und Konto-IDs beider Spieler (nur live)
+  sc.pid = typeof pid === "string" && /^[a-f0-9]{16,32}$/.test(pid) ? pid : null;
+  sc.konten = spieler.map(s => typeof kontoIdPruefen === "function" ? kontoIdPruefen(s.konto) : null);
   sc.aufst = spieler.map(s => karten ? schAufstSauber(s.aufst) : {});
   sc.namen = spieler.map(s => String(s.name || "?").slice(0, 20));
   sc.bilder = spieler.map(s => s.bild);
@@ -235,7 +242,7 @@ function scPartieBeginnen({karten, zeit, spieler}) {
   sc.uhr = [zeit * 60000, zeit * 60000]; sc.seit = performance.now();
   sc.verlauf = []; sc.letzte = null; sc.wieder = new Map([[schSchluessel(sc.st), 1]]); sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ende = null;
   sc.remisAngebot = false; sc.revanche = [false, false]; sc.denkt = false; sc.hinweis = "";
-  sc.zuege = schZuege(sc.st); sc.laeuft = true; sc.startDaten = {karten, zeit, spieler}; sc.zugListe = []; sc.getrennt = false;
+  sc.zuege = schZuege(sc.st); sc.laeuft = true; sc.startDaten = {karten, zeit, spieler, pid: sc.pid}; sc.zugListe = []; sc.getrennt = false;
   clearInterval(sc.uhrTimer); if (zeit) sc.uhrTimer = setInterval(scUhrTick, 200);
   scBrettZeigen();
   scLiveSichern();
@@ -583,6 +590,7 @@ function scBeenden(ende) {
   const sp = schSpeicher(), heute = new Date().toLocaleDateString("de-DE");
   if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
   const sieg = ende.sieger === sc.ich, remis = ende.sieger === -1;
+  if ((sc.modus === "host" || sc.modus === "gast") && sc.pid && typeof kontoErgebnis === "function") kontoErgebnis("schach", sc.pid, sc.konten?.[1 - sc.ich], remis ? 0.5 : sieg ? 1 : 0);
   let lohn = 0;
   if (sieg) { sp.siege++; if (sc.modus !== "ki" && sp.heute.belohnt < SCH_LOHN_PRO_TAG) { lohn = SCH_LOHN; sp.heute.belohnt++; } }
   else if (remis) sp.remis++; else sp.niederlagen++;
@@ -661,10 +669,10 @@ async function scHosten(beiOffen) {
   scTrennen(); lsSet("schachLive", null);
   const sp = schSpeicher(), code = dCodeNeu();
   scPeerNeu(code, "host", () => {
-    scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${sp.zeit || 10} Min. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
+    scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${schZeitName(schZeitOk(sp.zeit))}. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`);
     document.getElementById("scKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code));
-    scEinladung?.(code, sp.modus, sp.zeit || 10);
+    scEinladung?.(code, sp.modus, schZeitOk(sp.zeit));
   });
 }
 async function scBeitreten(code) {
@@ -682,9 +690,10 @@ function scGastVerbinden() {
 function scHostStart(gast) {
   const sp = schSpeicher(), hostWeiss = sc.naechsteFarbe ?? Math.random() < .5;
   sc.naechsteFarbe = !hostWeiss;
-  const host = {name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()};
+  const host = {name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst(), konto: typeof kontoId === "function" ? kontoId() : null};
   const spieler = hostWeiss ? [host, gast] : [gast, host];
-  const daten = {karten: sp.modus !== "klassisch", zeit: sp.zeit || 10, spieler: spieler.map(s => ({name: s.name, bild: s.bild, aufst: sp.modus !== "klassisch" ? schAufstSauber(s.aufst) : {}}))};
+  const daten = {karten: sp.modus !== "klassisch", zeit: schZeitOk(sp.zeit), pid: typeof kontoPid === "function" ? kontoPid() : null,
+    spieler: spieler.map(s => ({name: s.name, bild: s.bild, konto: s.konto || null, aufst: sp.modus !== "klassisch" ? schAufstSauber(s.aufst) : {}}))};
   sc.conn.send({t: "start", ...daten, gastFarbe: hostWeiss ? 1 : 0});
   sc.modus = "host"; sc.ich = hostWeiss ? 0 : 1; sc.gegnerDaten = gast;
   scPartieBeginnen(daten);
@@ -750,7 +759,7 @@ function scVerbindung(conn, rolle) {
     if (sc.conn !== conn) return;
     sc.zuletztDaten = Date.now();
     if (sc.laeuft) scSync(conn);
-    else if (rolle === "gast") conn.send({t: "hallo", name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst()});
+    else if (rolle === "gast") conn.send({t: "hallo", name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst(), konto: typeof kontoId === "function" ? kontoId() : null});
   });
   conn.on("data", d => {
     if (!d || typeof d !== "object" || sc.conn !== conn) return;
@@ -758,14 +767,14 @@ function scVerbindung(conn, rolle) {
     switch (d.t) {
       case "ping": break;
       case "hallo":
-        if (rolle === "host" && !sc.laeuft) scHostStart({name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, aufst: schAufstSauber(d.aufst)});
+        if (rolle === "host" && !sc.laeuft) scHostStart({name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, aufst: schAufstSauber(d.aufst), konto: typeof kontoIdPruefen === "function" ? kontoIdPruefen(d.konto) : null});
         break;
       case "sync": if (d.code === sc.code) scSyncEmpfangen(d); break;
       case "voll": if (!sc.laeuft) scStartZeigen("Der Raum ist schon voll."); break;
       case "start":
         if (rolle !== "gast" || !Array.isArray(d.spieler) || d.spieler.length !== 2) return;
         sc.modus = "gast"; sc.ich = d.gastFarbe === 0 ? 0 : 1;
-        scPartieBeginnen({karten: !!d.karten, zeit: [5, 10].includes(d.zeit) ? d.zeit : 10, spieler: d.spieler.map(s => ({name: s?.name, bild: s?.bild && typeof s.bild.id === "string" ? s.bild : null, aufst: s?.aufst}))});
+        scPartieBeginnen({karten: !!d.karten, zeit: schZeitOk(d.zeit), pid: d.pid, spieler: d.spieler.map(s => ({name: s?.name, bild: s?.bild && typeof s.bild.id === "string" ? s.bild : null, aufst: s?.aufst, konto: s?.konto}))});
         break;
       case "zug": {
         if (!sc.laeuft || sc.st.am === sc.ich || !d.m) return;
