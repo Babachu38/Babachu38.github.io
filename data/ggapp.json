@@ -1,5 +1,13 @@
 [
  {
+  "aktion": "is playing",
+  "datum": "",
+  "titel": "Helldivers II",
+  "url": "https://ggapp.io/games/cDnrVO/helldivers-ii",
+  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2NEbnJWTy85NTY4MGVhNy1hYWRjLTRhYWEtYWY2Zi0zNWE3NGNmNDAxMDYuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
+  "bewertung": ""
+ },
+ {
   "aktion": "has beaten",
   "datum": "",
   "titel": "MONSTER HUNTER RISE",
@@ -69,14 +77,6 @@
   "titel": "Yu-Gi-Oh! BAM",
   "url": "https://ggapp.io/games/ilcaQc/yu-gi-oh-bam",
   "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2lsY2FRYy80YTYyZGQ2Ny03YjcxLTQwMGMtODQzYy0zNTVmYTBjZmZmMGQuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
-  "bewertung": ""
- },
- {
-  "aktion": "has abandoned",
-  "datum": "",
-  "titel": "Dragon City",
-  "url": "https://ggapp.io/games/0ghw7Q/dragon-city",
-  "cover": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzLzBnaHc3US8yNzMxNzAxMy1jMDY4LTQ4MTQtYTFkZS0zMzI3MmJmMjkwM2EuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTM1LCJoZWlnaHQiOjIwMi41fX19",
   "bewertung": ""
  }
 ]
