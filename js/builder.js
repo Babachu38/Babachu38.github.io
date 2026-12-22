@@ -120,7 +120,7 @@
         <section class="bd-box bd-gh">${B.token ? `<span>✓ Mit GitHub verbunden</span><button type="button" class="grau" id="bdTrennen">Trennen</button>`
           : `<input id="bdToken" type="password" placeholder="GitHub-Token (github_pat_…)" autocomplete="off" aria-label="GitHub-Token"><label><input type="checkbox" id="bdMerken"> merken</label><button type="button" id="bdVerbinden">Verbinden</button>
              <details><summary>Wofür?</summary><p>Mit Token speichert der Builder direkt im Repo – derselbe Token wie für die Karten-Werkstatt: Fine-grained, nur <code>Babachu38.github.io</code>, „Contents: Read and write“. Er bleibt nur in diesem Browser und geht nur an GitHub. Ohne Token bekommst du die Dateien zum Hochladen.</p></details>`}</section>
-        <div class="bd-tabs" role="tablist">${[["karte", "🃏 Karten"], ["sets", "📚 Sets"], ["vorlagen", "✨ Fähigkeiten-Vorlagen"]].map(([t, n]) => `<button type="button" role="tab" aria-selected="${B.tab === t}" data-bd-tab="${t}">${n}</button>`).join("")}</div>
+        <div class="bd-tabs" role="tablist">${[["karte", "🃏 Karten"], ["sets", "📚 Sets"], ["vorlagen", "✨ Fähigkeiten-Vorlagen"]].map(([t, n]) => `<button type="button" role="tab" aria-selected="${B.tab === t}" data-bd-tab="${t}">${n}</button>`).join("")}<a class="bd-link" href="karten-werkstatt.html" target="_blank" rel="noopener">＋ Neue Karte (Werkstatt)</a></div>
         <div id="bdTab"></div>
       </div>
       <div class="bd-leiste"><span>${offen ? `${offen} ${offen === 1 ? "Datei" : "Dateien"} geändert` : "Alles gespeichert"}${B.meldung ? " · " + esc(B.meldung) : ""}</span>
@@ -244,33 +244,61 @@
   }
 
   // ----- Tab: Sets -----
+  // Karten des Sets und Karten zum Hinzufügen als echte Karten mit Bild, mit Filtern
+  const QUELLEN = {"": "Alle Quellen", ORIG: "★ Originale", MAL: "Anime", GG: "Games"};
+  B.filter = {q: "", r: "", quelle: "", nurNeu: true, sort: "r", zeig: 60};
   function setsTab() {
-    const box = $("bdTab"), sets = B.sets.sets, s = sets[B.set];
+    const box = $("bdTab"), sets = B.sets.sets, s = sets[B.set], f = B.filter;
     box.innerHTML = `<div class="bd-zwei"><section class="bd-box bd-links"><div class="g-knoepfe"><button type="button" id="bdSetNeu">+ Neues Set</button></div>
         ${sets.map((x, i) => `<button type="button" class="bd-treffer${i === B.set ? " an" : ""}" data-bd-set="${i}"><span><b>${esc(x.name)}</b><small>${(x.karten || []).length} Karten · ${x.belohnung ? x.belohnung + " ✨" : "automatische Belohnung"}</small></span></button>`).join("") || '<p class="info-text">Noch keine eigenen Sets.</p>'}
         <p class="info-text">Spielreihen (Persona, Kirby …), „Alle Mythischen“, „Alle Legendären“ und „Shōnen“ macht die Seite automatisch – die stehen hier nicht.</p></section>
       <section class="bd-box">${s ? `<div class="bd-werte"><label>Name<input id="bdSetName" value="${esc(s.name)}" maxlength="40"></label><label>Belohnung ✨ (höchstens ${typeof SET_MAX_LOHN !== "undefined" ? SET_MAX_LOHN : 500})<input id="bdSetLohn" type="number" step="50" min="0" max="${typeof SET_MAX_LOHN !== "undefined" ? SET_MAX_LOHN : 500}" value="${esc(s.belohnung ?? "")}" placeholder="automatisch"></label></div>
         <label>Beschreibung<input id="bdSetText" value="${esc(s.text || "")}" maxlength="120" style="width:100%"></label>
-        <h4>Karten (${(s.karten || []).length})</h4><div class="bd-setkarten">${(s.karten || []).map((x, i) => { const k = setKarte(x);
-          return `<span class="bd-chip${k ? "" : " kaputt"}">${esc(k?.titel || x + " (nicht gefunden)")}<button type="button" data-bd-raus="${i}" aria-label="Entfernen">✕</button></span>`; }).join("") || '<span class="info-text">Noch leer.</span>'}</div>
-        <input type="search" id="bdSetSuche" placeholder="🔍 Karte hinzufügen …" value="${esc(B.setSuche)}" aria-label="Karte zum Set hinzufügen" style="margin-top:12px">
-        <div id="bdSetTreffer"></div>
+        <h4>Im Set (${(s.karten || []).length})</h4><div class="bd-grid" id="bdImSet"></div>
+        <h4>Karten hinzufügen</h4>
+        <div class="bd-filter"><input type="search" id="bdFq" placeholder="🔍 Name …" value="${esc(f.q)}" aria-label="Name filtern">
+          <select id="bdFr" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${Object.keys(R).map(r => `<option value="${r}"${r === f.r ? " selected" : ""}>${R[r].n}</option>`).join("")}</select>
+          <select id="bdFquelle" aria-label="Quelle">${Object.entries(QUELLEN).map(([k, n]) => `<option value="${k}"${k === f.quelle ? " selected" : ""}>${n}</option>`).join("")}</select>
+          <select id="bdFsort" aria-label="Sortierung"><option value="r"${f.sort === "r" ? " selected" : ""}>Seltenheit</option><option value="name"${f.sort === "name" ? " selected" : ""}>Name A–Z</option></select>
+          <label class="bd-check"><input type="checkbox" id="bdFneu"${f.nurNeu ? " checked" : ""}> nur Karten, die noch nicht drin sind</label></div>
+        <p class="info-text" id="bdFzahl"></p><div class="bd-grid" id="bdAuswahl"></div><div class="g-knoepfe" id="bdMehr"></div>
         <div class="g-knoepfe" style="margin-top:14px"><button type="button" class="bd-rot" id="bdSetWeg">Set löschen</button></div>` : '<p class="info-text">Wähle links ein Set oder leg ein neues an.</p>'}</section></div>`;
     $("bdSetNeu").onclick = () => { const n = prompt("Name des neuen Sets:"); if (!n?.trim()) return; sets.push({name: n.trim().slice(0, 40), text: "", karten: []}); B.set = sets.length - 1; geaendert(D_SETS); zeigen(); };
-    box.querySelectorAll("[data-bd-set]").forEach(b => b.onclick = () => { B.set = +b.dataset.bdSet; setsTab(); });
+    box.querySelectorAll("[data-bd-set]").forEach(b => b.onclick = () => { B.set = +b.dataset.bdSet; f.zeig = 60; setsTab(); });
     if (!s) return;
+    s.karten ||= [];
     const aendern = () => { geaendert(D_SETS); leisteNeu(); };
     $("bdSetName").onchange = e => { s.name = e.target.value.trim() || s.name; aendern(); setsTab(); };
     $("bdSetText").onchange = e => { s.text = e.target.value.trim(); aendern(); };
     $("bdSetLohn").onchange = e => { const v = Math.min(typeof SET_MAX_LOHN !== "undefined" ? SET_MAX_LOHN : 500, Math.max(0, Math.round(+e.target.value || 0))); if (v) s.belohnung = v; else delete s.belohnung; aendern(); setsTab(); };
-    box.querySelectorAll("[data-bd-raus]").forEach(b => b.onclick = () => { s.karten.splice(+b.dataset.bdRaus, 1); aendern(); setsTab(); });
     $("bdSetWeg").onclick = () => { if (!confirm(`Set „${s.name}“ löschen?`)) return; sets.splice(B.set, 1); B.set = -1; aendern(); setsTab(); };
-    const su = $("bdSetSuche"), treffer = () => {
-      $("bdSetTreffer").innerHTML = suchListe(B.setSuche, "data-bd-rein", k => imSet(s, k) ? "<small>✓ drin</small>" : "");
-      box.querySelectorAll("[data-bd-rein]").forEach(b => b.onclick = () => { const k = g.nachId[b.dataset.bdRein]; s.karten ||= []; if (!imSet(s, k)) { s.karten.push(setEintrag(k)); aendern(); } setsTab(); $("bdSetSuche").focus(); });
+    // Karten im Set
+    const imSetZeigen = () => {
+      $("bdImSet").innerHTML = s.karten.map((x, i) => { const k = setKarte(x);
+        return k ? `<div class="bd-kz">${karteHTML(k)}<button type="button" data-bd-raus="${i}" aria-label="${esc(k.titel)} entfernen">✕</button></div>` : `<div class="bd-kz kaputt"><span>${esc(x)}<br><small>nicht gefunden</small></span><button type="button" data-bd-raus="${i}" aria-label="Entfernen">✕</button></div>`; }).join("")
+        || '<span class="info-text">Noch leer – unten Karten antippen.</span>';
+      box.querySelector("h4").textContent = `Im Set (${s.karten.length})`;
+      $("bdImSet").querySelectorAll("[data-bd-raus]").forEach(b => b.onclick = () => { s.karten.splice(+b.dataset.bdRaus, 1); aendern(); imSetZeigen(); auswahlZeigen(); });
     };
-    su.oninput = () => { B.setSuche = su.value; treffer(); };
-    treffer();
+    // Auswahl mit Filtern
+    const auswahlZeigen = () => {
+      const q = f.q.trim().toLowerCase();
+      let l = g.karten.filter(k => (!q || k.titel.toLowerCase().includes(q)) && (!f.r || k.r === f.r) && (!f.quelle || k.quelle === f.quelle) && (!f.nurNeu || !imSet(s, k)));
+      if (f.sort === "name") l = [...l].sort((a, b) => a.titel.localeCompare(b.titel, "de"));
+      $("bdFzahl").textContent = `${l.length} ${l.length === 1 ? "Karte" : "Karten"} – antippen zum Hinzufügen oder Entfernen`;
+      $("bdAuswahl").innerHTML = l.slice(0, f.zeig).map(k => `<button type="button" class="bd-kz${imSet(s, k) ? " drin" : ""}" data-bd-wahl="${esc(k.id)}" aria-pressed="${imSet(s, k)}">${karteHTML(k)}</button>`).join("");
+      $("bdMehr").innerHTML = l.length > f.zeig ? `<button type="button" class="grau" id="bdMehrK">${Math.min(60, l.length - f.zeig)} weitere zeigen</button>` : "";
+      $("bdMehrK")?.addEventListener("click", () => { f.zeig += 60; auswahlZeigen(); });
+      $("bdAuswahl").querySelectorAll("[data-bd-wahl]").forEach(b => b.onclick = () => {
+        const k = g.nachId[b.dataset.bdWahl];
+        if (imSet(s, k)) s.karten = s.karten.filter(x => setKarte(x)?.id !== k.id); else s.karten.push(setEintrag(k));
+        aendern(); imSetZeigen();
+        if (f.nurNeu) auswahlZeigen(); else { b.classList.toggle("drin", imSet(s, k)); b.setAttribute("aria-pressed", imSet(s, k)); }
+      });
+    };
+    const fil = (id, feld, ev = "change") => $(id).addEventListener(ev, e => { f[feld] = e.target.type === "checkbox" ? e.target.checked : e.target.value; f.zeig = 60; auswahlZeigen(); });
+    fil("bdFq", "q", "input"); fil("bdFr", "r"); fil("bdFquelle", "quelle"); fil("bdFsort", "sort"); fil("bdFneu", "nurNeu");
+    imSetZeigen(); auswahlZeigen();
   }
 
   // ----- Tab: Vorlagen -----
@@ -290,7 +318,7 @@
   .bd button{min-height:38px;padding:0 14px;border-radius:9px;border:0;background:#5865F2;color:#fff;font:600 14px system-ui;cursor:pointer}.bd button.grau{background:rgba(255,255,255,.12)}.bd button:disabled{opacity:.5;cursor:default}
   .bd .bd-mini{min-height:28px;padding:0 9px;font-size:12px}.bd .bd-rot{background:#b3372b}
   .bd-gh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bd-gh input[type=password]{flex:1;min-width:200px}.bd-gh label{display:flex;align-items:center;gap:6px}.bd-gh details{flex-basis:100%;font-size:13px;color:#aab}
-  .bd-tabs{display:flex;gap:8px;flex-wrap:wrap}.bd-tabs button{background:rgba(255,255,255,.08)}.bd-tabs button[aria-selected=true]{background:#5865F2}
+  .bd-tabs{display:flex;gap:8px;flex-wrap:wrap}.bd-tabs button{background:rgba(255,255,255,.08)}.bd-tabs button[aria-selected=true]{background:#5865F2}.bd-link{margin-left:auto;align-self:center;color:#ffd65d;font-weight:600;text-decoration:none}
   .bd-zwei{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:12px;align-items:start}@media(max-width:760px){.bd-zwei{grid-template-columns:1fr}}
   .bd-links input[type=search],.bd #bdSetSuche{width:100%}.bd-links{display:grid;gap:6px;max-height:75vh;overflow-y:auto}
   .bd .bd-treffer{display:flex;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.05);padding:6px 10px;min-height:48px;width:100%}.bd .bd-treffer.an{outline:2px solid #ffd65d}
@@ -301,6 +329,12 @@
   .bd-werte{display:flex;flex-wrap:wrap;gap:10px}.bd-werte input{width:110px}
   .bd-fx-box{display:grid;gap:8px;margin-top:10px}.bd-fx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,.04)}.bd-fx input{width:120px}
   .bd-fx small{flex-basis:100%;color:#cfd3ff}.bd-fx.kaputt small{color:#ff9b8f}
+  .bd-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bd-filter input[type=search]{flex:1;min-width:180px}.bd .bd-check{display:flex;align-items:center;gap:6px;color:#dde}
+  .bd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px}
+  .bd .bd-kz{position:relative;display:block;padding:0;background:none;min-height:0;border-radius:12px;text-align:left}.bd-kz .gk{width:100%;margin:0;font-size:11px}
+  .bd .bd-kz>button{position:absolute;top:4px;right:4px;min-height:26px;width:26px;padding:0;border-radius:50%;background:rgba(0,0,0,.75);z-index:3}
+  .bd-kz.drin{outline:3px solid #3fdc6a;outline-offset:2px}.bd-kz.drin::after{content:"✓";position:absolute;top:6px;left:8px;z-index:3;background:#3fdc6a;color:#05060f;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-weight:800}
+  .bd-kz.kaputt{display:grid;place-items:center;min-height:150px;border:1px dashed #ff9b8f;color:#ff9b8f;text-align:center;font-size:12px}
   .bd-vorlage{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px}.bd-vorlage small{color:#aab;grid-column:1}.bd-vorlage button{grid-row:1/3;grid-column:2;align-self:center}
   .bd-leiste{position:sticky;bottom:0;margin-top:auto;display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 16px;background:rgba(10,11,24,.96);border-top:1px solid rgba(255,255,255,.1);z-index:5;flex-wrap:wrap;font-size:14px}`;
 

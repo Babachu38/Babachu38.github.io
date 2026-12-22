@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Karten-Werkstatt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#05060f;color:#eee;font:15px/1.45 system-ui,sans-serif;padding:24px 16px 60px}
+main{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+h1{margin:0;font-size:24px}
+h2{margin:0 0 10px;font-size:17px}
+p{margin:0 0 10px;color:#bbc}
+small{color:#99a}
+a{color:#8fa0ff}
+section{background:#14162b;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px}
+input,textarea,select{width:100%;min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#0c0d1c;color:#fff;font:15px system-ui;padding:8px 12px}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:13px;color:#aab;margin:10px 0 4px}
+button{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#eee;font:600 14px system-ui;padding:0 14px;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.2)}
+button:disabled{opacity:.45;cursor:default}
+button.haupt{background:#5865F2;border-color:#5865F2;color:#fff}
+button.gruen{background:#2f9e5b;border-color:#2f9e5b;color:#fff}
+button.rot{background:none;border-color:rgba(255,90,90,.5);color:#ff8a8a}
+.zeile{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.werk{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.ablage{position:relative;width:300px;height:450px;margin:0 auto;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#1a1c30 0 25%,#14162b 0 50%) 0 0/24px 24px;border:3px solid var(--rf,#555);box-shadow:0 0 0 1px #000,0 10px 30px rgba(0,0,0,.6);touch-action:none;cursor:grab}
+.ablage.zieht{cursor:grabbing}
+.ablage canvas{position:absolute;inset:0;width:100%;height:100%}
+.ablage .titelleiste{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.85));font:800 16px system-ui;text-shadow:1px 1px 0 #000;pointer-events:none}
+.ablage .titelleiste small{display:block;font-weight:700;font-size:11px;color:var(--rf)}
+.leer{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;padding:20px;color:#aab;pointer-events:none}
+.leer b{font-size:40px}
+.leer[hidden]{display:none}
+.ablage.drueber{outline:3px dashed #ffd65d;outline-offset:-10px}
+.regler{display:flex;align-items:center;gap:8px;margin-top:10px}
+.regler input[type=range]{flex:1;min-height:0;padding:0}
+.seltenheiten{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.seltenheiten button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;min-height:48px;border-width:2px;text-align:left}
+.seltenheiten button small{font-weight:400;font-size:11px}
+.seltenheiten button.an{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c)}
+.stapel{display:flex;gap:10px;flex-wrap:wrap}
+.stapel .karte{position:relative;width:96px;text-align:center;font-size:12px}
+.stapel .karte img{width:96px;height:144px;object-fit:cover;border-radius:8px;border:2px solid var(--c);display:block;background:#222}
+.stapel .karte button{position:absolute;top:3px;right:3px;min-height:0;width:24px;height:24px;padding:0;border-radius:50%;background:rgba(0,0,0,.7)}
+.stapel .karte span{display:block;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vorhanden{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;max-height:420px;overflow-y:auto;margin-top:10px}
+.vorhanden button{display:flex;flex-direction:column;gap:3px;padding:4px;min-height:0;border-width:2px;border-color:var(--c);font:11px system-ui;text-align:center}
+.vorhanden img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#222}
+.vorhanden span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.meldung{padding:10px 12px;border-radius:10px;background:rgba(88,101,242,.15);border:1px solid rgba(143,160,255,.35);margin-top:10px;white-space:pre-line}
+.meldung.fehler{background:rgba(255,80,80,.12);border-color:rgba(255,80,80,.4)}
+.meldung.ok{background:rgba(47,158,91,.15);border-color:rgba(47,158,91,.5)}
+details summary{cursor:pointer;font-weight:700}
+code{background:#0c0d1c;padding:1px 5px;border-radius:5px}
+.modus{display:inline-block;padding:2px 8px;border-radius:6px;background:#ffd65d;color:#1a1a1a;font-weight:800;font-size:12px}
+@media(max-width:760px){.werk{grid-template-columns:1fr}}
+.db-quellen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.db-quellen button{min-height:38px;padding:0 12px;font-size:14px}.db-quellen button.an{background:#5865F2;color:#fff;border-color:#5865F2}
+.db-ergebnis{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:12px;max-height:520px;overflow-y:auto;padding:2px}
+.db-ergebnis button{display:grid;gap:4px;padding:6px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff;text-align:left;cursor:pointer;min-height:0}
+.db-ergebnis button:hover,.db-ergebnis button:focus-visible{border-color:#ffd65d}
+.db-ergebnis img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:7px;background:#222}
+.db-ergebnis b{font-size:12.5px;line-height:1.25}.db-ergebnis small{color:#99a;font-size:11.5px}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>🃏 Karten-Werkstatt</h1><p>Bild reinziehen, zuschneiden, Name, Seltenheit und Text eintragen – fertig. Die Werkstatt macht das WebP, die ID und den Eintrag in <code>gacha/karten.json</code> für dich.</p></div>
+
+  <section id="githubBox">
+    <h2>Verbindung zu GitHub</h2>
+    <p id="ghStatus">Mit einem GitHub-Zugangsschlüssel (Token) speichert die Werkstatt neue Karten direkt im Repo. Ohne Token bekommst du eine Zip-Datei zum Hochladen.</p>
+    <div class="zeile"><input id="ghToken" type="password" placeholder="github_pat_…" autocomplete="off" style="flex:1;min-width:220px" aria-label="GitHub-Token"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ghMerken" style="width:auto;min-height:0"> auf diesem Gerät merken</label><button type="button" id="ghVerbinden" class="haupt">Verbinden</button><button type="button" id="ghTrennen" hidden>Token löschen</button></div>
+    <details style="margin-top:10px"><summary>Wie bekomme ich einen Token?</summary>
+      <ol>
+        <li>Öffne <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained tokens → Generate new token</a>.</li>
+        <li>Name z. B. „Karten-Werkstatt“, Ablaufdatum nach Wunsch.</li>
+        <li><b>Repository access:</b> „Only select repositories“ → <code>Babachu38.github.io</code>.</li>
+        <li><b>Permissions → Repository permissions → Contents:</b> „Read and write“.</li>
+        <li>Token erstellen, kopieren und hier einfügen.</li>
+      </ol>
+      <p>Der Token bleibt nur in deinem Browser (bei „merken“ im Speicher dieses Geräts) und geht nur an GitHub. Gib ihn niemandem und benutz „merken“ nur auf deinem eigenen Gerät.</p></details>
+  </section>
+
+  <section>
+    <h2>🔎 Bild aus einer Datenbank</h2>
+    <p><small>Quelle wählen, Namen eintippen (oder leer lassen für die beliebtesten) – Bild antippen, dann landet es mit Namen unten in der Karte und du musst es nur noch zuschneiden.</small></p>
+    <div class="db-quellen" id="dbQuellen"></div>
+    <div class="zeile"><input type="search" id="dbSuche" placeholder="Name suchen … (leer = beliebteste)" style="flex:1;min-width:200px" aria-label="In der Datenbank suchen"><button type="button" id="dbLos">Suchen</button></div>
+    <div id="dbMeldung"></div>
+    <div class="db-ergebnis" id="dbErgebnis"></div>
+    <div class="zeile" style="margin-top:10px"><button type="button" id="dbMehr" hidden>Mehr laden</button></div>
+  </section>
+
+  <section>
+    <h2 id="formTitel">Neue Karte</h2>
+    <div class="werk">
+      <div>
+        <div class="ablage" id="ablage" tabindex="0" aria-label="Bild hier ablegen oder klicken zum Auswählen">
+          <canvas id="leinwand" width="300" height="450"></canvas>
+          <div class="leer" id="leerHinweis"><b>🖼</b>Bild hierher ziehen,<br>einfügen (Strg + V)<br>oder klicken</div>
+          <div class="titelleiste" id="vorschauTitel"></div>
+        </div>
+        <input type="file" id="datei" accept="image/*" hidden>
+        <div class="regler"><small>Zoom</small><input type="range" id="zoom" min="0" max="100" value="0" aria-label="Zoom"><button type="button" id="einpassen" title="Bild füllt die Karte">Füllen</button></div>
+        <p style="margin-top:6px"><small>Ziehen zum Verschieben, Mausrad oder Regler zum Zoomen. Gespeichert wird genau dieser Ausschnitt (300 × 450).</small></p>
+      </div>
+      <div>
+        <label for="titel">Name auf der Karte</label>
+        <input id="titel" maxlength="60" placeholder="z. B. Der Schreiner">
+        <label for="text">Beschreibung (erscheint beim Antippen)</label>
+        <textarea id="text" maxlength="300" placeholder="Kurzer, lustiger Text …"></textarea>
+        <label>Seltenheit</label>
+        <div class="seltenheiten" id="seltenheiten"></div>
+        <label for="kid">ID <small>(wird automatisch aus dem Namen gemacht – später nie mehr ändern)</small></label>
+        <input id="kid" maxlength="40" placeholder="wird automatisch erstellt">
+        <div class="zeile" style="margin-top:14px"><button type="button" class="haupt" id="aufStapel">＋ Zum Stapel</button><button type="button" id="leeren">Formular leeren</button></div>
+        <div id="formMeldung"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Stapel <small id="stapelZahl"></small></h2>
+    <p>Sammle hier mehrere Karten und speichere sie dann alle auf einmal.</p>
+    <div class="stapel" id="stapel"></div>
+    <div class="zeile" style="margin-top:12px"><button type="button" class="gruen" id="speichern" disabled>Auf GitHub speichern</button><button type="button" id="zipKnopf" disabled>Als Zip herunterladen</button></div>
+    <div id="speicherMeldung"></div>
+  </section>
+
+  <section>
+    <h2>Vorhandene Karten <small id="vorhandenZahl"></small></h2>
+    <p>Tipp auf eine Karte, um Name, Text, Seltenheit oder Bild zu ändern. Die ID bleibt dabei gleich, damit niemand die Karte aus seinem Album verliert.</p>
+    <input type="search" id="suche" placeholder="🔍 Karte suchen …" aria-label="Karte suchen">
+    <div class="vorhanden" id="vorhanden"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script>
+const REPO = "Babachu38/Babachu38.github.io", DATEI = "gacha/karten.json", B = 300, H = 450;
+const SELTEN = [["mythisch", "Mythisch", "#ff4fd8", "1 %"], ["legendaer", "Legendär", "#ffe27a", "3 %"], ["episch", "Episch", "#ffab2e", "8 %"], ["selten", "Selten", "#b05cff", "15 %"],
+  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", "29 %"], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", "34 %"], ["muell", "Müll-Rare", "#7a6a3a", "10 %"]];
+const FARBE = Object.fromEntries(SELTEN.map(s => [s[0], s[2]]));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+const z = {img: null, x: 0, y: 0, s: 1, min: 1, seltenheit: "selten", bearbeiten: null, bildNeu: false, stapel: [], daten: null, sha: null, token: ""};
+const normSelten = s => { const t = String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/[^a-z]/g, ""); return SELTEN.find(x => x[0] === t || x[0].startsWith(t.slice(0, 6)))?.[0] || "selten"; };
+
+// ----- Seltenheit -----
+$("seltenheiten").innerHTML = SELTEN.map(([k, n, c, p]) => `<button type="button" data-s="${k}" style="--c:${c}"><span style="color:${c}">${n}</span><small>${p} Ziehchance</small></button>`).join("");
+$("seltenheiten").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { z.seltenheit = b.dataset.s; formAnzeigen(); } });
+
+// ----- Bilder aus Datenbanken (ohne eigenen Schlüssel, direkt aus dem Browser) -----
+// MyAnimeList über Jikan (Figuren + Menschen, nach Favoriten), Wikipedia (Figuren aus Spielen, Filmen und Serien,
+// Schauspieler – nach Bekanntheit = Anzahl der Links darauf), Deezer (Musiker, nach Fans).
+const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=30&gsrsort=incoming_links_desc&prop=pageimages&piprop=thumbnail&pithumbsize=700&pilicense=any&gsrsearch=";
+const DB = {
+  anime: {n: "🎌 Anime-Figuren", hol: (q, s) => jikan(q ? `characters?q=${encodeURIComponent(q)}&order_by=favorites&sort=desc&limit=24&page=${s}` : `top/characters?limit=24&page=${s}`).catch(() => anilist("characters", q, s))},
+  sprecher: {n: "🎙 Anime-Menschen", hol: (q, s) => jikan(q ? `people?q=${encodeURIComponent(q)}&order_by=favorites&sort=desc&limit=24&page=${s}` : `top/people?limit=24&page=${s}`).catch(() => anilist("staff", q, s))},
+  spiel: {n: "🎮 Videospiel-Figuren", hol: (q, s) => wiki(`"video game" ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox character"`, s)},
+  film: {n: "🎬 Film- & Serienfiguren", hol: (q, s) => wiki(`(film OR television OR series) ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox character"`, s)},
+  schauspieler: {n: "🎭 Schauspieler", hol: (q, s) => wiki(`(actor OR actress) ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox person"`, s)},
+  musik: {n: "🎵 Musiker", hol: (q, s) => deezer(q, s)}
+};
+const db = {quelle: "anime", seite: 1, liste: []};
+async function jikan(pfad) {
+  const r = await fetch("https://api.jikan.moe/v4/" + pfad); if (!r.ok) throw new Error("MyAnimeList antwortet nicht.");
+  const d = await r.json();
+  return {mehr: !!d.pagination?.has_next_page, liste: (d.data || []).map(x => ({name: x.name, bild: x.images?.jpg?.image_url || x.images?.webp?.image_url, info: `❤ ${(x.favorites || 0).toLocaleString("de-DE")} · MyAnimeList`}))};
+}
+// Ersatz, wenn Jikan (der MAL-Zugang) gerade nicht antwortet: AniList hat dieselben Figuren, auch nach Favoriten
+async function anilist(art, q, seite) {
+  const query = `query($s:String,$p:Int){Page(page:$p,perPage:24){pageInfo{hasNextPage} ${art}(search:$s,sort:FAVOURITES_DESC){name{full} image{large} favourites}}}`;
+  const r = await fetch("https://graphql.anilist.co", {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({query, variables: {s: q || null, p: seite}})});
+  if (!r.ok) throw new Error("MyAnimeList und AniList antworten gerade nicht – später nochmal probieren.");
+  const d = (await r.json()).data?.Page || {};
+  return {mehr: !!d.pageInfo?.hasNextPage, liste: (d[art] || []).map(x => ({name: x.name?.full, bild: x.image?.large, info: `❤ ${(x.favourites || 0).toLocaleString("de-DE")} · AniList`}))};
+}
+async function wiki(suche, seite) {
+  const r = await fetch(WIKI + encodeURIComponent(suche) + "&gsroffset=" + (seite - 1) * 30); if (!r.ok) throw new Error("Wikipedia antwortet nicht.");
+  const d = await r.json();
+  const liste = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.thumbnail)
+    .map(p => ({name: p.title.replace(/\s*\((character|video game character|actor|actress|singer|musician|Marvel Comics|DC Comics)\)$/i, ""), bild: p.thumbnail.source, info: "Wikipedia"}));
+  return {mehr: !!d.continue, liste};
+}
+function deezer(q, seite) {   // Deezer erlaubt nur JSONP aus dem Browser
+  return new Promise((ok, nein) => {
+    const cb = "dz" + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement("script");
+    const fertig = () => { delete window[cb]; s.remove(); };
+    window[cb] = d => { fertig(); const l = (d.data || []).sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+      ok({mehr: !!d.next, liste: l.map(x => ({name: x.name, bild: x.picture_xl || x.picture_big, info: x.nb_fan ? `♥ ${x.nb_fan.toLocaleString("de-DE")} Fans · Deezer` : "Deezer"}))}); };
+    s.onerror = () => { fertig(); nein(new Error("Deezer antwortet nicht.")); };
+    s.src = (q ? `https://api.deezer.com/search/artist?q=${encodeURIComponent(q)}&limit=30&index=${(seite - 1) * 30}` : `https://api.deezer.com/chart/0/artists?limit=30&index=${(seite - 1) * 30}`) + `&output=jsonp&callback=${cb}`;
+    document.head.append(s);
+  });
+}
+function dbQuellenZeigen() {
+  $("dbQuellen").innerHTML = Object.entries(DB).map(([k, v]) => `<button type="button" data-db="${k}" class="${k === db.quelle ? "an" : ""}" aria-pressed="${k === db.quelle}">${v.n}</button>`).join("");
+}
+async function dbSuchen(weiter) {
+  db.seite = weiter ? db.seite + 1 : 1;
+  if (!weiter) { db.liste = []; $("dbErgebnis").innerHTML = ""; }
+  meldung("dbMeldung", "Sucht …"); $("dbMehr").hidden = true;
+  try {
+    const r = await DB[db.quelle].hol($("dbSuche").value.trim(), db.seite);
+    const neu = r.liste.filter(x => x.bild && !db.liste.some(y => y.bild === x.bild)); db.liste.push(...neu);
+    $("dbErgebnis").insertAdjacentHTML("beforeend", neu.map(x => `<button type="button" data-db-bild="${esc(x.bild)}" data-db-name="${esc(x.name)}"><img src="${esc(x.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(x.name)}</b><small>${esc(x.info)}</small></button>`).join(""));
+    $("dbMeldung").innerHTML = db.liste.length ? "" : '<div class="meldung">Nichts mit Bild gefunden – anders schreiben oder andere Quelle probieren.</div>';
+    $("dbMehr").hidden = !r.mehr;
+  } catch (e) { meldung("dbMeldung", esc(e.message), "fehler"); }
+}
+// Bild laden: direkt, sonst über einen Bild-Proxy (manche Seiten erlauben das Weiterverarbeiten im Browser nicht)
+async function bildVonUrl(url, name) {
+  meldung("formMeldung", "Lädt das Bild …");
+  const holen = async u => { const r = await fetch(u, {mode: "cors", referrerPolicy: "no-referrer"}); if (!r.ok) throw new Error(); const b = await r.blob(); if (!b.type.startsWith("image/")) throw new Error(); return b; };
+  let blob;
+  try { blob = await holen(url); } catch { try { blob = await holen("https://wsrv.nl/?url=" + encodeURIComponent(url) + "&output=png"); } catch { meldung("formMeldung", "Dieses Bild ließ sich nicht laden – nimm ein anderes oder speichere es und zieh es rein.", "fehler"); return; } }
+  bildLaden(blob);
+  if (name && (!$("titel").value || confirm(`Name auf „${name}“ ändern?`))) { $("titel").value = name.slice(0, 60); formAnzeigen(); }
+  $("formMeldung").innerHTML = "";
+  $("ablage").scrollIntoView({behavior: "smooth", block: "center"});
+}
+$("dbQuellen").addEventListener("click", e => { const b = e.target.closest("[data-db]"); if (!b) return; db.quelle = b.dataset.db; dbQuellenZeigen(); dbSuchen(false); });
+$("dbLos").addEventListener("click", () => dbSuchen(false));
+$("dbSuche").addEventListener("keydown", e => { if (e.key === "Enter") dbSuchen(false); });
+$("dbMehr").addEventListener("click", () => dbSuchen(true));
+$("dbErgebnis").addEventListener("click", e => { const b = e.target.closest("[data-db-bild]"); if (b) bildVonUrl(b.dataset.dbBild, b.dataset.dbName); });
+dbQuellenZeigen();
+
+// ----- Bild laden -----
+const leinwand = $("leinwand"), ctx = leinwand.getContext("2d"), ablage = $("ablage");
+function bildLaden(quelle) {
+  const url = typeof quelle === "string" ? quelle : URL.createObjectURL(quelle);
+  const img = new Image();
+  img.onload = () => { z.img = img; z.bildNeu = true; einpassen(); };
+  img.onerror = () => meldung("formMeldung", "Das Bild konnte nicht gelesen werden.", "fehler");
+  img.src = url;
+}
+function einpassen() {
+  if (!z.img) return;
+  z.min = Math.min(B / z.img.width, H / z.img.height);              // ganz sichtbar
+  z.s = Math.max(B / z.img.width, H / z.img.height);                // füllt die Karte
+  z.x = (B - z.img.width * z.s) / 2; z.y = (H - z.img.height * z.s) / 2;
+  $("zoom").value = zoomZuRegler(z.s); zeichnen();
+}
+const zoomMax = () => z.min * 8;
+const zoomZuRegler = s => Math.round(Math.log(s / z.min) / Math.log(zoomMax() / z.min) * 100);
+const reglerZuZoom = v => z.min * Math.pow(zoomMax() / z.min, v / 100);
+function zoomen(neu, cx = B / 2, cy = H / 2) {
+  neu = Math.max(z.min, Math.min(zoomMax(), neu));
+  z.x = cx - (cx - z.x) * neu / z.s; z.y = cy - (cy - z.y) * neu / z.s; z.s = neu;
+  $("zoom").value = zoomZuRegler(neu); zeichnen();
+}
+function zeichnen() {
+  ctx.clearRect(0, 0, B, H);
+  $("leerHinweis").hidden = !!z.img;
+  if (!z.img) return;
+  ctx.fillStyle = "#111"; ctx.fillRect(0, 0, B, H);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(z.img, z.x, z.y, z.img.width * z.s, z.img.height * z.s);
+}
+ablage.addEventListener("click", () => { if (!z.zog) $("datei").click(); z.zog = false; });
+ablage.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("datei").click(); } });
+$("datei").addEventListener("change", e => { if (e.target.files[0]) bildLaden(e.target.files[0]); e.target.value = ""; });
+ablage.addEventListener("dragover", e => { e.preventDefault(); ablage.classList.add("drueber"); });
+ablage.addEventListener("dragleave", () => ablage.classList.remove("drueber"));
+ablage.addEventListener("drop", e => {
+  e.preventDefault(); ablage.classList.remove("drueber");
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/"));
+  if (f) bildLaden(f); else meldung("formMeldung", "Das war kein Bild. Tipp: Bild erst speichern und dann reinziehen.", "fehler");
+});
+document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); bildLaden(f); } });
+// verschieben
+let zug = null;
+ablage.addEventListener("pointerdown", e => { if (!z.img) return; zug = {x: e.clientX, y: e.clientY, ox: z.x, oy: z.y, id: e.pointerId}; ablage.setPointerCapture(e.pointerId); ablage.classList.add("zieht"); });
+ablage.addEventListener("pointermove", e => {
+  if (!zug) return;
+  const f = B / ablage.clientWidth;
+  z.x = zug.ox + (e.clientX - zug.x) * f; z.y = zug.oy + (e.clientY - zug.y) * f;
+  if (Math.hypot(e.clientX - zug.x, e.clientY - zug.y) > 4) z.zog = true;
+  zeichnen();
+});
+ablage.addEventListener("pointerup", () => { zug = null; ablage.classList.remove("zieht"); });
+ablage.addEventListener("wheel", e => {
+  if (!z.img) return; e.preventDefault();
+  const r = ablage.getBoundingClientRect(), f = B / r.width;
+  zoomen(z.s * Math.pow(1.0015, -e.deltaY), (e.clientX - r.left) * f, (e.clientY - r.top) * f);
+}, {passive: false});
+$("zoom").addEventListener("input", e => zoomen(reglerZuZoom(+e.target.value)));
+$("einpassen").addEventListener("click", einpassen);
+
+// ----- Formular -----
+const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFKD").replace(/[^a-z0-9]/g, "").slice(0, 40);
+const alleIds = () => new Set([...(z.daten?.karten || []).map(k => k.id), ...z.stapel.filter(k => !k.bearbeiten).map(k => k.id)]);
+function idVorschlag() {
+  if (z.bearbeiten) return z.bearbeiten;
+  const basis = slug($("titel").value) || "karte", ids = alleIds();
+  let id = basis, n = 2; while (ids.has(id)) id = basis + n++;
+  return id;
+}
+let idVonHand = false;
+$("kid").addEventListener("input", () => { idVonHand = !!$("kid").value; });
+$("titel").addEventListener("input", formAnzeigen);
+function formAnzeigen() {
+  if (!idVonHand || z.bearbeiten) $("kid").value = idVorschlag();
+  $("kid").disabled = !!z.bearbeiten;
+  document.querySelectorAll("#seltenheiten button").forEach(b => b.classList.toggle("an", b.dataset.s === z.seltenheit));
+  ablage.style.setProperty("--rf", FARBE[z.seltenheit]);
+  const s = SELTEN.find(x => x[0] === z.seltenheit);
+  $("vorschauTitel").innerHTML = $("titel").value ? `${esc($("titel").value)}<small>${s[1]}</small>` : "";
+  $("formTitel").innerHTML = z.bearbeiten ? `Karte bearbeiten <span class="modus">${esc(z.bearbeiten)}</span>` : "Neue Karte";
+  $("aufStapel").textContent = z.bearbeiten ? "✓ Änderung zum Stapel" : "＋ Zum Stapel";
+}
+function formLeeren() {
+  z.img = null; z.bearbeiten = null; z.bildNeu = false; idVonHand = false;
+  $("titel").value = ""; $("text").value = ""; $("kid").value = ""; $("formMeldung").innerHTML = "";
+  zeichnen(); formAnzeigen();
+}
+$("leeren").addEventListener("click", formLeeren);
+function meldung(ziel, text, art = "") { $(ziel).innerHTML = `<div class="meldung ${art}">${text}</div>`; }
+
+const leinwandBlob = () => new Promise(r => leinwand.toBlob(b => r(b), "image/webp", 0.86));
+$("aufStapel").addEventListener("click", async () => {
+  const titel = $("titel").value.trim(), text = $("text").value.trim();
+  let id = z.bearbeiten || slug($("kid").value) || idVorschlag();
+  if (!titel) { meldung("formMeldung", "Bitte gib der Karte einen Namen.", "fehler"); $("titel").focus(); return; }
+  if (!z.bearbeiten && !z.img) { meldung("formMeldung", "Bitte zieh erst ein Bild auf die Karte.", "fehler"); return; }
+  if (!z.bearbeiten && alleIds().has(id)) { meldung("formMeldung", `Die ID „${esc(id)}“ gibt es schon – nimm eine andere.`, "fehler"); return; }
+  let blob = null, ext = "webp";
+  if (z.img && (z.bildNeu || !z.bearbeiten)) {
+    blob = await leinwandBlob();
+    if (!blob) { meldung("formMeldung", "Das Bild konnte nicht umgewandelt werden.", "fehler"); return; }
+    if (blob.type !== "image/webp") ext = "png";   // ältere Safari-Versionen können kein WebP
+  }
+  const alt = z.bearbeiten ? z.daten.karten.find(k => k.id === z.bearbeiten) : null;
+  const bild = blob ? (alt?.bild && alt.bild.endsWith("." + ext) ? alt.bild : `gacha/${id}.${ext}`) : alt?.bild || "";
+  z.stapel = z.stapel.filter(k => k.id !== id);
+  z.stapel.push({id, titel, text, seltenheit: z.seltenheit, bild, blob, vorschau: blob ? URL.createObjectURL(blob) : alt?.bild, bearbeiten: !!z.bearbeiten});
+  formLeeren(); stapelZeigen();
+  meldung("formMeldung", `„${esc(titel)}“ liegt auf dem Stapel. Nächste Karte?`, "ok");
+});
+
+// ----- Stapel -----
+function stapelZeigen() {
+  $("stapel").innerHTML = z.stapel.map((k, i) => `<div class="karte" style="--c:${FARBE[k.seltenheit]}"><img src="${esc(k.vorschau || "")}" alt=""><button type="button" data-weg="${i}" aria-label="${esc(k.titel)} vom Stapel nehmen">✕</button><span>${k.bearbeiten ? "✎ " : ""}${esc(k.titel)}</span></div>`).join("") || "<small>Noch leer.</small>";
+  $("stapelZahl").textContent = z.stapel.length ? `(${z.stapel.length})` : "";
+  $("speichern").disabled = !z.stapel.length || !z.token;
+  $("zipKnopf").disabled = !z.stapel.length;
+}
+$("stapel").addEventListener("click", e => { const b = e.target.closest("[data-weg]"); if (b) { z.stapel.splice(+b.dataset.weg, 1); stapelZeigen(); } });
+
+// Karten in die Liste einarbeiten (neue anhängen, geänderte ersetzen)
+function zusammenfuehren(daten) {
+  const d = JSON.parse(JSON.stringify(daten));
+  for (const k of z.stapel) {
+    const e = {id: k.id, titel: k.titel, bild: k.bild, seltenheit: k.seltenheit, text: k.text};
+    const i = d.karten.findIndex(x => x.id === k.id);
+    if (i >= 0) d.karten[i] = {...d.karten[i], ...e}; else d.karten.push(e);
+  }
+  return d;
+}
+const jsonText = d => JSON.stringify(d, null, 2) + "\n";
+
+// ----- Ohne Token: Zip zum Hochladen -----
+$("zipKnopf").addEventListener("click", async () => {
+  if (!window.JSZip) { meldung("speicherMeldung", "Die Zip-Funktion lädt noch – versuch es gleich nochmal.", "fehler"); return; }
+  const zip = new JSZip();
+  for (const k of z.stapel) if (k.blob) zip.file(k.bild, k.blob);
+  zip.file(DATEI, jsonText(zusammenfuehren(z.daten)));
+  const blob = await zip.generateAsync({type: "blob"});
+  const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: "neue-karten.zip"}); a.click();
+  meldung("speicherMeldung", `Zip heruntergeladen (${z.stapel.length} ${z.stapel.length === 1 ? "Karte" : "Karten"}). Entpacken und den Ordner „gacha“ ins Repo hochladen – die karten.json darin ersetzt die alte.`, "ok");
+});
+
+// ----- GitHub -----
+const gh = (pfad, opt = {}) => fetch(`https://api.github.com/repos/${REPO}/${pfad}`, {...opt, headers: {Authorization: "Bearer " + z.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {})}});
+const zuBase64 = async blob => { const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(s); };
+const textZuBase64 = t => zuBase64(new Blob([t]));
+const base64ZuText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
+async function ghDateiSha(pfad) { const r = await gh("contents/" + encodeURIComponent(pfad).replace(/%2F/g, "/")); return r.ok ? (await r.json()).sha : null; }
+async function ghVerbinden(token, still) {
+  z.token = token.trim();
+  if (!z.token) return;
+  $("ghStatus").textContent = "Verbinde …";
+  try {
+    const r = await gh("contents/" + DATEI);
+    if (r.status === 401) throw new Error("Der Token ist ungültig oder abgelaufen.");
+    if (r.status === 404) throw new Error("Kein Zugriff auf das Repo – hast du beim Token „Only select repositories → Babachu38.github.io“ gewählt?");
+    if (!r.ok) throw new Error("GitHub antwortet mit Fehler " + r.status + ".");
+    const d = await r.json();
+    z.sha = d.sha; z.daten = JSON.parse(base64ZuText(d.content));
+    if ($("ghMerken").checked) localStorage.setItem("werkstattToken", z.token);
+    $("ghStatus").innerHTML = `✓ Verbunden mit <b>${REPO}</b>. Neue Karten werden direkt gespeichert.`;
+    $("ghTrennen").hidden = false; $("ghToken").value = ""; $("ghToken").placeholder = "verbunden ✓";
+    vorhandenZeigen(); stapelZeigen();
+  } catch (e) {
+    z.token = ""; if (!still) localStorage.removeItem("werkstattToken");
+    $("ghStatus").innerHTML = `<span style="color:#ff8a8a">✗ ${esc(e.message)}</span>`;
+    stapelZeigen();
+  }
+}
+$("ghVerbinden").addEventListener("click", () => ghVerbinden($("ghToken").value));
+$("ghToken").addEventListener("keydown", e => { if (e.key === "Enter") ghVerbinden($("ghToken").value); });
+$("ghTrennen").addEventListener("click", () => { localStorage.removeItem("werkstattToken"); z.token = ""; $("ghTrennen").hidden = true; $("ghToken").placeholder = "github_pat_…"; $("ghStatus").textContent = "Token gelöscht."; stapelZeigen(); });
+
+$("speichern").addEventListener("click", async () => {
+  if (!z.token || !z.stapel.length) return;
+  const knopf = $("speichern"); knopf.disabled = true;
+  const namen = z.stapel.map(k => k.titel).join(", ");
+  try {
+    let n = 0;
+    for (const k of z.stapel) {
+      if (!k.blob) continue;
+      meldung("speicherMeldung", `Lade Bild ${++n} hoch: ${esc(k.titel)} …`);
+      const sha = await ghDateiSha(k.bild);
+      const r = await gh("contents/" + k.bild, {method: "PUT", body: JSON.stringify({message: `Kartenbild: ${k.titel}`, content: await zuBase64(k.blob), ...(sha ? {sha} : {})})});
+      if (!r.ok) throw new Error(`Bild „${k.titel}“: Fehler ${r.status} ${(await r.json().catch(() => ({}))).message || ""}`);
+    }
+    meldung("speicherMeldung", "Trage die Karten in karten.json ein …");
+    // frisch holen, falls sich die Datei inzwischen geändert hat
+    const akt = await (await gh("contents/" + DATEI)).json();
+    const neu = zusammenfuehren(JSON.parse(base64ZuText(akt.content)));
+    const r = await gh("contents/" + DATEI, {method: "PUT", body: JSON.stringify({message: `Karten: ${namen}`.slice(0, 120), content: await textZuBase64(jsonText(neu)), sha: akt.sha})});
+    if (!r.ok) throw new Error(`karten.json: Fehler ${r.status} ${(await r.json().catch(() => ({}))).message || ""}`);
+    const fertig = (await r.json()).content;
+    z.daten = neu; z.sha = fertig?.sha || null;
+    const anz = z.stapel.length; z.stapel = []; stapelZeigen(); vorhandenZeigen();
+    meldung("speicherMeldung", `✓ ${anz} ${anz === 1 ? "Karte" : "Karten"} gespeichert: ${esc(namen)}.\nIn etwa 1–2 Minuten sind sie auf der Seite (GitHub Pages baut kurz neu).`, "ok");
+  } catch (e) {
+    meldung("speicherMeldung", "✗ " + esc(e.message) + "\nDer Stapel bleibt erhalten – du kannst es nochmal versuchen oder die Zip nehmen.", "fehler");
+  }
+  stapelZeigen();
+});
+
+// ----- Vorhandene Karten -----
+function vorhandenZeigen() {
+  const q = slug($("suche").value), liste = (z.daten?.karten || []).filter(k => !q || slug(k.titel + k.id).includes(q));
+  $("vorhandenZahl").textContent = z.daten ? `(${z.daten.karten.length})` : "";
+  $("vorhanden").innerHTML = liste.slice().reverse().map(k => `<button type="button" data-id="${esc(k.id)}" style="--c:${FARBE[normSelten(k.seltenheit)]}"><img src="${esc(k.bild)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(k.titel)}</span></button>`).join("");
+}
+$("suche").addEventListener("input", vorhandenZeigen);
+$("vorhanden").addEventListener("click", e => {
+  const b = e.target.closest("[data-id]"); if (!b) return;
+  const k = z.daten.karten.find(x => x.id === b.dataset.id); if (!k) return;
+  formLeeren();
+  z.bearbeiten = k.id; z.seltenheit = normSelten(k.seltenheit);
+  $("titel").value = k.titel || ""; $("text").value = k.text || "";
+  if (k.bild) { const img = new Image(); img.onload = () => { z.img = img; einpassen(); z.bildNeu = false; }; img.src = k.bild + "?t=" + Date.now(); }
+  formAnzeigen(); scrollTo({top: $("formTitel").offsetTop - 20, behavior: "smooth"});
+});
+// Bild beim Bearbeiten geändert (verschoben/gezoomt) -> neu speichern
+ablage.addEventListener("pointerup", () => { if (z.bearbeiten && z.img && z.zog) z.bildNeu = true; });
+ablage.addEventListener("wheel", () => { if (z.bearbeiten && z.img) z.bildNeu = true; });
+$("zoom").addEventListener("change", () => { if (z.bearbeiten) z.bildNeu = true; });
+
+// ----- Start -----
+(async () => {
+  formAnzeigen(); zeichnen(); stapelZeigen();
+  try { z.daten = await (await fetch(DATEI + "?t=" + Date.now())).json(); } catch { z.daten = {karten: []}; }
+  vorhandenZeigen();
+  const t = localStorage.getItem("werkstattToken");
+  if (t) { $("ghMerken").checked = true; ghVerbinden(t, true); }
+})();
+</script>
+</body>
+</html>
