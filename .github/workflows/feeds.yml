@@ -743,12 +743,12 @@ jobs:
           cache.setdefault("alben", {}); cache.setdefault("artists", {})
           def artist_alben(aid):   # Alben eines Artists mit Typ (album/single) und Trackanzahl, eine Woche gültig
               e = cache["artists"].get(str(aid))
-              if e and time.time() - e.get("zeit", 0) < 7 * 86400: return e["liste"]
+              if e and time.time() - e.get("zeit", 0) < 7 * 86400 and e.get("v") == 2: return e["liste"]
               try: items = hol(f"{API}/artists/{aid}/albums?limit=200").get("items", [])
               except Exception as e2: print("Alben", aid, e2); return e["liste"] if e else []
               liste = [[al.get("id"), al.get("type") or "", al.get("totalTracks") or 0, al.get("name") or "", al.get("image") or "",
-                        ((al.get("artists") or [{}])[0]).get("id")] for al in items if al.get("id")]
-              cache["artists"][str(aid)] = {"zeit": time.time(), "liste": liste}
+                        ((al.get("artists") or [{}])[0]).get("id"), al.get("releaseDate") or 0] for al in items if al.get("id")]
+              cache["artists"][str(aid)] = {"zeit": time.time(), "liste": liste, "v": 2}
               return liste
           def album_titel(alid):
               k = str(alid)
@@ -820,25 +820,36 @@ jobs:
               try:
                   if haupt: info = {x[0]: x for x in artist_alben(haupt)}
               except Exception as e: print(name, "Alben:", e)
-              ist_klein = lambda n: re.search(r"\b(live|remix(es)?|karaoke|instrumental|acoustic|sped up|slowed)\b", n or "", re.I)
-              def single(a, s):
+              # Welche Veröffentlichung zählt als richtiges Album?
+              #   0 = Studioalbum, 1 = EP, 2 = Single, 3 = Sammlung/Box-Set/Live/Remix (z. B. "The First Five", "Six Studio Albums")
+              SAMMEL = re.compile(r"\b(best of|greatest hits|the hits|collection|anthology|essentials?|the first five|studio albums|box ?set|the singles|b-sides|rarities|live|remix(es)?|remixx|karaoke|instrumentals?|acoustic|sped up|slowed|unplugged|sessions|reimagined|demos?)\b", re.I)
+              VARIANTE = re.compile(r"\s*[\(\[][^\)\]]*\b(deluxe|edition|version|remaster(ed)?|standard|anniversary|bonus|expanded|discount|download|us only|explicit|clean|dmd|pdf|reissue|release)\b[^\)\]]*[\)\]]"
+                                    r"|\s+-?\s*\b(super deluxe|deluxe|xx anniversary|\d+(st|nd|rd|th)? anniversary|remastered|expanded)( edition| version)?\s*$", re.I)
+              basis = lambda n: VARIANTE.sub("", n or "").strip() or (n or "")
+              def klasse(a, s):
+                  if SAMMEL.search(a[0] or ""): return 3
                   x = info.get(a[2])
-                  if x: return x[1] != "album" or x[2] <= 3
+                  if x:
+                      if x[1] == "album" and x[2] > 30: return 3
+                      if x[1] == "album" and x[2] >= 4: return 0
+                      return 1 if x[2] >= 4 else 2
                   n, t = norm(a[0]), norm(s["titel"])
-                  return not n or n == t or n.startswith(t)
-              fehlt = {klein(s["titel"]): s for s in liste if s["_alben"] and all(single(a, s) for a in s["_alben"])}
-              if fehlt and info:   # in den Tracklisten der Alben nachsehen (größte zuerst, ohne Live/Remix)
-                  for x in sorted((x for x in info.values() if x[1] == "album" and x[2] >= 4 and x[5] == haupt and not ist_klein(x[3])), key=lambda x: -x[2])[:15]:
+                  return 2 if (not n or n == t or n.startswith(t)) else 1
+              datum = lambda a: (info.get(a[2]) or [0] * 7)[6] or 9e12
+              tk = lambda t: norm((t or "").replace("&", "and"))   # "Butterflies & Hurricanes" = "Butterflies and Hurricanes"
+              fehlt = {tk(s["titel"]): s for s in liste if not any(klasse(a, s) == 0 for a in s["_alben"])}
+              if fehlt and info:   # in den Tracklisten der Studioalben nachsehen (Originale zuerst)
+                  studio = [x for x in info.values() if x[1] == "album" and 4 <= x[2] <= 30 and x[5] == haupt and not SAMMEL.search(x[3])]
+                  for x in sorted(studio, key=lambda x: (basis(x[3]) != x[3], x[6] or 9e12))[:20]:
                       if not fehlt: break
-                      for k in album_titel(x[0]):
+                      for k in map(tk, album_titel(x[0])):
                           if k in fehlt: fehlt.pop(k)["_alben"].append((x[3], x[4], x[0]))
               zaehler = {}
               for s in liste:
-                  for a in s["_alben"]:
-                      if not single(a, s): zaehler[a[0].lower()] = zaehler.get(a[0].lower(), 0) + 1
+                  for b in {basis(a[0]).lower() for a in s["_alben"] if klasse(a, s) == 0}: zaehler[b] = zaehler.get(b, 0) + 1
               for s in liste:
-                  wahl = sorted(s["_alben"], key=lambda a: (single(a, s), bool(ist_klein(a[0])), -zaehler.get(a[0].lower(), 0), -(info.get(a[2]) or [0, 0, 0])[2]))
-                  if wahl: s["album"] = wahl[0][0]; s["bild"] = wahl[0][1] or s["bild"]
+                  wahl = sorted(s["_alben"], key=lambda a: (klasse(a, s), basis(a[0]) != a[0], datum(a), -zaehler.get(basis(a[0]).lower(), 0)))
+                  if wahl: s["album"] = basis(wahl[0][0]); s["bild"] = wahl[0][1] or s["bild"]
               for s in liste: s.pop("pop", None); s.pop("_alben", None)
               print(f"{name}: {len(liste)} Songs ({sum(s['gehoert'] for s in liste)} davon gehört)")
               if len(liste) >= 4:
