@@ -3,7 +3,7 @@
 
 // ----- Eigene Werte -----
 function rlMeineDaten() {
-  const du = typeof dSpeicher === "function" ? dSpeicher() : {}, sc = typeof schSpeicher === "function" ? schSpeicher() : {};
+  const du = typeof dSpeicher === "function" ? dSpeicher() : {}, sc = lsGet("schach", {}) || {};
   const song = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i); let id = null;
@@ -150,7 +150,7 @@ let rlZuletztGesendet = "";
 setInterval(() => {
   rlReiheZeigen();
   if (typeof fn === "undefined" || typeof fMeinProfil !== "function") return;
-  const jetzt = JSON.stringify(rlMeineDaten());
+  const jetzt = JSON.stringify([rlMeineDaten(), typeof erfolgeFrei === "function" ? erfolgeFrei() : []]);
   if (jetzt === rlZuletztGesendet || !Object.keys(fn.conns).length) return;
   rlZuletztGesendet = jetzt;
   const p = fMeinProfil(); for (const id of Object.keys(fn.conns)) fSenden(id, {t: "profil", profil: p});

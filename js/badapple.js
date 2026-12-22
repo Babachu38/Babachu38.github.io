@@ -163,4 +163,5 @@
   addEventListener("resize", () => { if (fenster.classList.contains("offen") && ba.daten) { baGroesse(); baKachelnBauen(); baAllesMalen(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden && ba.laeuft && !ba.mitTon) baStopp(); });
   menu.addEventListener("click", e => { if (e.target.closest("[data-badapple]")) baOeffnen(); });
+  window.baOeffnen = baOeffnen;
 }

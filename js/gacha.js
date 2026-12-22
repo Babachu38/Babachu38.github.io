@@ -236,6 +236,7 @@ function gPackZeigen() {
       if (shiny[i]) st.shiny[k.id] = (st.shiny[k.id] || 0) + 1;
     });
     st.staub += staubNeu; gSpeichern(st);
+    if (typeof aufgabeMelden === "function") setTimeout(() => aufgabeMelden("pack", 1), 0);
     g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
     const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
     const mythisch = zug.find(k => k.r === "mythisch");
@@ -536,6 +537,7 @@ const STILE = [
 ];
 const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", katze: "🐾", gold: "★"};
 function gStileZeigen() {
+  if (typeof schBrettShopHTML !== "function" && typeof schachLaden === "function") schachLaden().then(() => { if (g.tab === "stile" && g.el.classList.contains("offen")) gStileZeigen(); }).catch(() => {});
   const s = gStand(), hat = new Set(["standard", ...(s.stile || [])]);
   const pack = s.packStil || "standard", rueck = s.rueckStil || "standard";
   g.inhalt.innerHTML = `<p class="g-ergebnis">Schalte mit Sternenstaub neue Looks frei – für deine Booster-Packs und die Rückseite der Karten.</p>
@@ -695,7 +697,10 @@ const gZu = () => { g.el.classList.remove("offen"); document.body.style.overflow
 document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.focus(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
 // Katze füttern: Karten gegen Sternenstaub
-const FUTTER = {mythisch: 200, legendaer: 80, episch: 40, selten: 20, ungewoehnlich: 10, gewoehnlich: 5, muell: 15};
+// Ausgeglichen: Doppelte geben schon beim Ziehen Sternenstaub, Füttern gibt nur noch etwas dazu – und höchstens FUTTER_TAG pro Tag
+const FUTTER = {mythisch: 100, legendaer: 40, episch: 15, selten: 8, ungewoehnlich: 4, gewoehnlich: 2, muell: 6}, FUTTER_TAG = 250;
+const futterRest = s => { const heute = new Date().toLocaleDateString("de-DE"); return s.futterHeute?.tag === heute ? Math.max(0, FUTTER_TAG - s.futterHeute.staub) : FUTTER_TAG; };
+const futterBuchen = (s, n) => { const heute = new Date().toLocaleDateString("de-DE"); if (s.futterHeute?.tag !== heute) s.futterHeute = {tag: heute, staub: 0}; s.futterHeute.staub += n; };
 const KATZE_SAGT = {
   mythisch: ["…!!! Die Katze starrt dich an, als hättest du ihr ein Heiligtum geopfert.", "Die Katze wird kurz zu einer Göttin."],
   legendaer: ["Die Katze schnurrt so laut, dass der Bildschirm vibriert.", "Ein Festmahl! Die Katze rollt sich zufrieden zusammen."],
@@ -710,12 +715,15 @@ function gFutterZeigen(nachricht) {
   const s = gStand();
   const nurDoppelt = g.nurDoppelt ?? true;
   const besitz = g.karten.filter(k => normal(s, k.id) > (nurDoppelt ? 1 : 0));
-  const doppeltWert = g.karten.reduce((a, k) => a + Math.max(0, normal(s, k.id) - 1) * (k.id === "ORIG:katze" ? 0 : FUTTER[k.r]), 0);
+  const rest = futterRest(s), satt = rest <= 0;
+  const doppeltWert = Math.min(rest, g.karten.reduce((a, k) => a + Math.max(0, normal(s, k.id) - 1) * (k.id === "ORIG:katze" ? 0 : FUTTER[k.r]), 0));
   g.inhalt.innerHTML = `<div class="g-futter">
-    <div class="g-kater"><div class="g-blase" id="gBlase" role="status">${esc(nachricht || "Miau? (Die Katze hat Hunger auf Karten.)")}</div>
+    <div class="g-kater"><div class="g-blase" id="gBlase" role="status">${esc(nachricht || (satt ? "Die Katze ist für heute pappsatt. Komm morgen wieder!" : "Miau? (Die Katze hat Hunger auf Karten.)"))}</div>
       <img src="${KATZE_BILD}" alt="Die Katze" id="gKater">
       <div class="g-satt">Schon ${s.gefuettert || 0} ${(s.gefuettert || 0) === 1 ? "Karte" : "Karten"} gefressen</div>
-      <div class="g-knoepfe"><button type="button" id="gAlleDoppelt"${doppeltWert ? "" : " disabled"}>Alle Doppelten verfüttern${doppeltWert ? ` (+${doppeltWert} ✨)` : ""}</button></div>
+      <div class="g-hunger"><span style="width:${rest / FUTTER_TAG * 100}%"></span></div>
+      <div class="g-satt">${satt ? "Satt bis morgen" : `Hunger heute: noch ${rest} von ${FUTTER_TAG} ✨`}</div>
+      <div class="g-knoepfe"><button type="button" id="gAlleDoppelt"${doppeltWert ? "" : " disabled"}>Doppelte verfüttern${doppeltWert ? ` (+${doppeltWert} ✨)` : ""}</button></div>
     </div>
     <div>
       <div class="g-futter-kopf"><label><input type="checkbox" id="gNurDoppelt"${nurDoppelt ? " checked" : ""}> Nur doppelte Karten zeigen</label>
@@ -725,12 +733,15 @@ function gFutterZeigen(nachricht) {
     </div></div>`;
   document.getElementById("gNurDoppelt").addEventListener("change", e => { g.nurDoppelt = e.target.checked; gFutterZeigen(); });
   document.getElementById("gAlleDoppelt").addEventListener("click", () => {
-    const st = gStand(); let plus = 0, n = 0;
-    for (const k of g.karten) {
-      const zuviel = normal(st, k.id) - 1;
-      if (zuviel > 0 && k.id !== "ORIG:katze") { plus += zuviel * FUTTER[k.r]; n += zuviel; st.karten[k.id] -= zuviel; }
+    const st = gStand(); let plus = 0, n = 0, rest = futterRest(st);
+    // die wertvollsten Doppelten zuerst, bis die Katze satt ist
+    for (const k of g.karten.filter(k => k.id !== "ORIG:katze").sort((a, b) => FUTTER[b.r] - FUTTER[a.r])) {
+      let zuviel = normal(st, k.id) - 1;
+      while (zuviel > 0 && FUTTER[k.r] <= rest) { plus += FUTTER[k.r]; rest -= FUTTER[k.r]; n++; zuviel--; st.karten[k.id]--; }
     }
-    st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; gSpeichern(st);
+    if (!n) return;
+    st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; futterBuchen(st, plus); gSpeichern(st);
+    if (typeof aufgabeMelden === "function") aufgabeMelden("futter", n);
     gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`);
     plusZeigen(plus); gLeisteZeigen();
   });
@@ -739,6 +750,7 @@ function gFutterZeigen(nachricht) {
     e.stopPropagation();
     const k = g.nachId[el.dataset.id], st = gStand(); if (!k || normal(st, k.id) < 1) return;
     if (k.id === "ORIG:katze") { document.getElementById("gBlase").textContent = "Die Katze schaut dich entsetzt an. Sie frisst sich doch nicht selbst!"; return; }
+    if (FUTTER[k.r] > futterRest(st)) { document.getElementById("gBlase").textContent = futterRest(st) ? `Das ist zu viel! Die Katze schafft heute nur noch ${futterRest(st)} ✨.` : "Die Katze ist für heute pappsatt. Komm morgen wieder!"; return; }
     if (normal(st, k.id) === 1 && !confirmLetzte(el)) return;
     // Karte fliegt zur Katze
     const kater = document.getElementById("gKater"), von = el.getBoundingClientRect(), nach = kater.getBoundingClientRect();
@@ -747,7 +759,8 @@ function gFutterZeigen(nachricht) {
     document.body.appendChild(flug);
     requestAnimationFrame(() => Object.assign(flug.style, {left: (nach.left + nach.width / 2 - 75) + "px", top: (nach.top + nach.height / 2 - 113) + "px", transform: "scale(.15) rotate(25deg)", opacity: ".2"}));
     st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
-    st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; gSpeichern(st);
+    st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; futterBuchen(st, FUTTER[k.r]); gSpeichern(st);
+    if (typeof aufgabeMelden === "function") aufgabeMelden("futter", 1);
     const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
     setTimeout(() => {
       flug.remove();
@@ -822,6 +835,7 @@ function opfern(typ) {
   for (const [id, n] of wahl) { st.karten[id] -= n; if (st.karten[id] <= 0) delete st.karten[id]; }
   st.karten[k.id] = (st.karten[k.id] || 0) + 1; st.geopfert = (st.geopfert || 0) + OPFER_ANZAHL;
   gSpeichern(st); g.opferWahl = {}; gLeisteZeigen();
+  if (typeof aufgabeMelden === "function") aufgabeMelden("opfer", 1);
   const altar = g.inhalt.querySelector(".g-altar"); altar.classList.add("opfert");
   setTimeout(() => {
     gOpferZeigen(`<div class="g-opfer-ergebnis${brandneu ? " brandneu" : ""}" role="status">
@@ -868,7 +882,7 @@ g.el.addEventListener("click", e => {
     <div class="g-gross-duell" id="gGrossDuell"></div>
     <small>Tippen zum Schließen</small></div></div>`;
   gGross.hidden = false;
-  if (typeof dDatenLaden === "function") dDatenLaden().then(() => {
+  if (typeof dDatenLaden === "function") Promise.all([dDatenLaden(), typeof schachLaden === "function" ? schachLaden().catch(() => {}) : null]).then(() => {
     const d = dDef(k.id), box = document.getElementById("gGrossDuell"); if (!box) return;
     const sd = typeof schDef === "function" ? schDef(k.id) : null;
     box.innerHTML = (d ? `<h4>⚔ Im Kartenduell</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`)

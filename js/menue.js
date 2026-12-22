@@ -75,6 +75,7 @@ function waehlen(i) {
     ergebnisEl.textContent = "Richtig! 🎉";
     weiterBtn.textContent = "Weiter";
     if (serie > rekordLesen(modus)) rekordSchreiben(modus, serie);
+    if (typeof aufgabeMelden === "function") aufgabeMelden("hol", serie);
   } else {
     karten[i].classList.add("falsch");
     ergebnisEl.textContent = `Falsch – Serie vorbei bei ${serie}.`;

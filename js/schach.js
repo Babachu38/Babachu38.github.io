@@ -452,6 +452,7 @@ function scZugMachen(m, still) {
   sc.hinweis = scEreignisText(n.ev, am);
   const key = schSchluessel(n), anz = (sc.wieder.get(key) || 0) + 1; sc.wieder.set(key, anz);
   if (!still) scTon(m.x ? "schlag" : "zug");
+  sc.mattFigur = {t: p?.t, c: am};
   if (ende) scBeenden(ende);
   else if (anz >= 3) scBeenden({sieger: -1, grund: "wiederholung"});
   else scBrettZeigen();
@@ -535,6 +536,9 @@ function scBeenden(ende) {
   schSpeichern(sp);
   if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
   sc.lohn = lohn;
+  if (typeof aufgabeMelden === "function") { const live = sc.modus === "host" || sc.modus === "gast";
+    aufgabeMelden("schach", 1, {live, unschuldige: sieg && sc.modus === "ki" && sc.gegner?.stufe === 2, bauernmatt: sieg && ende.grund === "matt" && sc.mattFigur?.c === sc.ich && sc.mattFigur?.t === "P"});
+    if (sieg) aufgabeMelden("schachSieg", 1); if (sc.karten) aufgabeMelden("schachKarten", 1); }
   scBrettZeigen();
 }
 const SCH_GRUND_TEXT = {matt: "Schachmatt!", patt: "Patt – keiner kann mehr ziehen.", "50": "50 Züge ohne Schlagen oder Bauernzug.", material: "Nur noch die Könige sind übrig.",

@@ -127,7 +127,7 @@ function dleSpeichern() {
 function dleRaten(eintrag) {
   if (dle.fertig || !eintrag || dle.tipps.some(t => t.id === eintrag.id)) return;
   dle.tipps.push(eintrag);
-  if (eintrag.id === dle.ziel.id) { dle.fertig = true; dle.gewonnen = true; }
+  if (eintrag.id === dle.ziel.id) { dle.fertig = true; dle.gewonnen = true; if (typeof aufgabeMelden === "function") aufgabeMelden("dle", 1); }
   dle.eingabe.value = ""; dleVorschlaege();
   dleSpeichern(); dleZeichnen();
   if (!dle.fertig) dle.eingabe.focus();

@@ -607,7 +607,7 @@ async function duellOeffnen() {
   if (!du.laeuft) dStartZeigen();
 }
 function duellSchliessen() {
-  if (du.laeuft && du.modus !== "ki" && !confirm("Das Live-Duell wird beendet. Wirklich schließen?")) return;
+  if (du.laeuft && du.modus !== "ki" && !confirm("Fenster schließen? Das Duell bleibt gespeichert – über „Weiterspielen“ geht es weiter, solange dein Gegner noch da ist.")) return;
   dVerbindungTrennen(); du.laeuft = false;
   dEl.fenster.classList.remove("offen"); document.body.style.overflow = "";
 }
@@ -621,12 +621,15 @@ function dAktuellesDeck() {
   return {ids: sp.deck, leih: false};
 }
 function dStartZeigen(nachricht) {
-  du.laeuft = false; du.modus = null;
+  du.laeuft = false; du.modus = null; du.fortsetzen = false; clearInterval(du.neuTimer); du.getrennt = false;
+  const live = dLiveGespeichert();
   const sp = dSpeicher(), fehler = dDeckPruefen(sp.deck), eigen = !fehler.length;
   const verf = dVerfuegbar(), nVerf = Object.values(verf).reduce((a, n) => a + n, 0);
   const heute = new Date().toLocaleDateString("de-DE"), belohnt = sp.heute.tag === heute ? sp.heute.belohnt : 0;
   dEl.inhalt.innerHTML = `<div class="dl-start">
     ${nachricht ? `<div class="dl-meldung">${nachricht}</div>` : ""}
+    ${live ? `<section class="dl-box dl-weiter"><h3>Laufendes Live-Duell</h3><p>Du hast noch ein Duell in Raum <b>${esc(live.code)}</b> offen${live.rolle === "host" ? "" : " (als Gast)"}. Ist dein Gegner auch noch da, geht es genau dort weiter.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="dlWeiter">Weiterspielen</button><button type="button" class="dl-knopf grau" id="dlVerwerfen">Verwerfen</button></div></section>` : ""}
     <section class="dl-box"><h3>Dein Deck</h3>
       ${eigen ? `<p>✓ Eigenes Deck mit ${D_DECK} Karten bereit.</p>` : `<p>${nVerf < D_MIN_MONSTER ? `Du hast erst <b>${nVerf}</b> Karten ab „Selten“ – für ein eigenes Deck brauchst du mindestens ${D_MIN_MONSTER}. Bis dahin spielst du mit einem <b>Leihdeck</b>.` : `Dein Deck ist noch nicht fertig (${esc(fehler.join(", "))}). Bis dahin spielst du mit einem <b>Leihdeck</b>.`}</p>`}
       ${eigen ? `<label class="dl-check"><input type="checkbox" id="dlLeih"${du.leih ? " checked" : ""}> Stattdessen Leihdeck benutzen</label>` : ""}
@@ -646,6 +649,8 @@ function dStartZeigen(nachricht) {
       <p><b>Typen:</b> ${Object.values(D_TYPEN).map(t => `<b>${t.n}</b> (${t.e}): ${esc(t.t)}`).join("<br>")}</p>
       <p><b>Deck:</b> ${D_DECK} Karten, mindestens ${D_MIN_MONSTER} Monster, höchstens ${D_MAX_ZAUBER} Zauber. Nach ${D_RUNDEN} Runden gewinnt, wer mehr LP hat. Einmal pro Duell darfst du deine Hand neu mischen.</p></details>
   </div>`;
+  document.getElementById("dlWeiter")?.addEventListener("click", dFortsetzen);
+  document.getElementById("dlVerwerfen")?.addEventListener("click", () => { lsSet("duellLive", null); dStartZeigen(); });
   document.getElementById("dlDeck").addEventListener("click", () => { du.deckWahl = [...(dSpeicher().deck || [])]; dDeckZeigen(); });
   document.getElementById("dlLeih")?.addEventListener("change", e => { du.leih = e.target.checked; });
   dEl.inhalt.querySelectorAll("[data-ki]").forEach(b => b.addEventListener("click", () => dKiStarten(+b.dataset.ki)));
@@ -745,6 +750,7 @@ function dBrettZeigen() {
       <div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="dlMischen"${!ich.mischen || du.wartet || s.ende || Object.keys(du.plan).length ? " disabled" : ""}>Hand neu mischen (${ich.mischen}×)</button>
         <button type="button" class="dl-knopf grau" id="dlTempo">Tempo ${du.tempo}×</button><button type="button" class="dl-knopf rot" id="dlAufgeben"${s.ende ? " disabled" : ""}>Aufgeben</button></div></div></div></div>`;
   dLog(du.letzterLog || "");
+  if (du.getrennt) dTrennBanner();
   dEl.inhalt.querySelectorAll("[data-hand]").forEach(b => b.addEventListener("click", () => { const uid = +b.dataset.hand; du.wahl = du.wahl === uid ? null : uid; dBrettZeigen(); }));
   dEl.inhalt.querySelectorAll(".dl-platz").forEach(p => {
     const los = () => {
@@ -777,11 +783,11 @@ async function dBam() {
     const ev = dAufloesen(du.st, [zug, dKiZug(du.st, 1, du.gegner.stufe)]);
     await dAbspielen(ev, dSicht(du.st, 0));
   } else if (du.modus === "host") {
-    du.zuege[0] = zug; du.conn?.send({t: "bereit"});
+    du.zuege[0] = zug; if (du.conn?.open) du.conn.send({t: "bereit"}); dLiveSichern();
     if (du.zuege[1]) await dHostAufloesen();
     else dLog("Warte auf deinen Gegner …");
   } else if (du.modus === "gast") {
-    du.conn?.send({t: "zug", zug}); dLog("Warte auf deinen Gegner …");
+    if (du.conn?.open) du.conn.send({t: "zug", zug}); dLog("Warte auf deinen Gegner …");
   }
 }
 // Ereignisse nacheinander zeigen
@@ -846,7 +852,8 @@ async function dAbspielen(ev, neueSicht) {
   if (neueSicht.ende) { await dSchlaf(500); dEndeZeigen(neueSicht.ende); }
 }
 function dEndeZeigen(ende, aufgegeben) {
-  du.laeuft = false;
+  if (du.modus === "host" || du.modus === "gast") lsSet("duellLive", null);
+  du.laeuft = false; clearInterval(du.neuTimer); du.getrennt = false; dTrennBanner();
   const ichSieg = ende.sieger === du.ich, unent = ende.sieger === -1;
   const sp = dSpeicher(), heute = new Date().toLocaleDateString("de-DE");
   if (sp.heute.tag !== heute) sp.heute = {tag: heute, belohnt: 0};
@@ -855,6 +862,7 @@ function dEndeZeigen(ende, aufgegeben) {
   else if (!unent) sp.niederlagen++;
   dSpeichern(sp);
   if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
+  if (typeof aufgabeMelden === "function") { aufgabeMelden("duell", 1, {live: du.modus !== "ki", richter: ichSieg && du.modus === "ki" && du.gegner?.stufe === 2}); if (ichSieg) aufgabeMelden("duellSieg", 1); }
   const box = document.createElement("div");
   box.className = "dl-ende" + (ichSieg ? " sieg" : "");
   box.innerHTML = `<div class="dl-ende-box"><div class="dl-ende-titel">${unent ? "UNENTSCHIEDEN" : ichSieg ? "SIEG!" : "NIEDERLAGE"}</div>
@@ -878,50 +886,163 @@ function dPeerLaden() {
   if (window.Peer) return Promise.resolve();
   return new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; s.onload = ok; s.onerror = () => fehler(new Error("PeerJS konnte nicht geladen werden")); document.head.append(s); });
 }
-function dVerbindungTrennen() { try { du.conn?.close(); } catch {} try { du.peer?.destroy(); } catch {} du.conn = null; du.peer = null; }
+function dVerbindungTrennen() { clearInterval(du.neuTimer); du.getrennt = false; du.fortsetzen = false; try { du.conn?.close(); } catch {} try { du.peer?.destroy(); } catch {} du.conn = null; du.peer = null; }
 function dWarteZeigen(html) {
   dEl.inhalt.innerHTML = `<div class="dl-start"><section class="dl-box dl-warte">${html}<div class="dl-knoepfe"><button type="button" class="dl-knopf grau" id="dlAbbruch">Abbrechen</button></div></section></div>`;
-  document.getElementById("dlAbbruch").addEventListener("click", () => { dVerbindungTrennen(); dStartZeigen(); });
+  document.getElementById("dlAbbruch").addEventListener("click", () => { if (du.fortsetzen) lsSet("duellLive", null); dVerbindungTrennen(); dStartZeigen(); });
 }
 const dCodeNeu = () => Array.from({length: 5}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-async function dHosten(beiOffen) {
-  if (typeof beiOffen !== "function") beiOffen = null;
-  dWarteZeigen("<p>Verbinde …</p>");
+
+// ----- Laufendes Live-Duell sichern: bei Verbindungsabbruch oder Neuladen geht es weiter -----
+const D_LIVE_MAX = 30 * 60000;
+function dLiveSichern() {
+  if (du.modus !== "host" && du.modus !== "gast") return;
+  if (!du.laeuft || du.sicht?.ende || du.st?.ende) { lsSet("duellLive", null); return; }
+  const x = {code: du.code, rolle: du.modus, zeit: Date.now()};
+  if (du.modus === "host") Object.assign(x, {st: JSON.parse(JSON.stringify(du.st, (k, v) => k === "def" && v && typeof v === "object" ? {id: v.id} : v)), zuege: du.zuege, leih: !!du.leihAktiv});
+  lsSet("duellLive", x);
+}
+const dLiveGespeichert = () => { const x = lsGet("duellLive", null); return x && typeof x.code === "string" && Date.now() - x.zeit < D_LIVE_MAX && (x.rolle === "gast" || (x.rolle === "host" && x.st)) ? x : null; };
+function dStandLaden(st) {   // gespeicherten Stand wieder mit den Kartendaten verbinden
+  let ok = true;
+  const rein = o => {
+    if (Array.isArray(o)) o.forEach(rein);
+    else if (o && typeof o === "object") {
+      if (o.def && typeof o.def.id === "string" && Object.keys(o.def).length === 1) { const d = dDefAus(o.def.id); if (d) o.def = d; else ok = false; }
+      else for (const v of Object.values(o)) rein(v);
+    }
+  };
+  try { rein(st); } catch { ok = false; }
+  return ok && st && Array.isArray(st.p) && st.p.length === 2 ? st : null;
+}
+async function dFortsetzen() {
+  const x = dLiveGespeichert(); if (!x) { dStartZeigen("Das Duell ist leider nicht mehr da."); return; }
+  dWarteZeigen("<p>Lade das Duell …</p>");
   try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
   dVerbindungTrennen();
-  const code = dCodeNeu(), peer = new Peer(D_PEER_PREFIX + code); du.peer = peer;
-  peer.on("open", () => dWarteZeigen(`<h3>Raum erstellt</h3><p>Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
-    <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`) || document.getElementById("dlKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code)) || beiOffen?.(code));
-  peer.on("error", e => { if (e.type === "unavailable-id") dHosten(beiOffen); else dStartZeigen("Verbindungsfehler: " + esc(e.type || e.message)); });
+  if (x.rolle === "host") {
+    const st = dStandLaden(x.st);
+    if (!st) { lsSet("duellLive", null); dStartZeigen("Das Duell konnte leider nicht geladen werden."); return; }
+    du.modus = "host"; du.ich = 0; du.st = st; du.zuege = Array.isArray(x.zuege) && x.zuege.length === 2 ? x.zuege : [null, null]; du.leihAktiv = x.leih; du.code = x.code;
+    dSpielBeginnen(dSicht(st, 0));
+    if (du.zuege[0]) { du.wartet = true; du.plan = {}; dBrettZeigen(); }
+    dPeerNeu(x.code, "host");
+  } else {
+    du.modus = "gast"; du.ich = 1; du.fortsetzen = true; du.code = x.code;
+    dWarteZeigen(`<p>Verbinde wieder mit Raum <b>${esc(x.code)}</b> …</p>`);
+    dPeerNeu(x.code, "gast", dGastVerbinden);
+  }
+  dVerbindungWeg();
+}
+// Peer erstellen (der Host behält seinen Raumcode – ist er noch belegt, später nochmal versuchen)
+function dPeerNeu(code, rolle, beiOffen, versuch = 0) {
+  const peer = rolle === "host" ? new Peer(D_PEER_PREFIX + code) : new Peer(); du.peer = peer; du.code = code; du.rolle = rolle;
+  peer.on("open", () => beiOffen?.());
+  peer.on("disconnected", () => { if (du.peer === peer && !peer.destroyed) try { peer.reconnect(); } catch {} });
   peer.on("connection", conn => {
-    if (du.conn) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
+    if (du.conn?.open && !du.laeuft) { conn.on("open", () => { conn.send({t: "voll"}); setTimeout(() => conn.close(), 500); }); return; }
+    try { if (du.conn && du.conn !== conn) du.conn.close(); } catch {}
     du.conn = conn; dVerbindungEinrichten(conn, "host");
+  });
+  peer.on("error", e => {
+    if (du.peer !== peer) return;
+    const imSpiel = du.laeuft || du.fortsetzen;
+    if (e.type === "unavailable-id") {
+      if (imSpiel && versuch < 20) { try { peer.destroy(); } catch {} setTimeout(() => { if ((du.laeuft || du.fortsetzen) && du.getrennt && du.peer === peer) dPeerNeu(code, rolle, beiOffen, versuch + 1); }, 4000); }
+      else if (!imSpiel) { try { peer.destroy(); } catch {} dHosten(dEinladung); }
+    } else if (e.type === "peer-unavailable") { if (!imSpiel) dStartZeigen(`Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?`); }
+    else if (!imSpiel) dStartZeigen("Verbindungsfehler: " + esc(e.type || e.message));
+  });
+  return peer;
+}
+let dEinladung = null;
+async function dHosten(beiOffen) {
+  dEinladung = typeof beiOffen === "function" ? beiOffen : null;
+  dWarteZeigen("<p>Verbinde …</p>");
+  try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  dVerbindungTrennen(); lsSet("duellLive", null);
+  const code = dCodeNeu();
+  dPeerNeu(code, "host", () => {
+    dWarteZeigen(`<h3>Raum erstellt</h3><p>Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`);
+    document.getElementById("dlKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code));
+    dEinladung?.(code);
   });
 }
 async function dBeitreten(code) {
   dWarteZeigen("<p>Verbinde …</p>");
   try { await dPeerLaden(); } catch { dStartZeigen("Live-Duelle konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  dVerbindungTrennen();
-  const peer = new Peer(); du.peer = peer;
-  peer.on("open", () => { const conn = peer.connect(D_PEER_PREFIX + code, {reliable: true}); du.conn = conn; dVerbindungEinrichten(conn, "gast"); dWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
-  peer.on("error", e => dStartZeigen(e.type === "peer-unavailable" ? `Raum „${esc(code)}“ gibt es nicht (mehr). Code richtig?` : "Verbindungsfehler: " + esc(e.type || e.message)));
+  dVerbindungTrennen(); lsSet("duellLive", null);
+  dPeerNeu(code, "gast", () => { dGastVerbinden(); dWarteZeigen(`<p>Verbinde mit Raum <b>${esc(code)}</b> …</p>`); });
 }
+function dGastVerbinden() {
+  if (!du.peer || du.peer.destroyed) return;
+  if (du.peer.disconnected) { try { du.peer.reconnect(); } catch {} return; }
+  try { if (du.conn && !du.conn.open) du.conn.close(); } catch {}
+  const conn = du.peer.connect(D_PEER_PREFIX + du.code, {reliable: true}); du.conn = conn; dVerbindungEinrichten(conn, "gast");
+}
+// ----- Verbindung weg: Duell anhalten und immer wieder neu verbinden -----
+function dVerbindungWeg(conn) {
+  if (conn && conn !== du.conn) return;
+  if (!(du.laeuft || du.fortsetzen) || du.getrennt || du.sicht?.ende && du.laeuft) return;
+  du.getrennt = true; du.getrenntSeit = Date.now();
+  dTrennBanner();
+  clearInterval(du.neuTimer);
+  du.neuTimer = setInterval(() => {
+    if (!du.getrennt || !(du.laeuft || du.fortsetzen)) { clearInterval(du.neuTimer); return; }
+    if (du.rolle === "gast") dGastVerbinden();
+    else if (du.peer?.disconnected && !du.peer.destroyed) { try { du.peer.reconnect(); } catch {} }
+    if (Date.now() - du.getrenntSeit > 60000 && !du.langeWeg) { du.langeWeg = true; dTrennBanner(); }
+  }, 3000);
+}
+function dWiederDa() {
+  clearInterval(du.neuTimer); du.getrennt = false; du.langeWeg = false; du.zuletztDaten = Date.now();
+  dTrennBanner();
+}
+function dTrennBanner() {
+  dEl.inhalt.querySelector(".dl-getrennt")?.remove();
+  if (!du.getrennt) return;
+  const b = document.createElement("div"); b.className = "dl-getrennt"; b.setAttribute("role", "status");
+  b.innerHTML = du.langeWeg
+    ? `<b>⚠ Dein Gegner ist seit über einer Minute weg.</b><span>Das Duell bleibt gespeichert – ihr könnt auch nach dem Neuladen der Seite weiterspielen.</span><button type="button" class="dl-knopf grau" id="dlAbbrechen">Duell beenden</button>`
+    : `<b>⚠ Die Verbindung ist weg</b><span>Ich verbinde neu … Das Duell ist solange pausiert.</span>`;
+  (dEl.inhalt.querySelector(".dl-brett") || dEl.inhalt.querySelector(".dl-start") || dEl.inhalt).appendChild(b);
+  document.getElementById("dlAbbrechen")?.addEventListener("click", () => {
+    if (!confirm("Duell wirklich beenden? Es zählt dann nicht.")) return;
+    du.conn?.open && du.conn.send({t: "abbruch"}); lsSet("duellLive", null); dVerbindungTrennen(); du.laeuft = false; dStartZeigen();
+  });
+}
+// Herzschlag: merkt auch Abbrüche, die der Browser nicht meldet
+setInterval(() => {
+  if (!du.conn || !(du.laeuft || du.fortsetzen)) return;
+  if (du.conn.open) { try { du.conn.send({t: "ping"}); } catch {} }
+  if (!du.getrennt && du.zuletztDaten && Date.now() - du.zuletztDaten > 20000) { const c = du.conn; try { c.close(); } catch {} dVerbindungWeg(c); }
+}, 4000);
 function dSenden() {   // Host -> Gast: aktueller Stand
-  if (du.modus === "host" && du.conn) du.conn.send({t: "stand", sicht: dSicht(du.st, 1)});
+  if (du.modus === "host" && du.conn?.open) du.conn.send({t: "stand", sicht: dSicht(du.st, 1)});
+  dLiveSichern();
 }
 async function dHostAufloesen() {
   const ev = dAufloesen(du.st, du.zuege); du.zuege = [null, null];
-  du.conn?.send({t: "runde", ev, sicht: dSicht(du.st, 1)});
+  dLiveSichern();
+  if (du.conn?.open) du.conn.send({t: "runde", ev, sicht: dSicht(du.st, 1)});
   await dAbspielen(ev, dSicht(du.st, 0));
 }
 function dVerbindungEinrichten(conn, rolle) {
   const name = (lsGet("gachaName", "") || "").slice(0, 20) || (rolle === "host" ? "Host" : "Gast");
   conn.on("open", () => {
-    const {ids} = dAktuellesDeck();
-    if (rolle === "gast") conn.send({t: "hallo", name, deck: ids, bild: dMeinBild()});
+    if (du.conn !== conn) { try { conn.close(); } catch {} return; }
+    du.zuletztDaten = Date.now();
+    if (rolle === "gast") {
+      if (du.laeuft || du.fortsetzen) conn.send({t: "wieder?"});
+      else { const {ids} = dAktuellesDeck(); conn.send({t: "hallo", name, deck: ids, bild: dMeinBild()}); }
+    }
   });
   conn.on("data", async d => {
-    if (!d || typeof d !== "object") return;
+    if (!d || typeof d !== "object" || conn !== du.conn) return;
+    du.zuletztDaten = Date.now();
+    if (d.t === "ping") return;
+    if (d.t === "abbruch") { if (du.laeuft || du.fortsetzen) { lsSet("duellLive", null); dVerbindungTrennen(); du.laeuft = false; dStartZeigen("Dein Gegner hat das Duell beendet."); } return; }
     if (rolle === "host") {
       if (d.t === "hallo" && !du.laeuft) {
         const geg = (Array.isArray(d.deck) ? d.deck : []).slice(0, D_DECK).map(x => dDefAus(String(x))).filter(Boolean);
@@ -931,25 +1052,39 @@ function dVerbindungEinrichten(conn, rolle) {
         du.st = dNeuesSpiel([{name, bild: dMeinBild(), karten: ids.map(dDefAus).filter(Boolean)}, {name: String(d.name || "Gast").slice(0, 20), bild: d.bild && typeof d.bild.id === "string" ? d.bild : null, karten: gDeck}]);
         conn.send({t: "start", sicht: dSicht(du.st, 1)});
         dSpielBeginnen(dSicht(du.st, 0));
+        dLiveSichern();
+      } else if (d.t === "hallo") { conn.send({t: "voll"}); }
+      else if (d.t === "wieder?") {
+        if (!du.laeuft || !du.st) { conn.send({t: "weg"}); return; }
+        conn.send({t: "wieder", sicht: dSicht(du.st, 1), gastBam: !!du.zuege[1], hostBam: !!du.zuege[0]});
+        dWiederDa(); dLog("✓ Wieder verbunden – weiter geht's!");
       } else if (d.t === "zug" && du.laeuft && !du.zuege[1]) {
-        du.zuege[1] = dZugPruefen(du.st, 1, d.zug);
+        du.zuege[1] = dZugPruefen(du.st, 1, d.zug); dLiveSichern();
         if (du.animiert) du.gegBereitSpaeter = true;
         else if (du.zuege[0]) await dHostAufloesen();
         else { du.gegBereit = true; dBrettZeigen(); dLog("Dein Gegner hat BAM gedrückt!"); }
       } else if (d.t === "mischen" && du.laeuft) { if (dMischen(du.st, 1)) dSenden(); }
       else if (d.t === "aufgabe" && du.laeuft) { const ende = {sieger: 0, grund: "aufgabe"}; du.st.ende = ende; du.sicht.ende = ende; dBrettZeigen(); dEndeZeigen(ende, true); }
     } else {
-      if (d.t === "voll") dStartZeigen("Der Raum ist schon voll.");
-      else if (d.t === "start") { du.modus = "gast"; du.ich = 1; dSpielBeginnen(d.sicht); }
+      if (d.t === "voll") { du.fortsetzen = false; dStartZeigen("Der Raum ist schon voll."); }
+      else if (d.t === "weg") { lsSet("duellLive", null); const lief = du.laeuft || du.fortsetzen; dVerbindungTrennen(); du.laeuft = false; dStartZeigen(lief ? "Das Duell gibt es leider nicht mehr – dein Gegner hat es nicht mehr offen." : "Der Raum ist nicht mehr da."); }
+      else if (d.t === "start") { du.modus = "gast"; du.ich = 1; dSpielBeginnen(d.sicht); dLiveSichern(); }
+      else if (d.t === "wieder") {
+        du.modus = "gast"; du.ich = 1;
+        const neu = !du.laeuft; du.fortsetzen = false;
+        if (neu) dSpielBeginnen(d.sicht); else { du.sicht = d.sicht; du.animiert = false; }
+        du.wartet = !!d.gastBam; if (!du.wartet) du.plan = {}; du.wahl = null; du.gegBereit = !!d.hostBam;
+        dWiederDa(); dBrettZeigen(); dLog("✓ Wieder verbunden – weiter geht's!"); dLiveSichern();
+      }
       else if (d.t === "bereit" && du.laeuft) {
         if (du.animiert) du.gegBereitSpaeter = true;
         else { du.gegBereit = true; const b = dEl.inhalt.querySelector(".dl-bereit"); if (b) { b.classList.add("an"); b.textContent = "✓ BAM gedrückt"; } if (!du.wartet) dLog("Dein Gegner hat BAM gedrückt!"); }
       }
-      else if (d.t === "stand" && du.laeuft) { du.sicht = d.sicht; du.wahl = null; du.plan = {}; dBrettZeigen(); }
-      else if (d.t === "runde" && du.laeuft) { du.ich = 1; await dAbspielen(d.ev, d.sicht); }
+      else if (d.t === "stand" && du.laeuft) { du.sicht = d.sicht; du.wahl = null; du.plan = {}; dBrettZeigen(); dLiveSichern(); }
+      else if (d.t === "runde" && du.laeuft) { du.ich = 1; dLiveSichern(); await dAbspielen(d.ev, d.sicht); }
       else if (d.t === "aufgabe" && du.laeuft) { const ende = {sieger: 1, grund: "aufgabe"}; du.sicht.ende = ende; dBrettZeigen(); dEndeZeigen(ende, true); }
     }
   });
-  conn.on("close", () => { if (du.laeuft) { du.laeuft = false; dStartZeigen("Die Verbindung zu deinem Gegner wurde getrennt."); } });
-  conn.on("error", () => { if (du.laeuft) { du.laeuft = false; dStartZeigen("Die Verbindung ist abgebrochen."); } });
+  conn.on("close", () => dVerbindungWeg(conn));
+  conn.on("error", () => dVerbindungWeg(conn));
 }

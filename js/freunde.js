@@ -80,6 +80,8 @@ function fNachricht(c, d) {
     case "duell-nein": fHinweis(`${wer} hat die Duell-Einladung abgelehnt.`); break;
     case "schach": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zu einer Partie Schach heraus! <small>(${d.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${[5, 10].includes(d.zeit) ? d.zeit : 10} Min)</small>`, [["Annehmen", () => fSchachAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "schach-nein"})]], 60000); break;
     case "schach-nein": fHinweis(`${wer} hat die Schach-Einladung abgelehnt.`); break;
+    case "song": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Song-Quiz heraus! <small>(${esc(String(d.kat || "").slice(0, 40))})</small>`, [["Annehmen", () => fSongAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "song-nein"})]], 60000); break;
+    case "song-nein": fHinweis(`${wer} hat die Song-Quiz-Einladung abgelehnt.`); break;
     case "tausch?":
       if (fn.tausch) { c.send({t: "tausch-nein", grund: "beschaeftigt"}); break; }
       fHinweis(`${wer} möchte mit dir tauschen.`, [["Tauschen", () => { if (!fn.tausch) { fSenden(id, {t: "tausch-ja"}); fTauschBeginnen(id); } }], ["Ablehnen", () => fSenden(id, {t: "tausch-nein"})]], 60000); break;
@@ -138,7 +140,7 @@ async function fVerbindungTesten() {
 function fMeinProfil() {
   const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
-    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
+    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
 }
 function fProfilPruefen(p) {
   if (!p || typeof p !== "object") return null;
@@ -146,7 +148,8 @@ function fProfilPruefen(p) {
   return {name: String(p.name || "").slice(0, 20), karten: zahl(p.karten), gesamt: zahl(p.gesamt), shiny: zahl(p.shiny), siege: zahl(p.siege), niederlagen: zahl(p.niederlagen), sets: zahl(p.sets),
     vitrine: (Array.isArray(p.vitrine) ? p.vitrine : []).slice(0, 6).filter(e => e && typeof e.id === "string").map(e => ({id: e.id, shiny: !!e.shiny})),
     top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null,
-    spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null};
+    spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null,
+    erfolge: (Array.isArray(p.erfolge) ? p.erfolge : []).filter(id => typeof ERFOLGE !== "undefined" && ERFOLGE.some(x => x.id === id)).slice(0, 100)};
 }
 
 // ----- Live-Tausch -----
@@ -196,6 +199,16 @@ async function fSchachEinladen(id) {
   if (!fOnline(id) || typeof scEinladen !== "function") return;
   try { gZu(); } catch {}
   scEinladen((code, modus, zeit) => fSenden(id, {t: "schach", code, modus, zeit}));
+}
+// ----- Song-Quiz-Einladung -----
+async function fSongEinladen(id) {
+  if (!fOnline(id) || typeof slEinladen !== "function") return;
+  try { gZu(); } catch {}
+  slEinladen((code, kat) => fSenden(id, {t: "song", code, kat}));
+}
+async function fSongAnnehmen(code) {
+  try { gZu(); } catch {}
+  if (typeof slAnnehmen === "function") slAnnehmen(code);
 }
 async function fSchachAnnehmen(code) {
   try { gZu(); } catch {}
@@ -385,6 +398,7 @@ function gFreundeZeigen() {
       ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
         <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
         <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : `<p class="info-text">${esc(f.name)} hat noch keine Top 4 eingetragen.</p>`}
+        ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(p.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(p.erfolge, false)}` : ""}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
       <div class="g-knoepfe"><button type="button" class="grau" id="fpZurueck">Zurück</button></div></div>`;
@@ -427,7 +441,7 @@ function gFreundeZeigen() {
     <section class="f-liste-box"><h3>Freunde <small>${liste.filter(f => fOnline(f.id)).length} online</small></h3>
       ${liste.length ? liste.map(f => { const on = fOnline(f.id);
         return `<div class="f-zeile"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}" title="${on ? "online" : "offline"}"></span></span><span class="f-name"><b>${esc(f.name)}</b>${!on && !f.gesehen && !f.zuletzt ? '<small>noch nie verbunden</small>' : ""}</span>
-          <span class="f-knoepfe"><button type="button" class="grau" data-umbenennen="${f.id}" aria-label="${esc(f.name)} umbenennen" title="Umbenennen">✎</button><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-schach="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Schach</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
+          <span class="f-knoepfe"><button type="button" class="grau" data-umbenennen="${f.id}" aria-label="${esc(f.name)} umbenennen" title="Umbenennen">✎</button><button type="button" data-profil="${f.id}">Profil</button><button type="button" data-tausch="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Tauschen</button><button type="button" data-duell="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Duell</button><button type="button" data-schach="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Schach</button><button type="button" data-songlive="${f.id}"${on ? "" : " disabled title=\"Nur wenn ihr beide online seid\""}>Song-Quiz</button><button type="button" data-geschenk="${f.id}">Schenken</button><button type="button" class="grau" data-weg="${f.id}" aria-label="${esc(f.name)} entfernen">✕</button></span></div>`; }).join("")
         : '<p class="info-text">Noch keine Freunde. Schick deinen Code an Freunde oder gib ihren Code oben ein.</p>'}
       <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen. Steht bei einem Freund nur der Code, wart ihr noch nie gleichzeitig verbunden – dann hilft „Verbindung testen“ bei euch beiden.</p></section>
     ${offen.length ? `<section><h3>Unterwegs</h3>${offen.map(gs => `<div class="f-zeile"><span>🎁 ${gs.n} ${gs.n === 1 ? "Karte" : "Karten"} an <b>${esc(fFreund(gs.an)?.name || "?")}</b></span><span class="f-knoepfe"><button type="button" class="grau" data-code="${esc(gs.code)}">Code kopieren</button></span></div>`).join("")}
@@ -460,6 +474,7 @@ function gFreundeZeigen() {
   }));
   g.inhalt.querySelectorAll("[data-duell]").forEach(b => b.addEventListener("click", () => fDuellEinladen(b.dataset.duell)));
   g.inhalt.querySelectorAll("[data-schach]").forEach(b => b.addEventListener("click", () => fSchachEinladen(b.dataset.schach)));
+  g.inhalt.querySelectorAll("[data-songlive]").forEach(b => b.addEventListener("click", () => fSongEinladen(b.dataset.songlive)));
   g.inhalt.querySelectorAll("[data-geschenk]").forEach(b => b.addEventListener("click", () => { fn.geschenk = {an: b.dataset.geschenk, wahl: {}, suche: ""}; gFreundeZeigen(); }));
   g.inhalt.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => kopieren(b.dataset.code, b)));
   g.inhalt.querySelectorAll("[data-umbenennen]").forEach(b => b.addEventListener("click", () => {
@@ -491,6 +506,7 @@ function fTaetigkeit() {
   if (fn.tausch && !fn.tausch.fertig) return "tauscht Karten";
   if (typeof sc !== "undefined" && sc.laeuft) return sc.modus === "ki" ? `spielt Schach gegen ${sc.gegner?.name || "die KI"}` : `spielt Schach gegen ${sc.namen[1 - sc.ich] || "jemanden"}`;
   if (fOffen("schachFenster")) return "schaut ins Schach";
+  if (typeof sl !== "undefined" && sl.laeuft) return `spielt Song-Quiz gegen ${sl.namen[1 - slIch()] || "jemanden"}`;
   if (typeof du !== "undefined" && du.laeuft) return du.modus === "ki" ? `duelliert sich gegen ${du.gegner?.name || "die KI"}` : "ist in einem Live-Duell";
   if (fOffen("duellFenster")) return "baut am Duell-Deck";
   if (g.el.classList.contains("offen")) return F_GACHA_TUN[g.tab] || "ist im Gacha";
@@ -546,7 +562,8 @@ function gProfilZeigen() {
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
     <h4>Meine Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" data-mt-bearbeiten>Top 4 bearbeiten</button></div>
-    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4 und Sammlungsstand.</p></div>`;
+    ${typeof erfolgeHTML === "function" ? (erfolgePruefen(), `<h4>Erfolge <small>${erfolgeFrei().length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(erfolgeFrei(), true)}`) : ""}
+    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Erfolge und Sammlungsstand.</p></div>`;
   const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gProfilZeigen(); };
   document.getElementById("pfBild").addEventListener("click", bildAuf); document.getElementById("pfBild2").addEventListener("click", bildAuf);
   document.getElementById("pfName").addEventListener("change", e => {

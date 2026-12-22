@@ -79,7 +79,10 @@ function suchFeld(eingabe, liste, quelle, wahl) {
 {
   const START = {coverFenster: () => coverStart(), werFenster: () => werStart(), songFenster: () => songStart(), beweisFenster: () => beweisStart()};
   const auf = id => { const f = document.getElementById(id); f.classList.add("offen"); document.body.style.overflow = "hidden"; menuZu(); START[id](); };
-  const zu = f => { f.classList.remove("offen"); document.body.style.overflow = ""; if (f.id === "songFenster") songStopp(); };
+  const zu = f => {
+    if (f.id === "songFenster" && typeof sl !== "undefined" && sl.laeuft && !confirm("Das Live-Song-Quiz wird beendet. Wirklich schließen?")) return;
+    f.classList.remove("offen"); document.body.style.overflow = ""; if (f.id === "songFenster") { songStopp(); if (typeof slTrennen === "function") slTrennen(); }
+  };
   menu.addEventListener("click", e => { const b = e.target.closest("[data-raetsel]"); if (b) auf(b.dataset.raetsel); });
   for (const id of ["coverFenster", "werFenster", "songFenster", "beweisFenster"]) {
     const f = document.getElementById(id);
@@ -158,7 +161,7 @@ function coverRaten(x) {
   const reihe = y => [y.titel, ...(y.alt || [])].map(t => fSchluessel(franchiseName(t)));
   const anime = y => String(y.info).startsWith("Anime");
   const gleich = x && (x.url === r.ziel.url || (anime(x) && anime(r.ziel) && reihe(x).some(k => reihe(r.ziel).includes(k))));
-  if (gleich) { r.fertig = r.gewonnen = true; cover.serie++; }
+  if (gleich) { r.fertig = r.gewonnen = true; cover.serie++; if (typeof aufgabeMelden === "function") aufgabeMelden("raetsel", 1); }
   else {
     r.fehler++;
     if (r.fehler >= COVER_VERSUCHE) { r.fertig = true; cover.serie = 0; }
@@ -255,7 +258,7 @@ function werZeigen() {
 }
 function werRaten(x) {
   const r = wer.runde; if (!r || r.fertig) return;
-  if (x && werPasst(r.ziel, x)) { r.fertig = r.gewonnen = true; wer.serie++; }
+  if (x && werPasst(r.ziel, x)) { r.fertig = r.gewonnen = true; wer.serie++; if (typeof aufgabeMelden === "function") aufgabeMelden("raetsel", 1); }
   else {
     if (x) r.falsch.push(x.titel);
     if (r.stufe >= r.ziel.hinweise.length) { r.fertig = true; wer.serie = 0; } else r.stufe++;
@@ -315,6 +318,7 @@ async function songStart() {
       <div class="song-platte gross dreht" id="songWahlPlatte"><span class="song-etikett" id="songEtikett"></span></div>
       <div class="song-wahl-name" id="songWahlName" aria-live="polite"></div>
       <button type="button" class="song-los" id="songLos">Los geht's!</button>
+      ${typeof slLobbyZeigen === "function" ? '<button type="button" class="song-live" id="songLive">👥 Live gegen Freunde</button>' : ""}
       <div class="song-alben" id="songAlben"></div>
       <p class="song-hinweis">${SONG_RUNDEN} Hörproben – welcher Song läuft? Je schneller du antwortest, desto mehr Punkte.</p>
     </aside>
@@ -373,6 +377,7 @@ async function songStart() {
     b.addEventListener("dblclick", los);
   });
   document.getElementById("songLos").addEventListener("click", los);
+  document.getElementById("songLive")?.addEventListener("click", () => slLobbyZeigen());
 }
 // Alben einer Kategorie (nach Albumname, sonst nach Cover gruppiert). Singles (Album heißt wie ein Song darauf, höchstens 3 Songs)
 // kommen zusammen in einen Eintrag „Singles & EPs“.
@@ -456,6 +461,7 @@ function songAntwort(i) {
 function songEnde() {
   songStopp();
   const rekord = song.punkte > lsGet(songRekordKey(), 0);
+  if (typeof aufgabeMelden === "function") { aufgabeMelden("song", 1); aufgabeMelden("songPunkte", song.punkte); }
   if (rekord) lsSet(songRekordKey(), song.punkte);
   songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${Math.min(SONG_RUNDEN, song.gespielt.size) * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
     <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button><button type="button" class="match-knopf" id="songModus">Modus wechseln</button></div></div>`;
