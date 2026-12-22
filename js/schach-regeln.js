@@ -59,6 +59,16 @@ const schWach = (q, b) => q.fl.neutral || q.stein > b.ply;   // bedroht niemande
 // deterministischer Zufall (beide Rechner und die Suche kommen aufs Gleiche)
 const schZufall = (a, b) => { let x = Math.imul(a + 0x9e37, 0x85ebca6b) ^ Math.imul(b + 0x632b, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; return (x >>> 0) % 1000; };
 
+// Wie viel Neues bringt ein Zugmuster einer Figur? (Anteil der Zielfelder, die sie nicht ohnehin schon hat – vom leeren Brett aus gemessen)
+const schNeuAnteilCache = {};
+function schNeuAnteil(m, t) {
+  const key = m + "|" + t; if (key in schNeuAnteilCache) return schNeuAnteilCache[key];
+  const b = schLeeresBrett(), s = sQ(SO + 3, SO + 3), dummy = {c: 0, fl: {}};
+  const ziele = muster => { const out = new Set(); schZiele(b, s, dummy, muster.map(([x]) => [x, ""]), x => out.add(x)); return out; };
+  const neu = ziele([[m]]), basis = ziele(SCH_BASIS[t]);
+  let n = 0; for (const x of neu) if (!basis.has(x)) n++;
+  return schNeuAnteilCache[key] = neu.size ? n / neu.size : 0;
+}
 // abgeleitete Werte einer Figur (Zugmuster, Merkmale, Wert) neu berechnen
 function schAbleiten(p) {
   const pt = SCH_BASIS[p.t].slice(), fl = {};
@@ -68,13 +78,13 @@ function schAbleiten(p) {
     if (a === "z") {
       if (SCH_BAUERNMUSTER.has(f[1]) && p.t !== "P") return;
       pt.push([f[1], f[2] || ""]); if (f[2] !== "z") sp = true;
-      w += (SCH_MW[f[1]] || 50) * (f[2] ? .55 : 1);
+      w += (SCH_MW[f[1]] || 50) * (f[2] ? .55 : 1) * schNeuAnteil(f[1], p.t);
     } else if (a === "e") { if (!(p.eu & (1 << i))) { sp = true; w += 40; } }
-    else if (a === "rausch") { if (p.ra) { pt.push([f[1], ""]); sp = true; w += SCH_MW[f[1]] || 50; } else w += 60; }
+    else if (a === "rausch") { const v = (SCH_MW[f[1]] || 50) * schNeuAnteil(f[1], p.t); if (p.ra) { pt.push([f[1], ""]); sp = true; w += v; } else w += Math.min(60, v * .25); }
     else { fl[a] = f[1] ?? 1; if (!SCH_AKTIV.includes(a) || !(p.eu & (1 << i))) w += SCH_FW[a] || 0; }
   });
   if (fl.durch || fl.schuss) sp = true;
-  if (p.t === "K") w = 0;
+  if (p.t === "K") w -= SCH_W.K;   // König: nur die Fähigkeiten zählen
   p.pt = pt; p.fl = fl; p.sp = sp; p.w = w;
   return p;
 }
@@ -192,18 +202,33 @@ function schZiele(b, s, p, muster, fn) {
 const schEinmal = p => { const out = []; p.fx.forEach((f, i) => { if (f[0] === "e" && !(p.eu & (1 << i))) out.push([f[1], ""]); }); return out; };
 
 // Wird Feld s von Farbe by angegriffen? (Gelähmte und festgeklebte Figuren bedrohen weiterhin, versteinerte und neutrale nicht.)
+const SCH_SPR_FLACH = SCH_SPR.flat(), SCH_ALLE_FLACH = SCH_ALLE.flat();
 function schBedroht(b, s, by) {
-  const f = sF(s), r = sR(s);
-  for (const [df, dr] of SCH_SPR) { const nf = f + df, nr = r + dr; if (schOk(b, nf, nr)) { const q = b[nr * SN + nf]; if (q && q.c === by && q.t === "N" && !schWach(q, b)) return true; } }
-  for (const [df, dr] of SCH_ALLE) { const nf = f + df, nr = r + dr; if (schOk(b, nf, nr) && schSchritt(b, s, df, dr)) { const q = b[nr * SN + nf]; if (q && q.c === by && q.t === "K" && !schWach(q, b)) return true; } }
+  const f = sF(s), r = sR(s), fd = b.feld, offen = b.wand === null;
+  for (let i = 0; i < 16; i += 2) {
+    const nf = f + SCH_SPR_FLACH[i], nr = r + SCH_SPR_FLACH[i + 1]; if (nf < 0 || nr < 0 || nf >= SN || nr >= SN) continue;
+    const t = nr * SN + nf; if (fd[t] !== 1) continue;
+    const q = b[t]; if (q && q.c === by && q.t === "N" && !schWach(q, b)) return true;
+  }
+  for (let i = 0; i < 16; i += 2) {
+    const df = SCH_ALLE_FLACH[i], dr = SCH_ALLE_FLACH[i + 1], nf = f + df, nr = r + dr; if (nf < 0 || nr < 0 || nf >= SN || nr >= SN) continue;
+    const t = nr * SN + nf; if (fd[t] !== 1 || !(offen || schSchritt(b, s, df, dr))) continue;
+    const q = b[t]; if (q && q.c === by && q.t === "K" && !schWach(q, b)) return true;
+  }
   const d = by ? -1 : 1;
-  for (const df of [-1, 1]) { const nf = f + df, nr = r - d; if (schOk(b, nf, nr) && schSchritt(b, s, df, -d)) { const q = b[nr * SN + nf]; if (q && q.c === by && q.t === "P" && !schWach(q, b)) return true; } }
-  for (let i = 0; i < 8; i++) {
-    const [df, dr] = SCH_ALLE[i], gerade = i < 4;
+  for (let df = -1; df <= 1; df += 2) {
+    const nf = f + df, nr = r - d; if (nf < 0 || nr < 0 || nf >= SN || nr >= SN) continue;
+    const t = nr * SN + nf; if (fd[t] !== 1 || !(offen || schSchritt(b, s, df, -d))) continue;
+    const q = b[t]; if (q && q.c === by && q.t === "P" && !schWach(q, b)) return true;
+  }
+  for (let i = 0; i < 16; i += 2) {
+    const df = SCH_ALLE_FLACH[i], dr = SCH_ALLE_FLACH[i + 1], gerade = i < 8;
     let nf = f, nr = r;
-    while (schSchritt(b, nr * SN + nf, df, dr)) {
-      nf += df; nr += dr; if (!schOk(b, nf, nr)) break;
-      const q = b[nr * SN + nf];
+    while (true) {
+      if (!offen && !schSchritt(b, nr * SN + nf, df, dr)) break;
+      nf += df; nr += dr; if (nf < 0 || nr < 0 || nf >= SN || nr >= SN) break;
+      const t = nr * SN + nf; if (fd[t] !== 1) break;
+      const q = b[t];
       if (q) { if (q.c === by && !schWach(q, b) && (q.t === "Q" || (gerade ? q.t === "R" : q.t === "B"))) return true; break; }
     }
   }
@@ -231,6 +256,7 @@ function schDarfSchlagen(st, a, q, t) {
   if (fl.neutral || q.stein > st.ply) return false;
   if (fl.anfang && st.ply < fl.anfang * 2) return false;
   if (a.t === "P" && fl.bfest) return false;
+  if (a.t === "N" && fl.bfest >= 2) return false;
   if (fl.fest && SCH_STAERKE[a.t] < SCH_STAERKE[q.t]) return false;
   if (a.t === "P") for (const [df, dr] of SCH_ALLE) {
     const nf = sF(t) + df, nr = sR(t) + dr; if (!schOk(st.b, nf, nr)) continue;
@@ -238,7 +264,7 @@ function schDarfSchlagen(st, a, q, t) {
   }
   return true;
 }
-const schUmwRang = p => p.fl.frueh ? 6 : 7;
+const schUmwRang = p => p.fl.frueh ? 7 - p.fl.frueh : 7;
 const schBauerDarfHin = (p, t) => p.t !== "P" || (schRel(p.c, t) >= 1 && schRel(p.c, t) < schUmwRang(p));
 const schGelaehmt = (st, p, s, kleber) => p.fr > st.ply || p.stein > st.ply || (p.t !== "K" && kleber.some(k => schNah(k, s)));
 const schFrei = (b, t) => b.feld[t] === 1 && !b[t];
@@ -285,7 +311,11 @@ const schWandNeu = mauern => { const w = new Set(); for (const m of mauern) for 
 function schZuege(st, nurVon = -1) {
   const b = st.b, am = st.am, out = [], kleber = [], friede = [];
   for (let i = 0; i < SN2; i++) { const q = b[i]; if (q && q.c !== am && !(q.stein > st.ply)) { if (q.fl.kleben) kleber.push(i); if (q.fl.frieden) friede.push(i); } }
-  const imSchach = schImSchach(st);
+  const imSchach = schImSchach(st), kS = st.k[am];
+  // Schnellweg: Steht der König nicht im Schach und hat der Gegner keine Sonderfiguren, kann ein normaler Zug einer Figur,
+  // die nicht auf einer Linie mit dem eigenen König steht, ihn nicht in Gefahr bringen.
+  const schnell = !imSchach && kS >= 0 && !st.mauern.length && !st.zr.length && !b.some(q => q && q.c !== am && (q.sp || q.fl.erbe));
+  const aufLinie = x => { const df = sF(x) - sF(kS), dr = sR(x) - sR(kS); return !df || !dr || Math.abs(df) === Math.abs(dr); };
   for (let s = 0; s < SN2; s++) {
     const p = b[s]; if (!p || p.c !== am || (nurVon >= 0 && s !== nurVon)) continue;
     if (schGelaehmt(st, p, s, kleber)) continue;
@@ -337,13 +367,17 @@ function schZuege(st, nurVon = -1) {
         case "mauer": umkreis(2, t => { if (b.feld[t] && schMauerKanten(b, s, t).length) neu({f: s, t, k: "ma", x: false, e: i}, t + "ma"); }); break;
         case "loch": umkreis(2, t => { if (schFrei(b, t)) neu({f: s, t, k: "lo", x: false, e: i}, t + "lo"); }); break;
         case "anbau": if (schAnbauFelder(b, s, f[1]).length) neu({f: s, t: s, k: "an", x: false, e: i}, "an"); break;
-        case "druck": if (schNachbarn(s).some(x => { const q = b[x]; if (!q || q.c === am || q.t === "K") return false; const z = 2 * x - s; return z >= 0 && z < SN2 && schAbstand(z, x) === 1 && schFrei(b, z) && schBauerDarfHin(q, z) && schSchritt(b, x, sF(z) - sF(x), sR(z) - sR(x)); })) neu({f: s, t: s, k: "dw", x: false, e: i}, "dw"); break;
+        case "druck": if (schNachbarn(s).some(x => { const q = b[x]; return q && q.c !== am && q.t !== "K" && !q.fl.neutral; })) neu({f: s, t: s, k: "dw", x: false, e: i}, "dw"); break;
         case "seelentausch": if (!p.unter) umkreis(3, t => { const q = b[t]; if (q && q.c !== am && q.t !== "K" && !q.unter && !(q.stein > st.ply) && schBauerDarfHin(p, t) && schBauerDarfHin(q, s)) neu({f: s, t, k: "sw", x: false, e: i}, t + "sw"); }); break;
         case "medusa": umkreis(2, t => { const q = b[t]; if (q && q.c !== am && q.t !== "K" && !(q.stein > st.ply)) neu({f: s, t, k: "ve", x: false, e: i}, t + "ve"); }); break;
         case "schuss": if (!friedlich) schZiele(b, s, p, [[f[1], "s"]], (t, x) => { const q = b[t]; if (x && schDarfSchlagen(st, p, q, t)) neu({f: s, t, k: "fs", x: true, e: i}, t + "fs"); }); break;
       }
     });
-    for (const m of roh) { const n = schAusfuehren(st, m, true); if (n.k[am] < 0 || !schBedroht(n.b, n.k[am], 1 - am)) out.push(m); }
+    const frei = schnell && p.t !== "K" && !aufLinie(s) && !p.fl.walze;
+    for (const m of roh) {
+      if (frei && m.k === "n") { out.push(m); continue; }
+      const n = schAusfuehren(st, m, true); if (n.k[am] < 0 || !schBedroht(n.b, n.k[am], 1 - am)) out.push(m);
+    }
   }
   return out;
 }
@@ -424,7 +458,7 @@ function schAusfuehren(st, m, schnell) {
       let anz = 0;
       for (const x of schNachbarn(m.f)) {
         const q = b[x], z = 2 * x - m.f; if (!q || q.c === am || q.t === "K" || q.fl.neutral) continue;
-        if (z < 0 || z >= SN2 || schAbstand(z, x) !== 1 || !schFrei(b, z) || !schBauerDarfHin(q, z) || !schSchritt(b, x, sF(z) - sF(x), sR(z) - sR(x))) continue;
+        if (z < 0 || z >= SN2 || schAbstand(z, x) !== 1 || !schFrei(b, z) || !schBauerDarfHin(q, z) || !schSchritt(b, x, sF(z) - sF(x), sR(z) - sR(x))) { b[x] = {...q, fr: Math.max(q.fr, n.ply + 2)}; anz++; continue; }
         const w = schAbheben(b, x); b[z] = {...w, mv: true}; anz++;
       }
       b[m.f] = schVerbraucht(p, m.e); ev?.push({a: "dw", k: p.k, anz}); break;
@@ -647,85 +681,89 @@ const SCH_EIGEN = {
   // Mythisch (3 Punkte) – eine starke eigene Fähigkeit, manchmal mit einem passenden zweiten Teil
   "ORIG:ableton": ["Gestaltwandel", "B", ["wildcard"], ["schild", 1]],
   "ORIG:matpistole": ["Honigjagd", "N", ["schuss", "R2"]],
-  "ORIG:derdoktor": ["Doktor El Perro", "B", ["notop"], ["z", "K"]],
-  "ORIG:nickel": ["Große Enthüllung", "R", ["medusa"]],
+  "ORIG:derdoktor": ["Doktor El Perro", "B", ["notop"], ["z", "W", "z"]],
+  "ORIG:nickel": ["Große Enthüllung", "R", ["medusa"], ["schild", 1]],
   "ORIG:happy": ["Haken des Killers", "N", ["z", "NN", "s"], ["rache"]],
-  "ORIG:robin": ["Stärkste Form", "Q", ["fest"], ["schild", 2]],
-  "ORIG:gooner": ["Unendliche Ausdauer", "P", ["z", "vor2", "z"], ["rk"], ["frueh"]],
-  "ORIG:siemens": ["Bester Jacuzzi Deutschlands", "K", ["z", "D", "z"], ["tausch"]],
+  "ORIG:robin": ["Stärkste Form", "Q", ["schild", 1]],
+  "ORIG:gooner": ["Unendliche Ausdauer", "P", ["z", "K"], ["rk"]],
+  "ORIG:siemens": ["Bester Jacuzzi Deutschlands", "K", ["z", "D", "z"], ["frieden"], ["rufen", "B"]],
   "ORIG:klebebär": ["Internationaler Klammergriff", "B", ["kleben"], ["z", "W", "z"]],
-  "ORIG:matt": ["Grenzenlose Obsession", "B", ["rausch", "Q"]],
+  "ORIG:matt": ["Grenzenlose Obsession", "B", ["rausch", "Q"], ["anfang", 12]],
   "ORIG:memetcomic": ["Die erste Schöpfung", "P", ["rufen", "N"], ["frueh"]],
-  "ORIG:derpirat": ["Entern!", "R", ["entern"], ["z", "F"]],
-  "ORIG:katze kanacke": ["Revier markieren", "R", ["spur"], ["schutz"]],
-  "ORIG:simba": ["König des Hauses", "K", ["e", "Q"], ["schutz"]],
-  "ORIG:tzaziki": ["Knoblauchwolke", "B", ["bombe"], ["z", "W", "z"]],
-  "ORIG:diedurchloechertengeschwindigkeit": ["Speedy Kirk", "N", ["z", "RJ"]],
-  "ORIG:hellcat": ["Höllenschlund", "Q", ["loch"], ["rache"]],
-  "ORIG:katze": ["Neun Leben", "N", ["rk"], ["schild", 2]],
-  "ORIG:maid": ["Frühjahrsputz", "P", ["z", "seit", "z"], ["z", "rueck", "z"], ["schutz"]],
+  "ORIG:derpirat": ["Entern!", "R", ["entern"], ["z", "K"]],
+  "ORIG:katze kanacke": ["Revier markieren", "R", ["spur"], ["z", "F"], ["schutz"]],
+  "ORIG:simba": ["König des Hauses", "K", ["rufen", "N"], ["schutz"]],
+  "ORIG:tzaziki": ["Knoblauchwolke", "B", ["bombe"], ["z", "W", "z"], ["frost"]],
+  "ORIG:diedurchloechertengeschwindigkeit": ["Speedy Kirk", "N", ["z", "RJ", "z"], ["schild", 1]],
+  "ORIG:hellcat": ["Höllenschlund", "Q", ["loch"], ["fest"]],
+  "ORIG:katze": ["Neun Leben", "N", ["rk"], ["schild", 1]],
+  "ORIG:maid": ["Frühjahrsputz", "P", ["z", "seit", "z"], ["z", "rueck", "z"], ["schutz"], ["schild", 1]],
   "ORIG:diemia": ["Bauchklatscher", "Q", ["walze"], ["schild", 1]],
-  "ORIG:salamburger": ["Völlerei", "R", ["satt"], ["z", "K"]],
-  "ORIG:katzesehrgenervt": ["Wutanfall", "P", ["rausch", "K"], ["rache"]],
-  "ORIG:dievocaloid": ["World is Mine", "B", ["lied"], ["z", "W", "z"]],
-  "ORIG:diewendeltreppe": ["Endlose Spirale", "R", ["z", "WT"], ["schild", 1]],
+  "ORIG:salamburger": ["Völlerei", "R", ["satt"], ["z", "W", "z"]],
+  "ORIG:katzesehrgenervt": ["Wutanfall", "P", ["rausch", "Q"], ["z", "K"]],
+  "ORIG:dievocaloid": ["World is Mine", "B", ["lied"], ["schild", 1]],
+  "ORIG:diewendeltreppe": ["Endlose Spirale", "R", ["z", "WT", "z"], ["rk"]],
   // Legendär (2 Punkte) – jede Karte eine eigene Fähigkeit
-  "ORIG:wetterapp": ["Unaufhaltsam", "P", ["anfang", 12]],
+  "ORIG:wetterapp": ["Unaufhaltsam", "P", ["anfang", 16]],
   "ORIG:daslaufverhalten": ["Seltsamer Gang", "N", ["z", "N2", "z"]],
-  "ORIG:dereunuch": ["Unberührbar", "P", ["neutral"]],
+  "ORIG:dereunuch": ["Unberührbar", "P", ["anfang", 20]],
   "ORIG:dergoat": ["Greatest of All Time", "P", ["kroenung"]],
   "ORIG:kahraman": ["Wüstenritt", "N", ["z", "C"]],
-  "ORIG:bienetouhou": ["Dimensionsriss", "B", ["teleport"]],
-  "ORIG:memcloud": ["Festgeklebt", "R", ["kleben"]],
-  "ORIG:simba2": ["Frisch rasiert", "P", ["bfest"]],
-  "ORIG:dieblutigetat": ["Blutfluch", "B", ["fluch"]],
+  "ORIG:bienetouhou": ["Dimensionsriss", "B", ["teleport"], ["rk"]],
+  "ORIG:memcloud": ["Festgeklebt", "R", ["kleben"], ["fest"]],
+  "ORIG:simba2": ["Spiegelglatt", "P", ["z", "K"]],
+  "ORIG:dieblutigetat": ["Blutfluch", "B", ["fluch"], ["z", "D"]],
   "ORIG:katzemundauf": ["Ansteckendes Gähnen", "N", ["frost"]],
-  "ORIG:katze gezeichnet": ["Neu gezeichnet", "R", ["rufen", "="]],
+  "ORIG:katze gezeichnet": ["Neu gezeichnet", "R", ["rufen", "B"]],
   "ORIG:katzeklein": ["Wie schnell die Zeit vergeht", "P", ["aufstieg"]],
   "ORIG:katzeboden": ["Bleischwer", "R", ["fest"]],
   "ORIG:dielissy": ["Friedensstifterin", "P", ["frieden"]],
-  "ORIG:panne": ["Abschleppdienst", "N", ["heim"]],
+  "ORIG:panne": ["Abschleppdienst", "N", ["heim"], ["schild", 1]],
   "ORIG:bonnie": ["Engelsgnade", "B", ["bekehren"]],
   "GG:https://ggapp.io/games/GNUEKO/bayonetta": ["Hexenzeit", "Q", ["zeitstopp"]],
-  "MAL:https://myanimelist.net/anime/31964/Boku_no_Hero_Academia": ["Plus Ultra", "P", ["frueh"]],
-  "GG:https://ggapp.io/games/VusVfv/clair-obscur-expedition-33": ["Für die, die nach uns kommen", "B", ["erbe"]],
-  "GG:https://ggapp.io/games/CDm8rN/dragon-quest-r-xi-s-echoes-of-an-elusive-age-tm-definitive-edition": ["Held des Lichts", "K", ["schutz"]],
+  "MAL:https://myanimelist.net/anime/31964/Boku_no_Hero_Academia": ["Plus Ultra", "P", ["z", "N"], ["frueh"]],
+  "GG:https://ggapp.io/games/VusVfv/clair-obscur-expedition-33": ["Für die, die nach uns kommen", "B", ["erbe"], ["frost"]],
+  "GG:https://ggapp.io/games/CDm8rN/dragon-quest-r-xi-s-echoes-of-an-elusive-age-tm-definitive-edition": ["Held des Lichts", "K", ["rufen", "N"]],
   "GG:https://ggapp.io/games/RNCt8J/final-fantasy-vii": ["Limit Break", "R", ["e", "Q"]],
   "MAL:https://myanimelist.net/anime/666/JoJo_no_Kimyou_na_Bouken": ["Stand-Rush", "B", ["schuss", "B2"]],
   "GG:https://ggapp.io/games/lWhRWs/metal-gear-rising-revengeance": ["Zandatsu", "N", ["rausch", "B"]],
-  "GG:https://ggapp.io/games/X9HrTD/minecraft-java-edition": ["Blockbauer", "P", ["anbau", "3"]],
+  "GG:https://ggapp.io/games/X9HrTD/minecraft-java-edition": ["Blockbauer", "P", ["anbau", "3"], ["schild", 1]],
   "GG:https://ggapp.io/games/hsl8h7/minecraft-playstation-3-edition": ["Creeper", "P", ["bombe"]],
-  "GG:https://ggapp.io/games/KcaXnU/neo-the-world-ends-with-you": ["Reaper's Game", "B", ["tausch"]],
-  "MAL:https://myanimelist.net/anime/21/One_Piece": ["Gum-Gum", "R", ["durch"]],
-  "GG:https://ggapp.io/games/g0x6ZG/persona-4-golden": ["Persona!", "Q", ["rufen", "B"]],
-  "GG:https://ggapp.io/games/lcyNyC/persona-5": ["Phantomdieb", "N", ["z", "Z"]],
+  "GG:https://ggapp.io/games/KcaXnU/neo-the-world-ends-with-you": ["Reaper's Game", "B", ["tausch"], ["schild", 1]],
+  "MAL:https://myanimelist.net/anime/21/One_Piece": ["Gum-Gum", "R", ["durch"], ["z", "F"]],
+  "GG:https://ggapp.io/games/g0x6ZG/persona-4-golden": ["Persona!", "Q", ["rufen", "R"]],
+  "GG:https://ggapp.io/games/lcyNyC/persona-5": ["Phantomdieb", "N", ["z", "Z", "s"]],
   "GG:https://ggapp.io/games/n99vSn/persona-5-royal": ["Herz gestohlen", "B", ["seelentausch"]],
   "GG:https://ggapp.io/games/SWHqUT/ratchet-clank-future-a-crack-in-time": ["Zeitkapsel", "B", ["schild", 2]],
   "GG:https://ggapp.io/games/rzB1fP/ratchet-clank-going-commando": ["Waffenarsenal", "R", ["schuss", "R3"]],
-  "GG:https://ggapp.io/games/L7zXWO/ratchet-clank-up-your-arsenal": ["Q-Force", "P", ["z", "dr", "s"]],
+  "GG:https://ggapp.io/games/L7zXWO/ratchet-clank-up-your-arsenal": ["Q-Force", "P", ["schuss", "F"]],
   "GG:https://ggapp.io/games/vaowVF/shin-megami-tensei-iii-nocturne": ["Press Turn", "B", ["z", "G"]],
-  "MAL:https://myanimelist.net/anime/16498/Shingeki_no_Kyojin": ["Mauer Maria", "R", ["mauer"]],
+  "MAL:https://myanimelist.net/anime/16498/Shingeki_no_Kyojin": ["Mauer Maria", "R", ["mauer"], ["schild", 1]],
   "GG:https://ggapp.io/games/1hqRaK/spongebob-squarepants-battle-for-bikini-bottom": ["Blasenschweben", "P", ["hover"]],
   "GG:https://ggapp.io/games/Yjl0wb/stardew-valley": ["Aussaat", "P", ["rufen", "P"]],
-  "MAL:https://myanimelist.net/anime/9253/Steins_Gate": ["Reading Steiner", "B", ["rueckspul"]],
+  "MAL:https://myanimelist.net/anime/9253/Steins_Gate": ["Reading Steiner", "B", ["rueckspul"], ["rk"]],
   "MAL:https://myanimelist.net/anime/30484/Steins_Gate_0": ["Zeitsprung", "N", ["zeitreise"]],
   "GG:https://ggapp.io/games/VW4Gbk/super-smash-bros-ultimate": ["Smash-Angriff", "N", ["druck"]],
-  "MAL:https://myanimelist.net/anime/7311/Suzumiya_Haruhi_no_Shoushitsu": ["Neue Welt", "K", ["teleport"]],
-  "GG:https://ggapp.io/games/LqZ4xo/yakuza-0": ["Heat-Aktion", "R", ["rausch", "N"]],
-  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", "Q", ["rache"]]
+  "MAL:https://myanimelist.net/anime/7311/Suzumiya_Haruhi_no_Shoushitsu": ["Neue Welt", "K", ["rufen", "B"]],
+  "GG:https://ggapp.io/games/LqZ4xo/yakuza-0": ["Heat-Aktion", "R", ["z", "F"]],
+  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", "Q", ["fest"]]
 };
 // Epische Karten: eine Fähigkeit passend zur Figur (fest pro Karte)
 const SCH_POOL = {
   P: [["Seitenschritt", ["z", "seit", "z"]], ["Rückzieher", ["z", "rueck", "z"]], ["Sprinter", ["z", "vor2", "z"]], ["Frühreif", ["frueh"]], ["Helm", ["schild", 1]],
-    ["Unantastbar", ["bfest"]], ["Rückendeckung", ["z", "dr", "s"]], ["Schleichweg", ["z", "dv", "z"]], ["Schonfrist", ["anfang", 8]], ["Schweben", ["hover"]], ["Ehrgeiz", ["aufstieg"]], ["Nachfolger", ["erbe"]]],
+    ["Unantastbar", ["bfest", 2]], ["Rückendeckung", ["z", "dr", "s"]], ["Schleichweg", ["z", "dv", "z"]], ["Schonfrist", ["anfang", 8]], ["Schweben", ["hover"]], ["Ehrgeiz", ["aufstieg"]], ["Nachfolger", ["erbe"]]],
   N: [["Kleiner Schritt", ["z", "W", "z"]], ["Schrägschritt", ["z", "F"]], ["Helm", ["schild", 1]], ["Zweites Leben", ["rk"]], ["Heimweh", ["heim"]], ["Weitsprung", ["z", "D"]], ["Hüpfer", ["z", "A"]],
     ["Feuerspur", ["spur"]], ["Zurückspulen", ["rueckspul"]], ["Lanzenstich", ["schuss", "W"]]],
-  B: [["Seitenschritt", ["z", "W", "z"]], ["Rüstung", ["schild", 1]], ["Doppelsprung", ["z", "D"]], ["Zweites Leben", ["rk"]], ["Geisterhaft", ["durch"]], ["Springerschritt", ["e", "N"]], ["Eiseskälte", ["frost"]],
+  // Läufer: Wiederkehr gewann 66 % → für episch zu stark, entfernt
+  B: [["Seitenschritt", ["z", "W", "z"]], ["Rüstung", ["schild", 1]], ["Doppelsprung", ["z", "D"]], ["Geisterhaft", ["durch"]], ["Springerschritt", ["e", "N"]], ["Eiseskälte", ["frost"]],
     ["Druckwelle", ["druck"]], ["Mauerbau", ["mauer"]], ["Vermächtnis", ["erbe"]]],
-  R: [["Schrägschritt", ["z", "F", "z"]], ["Rüstung", ["schild", 1]], ["Bollwerk", ["fest"]], ["Zweites Leben", ["rk"]], ["Springerschritt", ["e", "N"]], ["Geisterhaft", ["durch"]], ["Vergeltung", ["rache"]],
+  // Turm: Schild (67 %) und Wiederkehr (64 %) waren für eine epische Karte zu stark
+  R: [["Schrägschritt", ["z", "F"]], ["Bollwerk", ["fest"]], ["Springerschritt", ["e", "N"]], ["Geisterhaft", ["durch"]], ["Vergeltung", ["rache"]],
     ["Feuerspur", ["spur"]], ["Abriss", ["loch"]], ["Kanone", ["schuss", "D"]], ["Anbau", ["anbau", "3"]]],
-  Q: [["Rüstung", ["schild", 1]], ["Zweites Leben", ["rk"]], ["Eiseskälte", ["frost"]], ["Vergeltung", ["rache"]], ["Bollwerk", ["fest"]], ["Vermächtnis", ["erbe"]], ["Feuerspur", ["spur"]]],
-  K: [["Springerflucht", ["e", "N"]], ["Weiter Schritt", ["z", "D", "z"]], ["Beschützer", ["schutz"]], ["Platztausch", ["tausch"]], ["Rückzug", ["heim"]], ["Mauerbau", ["mauer"]], ["Zurückspulen", ["rueckspul"]], ["Landgewinn", ["anbau"]]]
+  // Dame: Schutz-Fähigkeiten sind auf ihr zu stark (Test: Schild 71 %, Wiederkehr 70 %), darum nur diese
+  // Dame: Feuerspur gewann nur 46 % (50.000-Partien-Test) → Eiseskälte
+  Q: [["Springerschritt", ["e", "N"]], ["Vermächtnis", ["erbe"]], ["Eiseskälte", ["frost"]]],
+  K: [["Springerflucht", ["e", "N"]], ["Weiter Schritt", ["z", "D", "z"]], ["Beschützer", ["schutz"]], ["Platztausch", ["tausch"]], ["Rückzug", ["heim"]], ["Mauerbau", ["mauer"]], ["Bauern rufen", ["rufen", "P"]]]
 };
 const SCH_FIG_GEWICHT = "PPPPPPPNNNBBBRRRQQKK";
 // Fähigkeiten einer Karte: {name, fig, fx}; h = fester Hash der Karte
@@ -755,13 +793,13 @@ function schFxText(f) {
     case "rausch": return `Nach dem ersten Schlagen: zieht und schlägt für immer zusätzlich ${m}.`;
     case "durch": return "Gleitet durch eigene Figuren hindurch.";
     case "schild": return f[1] === 1 ? "Schild: Der erste Schlagversuch prallt ab – der Angreifer bleibt stehen." : `${f[1]} Schilde: Die ersten ${f[1]} Schlagversuche prallen ab – der Angreifer bleibt stehen.`;
-    case "bfest": return "Kann nicht von Bauern geschlagen werden.";
+    case "bfest": return f[1] >= 2 ? "Kann nicht von Bauern und Springern geschlagen werden." : "Kann nicht von Bauern geschlagen werden.";
     case "fest": return "Kann nur von gleich starken oder stärkeren Figuren geschlagen werden.";
     case "rk": return "Wiederkehr: Wird sie das erste Mal geschlagen, kehrt sie auf ihr Startfeld zurück (wenn es frei ist).";
     case "rache": return "Rache: Wer sie schlägt, fliegt mit vom Brett (außer dem König).";
     case "frost": return "Schockstarre: Wer sie schlägt, kann 2 Züge lang nicht ziehen (außer dem König).";
     case "satt": return "Nimmersatt: Jedes Schlagen gibt ihr einen Schild (höchstens 3).";
-    case "frueh": return "Wandelt sich schon eine Reihe früher um.";
+    case "frueh": return f[1] >= 2 ? "Wandelt sich schon zwei Reihen früher um." : "Wandelt sich schon eine Reihe früher um.";
     case "kleben": return "Klammergriff: Gegnerische Figuren direkt neben ihr können nicht ziehen (außer dem König).";
     case "schutz": return "Beschützer: Eigene Figuren direkt neben ihr können nicht von Bauern geschlagen werden.";
     case "anfang": return `In den ersten ${f[1]} Zügen der Partie unschlagbar.`;
@@ -778,7 +816,7 @@ function schFxText(f) {
     case "kroenung": return "Einmal pro Partie: krönt sich selbst zur Dame, sobald sie in der gegnerischen Hälfte steht.";
     case "fluch": return "Blutfluch: Wer sie schlägt, verliert alle seine Fähigkeiten.";
     case "neutral": return "Neutral: Kann nie geschlagen werden – schlägt aber selbst auch nie und bedroht niemanden.";
-    case "rufen": return `Einmal pro Partie: beschwört ${f[1] === "=" ? "eine Kopie ihrer eigenen Figur (ohne Fähigkeiten)" : {P: "einen eigenen Bauern", N: "einen eigenen Springer", B: "einen eigenen Läufer", R: "einen eigenen Turm"}[f[1] || "P"]} auf ein freies Nachbarfeld.`;
+    case "rufen": return `Einmal pro Partie: beschwört ${f[1] === "=" ? "eine Kopie ihrer eigenen Figur (ohne Fähigkeiten)" : {P: "einen eigenen Bauern", N: "einen eigenen Springer", B: "einen eigenen Läufer", R: "einen eigenen Turm", Q: "eine eigene Dame"}[f[1] || "P"]} auf ein freies Nachbarfeld.`;
     case "zeitstopp": return "Einmal pro Partie: hält die Zeit an – danach ziehst du zweimal hintereinander.";
     case "zeitreise": return "Einmal pro Partie: reist in die Zukunft – verschwindet und taucht nach 2 Runden auf ihrem Feld wieder auf. Steht dort ein Gegner, wird er geschlagen; sonst landet sie daneben.";
     case "rueckspul": return "Einmal pro Partie: spult zurück – springt auf das Feld, auf dem sie vor ihrem letzten Zug stand.";
@@ -787,7 +825,7 @@ function schFxText(f) {
     case "anbau": return f[1] === "3" ? "Einmal pro Partie: baut an der Seite, die ihr am nächsten ist, ein 3 × 3 Felder großes Stück an das Brett an." : "Einmal pro Partie: baut an ihrer Seite eine neue Spalte an das Brett an.";
     case "wildcard": return "Wildcard: Nach jedem deiner Züge verwandelt sie sich zufällig in Bauer, Springer, Läufer oder Turm – mit 2 % Glück in eine Dame.";
     case "hover": return "Schweben: Darf ein Feld vor auf eine Figur ziehen (eigene oder gegnerische, kein König) und darüber schweben. Die Figur darunter ist blockiert – wer die Schwebende schlägt, schlägt beide.";
-    case "druck": return "Einmal pro Partie: Druckwelle – schiebt alle gegnerischen Figuren direkt neben ihr ein Feld weg.";
+    case "druck": return "Einmal pro Partie: Druckwelle – schiebt alle gegnerischen Figuren direkt neben ihr ein Feld weg. Wer nicht weggeschoben werden kann, ist eine Runde benommen.";
     case "seelentausch": return "Einmal pro Partie: tauscht den Platz mit einer gegnerischen Figur im Umkreis von 3 Feldern (außer dem König).";
     case "medusa": return "Einmal pro Partie: versteinert eine gegnerische Figur im Umkreis von 2 Feldern für 3 Runden – sie kann nicht ziehen, bedroht niemanden und kann nicht geschlagen werden.";
     case "schuss": return `Schütze: schlägt ${m} – ohne sich dabei zu bewegen.`;
@@ -804,4 +842,4 @@ const SCH_SONDER_ART = {tausch: "ta", heim: "te", teleport: "te", bekehren: "be"
   rufen: "ru", zeitstopp: "zp", zeitreise: "zr", rueckspul: "rs", mauer: "ma", loch: "lo", anbau: "an", druck: "dw", seelentausch: "sw", medusa: "ve", schuss: "fs"};
 
 // Für Tests (Node)
-if (typeof module !== "undefined") module.exports = {SCH_EIGEN, SCH_POOL, schFxFuer, schFxText, schNeu, schAusFen, schZuege, schAusfuehren, schStatus, schKiZug, schImSchach, schBedroht, schSchluessel, schFigur, schAbleiten, sQ, sF, sR, SN, SN2, SO, SE, SCH_AKTIV, SCH_SONDER, schMauerKanten, schAnbauFelder};
+if (typeof module !== "undefined") module.exports = {SCH_EIGEN, SCH_POOL, schFxFuer, schFxText, schNeu, schAusFen, schZuege, schAusfuehren, schStatus, schKiZug, schImSchach, schBedroht, schSchluessel, schFigur, schAbleiten, sQ, sF, sR, SN, SN2, SO, SE, SCH_AKTIV, SCH_SONDER, schMauerKanten, schAnbauFelder, schBewerten, SCH_PUNKTE, SCH_FW, SCH_MW};
