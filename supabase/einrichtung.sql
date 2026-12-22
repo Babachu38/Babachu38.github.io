@@ -235,6 +235,13 @@ language sql security definer set search_path = public stable as $$
     order by w.elo desc limit 100) t
 $$;
 
+-- Für "Spieler online": Namen zu den IDs, die gerade online sind (nur öffentliche Profile)
+create or replace function public.profile_zu_ids(p_ids uuid[]) returns jsonb
+language sql security definer set search_path = public stable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'bild', bild, 'freundcode', freundcode, 'ich', coalesce(id = auth.uid(), false)) order by name_klein), '[]'::jsonb)
+  from public.profile where sichtbar and id = any(p_ids[1:200])
+$$;
+
 -- ----- Konto löschen (alles weg, auch der Login) -----
 create or replace function public.konto_loeschen() returns boolean
 language plpgsql security definer set search_path = public, auth as $$
@@ -249,8 +256,8 @@ end $$;
 revoke all on function public._ich(), public._profil_json(public.profile) from public, anon, authenticated;
 revoke all on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
-  public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text) from public;
+  public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]) from public;
 grant execute on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
   public.konto_loeschen() to authenticated;
-grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text) to anon, authenticated;
+grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]) to anon, authenticated;

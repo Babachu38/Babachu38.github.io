@@ -2,8 +2,8 @@
 // Spieler per Name finden und eine faire weltweite Rangliste (nur beidseitig bestätigte Live-Partien).
 // Solange KONTO_URL und KONTO_KEY leer sind, ist alles hier ausgeschaltet und die Seite läuft wie bisher.
 // Der "anon"-Key ist öffentlich – geschützt wird alles durch die Regeln in supabase/einrichtung.sql.
-const KONTO_URL = "";   // z. B. "https://abcdefghijkl.supabase.co"
-const KONTO_KEY = "";   // Project Settings → API → "anon public"
+const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https://abcdefghijkl.supabase.co"
+const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
 const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
 const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke"];
@@ -76,6 +76,7 @@ async function kontoNachLogin(gerade) {
   if (gerade) typeof fHinweis === "function" && fHinweis(`👋 Angemeldet als <b>${esc(ko.profil.name)}</b>`);
   await kontoSyncStart();
   kontoProfilSenden(true);
+  kontoOnlineMelden();
   kontoNeu();
 }
 async function kontoAnmelden() {
@@ -87,6 +88,7 @@ async function kontoAnmelden() {
 }
 async function kontoAbmelden() {
   if (ko.dirty) await kontoHochladen().catch(() => {});
+  kontoOnlineAus();
   try { await ko.client?.auth.signOut(); } catch {}
   try { localStorage.removeItem(kontoSpeicherKey()); } catch {}
   ko.user = null; ko.profil = undefined; ko.konflikt = null; ko.syncBereit = false; kontoNeu();
@@ -240,7 +242,7 @@ function kontoZeigen() {
       aus.textContent = "Speichert …";
       try { ko.profil = await kontoRpc("profil_anlegen", {p_name: n}); } catch (e) { aus.textContent = kontoFehlerText(e); return; }
       if (!lsGet("gachaName", "")) lsSet("gachaName", n);
-      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoZeigen();
+      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoOnlineMelden(); kontoZeigen();
     };
     document.getElementById("koNameOk").addEventListener("click", ok);
     document.getElementById("koName").addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
@@ -271,12 +273,12 @@ function kontoZeigen() {
   }
   document.getElementById("koLink").addEventListener("click", async e => { try { await navigator.clipboard.writeText(kontoLink(p.name)); e.target.textContent = "Kopiert ✓"; } catch { document.getElementById("koLinkFeld").select(); } });
   document.getElementById("koAnsehen").addEventListener("click", () => kontoSpielerOeffnen(p.name));
-  document.getElementById("koSichtbar").addEventListener("change", async e => { try { await kontoRpc("profil_speichern", {p_daten: null, p_bild: me.bild || null, p_freundcode: me.id || null, p_sichtbar: e.target.checked}); p.sichtbar = e.target.checked; } catch (x) { e.target.checked = !e.target.checked; } });
+  document.getElementById("koSichtbar").addEventListener("change", async e => { try { await kontoRpc("profil_speichern", {p_daten: null, p_bild: me.bild || null, p_freundcode: me.id || null, p_sichtbar: e.target.checked}); p.sichtbar = e.target.checked; ko.on?.info.clear(); kontoOnlineTrack(); } catch (x) { e.target.checked = !e.target.checked; } });
   const umbenennen = async () => {
     const n = document.getElementById("koName").value.trim(), aus = document.getElementById("koNameAus");
     if (n === p.name) return;
     if (!KONTO_NAME_RE.test(n)) { aus.textContent = kontoFehlerText("name_ungueltig"); return; }
-    try { ko.profil = await kontoRpc("profil_anlegen", {p_name: n}); kontoZeigen(); } catch (e) { aus.textContent = kontoFehlerText(e); }
+    try { ko.profil = await kontoRpc("profil_anlegen", {p_name: n}); ko.on?.info.clear(); kontoZeigen(); } catch (e) { aus.textContent = kontoFehlerText(e); }
   };
   document.getElementById("koNameOk").addEventListener("click", umbenennen);
   document.getElementById("koJetzt").addEventListener("click", () => ko.konflikt ? kontoKonflikt(ko.konflikt) : kontoHochladen());
@@ -361,6 +363,66 @@ async function kontoWeltZeigen(spiel, el) {
     : '<p class="info-text">Noch keine gewerteten Partien.</p>')
     + `<p class="info-text">Gewertet werden Live-Partien zwischen zwei angemeldeten Spielern, wenn beide Browser dasselbe Ergebnis melden – höchstens 10 pro Tag gegen denselben Gegner. Alle starten bei 1000 Elo.${kontoId() ? "" : " Melde dich unter Gacha → Account an, um mitzumachen."}</p>`;
   el.querySelectorAll("[data-ks-profil]").forEach(b => b.addEventListener("click", () => { if (typeof rlSchliessen === "function") rlSchliessen(); kontoSpielerOeffnen(b.dataset.ksProfil); }));
+}
+
+// ----- Spieler online (Supabase Realtime Presence) -----
+// Angemeldete Spieler mit öffentlichem Profil melden sich an, solange die Seite offen ist.
+// Wer nur zuschaut, ist unsichtbar. Namen kommen aus der Datenbank, nicht von den anderen Browsern.
+function kontoOnlineKanal() {
+  ko.on = ko.on || {ids: [], info: new Map(), auf: false, timer: null};
+  if (ko.on.ch || !ko.client) return ko.on.ch;
+  const ch = ko.client.channel("babachu-online", {config: {presence: {key: ko.user?.id || "gast-" + kontoPid()}}});
+  ch.on("presence", {event: "sync"}, () => { ko.on.ids = Object.keys(ch.presenceState()).filter(k => KONTO_UUID_RE.test(k)); ko.on.bereit = true; kontoOnlineAuffrischen(); });
+  ch.subscribe(st => { if (st === "SUBSCRIBED") kontoOnlineTrack(); });
+  return ko.on.ch = ch;
+}
+function kontoOnlineTrack() {
+  const ch = ko.on?.ch; if (!ch) return;
+  if (ko.user && ko.profil?.sichtbar) ch.track({seit: Date.now()}).catch(() => {}); else ch.untrack().catch(() => {});
+}
+async function kontoOnlineMelden() {
+  if (!ko.user || !ko.profil) return;
+  try { await kontoLaden(); kontoOnlineKanal(); kontoOnlineTrack(); } catch {}
+}
+function kontoOnlineAus() { if (ko.on?.ch) { try { ko.client.removeChannel(ko.on.ch); } catch {} ko.on.ch = null; ko.on.ids = []; ko.on.bereit = false; } }
+function kontoOnlineAuffrischen() {
+  clearTimeout(ko.on.timer);
+  ko.on.timer = setTimeout(async () => {
+    const fehlen = ko.on.ids.filter(id => !ko.on.info.has(id)).slice(0, 200);
+    if (fehlen.length) {
+      try { const l = await kontoRpc("profile_zu_ids", {p_ids: fehlen}); for (const id of fehlen) ko.on.info.set(id, null); for (const x of l || []) ko.on.info.set(x.id, x); } catch {}
+      setTimeout(() => { for (const id of fehlen) if (ko.on.info.get(id) === null) ko.on.info.delete(id); }, 60000);   // später nochmal nachsehen
+    }
+    kontoOnlineZeigen();
+  }, 300);
+}
+function kontoOnlineZeigen() {
+  const liste = document.getElementById("koOnlineListe"), zahl = document.getElementById("koOnlineZahl"); if (!liste) return;
+  const me = typeof fStand === "function" ? fStand() : {liste: [], id: ""};
+  const leute = (ko.on?.ids || []).map(id => ko.on.info.get(id)).filter(Boolean).sort((a, b) => b.ich - a.ich || a.name.localeCompare(b.name, "de"));
+  if (zahl) zahl.textContent = ko.on?.bereit ? String(leute.length) : "";
+  if (!ko.on?.bereit) { liste.innerHTML = '<p class="info-text">Verbindet …</p>'; return; }
+  liste.innerHTML = (leute.length ? leute.map(t => {
+    const status = t.ich ? '<small>du</small>' : me.liste.some(f => f.id === t.freundcode) ? '<small>✓ Freund</small>'
+      : t.freundcode && t.freundcode !== me.id ? `<button type="button" data-ks-add="${esc(t.freundcode)}" data-ks-name="${esc(t.name)}">Hinzufügen</button>` : "";
+    return `<div class="f-zeile"><span class="pb-mit-punkt">${pbHTML(pbPruefen(t.bild), 30, t.name)}<span class="f-punkt an"></span></span><b>${esc(t.name)}</b><span class="f-knoepfe"><button type="button" class="grau" data-ks-profil="${esc(t.name)}">Profil</button>${status}</span></div>`;
+  }).join("") : '<p class="info-text">Gerade ist niemand mit Account online.</p>')
+    + `<p class="info-text">Hier siehst du alle angemeldeten Spieler mit öffentlichem Profil, die die Seite gerade offen haben.${ko.user ? (ko.profil?.sichtbar ? "" : " Dein Profil ist versteckt, darum siehst nur du dich nicht.") : " Mit Account erscheinst du hier auch."}</p>`;
+  liste.querySelectorAll("[data-ks-profil]").forEach(b => b.addEventListener("click", () => kontoSpielerOeffnen(b.dataset.ksProfil)));
+  liste.querySelectorAll("[data-ks-add]").forEach(b => b.addEventListener("click", () => {
+    const msg = fHinzufuegen(b.dataset.ksAdd, b.dataset.ksName);
+    if (msg) { b.replaceWith(Object.assign(document.createElement("small"), {textContent: msg})); return; }
+    gFreundeZeigen();
+  }));
+}
+function kontoOnlineEinbauen() {
+  const el = document.getElementById("kontoOnline"); if (!el) return;
+  if (!kontoAktiv()) { el.remove(); return; }
+  ko.on = ko.on || {ids: [], info: new Map(), auf: false, timer: null};
+  el.open = ko.on.auf;
+  const starten = () => kontoLaden().then(kontoOnlineKanal).then(kontoOnlineZeigen).catch(() => { const l = document.getElementById("koOnlineListe"); if (l) l.innerHTML = '<p class="info-text">Konnte nicht verbinden.</p>'; });
+  el.addEventListener("toggle", () => { ko.on.auf = el.open; if (el.open) starten(); });
+  if (el.open || ko.on.ch) starten(); else kontoOnlineZeigen();
 }
 
 // ----- Einhängen -----

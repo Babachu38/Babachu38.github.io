@@ -37,6 +37,13 @@ Solange die Schritte nicht erledigt sind, ist der Account-Bereich auf der Seite 
 **Wichtig:** Nur der *anon/public* bzw. *publishable* Key gehört in die Seite – der ist öffentlich gedacht.
 Den **service_role**/**secret** Key und das Discord **Client Secret** niemals in die Seite oder irgendwohin sonst kopieren.
 
+## Falls „Spieler online“ leer bleibt
+Die Liste nutzt Supabase **Realtime**. Steht bei dir dort niemand, obwohl jemand angemeldet ist:
+Supabase → **Realtime** → **Settings** → „Allow public access“ einschalten (falls es diese Einstellung gibt).
+
+## Update der Datenbank
+Wenn sich `einrichtung.sql` ändert, einfach den neuen Inhalt noch einmal im SQL Editor ausführen. Daten bleiben erhalten.
+
 ## Gut zu wissen
 - Kostenlos bis 50.000 aktive Nutzer im Monat.
 - Kostenlose Projekte werden pausiert, wenn eine Woche lang niemand die Datenbank benutzt. Dann im Supabase-Dashboard auf **Resume project** klicken – alle Daten sind noch da.

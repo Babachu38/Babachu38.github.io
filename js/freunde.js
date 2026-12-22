@@ -460,6 +460,7 @@ function gFreundeZeigen() {
       <p class="info-text">Online heißt: Die Seite ist bei euch beiden gerade offen. Steht bei einem Freund nur der Code, wart ihr noch nie gleichzeitig verbunden – dann hilft „Verbindung testen“ bei euch beiden.</p></section>
     ${offen.length ? `<section><h3>Unterwegs</h3>${offen.map(gs => `<div class="f-zeile"><span>🎁 ${gs.n} ${gs.n === 1 ? "Karte" : "Karten"} an <b>${esc(fFreund(gs.an)?.name || "?")}</b></span><span class="f-knoepfe"><button type="button" class="grau" data-code="${esc(gs.code)}">Code kopieren</button></span></div>`).join("")}
       <p class="info-text">Wird automatisch zugestellt, sobald ihr beide online seid – oder schick den Code selbst.</p></section>` : ""}
+    ${typeof kontoAktiv === "function" && kontoAktiv() ? '<details class="f-online" id="kontoOnline"><summary>🟢 Spieler online <small id="koOnlineZahl"></small></summary><div id="koOnlineListe"></div></details>' : ""}
   </div>`;
   const kopieren = async (text, b) => { try { await navigator.clipboard.writeText(text); b.textContent = "Kopiert ✓"; } catch { b.textContent = text; } };
   document.getElementById("fKopie").addEventListener("click", e => kopieren(fCode(me.id) + (fName() ? ` (${fName()})` : ""), e.target));
@@ -474,6 +475,7 @@ function gFreundeZeigen() {
   };
   document.getElementById("fNeuOk").addEventListener("click", hinzu);
   if (typeof kontoSucheEinbauen === "function") kontoSucheEinbauen();
+  if (typeof kontoOnlineEinbauen === "function") kontoOnlineEinbauen();
   document.getElementById("fNeuCode").addEventListener("keydown", e => { if (e.key === "Enter") hinzu(); });
   g.inhalt.querySelectorAll("[data-ja]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.ja, true)));
   g.inhalt.querySelectorAll("[data-nein]").forEach(b => b.addEventListener("click", () => fAnfrage(b.dataset.nein, false)));

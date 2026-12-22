@@ -1740,3 +1740,8 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .rl-unter{margin-top:8px}
 .ko-profil .f-werte{margin:12px 0}
 .ko-elo>p{grid-column:1/-1;margin:0}
+.f-online{padding:14px 16px;border-radius:14px;background:rgba(20,22,40,.85);border:1px solid rgba(255,255,255,.1);grid-column:1/-1}
+.f-online summary{cursor:pointer;font-weight:700;font-size:17px}.f-online summary small{margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(80,200,120,.18);color:#8fe3a8;font-size:13px}
+.f-online summary small:empty{display:none}
+.f-online #koOnlineListe{margin-top:10px;display:grid;gap:6px}
+.f-online .f-knoepfe small,.ko-suche .f-knoepfe small{align-self:center;color:#aab}
