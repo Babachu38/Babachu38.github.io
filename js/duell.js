@@ -862,7 +862,8 @@ function dEndeZeigen(ende, aufgegeben) {
   else if (!unent) sp.niederlagen++;
   dSpeichern(sp);
   if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
-  if (typeof aufgabeMelden === "function") { aufgabeMelden("duell", 1, {live: du.modus !== "ki", richter: ichSieg && du.modus === "ki" && du.gegner?.stufe === 2}); if (ichSieg) aufgabeMelden("duellSieg", 1); }
+  if (typeof erfolgSerie === "function") erfolgSerie("duell", ichSieg);
+  if (typeof aufgabeMelden === "function") { aufgabeMelden("duell", 1, {live: du.modus !== "ki", liveSieg: ichSieg && du.modus !== "ki", richter: ichSieg && du.modus === "ki" && du.gegner?.stufe === 2}); if (ichSieg) aufgabeMelden("duellSieg", 1); }
   const box = document.createElement("div");
   box.className = "dl-ende" + (ichSieg ? " sieg" : "");
   box.innerHTML = `<div class="dl-ende-box"><div class="dl-ende-titel">${unent ? "UNENTSCHIEDEN" : ichSieg ? "SIEG!" : "NIEDERLAGE"}</div>

@@ -111,14 +111,57 @@ const ERFOLGE = [
   {id: "freund1", s: "👋", n: "Gesellig", t: "Füge einen Freund hinzu.", ok: k => k.freunde >= 1},
   {id: "freund5", s: "👥", n: "Beliebt", t: "Habe 5 Freunde.", ok: k => k.freunde >= 5},
   {id: "live", s: "🌍", n: "Live dabei", t: "Spiel eine Live-Partie gegen einen Freund.", ok: k => k.z.live >= 1},
-  {id: "fleissig", s: "📅", n: "Fleißig", t: "Erledige 7 Tage in Folge alle täglichen Aufgaben.", ok: k => k.serie >= 7}
+  {id: "fleissig", s: "📅", n: "Fleißig", t: "Erledige 7 Tage in Folge alle täglichen Aufgaben.", ok: k => k.serie >= 7},
+  // --- Sammeln ---
+  {id: "leg10", s: "🌟", n: "Legendensammler", t: "Besitze 10 verschiedene legendäre Karten.", ok: k => k.leg >= 10},
+  {id: "myth10", s: "🔮", n: "Mythenjäger", t: "Besitze 10 verschiedene mythische Karten.", ok: k => k.mythisch >= 10},
+  {id: "mythAlle", s: "👑", n: "Olymp", t: "Besitze jede mythische Karte.", ok: k => k.mythGesamt && k.mythisch >= k.mythGesamt},
+  {id: "shiny10", s: "💎", n: "Glitzerregen", t: "Besitze 10 verschiedene Shiny-Karten.", ok: k => k.shiny >= 10},
+  {id: "muellAlle", s: "🗑", n: "Müllabfuhr", t: "Besitze jede Müll-Rare-Karte.", ok: k => k.muellGesamt && k.muell >= k.muellGesamt},
+  {id: "pack500", s: "🎁", n: "Pack-Legende", t: "Öffne 500 Booster.", ok: k => k.z.pack >= 500},
+  {id: "nachteule", s: "🦉", n: "Nachteule", t: "Öffne einen Booster zwischen 0 und 4 Uhr nachts.", ok: k => k.z.nacht >= 1},
+  {id: "staub1000", s: "✨", n: "Sternenstaub-König", t: "Habe 1000 ✨ Sternenstaub auf einmal.", ok: k => k.staub >= 1000},
+  {id: "stil5", s: "🎨", n: "Modezar", t: "Besitze 5 gekaufte Karten- oder Brettstile.", ok: k => k.stile >= 5},
+  {id: "set25", s: "📚", n: "Bibliothekar", t: "Vervollständige 25 Sets.", ok: k => k.sets >= 25},
+  {id: "opfer50", s: "🔥", n: "Kultführer", t: "Bring 50 Opfer am Opferaltar.", ok: k => k.z.opfer >= 50},
+  // --- Profil & Freunde ---
+  {id: "vitrine6", s: "🖼", n: "Kurator", t: "Stell 6 Karten in deine Vitrine.", ok: k => k.vitrine >= 6},
+  {id: "profilbild", s: "🪞", n: "Gesicht zeigen", t: "Mach dir ein Profilbild aus einer Karte.", ok: k => k.bild},
+  {id: "top4", s: "4️⃣", n: "Geschmackssache", t: "Trag deine eigenen Top 4 ein.", ok: k => k.top4},
+  {id: "freund10", s: "🎉", n: "Netzwerker", t: "Habe 10 Freunde.", ok: k => k.freunde >= 10},
+  {id: "tausch", s: "🤝", n: "Händler", t: "Schließ einen Tausch mit einem Freund ab.", ok: k => k.z.tausch >= 1},
+  {id: "geschenk", s: "🎀", n: "Großzügig", t: "Verschenk Karten an einen Freund.", ok: k => k.z.geschenk >= 1},
+  {id: "live10", s: "🏟", n: "Live-Champion", t: "Gewinne 10 Live-Spiele gegen Freunde.", ok: k => k.z.liveSieg >= 10},
+  // --- Spiele ---
+  {id: "duell100", s: "🛡", n: "Duell-Veteran", t: "Spiel 100 Kartenduelle.", ok: k => k.z.duell >= 100},
+  {id: "duellSerie5", s: "⚡", n: "Unaufhaltsam", t: "Gewinne 5 Kartenduelle hintereinander.", ok: k => k.z.duellSerieMax >= 5},
+  {id: "schach50", s: "♜", n: "Schach-Veteran", t: "Spiel 50 Partien Schach.", ok: k => k.z.schach >= 50},
+  {id: "schachSerie5", s: "♚", n: "Siegesserie", t: "Gewinne 5 Partien Schach hintereinander.", ok: k => k.z.schachSerieMax >= 5},
+  {id: "blitz", s: "⏱", n: "Blitzschach", t: "Gewinne eine 5-Minuten-Live-Partie.", ok: k => k.z.blitz >= 1},
+  {id: "songPerfekt", s: "💯", n: "Perfektes Gehör", t: "Erkenne alle 10 Songs einer Runde Song-Quiz.", ok: k => k.z.perfekt >= 1},
+  {id: "song8000", s: "🎤", n: "Superstar", t: "Schaff 8000 Punkte in einer Runde Song-Quiz.", ok: k => k.songBest >= 8000},
+  {id: "artists25", s: "🌍", n: "Weltmusik", t: "Spiel Song-Quiz mit 25 verschiedenen Artists.", ok: k => k.artists >= 25},
+  {id: "dle7", s: "📆", n: "dle-Serie", t: "Schaff eine 7er-Serie beim Babachu-dle.", ok: k => k.dleBeste >= 7},
+  {id: "hol30", s: "🚀", n: "Ab in den Orbit", t: "Schaff eine Serie von 30 bei Higher or Lower.", ok: k => k.z.holMax >= 30},
+  {id: "serie30", s: "🗓", n: "Eiserner Wille", t: "Erledige 30 Tage in Folge alle täglichen Aufgaben.", ok: k => k.serie >= 30},
+  {id: "meta40", s: "🏆", n: "Erfolgsjäger", t: "Schalte 40 Erfolge frei.", ok: k => k.frei >= 40}
 ];
+// Siegesserien (Kartenduell, Schach)
+function erfolgSerie(name, sieg) {
+  const e = erfolgeStand(), k = name + "Serie";
+  e.z[k] = sieg ? (e.z[k] || 0) + 1 : 0; e.z[k + "Max"] = Math.max(e.z[k + "Max"] || 0, e.z[k]);
+  lsSet("erfolge", e);
+}
 function erfolgeKontext() {
   const e = erfolgeStand(), s = typeof gStand === "function" ? gStand() : {karten: {}, shiny: {}};
   const ids = Object.keys(s.karten || {}).filter(id => s.karten[id] > 0);
   const karten = typeof g !== "undefined" ? g.karten || [] : [];
   const spiele = typeof rlMeineDaten === "function" ? rlMeineDaten() : {duell: {s: 0}, schach: {s: 0}, song: {}};
-  return {z: e.z, verschieden: ids.length, gesamt: karten.length, mythisch: ids.filter(id => g.nachId?.[id]?.r === "mythisch").length,
+  const hat = r => ids.filter(id => g.nachId?.[id]?.r === r).length, gibt = r => karten.filter(c => c.r === r && c.id !== "ORIG:katze").length;
+  let dleBeste = 0; for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith("dle-statistik-")) dleBeste = Math.max(dleBeste, +lsGet(key, {}).beste || 0); }
+  return {z: e.z, verschieden: ids.length, gesamt: karten.length, mythisch: hat("mythisch"), mythGesamt: gibt("mythisch"), leg: hat("legendaer"), muell: hat("muell"), muellGesamt: gibt("muell"),
+    staub: s.staub || 0, stile: (s.stile || []).length + (s.brettStile || []).length, vitrine: (s.vitrine || []).length, dleBeste, frei: Object.keys(e.frei).length,
+    bild: typeof fStand === "function" && !!fStand().bild, top4: typeof mtHat === "function" && typeof mtLaden === "function" && !!mtHat(mtLaden()),
     shiny: Object.values(s.shiny || {}).filter(n => n > 0).length, gefuettert: s.gefuettert || 0,
     sets: (typeof g !== "undefined" && g.sets || []).filter(x => typeof setFertig === "function" && setFertig(s, x)).length,
     spiele, songBest: Math.max(0, ...Object.values(spiele.song || {})), artists: Object.keys(spiele.song || {}).filter(id => id !== "alle").length,
@@ -127,7 +170,7 @@ function erfolgeKontext() {
 function erfolgePruefen() {
   if (typeof g === "undefined" || !g.karten?.length) return;
   const e = erfolgeStand(), k = erfolgeKontext(), neu = [];
-  for (const x of ERFOLGE) if (!e.frei[x.id]) { let ok = false; try { ok = x.ok(k); } catch {} if (ok) { e.frei[x.id] = Date.now(); neu.push(x); } }
+  for (const x of ERFOLGE) if (!e.frei[x.id]) { let ok = false; try { ok = x.ok(k); } catch {} if (ok) { e.frei[x.id] = Date.now(); neu.push(x); k.frei++; } }
   // Beim allerersten Mal (bestehender Spielstand) still freischalten statt mit Meldungen zu überfluten
   if (e.start && neu.length > 2) meldungZeigen(`🏆 ${neu.length} neue Erfolge!`, neu.map(x => x.n).join(", "));
   else if (e.start) neu.forEach(x => meldungZeigen(`${x.s} Erfolg: ${x.n}`, x.t));

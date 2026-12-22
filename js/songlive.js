@@ -211,6 +211,7 @@ function slErgebnis(i, p, w) {
   clearInterval(sl.timer); clearTimeout(sl.startNot); sl.fertig = true;
   p = p.map(x => Math.max(0, Math.min(1000, Math.floor(+x || 0)))); w = (Array.isArray(w) ? w : [-1, -1]).map(x => Math.floor(+x));
   sl.punkte[0] += p[0]; sl.punkte[1] += p[1];
+  if (i === 0) sl.richtig = 0; if (p[slIch()] > 0) sl.richtig = (sl.richtig || 0) + 1;
   const ich = slIch(), z = f.o[f.z];
   songBox.querySelector(".sl-kopf").outerHTML = slKopf();
   songBox.querySelectorAll(".sl-antworten button").forEach((b, k) => {
@@ -233,7 +234,7 @@ function slEnde() {
   const rekord = sl.kat && meine > lsGet(key, 0);
   if (rekord) lsSet(key, meine);
   const st = lsGet("songLive", {s: 0, n: 0, r: 0}); if (sieg) st.s++; else if (remis) st.r++; else st.n++; lsSet("songLive", st);
-  if (typeof aufgabeMelden === "function") { aufgabeMelden("song", 1, {live: true}); aufgabeMelden("songPunkte", meine); }
+  if (typeof aufgabeMelden === "function") { aufgabeMelden("song", 1, {live: true, liveSieg: sieg, perfekt: sl.fragen.length >= SONG_RUNDEN && sl.richtig >= sl.fragen.length}); aufgabeMelden("songPunkte", meine); }
   songBox.innerHTML = `<div class="match-ergebnis sl-ende"><div class="sl-titel ${sieg ? "sieg" : remis ? "" : "verloren"}">${sieg ? "Du gewinnst! 🎉" : remis ? "Unentschieden!" : `${esc(sl.namen[1 - ich])} gewinnt`}</div>
     <div class="sl-endstand"><div><b>${meine}</b><small>${esc(sl.namen[ich])}</small></div><span>:</span><div><b>${seine}</b><small>${esc(sl.namen[1 - ich])}</small></div></div>
     <p>${esc(sl.katName)}${rekord ? " · neuer Rekord! 🎉" : ""} · Live-Bilanz: ${st.s} Siege · ${st.r} Unentschieden · ${st.n} Niederlagen</p>

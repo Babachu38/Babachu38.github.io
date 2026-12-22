@@ -1,9 +1,9 @@
 // Babachu-Gacha
 // ===== Babachu-Gacha =====
 const SELTENHEIT = [   // [Schlüssel, Name, Farbe, Ziehchance %, Staub für Doppelte]
-  ["mythisch", "Mythisch", "#ff4fd8", 1, 120],
-  ["legendaer", "Legendär", "#ffe27a", 3, 50], ["episch", "Episch", "#ffab2e", 8, 25], ["selten", "Selten", "#b05cff", 15, 12],
-  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 29, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 34, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
+  ["mythisch", "Mythisch", "#ff4fd8", 0.5, 120],
+  ["legendaer", "Legendär", "#ffe27a", 1, 50], ["episch", "Episch", "#ffab2e", 5, 25], ["selten", "Selten", "#b05cff", 16, 12],
+  ["ungewoehnlich", "Ungewöhnlich", "#4aa3ff", 31.5, 6], ["gewoehnlich", "Gewöhnlich", "#9aa3ad", 36, 3], ["muell", "Müll-Rare", "#7a6a3a", 10, 8]
 ];
 const R = Object.fromEntries(SELTENHEIT.map(([k, n, c, p, s], i) => [k, {n, c, p, s, i}]));
 const PACK_KARTEN = 5, PACK_PREIS = 100;
@@ -183,9 +183,11 @@ function gLeisteZeigen() {
 }
 
 function ziehen(mindestens) {
-  const topf = SELTENHEIT.filter(([k]) => !mindestens || R[k].i <= R[mindestens].i);
-  let wurf = Math.random() * topf.reduce((a, r) => a + r[3], 0), r = topf[0][0];
-  for (const [k, , , p] of topf) { if ((wurf -= p) < 0) { r = k; break; } }
+  // Gewürfelt wird immer mit der vollen Tabelle; liegt das Ergebnis unter der Mindest-Seltenheit, gibt es genau die Mindest-Seltenheit
+  // (so bleiben die Chancen auf Episch/Legendär/Mythisch auch auf dem garantierten Platz gleich)
+  let wurf = Math.random() * SELTENHEIT.reduce((a, r) => a + r[3], 0), r = SELTENHEIT[SELTENHEIT.length - 1][0];
+  for (const [k, , , p] of SELTENHEIT) { if ((wurf -= p) < 0) { r = k; break; } }
+  if (mindestens && R[r].i > R[mindestens].i) r = mindestens;
   // gibt es in dieser Seltenheit keine Karten, nimm die nächstgelegene
   const reihen = [...SELTENHEIT].sort((a, b) => Math.abs(R[a[0]].i - R[r].i) - Math.abs(R[b[0]].i - R[r].i));
   for (const [k] of reihen) {
@@ -219,7 +221,7 @@ function gPackZeigen() {
     <p class="g-ergebnis">${gratis ? "Dein Gratis-Pack wartet! Klick drauf. (Neue gibt es um 0, 2, 4 … 22 Uhr.)" : bonus > 0 ? `Du hast ${bonus} geschenkte${bonus === 1 ? "s Pack" : " Packs"} – klick drauf!` : s.staub >= PACK_PREIS
       ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
       : `Das nächste Gratis-Pack gibt es um ${naechste} Uhr (in ${Math.floor(bis / 60)} Std. ${bis % 60} Min.). Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
-    <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${p} %</span>`).join("")}</div>
+    <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${String(p).replace(".", ",")} %</span>`).join("")}</div>
     <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
   </div>`;
   document.getElementById("gPack")?.addEventListener("click", e => {
@@ -236,7 +238,7 @@ function gPackZeigen() {
       if (shiny[i]) st.shiny[k.id] = (st.shiny[k.id] || 0) + 1;
     });
     st.staub += staubNeu; gSpeichern(st);
-    if (typeof aufgabeMelden === "function") setTimeout(() => aufgabeMelden("pack", 1), 0);
+    if (typeof aufgabeMelden === "function") setTimeout(() => aufgabeMelden("pack", 1, {nacht: new Date().getHours() < 4}), 0);
     g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
     const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
     const mythisch = zug.find(k => k.r === "mythisch");
@@ -266,7 +268,7 @@ function gZugZeigen() {
   const z = g.zug;
   g.inhalt.innerHTML = `<div class="g-pack-bereich">
     <div class="g-reihe">${z.karten.map((k, i) => `<button class="g-slot${z.offen[i] ? " offen" : ""}" data-i="${i}" data-r="${k.r}"${z.shiny[i] ? ' data-shiny="1"' : ""} aria-label="${z.offen[i] ? esc(k.titel) : "Karte " + (i + 1) + " aufdecken"}">
-      <div class="g-dreh"><div class="g-rueck stil-${esc(gStand().rueckStil || "standard")}">${STIL_ZEICHEN[gStand().rueckStil] ?? "?"}</div>${karteHTML(k, {shiny: z.shiny[i]})}</div></button>`).join("")}</div>
+      <div class="g-dreh">${rueckHTML(k.r)}${karteHTML(k, {shiny: z.shiny[i]})}</div></button>`).join("")}</div>
     <p class="g-ergebnis" id="gErg"></p>
     <div class="g-knoepfe"><button type="button" id="gAlle">Alle aufdecken</button><button type="button" class="grau" id="gFertig" hidden>Weiter</button></div>
   </div>`;
@@ -454,7 +456,7 @@ function gSetsZeigen() {
         <div class="g-set-lohn">${erledigt ? "✓ Vervollständigt" : abholbar ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : belohnt ? '<small class="g-set-schon">Belohnung schon erhalten</small>' : `+${set.belohnung} ✨`}</div></div>
       <div class="g-balken"><span style="width:${hat / set.karten.length * 100}%"></span></div>
       <div class="g-set-info">${hat}/${set.karten.length} Karten${belohnt && !erledigt ? " · neue Karten dazugekommen" : ""}</div>
-      <div class="g-set-karten">${set.karten.map(k => `<span class="mini r-${k.r}${s.karten[k.id] ? "" : " fehlt"}" title="${esc(s.karten[k.id] ? k.titel : "Noch nicht gesammelt")}">${k.bild && s.karten[k.id] ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "?"}</span>`).join("")}</div>
+      <div class="g-set-karten">${set.karten.map(k => `<span class="mini r-${k.r}${s.karten[k.id] ? "" : " fehlt"}" data-id="${esc(k.id)}" title="${esc(s.karten[k.id] ? k.titel : "Noch nicht gesammelt")}">${k.bild && s.karten[k.id] ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "?"}</span>`).join("")}</div>
     </section>`).join("")}</div>`;
   g.inhalt.querySelectorAll("button[data-set]").forEach(b => b.addEventListener("click", () => {
     const set = liste[+b.dataset.set].set, st = gStand();
@@ -536,11 +538,24 @@ const STILE = [
   {id: "gold", name: "Gold", preis: 1000},
 ];
 const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", katze: "🐾", gold: "★"};
+// Kartenrücken: Grund-Look kommt vom Kartenstil, Rahmen/Muster/Sterne von der Seltenheit
+const RUECK_STERNE = {muell: 0, gewoehnlich: 1, ungewoehnlich: 2, selten: 3, episch: 4, legendaer: 5, mythisch: 5};
+function rueckHTML(r, stil) {
+  stil = stil || gStand().rueckStil || "standard";
+  const n = RUECK_STERNE[r] ?? 1, x = R[r] || R.gewoehnlich;
+  return `<div class="g-rueck stil-${esc(stil)} rk rk-${esc(r)}" style="--rc:${x.c}">
+    <span class="rk-muster" aria-hidden="true"></span><span class="rk-rahmen" aria-hidden="true"></span>
+    <span class="rk-emblem">${STIL_ZEICHEN[stil] ?? "?"}</span>
+    <span class="rk-ecken" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="rk-sterne" aria-hidden="true">${n ? "★".repeat(n) : "✗"}</span><span class="rk-name">${esc(x.n)}</span></div>`;
+}
 function gStileZeigen() {
   if (typeof schBrettShopHTML !== "function" && typeof schachLaden === "function") schachLaden().then(() => { if (g.tab === "stile" && g.el.classList.contains("offen")) gStileZeigen(); }).catch(() => {});
   const s = gStand(), hat = new Set(["standard", ...(s.stile || [])]);
   const pack = s.packStil || "standard", rueck = s.rueckStil || "standard";
   g.inhalt.innerHTML = `<p class="g-ergebnis">Schalte mit Sternenstaub neue Looks frei – für deine Booster-Packs und die Rückseite der Karten.</p>
+    <section class="g-rueck-reihe"><h3>Deine Kartenrückseiten <small>${esc(STILE.find(x => x.id === rueck)?.name || "")} · jede Seltenheit sieht anders aus</small></h3>
+      <div>${[...SELTENHEIT].reverse().map(([r]) => `<div class="g-rueck-mini">${rueckHTML(r, rueck)}</div>`).join("")}</div></section>
     <div class="g-stile">${STILE.map(st => `<section class="g-stil"><h3>${esc(st.name)}</h3>
       <div class="vorschau"><div class="g-pack stil-${st.id}"><span>BABACHU<small>BOOSTER</small></span></div><div class="g-rueck stil-${st.id}">${STIL_ZEICHEN[st.id]}</div></div>
       <div class="knoepfe">${hat.has(st.id)
@@ -867,14 +882,14 @@ function plusZeigen(n) {
 // Karte groß ansehen (Album und aufgedeckte Karten)
 const gGross = document.getElementById("gGross");
 document.body.appendChild(gGross);   // fest über allem – kein Hochscrollen mehr nötig
-gGross.addEventListener("click", e => { if (!e.target.closest("a")) gGross.hidden = true; });
+gGross.addEventListener("click", e => { if (!e.target.closest("a, .g3d-box")) gGross.hidden = true; });
 g.el.addEventListener("click", e => {
-  const karte = e.target.closest(".g-album .gk:not(.fehlt), .g-slot.offen .gk, .g-vitrine-reihe.ansehen .gk");
+  const karte = e.target.closest(".g-album .gk:not(.fehlt), .g-slot.offen .gk, .g-vitrine-reihe.ansehen .gk, .f-vitrine .gk, .g-set-karten .mini[data-id]:not(.fehlt)");
   if (e.target.closest(".g-v-wahl, .g-v-platz")) return;
   if (!karte) return;
   const k = g.nachId[karte.dataset.id]; if (!k) return;
   e.stopPropagation();
-  gGross.innerHTML = `<div class="g-gross-inhalt" role="dialog" aria-label="${esc(k.titel)}">${karteHTML(k)}
+  gGross.innerHTML = `<div class="g-gross-inhalt" role="dialog" aria-label="${esc(k.titel)}">${g3dHTML(k, karte.classList.contains("shiny"))}
     <div class="g-gross-text"><b>${esc(k.titel)}</b><span style="color:${R[k.r].c}">${R[k.r].n}</span>
     ${k.text ? `<p>${esc(k.text)}</p>` : ""}
     ${k.staffeln ? `<ul class="g-staffeln">${k.staffeln.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titel)}</a><span>${s.wert}/10</span></li>`).join("")}</ul>`
@@ -882,6 +897,7 @@ g.el.addEventListener("click", e => {
     <div class="g-gross-duell" id="gGrossDuell"></div>
     <small>Tippen zum Schließen</small></div></div>`;
   gGross.hidden = false;
+  g3dStarten(gGross.querySelector(".g3d"));
   if (typeof dDatenLaden === "function") Promise.all([dDatenLaden(), typeof schachLaden === "function" ? schachLaden().catch(() => {}) : null]).then(() => {
     const d = dDef(k.id), box = document.getElementById("gGrossDuell"); if (!box) return;
     const sd = typeof schDef === "function" ? schDef(k.id) : null;
@@ -891,6 +907,61 @@ g.el.addEventListener("click", e => {
   });
 }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !gGross.hidden) { gGross.hidden = true; e.stopImmediatePropagation(); } }, true);
+
+// ===== 3D-Ansicht: Karte mit der Maus / dem Finger drehen =====
+function g3dHTML(k, shiny) {
+  const schichten = [-2, -1, 0, 1, 2].map(z => `<i class="g3d-schicht" style="transform:translateZ(${z * .5}px)"></i>`).join("");
+  return `<div class="g3d-box"><div class="g3d" tabindex="0" role="img" aria-label="${esc(k.titel)} – ziehen zum Drehen">
+      <div class="g3d-karte" style="--rc:${R[k.r].c}">${schichten}
+        <div class="g3d-seite g3d-vorne">${karteHTML(k, {shiny})}<i class="g3d-glanz"></i></div>
+        <div class="g3d-seite g3d-hinten">${rueckHTML(k.r)}<i class="g3d-glanz"></i></div></div></div>
+    <div class="g3d-leiste"><button type="button" data-g3d="umdrehen">↻ Umdrehen</button><small>Ziehen zum Drehen</small></div></div>`;
+}
+function g3dStarten(el) {
+  if (!el) return;
+  const karte = el.querySelector(".g3d-karte"), ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const st = {rx: 6, ry: ruhig ? -14 : 196, vx: 0, vy: 0, drag: false, ziel: ruhig ? null : {x: 6, y: -14}, ruhe: performance.now()};
+  const zeichnen = t => {
+    let ry = st.ry, rx = st.rx;
+    if (!st.drag && !st.ziel && !ruhig && Math.abs(st.vy) + Math.abs(st.vx) < .05) {   // leichtes Schweben, wenn nichts passiert
+      const a = Math.min(1, (t - st.ruhe) / 1500); ry += Math.sin(t / 1300) * 7 * a; rx += Math.sin(t / 1700) * 3 * a;
+    }
+    const w = ((ry % 360) + 540) % 360 - 180, vorne = Math.abs(w) < 90, rel = vorne ? w : (w > 0 ? w - 180 : w + 180);
+    karte.style.transform = `translate(-50%,-50%) scale(var(--s)) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    karte.style.setProperty("--gp", `${50 - rel * 1.1 + rx * .4}%`);
+    karte.style.setProperty("--dunkel", Math.min(.45, Math.abs(rel) / 200 + Math.abs(rx) / 300).toFixed(3));
+  };
+  const schleife = t => {
+    if (!el.isConnected || gGross.hidden) return;
+    if (st.ziel && !st.drag) {
+      st.ry += (st.ziel.y - st.ry) * .11; st.rx += (st.ziel.x - st.rx) * .11;
+      if (Math.abs(st.ziel.y - st.ry) < .2 && Math.abs(st.ziel.x - st.rx) < .2) { st.ry = st.ziel.y; st.rx = st.ziel.x; st.ziel = null; st.ruhe = t; }
+    } else if (!st.drag && !ruhig) {
+      st.ry += st.vy; st.rx = Math.max(-70, Math.min(70, st.rx + st.vx)); st.vy *= .94; st.vx *= .9;
+      if (Math.abs(st.vy) + Math.abs(st.vx) < .05 && (st.vy || st.vx)) { st.vy = st.vx = 0; st.ruhe = t; }
+    }
+    zeichnen(t); requestAnimationFrame(schleife);
+  };
+  requestAnimationFrame(schleife);
+  let px = 0, py = 0;
+  el.addEventListener("pointerdown", e => { st.drag = true; st.ziel = null; st.vx = st.vy = 0; px = e.clientX; py = e.clientY; el.setPointerCapture(e.pointerId); el.classList.add("zieht"); });
+  el.addEventListener("pointermove", e => {
+    if (!st.drag) return;
+    const dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
+    st.ry += dx * .55; st.rx = Math.max(-70, Math.min(70, st.rx - dy * .55)); st.vy = dx * .55; st.vx = -dy * .35;
+  });
+  const los = () => { if (!st.drag) return; st.drag = false; st.ruhe = performance.now(); el.classList.remove("zieht"); if (ruhig) st.vx = st.vy = 0; };
+  el.addEventListener("pointerup", los); el.addEventListener("pointercancel", los);
+  const umdrehen = () => { st.vx = st.vy = 0; const n = Math.round(st.ry / 180) + 1; st.ziel = {x: 4, y: n * 180 + (n % 2 ? 14 : -14)}; if (ruhig) { st.ry = st.ziel.y; st.rx = st.ziel.x; st.ziel = null; } };
+  el.addEventListener("dblclick", umdrehen);
+  el.parentElement.querySelector("[data-g3d=umdrehen]").addEventListener("click", umdrehen);
+  el.addEventListener("keydown", e => {
+    const d = {ArrowLeft: [0, -25], ArrowRight: [0, 25], ArrowUp: [20, 0], ArrowDown: [-20, 0]}[e.key];
+    if (d) { e.preventDefault(); st.ziel = {x: Math.max(-70, Math.min(70, (st.ziel?.x ?? st.rx) + d[0])), y: (st.ziel?.y ?? st.ry) + d[1]}; }
+    else if (e.key === " " || e.key === "Enter") { e.preventDefault(); umdrehen(); }
+  });
+  zeichnen(performance.now());
+}
 
 // Holo-Glanz folgt der Maus
 g.el.addEventListener("pointermove", e => {

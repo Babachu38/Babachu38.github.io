@@ -180,6 +180,7 @@ function fTauschPruefen() {
   for (const [id, n] of Object.entries(t.sein.karten)) st.karten[id] = (st.karten[id] || 0) + n;
   st.staub = st.staub - t.mein.staub + t.sein.staub;
   gSpeichern(st); t.fertig = true;
+  if (typeof aufgabeMelden === "function") aufgabeMelden("tausch", 1);
   try { gLeisteZeigen(); } catch {}
 }
 
@@ -228,6 +229,7 @@ function fGeschenkMachen(id, wahl) {
   const code = codeBauen(ks), me = fStand();
   me.geschenke.push({an: id, code, n: ks.length, zeit: Date.now()}); fSpeichern(me);
   fGeschenkeSenden(id); gLeisteZeigen();
+  if (typeof aufgabeMelden === "function") aufgabeMelden("geschenk", 1);
   return code;
 }
 

@@ -416,6 +416,7 @@ function songStopp() { clearInterval(song.timer); songAudio.pause(); songAudio.r
 function songRunde() {
   songStopp();
   if (song.runde >= SONG_RUNDEN || song.gespielt.size >= song.liste.length) return songEnde();
+  if (song.runde === 0) song.richtig = 0;
   try { pl.audio.pause(); } catch {}
   const frei = song.liste.filter(s => !song.gespielt.has(s.titel + s.kuenstler));
   const ziel = frei[Math.floor(Math.random() * frei.length)];
@@ -447,6 +448,7 @@ function songAntwort(i) {
   a.fertig = true; clearInterval(song.timer);
   const rest = Math.max(0, 1 - (performance.now() - song.start) / 1000 / SONG_ZEIT);
   const richtig = i >= 0 && a.optionen[i] === a.ziel, plus = richtig ? Math.round(100 + 900 * rest) : 0;
+  if (richtig) song.richtig = (song.richtig || 0) + 1;
   song.punkte += plus;
   songBox.querySelectorAll(".song-antworten button").forEach((b, j) => { b.disabled = true; if (a.optionen[j] === a.ziel) b.classList.add("richtig"); else if (j === i) b.classList.add("falsch"); });
   const p = document.getElementById("songPlatte");
@@ -461,7 +463,7 @@ function songAntwort(i) {
 function songEnde() {
   songStopp();
   const rekord = song.punkte > lsGet(songRekordKey(), 0);
-  if (typeof aufgabeMelden === "function") { aufgabeMelden("song", 1); aufgabeMelden("songPunkte", song.punkte); }
+  if (typeof aufgabeMelden === "function") { aufgabeMelden("song", 1, {perfekt: song.runde >= SONG_RUNDEN && song.richtig >= SONG_RUNDEN}); aufgabeMelden("songPunkte", song.punkte); }
   if (rekord) lsSet(songRekordKey(), song.punkte);
   songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${Math.min(SONG_RUNDEN, song.gespielt.size) * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
     <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button><button type="button" class="match-knopf" id="songModus">Modus wechseln</button></div></div>`;

@@ -536,8 +536,9 @@ function scBeenden(ende) {
   schSpeichern(sp);
   if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
   sc.lohn = lohn;
+  if (typeof erfolgSerie === "function" && !remis) erfolgSerie("schach", sieg);
   if (typeof aufgabeMelden === "function") { const live = sc.modus === "host" || sc.modus === "gast";
-    aufgabeMelden("schach", 1, {live, unschuldige: sieg && sc.modus === "ki" && sc.gegner?.stufe === 2, bauernmatt: sieg && ende.grund === "matt" && sc.mattFigur?.c === sc.ich && sc.mattFigur?.t === "P"});
+    aufgabeMelden("schach", 1, {live, liveSieg: live && sieg, blitz: live && sieg && sc.zeit === 5, unschuldige: sieg && sc.modus === "ki" && sc.gegner?.stufe === 2, bauernmatt: sieg && ende.grund === "matt" && sc.mattFigur?.c === sc.ich && sc.mattFigur?.t === "P"});
     if (sieg) aufgabeMelden("schachSieg", 1); if (sc.karten) aufgabeMelden("schachKarten", 1); }
   scBrettZeigen();
 }

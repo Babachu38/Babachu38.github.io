@@ -1624,3 +1624,70 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .sl-titel{font-size:28px;font-weight:800;color:#ffd65d}.sl-titel.verloren{color:#ff8a8a}
 .sl-endstand{display:flex;align-items:center;justify-content:center;gap:18px;margin:12px 0}
 .sl-endstand div{display:flex;flex-direction:column;align-items:center}.sl-endstand b{font-size:40px}.sl-endstand small{color:#99a}.sl-endstand span{font-size:30px;color:#667}
+/* ===== Kartenrücken je Seltenheit (Grund-Look kommt vom Kartenstil) ===== */
+.g-rueck.rk{isolation:isolate;overflow:hidden}
+.rk>span{position:absolute;pointer-events:none}
+.rk-rahmen{inset:5px;border:1.5px solid var(--rc);border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),0 0 6px color-mix(in srgb,var(--rc) 55%,transparent)}
+.rk-emblem{left:50%;top:50%;width:52%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--rc);display:grid;place-items:center;box-shadow:inset 0 0 10px color-mix(in srgb,var(--rc) 55%,transparent),0 0 8px color-mix(in srgb,var(--rc) 40%,transparent)}
+.rk-ecken{inset:0}.rk-ecken i{position:absolute;width:7px;height:7px;background:var(--rc);transform:rotate(45deg);box-shadow:0 0 4px var(--rc)}
+.rk-ecken i:nth-child(1){left:11px;top:11px}.rk-ecken i:nth-child(2){right:11px;top:11px}.rk-ecken i:nth-child(3){left:11px;bottom:11px}.rk-ecken i:nth-child(4){right:11px;bottom:11px}
+.rk-sterne{top:9px;left:0;right:0;text-align:center;font:700 10px/1 system-ui;letter-spacing:1px;color:var(--rc);text-shadow:0 0 3px #000,0 0 6px #000}
+.rk-name{bottom:9px;left:50%;transform:translateX(-50%);font:800 7.5px/1.4 system-ui;letter-spacing:.18em;text-transform:uppercase;color:var(--rc);background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px;white-space:nowrap;text-shadow:none}
+.rk-muster{inset:0;z-index:0}
+/* Müll: verschmutzt, Klebeband, schiefer Rahmen */
+.g-rueck.rk-muell{filter:sepia(.6) saturate(.65) brightness(.82)}
+.rk-muell .rk-rahmen{border-style:dashed;transform:rotate(-1.5deg)}
+.rk-muell .rk-emblem{border-style:dashed;transform:translate(-50%,-50%) rotate(-12deg)}
+.rk-muell .rk-ecken i:nth-child(2),.rk-muell .rk-ecken i:nth-child(3){display:none}
+.rk-muell .rk-muster{background:radial-gradient(ellipse 22% 14% at 25% 72%,rgba(70,45,10,.55),transparent 70%),radial-gradient(ellipse 14% 20% at 78% 25%,rgba(70,45,10,.45),transparent 70%),linear-gradient(60deg,transparent 46%,rgba(0,0,0,.45) 47%,transparent 48%),linear-gradient(-20deg,transparent 30%,rgba(230,215,160,.55) 30% 40%,transparent 40%)}
+.rk-muell .rk-sterne{color:#a08350}
+/* Gewöhnlich: schlicht */
+.rk-gewoehnlich .rk-rahmen{border-width:1px}.rk-gewoehnlich .rk-ecken{display:none}.rk-gewoehnlich .rk-emblem{border-width:1px;box-shadow:none}
+/* Ungewöhnlich: kleine Ecken */
+.rk-ungewoehnlich .rk-ecken i{width:5px;height:5px}
+/* Selten: Rautengitter */
+.rk-selten .rk-muster{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--rc) 18%,transparent) 0 1px,transparent 1px 14px),repeating-linear-gradient(-45deg,color-mix(in srgb,var(--rc) 18%,transparent) 0 1px,transparent 1px 14px)}
+/* Episch: Doppelrahmen + Strahlen */
+.rk-episch .rk-rahmen{border-width:2px;outline:1px solid color-mix(in srgb,var(--rc) 70%,transparent);outline-offset:-6px}
+.rk-episch .rk-muster{background:repeating-conic-gradient(from 0deg at 50% 50%,color-mix(in srgb,var(--rc) 22%,transparent) 0 6deg,transparent 6deg 24deg)}
+/* Legendär: Gold-Rahmen, Krone, Glanz */
+.rk-legendaer .rk-rahmen{border-width:3px;border-style:double;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4),0 0 12px var(--rc),inset 0 0 12px color-mix(in srgb,var(--rc) 50%,transparent)}
+.rk-legendaer .rk-muster{background:repeating-conic-gradient(from 0deg at 50% 50%,color-mix(in srgb,var(--rc) 30%,transparent) 0 5deg,transparent 5deg 20deg);animation:stilDrehen 30s linear infinite;inset:-30%}
+.rk-legendaer .rk-emblem{border-width:3px;box-shadow:0 0 14px var(--rc),inset 0 0 12px var(--rc)}
+.rk-legendaer .rk-emblem::before{content:"♛";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:15px;color:var(--rc);text-shadow:0 0 6px #000}
+.rk-legendaer .rk-ecken i{width:9px;height:9px}
+.rk-legendaer .rk-name{background:linear-gradient(90deg,#5a4100,#000,#5a4100)}
+/* Mythisch: Holo-Rahmen, Funkeln, pulsierender Kern */
+.rk-mythisch .rk-rahmen{border:3px solid transparent;background:conic-gradient(from var(--hw,0deg),#ff4fd8,#7afcff,#ffe27a,#9b7bff,#ff4fd8) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0);animation:rkHolo 3s linear infinite;box-shadow:none}
+.rk-mythisch .rk-muster{background:radial-gradient(1.5px 1.5px at 18% 22%,#fff,transparent),radial-gradient(1.5px 1.5px at 72% 16%,#fff,transparent),radial-gradient(1px 1px at 40% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 84% 64%,#fff,transparent),radial-gradient(1px 1px at 26% 88%,#fff,transparent),conic-gradient(from 30deg,rgba(255,79,216,.18),rgba(122,252,255,.18),rgba(255,226,122,.18),rgba(255,79,216,.18));mix-blend-mode:screen;animation:stilFunkeln 1.6s ease-in-out infinite alternate}
+.rk-mythisch .rk-emblem{border-color:#fff;box-shadow:0 0 16px #ff4fd8,0 0 26px #7afcff,inset 0 0 14px #ff4fd8;animation:rkPuls 1.8s ease-in-out infinite}
+.rk-mythisch .rk-emblem::before{content:"✦";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:14px;color:#fff;text-shadow:0 0 6px #ff4fd8,0 0 10px #7afcff}
+.rk-mythisch .rk-ecken i{background:linear-gradient(135deg,#ff4fd8,#7afcff)}
+.rk-mythisch .rk-sterne,.rk-mythisch .rk-name{color:#fff;text-shadow:0 0 4px #ff4fd8,0 0 8px #7afcff}
+@property --hw{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes rkHolo{to{--hw:360deg}}
+@keyframes rkPuls{50%{box-shadow:0 0 24px #ff4fd8,0 0 40px #7afcff,inset 0 0 20px #7afcff}}
+@media (prefers-reduced-motion:reduce){.rk-muster,.rk-rahmen,.rk-emblem{animation:none!important}}
+/* Vorschau im Stile-Tab */
+.g-rueck-reihe{margin:6px 0 16px}.g-rueck-reihe h3{margin:0 0 8px;font-size:15px}.g-rueck-reihe h3 small{color:#99a;font-weight:400;margin-left:6px}
+.g-rueck-reihe>div{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}
+.g-rueck-mini{position:relative;flex:none;width:100px;height:151px}
+.g-rueck-mini .g-rueck{position:absolute;inset:0;width:150px;height:226px;transform:scale(.6667);transform-origin:0 0}
+/* ===== 3D-Ansicht ===== */
+.g3d-box{display:flex;flex-direction:column;align-items:center;gap:8px;cursor:default}
+.g3d{position:relative;width:240px;height:362px;perspective:1100px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;border-radius:14px}
+.g3d:focus-visible{box-shadow:0 0 0 2px #8fa0ff}
+.g3d.zieht{cursor:grabbing}
+.g3d::after{content:"";position:absolute;left:15%;right:15%;bottom:-14px;height:18px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);pointer-events:none}
+.g3d-karte{--s:1.6;position:absolute;left:50%;top:50%;width:150px;height:226px;transform-style:preserve-3d;will-change:transform}
+.g3d-seite{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;overflow:hidden}
+.g3d-vorne{transform:translateZ(1.5px)}.g3d-hinten{transform:rotateY(180deg) translateZ(1.5px)}
+.g3d-schicht{position:absolute;inset:0;border-radius:12px;background:color-mix(in srgb,var(--rc) 70%,#000)}
+.g-gross .g3d .gk{transform:none!important;margin:0!important;position:absolute;inset:0;width:150px;height:226px}
+.g3d-hinten .g-rueck{position:absolute;inset:0}
+.g3d-glanz{position:absolute;inset:0;pointer-events:none;border-radius:12px;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.3) 48%,rgba(255,255,255,.06) 55%,transparent 64%),linear-gradient(rgba(0,0,0,var(--dunkel,0)),rgba(0,0,0,var(--dunkel,0)));background-size:260% 100%,100% 100%;background-position:var(--gp,50%) 0,0 0;mix-blend-mode:normal;z-index:5}
+.g3d-leiste{display:flex;align-items:center;gap:10px}
+.g3d-leiste button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#eee;border-radius:9px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.g3d-leiste button:hover{background:rgba(143,160,255,.2)}
+.g3d-leiste small{color:#889;font-size:12px}
+@media(max-width:600px){.g3d{width:195px;height:294px}.g3d-karte{--s:1.3}}
