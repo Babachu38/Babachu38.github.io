@@ -88,7 +88,7 @@ code{background:#0c0d1c;padding:1px 5px;border-radius:5px}
     <h2>🔎 Bild aus einer Datenbank</h2>
     <p><small>Quelle wählen, Namen eintippen (oder leer lassen für die beliebtesten) – Bild antippen, dann landet es mit Namen unten in der Karte und du musst es nur noch zuschneiden.</small></p>
     <div class="db-quellen" id="dbQuellen"></div>
-    <div class="zeile"><input type="search" id="dbSuche" placeholder="Name suchen … (leer = beliebteste)" style="flex:1;min-width:200px" aria-label="In der Datenbank suchen"><button type="button" id="dbLos">Suchen</button></div>
+    <div class="zeile"><input id="dbWiki" placeholder="Spiel / Serie, z. B. The Coffin of Andy and Leyley" style="flex:1;min-width:200px" aria-label="Spiel oder Serie" hidden><input type="search" id="dbSuche" placeholder="Name suchen … (leer = beliebteste)" style="flex:1;min-width:200px" aria-label="In der Datenbank suchen"><button type="button" id="dbLos">Suchen</button></div>
     <div id="dbMeldung"></div>
     <div class="db-ergebnis" id="dbErgebnis"></div>
     <div class="zeile" style="margin-top:10px"><button type="button" id="dbMehr" hidden>Mehr laden</button></div>
@@ -159,21 +159,30 @@ const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin
 const DB = {
   anime: {n: "🎌 Anime-Figuren", hol: (q, s) => jikan(q ? `characters?q=${encodeURIComponent(q)}&order_by=favorites&sort=desc&limit=24&page=${s}` : `top/characters?limit=24&page=${s}`).catch(() => anilist("characters", q, s))},
   sprecher: {n: "🎙 Anime-Menschen", hol: (q, s) => jikan(q ? `people?q=${encodeURIComponent(q)}&order_by=favorites&sort=desc&limit=24&page=${s}` : `top/people?limit=24&page=${s}`).catch(() => anilist("staff", q, s))},
-  spiel: {n: "🎮 Videospiel-Figuren", hol: (q, s) => wiki(`"video game" ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox character"`, s)},
+  fandom: {n: "🎲 Fandom-Wiki (jedes Spiel)", hol: (q, s) => fandom(q, s)},
+  spiel: {n: "🎮 Videospiel-Figuren (Wikipedia)", hol: (q, s) => wiki(`"video game" ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox character"`, s)},
   film: {n: "🎬 Film- & Serienfiguren", hol: (q, s) => wiki(`(film OR television OR series) ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox character"`, s)},
   schauspieler: {n: "🎭 Schauspieler", hol: (q, s) => wiki(`(actor OR actress) ${q ? `intitle:"${q}" ` : ""}hastemplate:"Infobox person"`, s)},
   musik: {n: "🎵 Musiker", hol: (q, s) => deezer(q, s)}
 };
 const db = {quelle: "anime", seite: 1, liste: []};
+// Anfrage mit Zeitgrenze – hängt ein Dienst, geht es mit dem Ersatz weiter statt ewig „Sucht …“
+async function holenMitZeit(url, opt = {}, ms = 6000) {
+  const ab = new AbortController(), t = setTimeout(() => ab.abort(), ms);
+  try { return await fetch(url, {...opt, signal: ab.signal}); } finally { clearTimeout(t); }
+}
+let jikanTot = false;   // antwortet MyAnimeList (Jikan) einmal nicht, gleich AniList nehmen
 async function jikan(pfad) {
-  const r = await fetch("https://api.jikan.moe/v4/" + pfad); if (!r.ok) throw new Error("MyAnimeList antwortet nicht.");
+  if (jikanTot) throw new Error("Jikan aus");
+  let r; try { r = await holenMitZeit("https://api.jikan.moe/v4/" + pfad, {}, 5000); } catch (e) { jikanTot = true; throw e; }
+  if (!r.ok) { if (r.status >= 500) jikanTot = true; throw new Error("MyAnimeList antwortet nicht."); }
   const d = await r.json();
   return {mehr: !!d.pagination?.has_next_page, liste: (d.data || []).map(x => ({name: x.name, bild: x.images?.jpg?.image_url || x.images?.webp?.image_url, info: `❤ ${(x.favorites || 0).toLocaleString("de-DE")} · MyAnimeList`}))};
 }
 // Ersatz, wenn Jikan (der MAL-Zugang) gerade nicht antwortet: AniList hat dieselben Figuren, auch nach Favoriten
 async function anilist(art, q, seite) {
   const query = `query($s:String,$p:Int){Page(page:$p,perPage:24){pageInfo{hasNextPage} ${art}(search:$s,sort:FAVOURITES_DESC){name{full} image{large} favourites}}}`;
-  const r = await fetch("https://graphql.anilist.co", {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({query, variables: {s: q || null, p: seite}})});
+  const r = await holenMitZeit("https://graphql.anilist.co", {method: "POST", headers: {"Content-Type": "application/json", Accept: "application/json"}, body: JSON.stringify({query, variables: {s: q || null, p: seite}})});
   if (!r.ok) throw new Error("MyAnimeList und AniList antworten gerade nicht – später nochmal probieren.");
   const d = (await r.json()).data?.Page || {};
   return {mehr: !!d.pageInfo?.hasNextPage, liste: (d[art] || []).map(x => ({name: x.name?.full, bild: x.image?.large, info: `❤ ${(x.favourites || 0).toLocaleString("de-DE")} · AniList`}))};
@@ -183,6 +192,36 @@ async function wiki(suche, seite) {
   const d = await r.json();
   const liste = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index).filter(p => p.thumbnail)
     .map(p => ({name: p.title.replace(/\s*\((character|video game character|actor|actress|singer|musician|Marvel Comics|DC Comics)\)$/i, ""), bild: p.thumbnail.source, info: "Wikipedia"}));
+  return {mehr: !!d.continue, liste};
+}
+// Fandom: zu fast jedem Spiel (und Anime, Film, Serie) gibt es ein Wiki mit Bildern der Figuren
+const fandomWikis = JSON.parse(localStorage.getItem("werkstattWikis") || "{}");
+const fandomApi = w => `https://${w}.fandom.com/api.php?action=query&format=json&origin=*`;
+async function fandomWiki(name) {
+  const key = name.toLowerCase().trim(); if (fandomWikis[key]) return fandomWikis[key];
+  const w = key.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, "and").replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+  const ohneThe = w[0] === "the" ? w.slice(1) : w, kurz = ohneThe.filter(x => !["of", "and", "the", "a"].includes(x));
+  const kandidaten = [...new Set([w.join("-"), ohneThe.join("-"), w.join(""), ohneThe.join(""), kurz.join(""), ohneThe[0], ohneThe.slice(0, 2).join("")].filter(Boolean))];
+  for (const k of kandidaten) {
+    try {
+      const r = await holenMitZeit(fandomApi(k) + "&meta=siteinfo", {}, 5000); if (!r.ok) continue;
+      const d = await r.json(); const echt = (d.query?.general?.server || "").match(/\/\/([^.]+)\.fandom\.com/)?.[1] || k;
+      fandomWikis[key] = echt; localStorage.setItem("werkstattWikis", JSON.stringify(fandomWikis)); return echt;
+    } catch {}
+  }
+  throw new Error(`Kein Fandom-Wiki zu „${name}“ gefunden – schreib den Namen so wie im Wiki-Link (z. B. „coffin-of-andy-and-leyley“ aus coffin-of-andy-and-leyley.fandom.com).`);
+}
+async function fandom(q, seite) {
+  const name = $("dbWiki").value.trim();
+  if (!name) throw new Error("Trag oben das Spiel oder die Serie ein (z. B. „The Coffin of Andy and Leyley“).");
+  const wiki = await fandomWiki(name), off = (seite - 1) * 30;
+  const url = fandomApi(wiki) + "&prop=pageimages&piprop=thumbnail&pithumbsize=700&" + (q
+    ? `generator=search&gsrnamespace=0&gsrlimit=30&gsroffset=${off}&gsrsearch=${encodeURIComponent(q)}`
+    : `generator=categorymembers&gcmtitle=Category:Characters&gcmnamespace=0&gcmlimit=50${seite > 1 && fandom.weiter ? "&gcmcontinue=" + encodeURIComponent(fandom.weiter) : ""}`);
+  const r = await holenMitZeit(url, {}, 8000); if (!r.ok) throw new Error("Das Wiki antwortet nicht.");
+  const d = await r.json(); fandom.weiter = d.continue?.gcmcontinue || "";
+  const liste = Object.values(d.query?.pages || {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).filter(p => p.thumbnail && !p.title.includes("/"))
+    .map(p => ({name: p.title, bild: p.thumbnail.source.replace(/\/scale-to-width-down\/\d+/, ""), info: wiki + ".fandom.com"}));
   return {mehr: !!d.continue, liste};
 }
 function deezer(q, seite) {   // Deezer erlaubt nur JSONP aus dem Browser
@@ -197,6 +236,8 @@ function deezer(q, seite) {   // Deezer erlaubt nur JSONP aus dem Browser
   });
 }
 function dbQuellenZeigen() {
+  $("dbWiki").hidden = db.quelle !== "fandom";
+  $("dbSuche").placeholder = db.quelle === "fandom" ? "Figur, z. B. Andrew Graves (leer = alle Figuren)" : "Name suchen … (leer = beliebteste)";
   $("dbQuellen").innerHTML = Object.entries(DB).map(([k, v]) => `<button type="button" data-db="${k}" class="${k === db.quelle ? "an" : ""}" aria-pressed="${k === db.quelle}">${v.n}</button>`).join("");
 }
 async function dbSuchen(weiter) {
@@ -222,7 +263,9 @@ async function bildVonUrl(url, name) {
   $("formMeldung").innerHTML = "";
   $("ablage").scrollIntoView({behavior: "smooth", block: "center"});
 }
-$("dbQuellen").addEventListener("click", e => { const b = e.target.closest("[data-db]"); if (!b) return; db.quelle = b.dataset.db; dbQuellenZeigen(); dbSuchen(false); });
+$("dbQuellen").addEventListener("click", e => { const b = e.target.closest("[data-db]"); if (!b) return; db.quelle = b.dataset.db; dbQuellenZeigen();
+  if (db.quelle === "fandom" && !$("dbWiki").value.trim()) { $("dbErgebnis").innerHTML = ""; $("dbMeldung").innerHTML = ""; $("dbWiki").focus(); return; } dbSuchen(false); });
+$("dbWiki").addEventListener("keydown", e => { if (e.key === "Enter") dbSuchen(false); });
 $("dbLos").addEventListener("click", () => dbSuchen(false));
 $("dbSuche").addEventListener("keydown", e => { if (e.key === "Enter") dbSuchen(false); });
 $("dbMehr").addEventListener("click", () => dbSuchen(true));
