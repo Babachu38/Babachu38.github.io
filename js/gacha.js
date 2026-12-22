@@ -901,8 +901,9 @@ g.el.addEventListener("click", e => {
   if (typeof dDatenLaden === "function") Promise.all([dDatenLaden(), typeof schachLaden === "function" ? schachLaden().catch(() => {}) : null]).then(() => {
     const d = dDef(k.id), box = document.getElementById("gGrossDuell"); if (!box) return;
     const sd = typeof schDef === "function" ? schDef(k.id) : null;
-    box.innerHTML = (d ? `<h4>⚔ Im Kartenduell</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`)
-      + (sd ? `<h4 class="g-gross-schach">${SCH_GLYPH(sd.fig)} Im Schach: ${SCH_FIG[sd.fig].n}</h4><b>✦ ${esc(sd.name)}</b><span>${sd.punkte} ${sd.punkte === 1 ? "Punkt" : "Punkte"} in der Aufstellung</span>${sd.fx.map(f => `<p>${esc(schFxText(f))}</p>`).join("")}`
+    const wl = sp => `<button type="button" class="g-wiki-link" data-wiki="${sp}" data-wiki-karte="${esc(k.id)}">📖 Im Wiki</button>`;
+    box.innerHTML = (d ? `<h4>⚔ Im Kartenduell${d.fx?.length ? wl("duell") : ""}</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`)
+      + (sd ? `<h4 class="g-gross-schach">${SCH_GLYPH(sd.fig)} Im Schach: ${SCH_FIG[sd.fig].n}${wl("schach")}</h4><b>✦ ${esc(sd.name)}</b><span>${sd.punkte} ${sd.punkte === 1 ? "Punkt" : "Punkte"} in der Aufstellung</span>${sd.fx.map(f => `<p>${esc(schFxText(f))}</p>`).join("")}`
         : typeof schDef === "function" ? `<p class="g-gross-kein">Als Schachfigur spielbar ab Seltenheit „Episch“.</p>` : "");
   });
 }, true);

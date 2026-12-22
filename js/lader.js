@@ -22,3 +22,22 @@ menu.addEventListener("click", e => {
   if (e.target.closest("[data-schach]") && !schachGeladen()) schachOeffnen();
   if (e.target.closest("[data-badapple]") && !window.baOeffnen) skriptLaden("badapple").then(() => window.baOeffnen?.()).catch(() => alert("Bad Apple konnte nicht geladen werden."));
 });
+// Fähigkeiten-Wiki (Skript + eigenes CSS erst beim ersten Öffnen)
+function wikiLaden() {
+  if (!document.getElementById("wikiCss")) {
+    const l = document.createElement("link"); l.id = "wikiCss"; l.rel = "stylesheet"; l.href = `css/wiki.css${LADER_V ? "?v=" + LADER_V : ""}`;
+    document.head.append(l);
+  }
+  return skriptLaden("wiki");
+}
+async function wikiOeffnen(spiel, ziel, karte) {
+  const stub = wikiOeffnen;
+  try { await wikiLaden(); } catch { alert("Das Wiki konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  if (window.wikiOeffnen !== stub) return window.wikiOeffnen(spiel, ziel, karte);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-wiki]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (typeof gGross !== "undefined") gGross.hidden = true;
+  wikiOeffnen(b.dataset.wiki, b.dataset.wikiZiel || "", b.dataset.wikiKarte || "");
+}, true);

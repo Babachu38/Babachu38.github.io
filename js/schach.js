@@ -153,6 +153,8 @@ function scStartZeigen(nachricht) {
       <div class="dl-zeile"><input id="scCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Raumcode"><button type="button" class="dl-knopf" id="scBeitreten">Beitreten</button></div>
       <p class="dl-klein">Bilanz: ${sp.siege} Siege · ${sp.remis} Remis · ${sp.niederlagen} Niederlagen</p></section>
     <section class="dl-box"><h3>Schachbretter <small>${gStand().staub} ✨</small></h3><div id="scShop">${schBrettShopHTML()}</div></section>
+    <section class="dl-box dl-wiki"><h3>📖 Fähigkeiten-Wiki</h3><p class="dl-klein">Alle Zusatzzüge und Fähigkeiten der Karten mit Mini-Brett – auch die von Karten, die du noch nicht hast.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" data-wiki="schach">Wiki öffnen</button></div></section>
     <details class="dl-box dl-regeln"><summary>Regeln & Fähigkeiten</summary>
       <p><b>Schach:</b> Es gelten die normalen Regeln – mit Rochade, en passant, Umwandlung, Schachmatt und Patt. Remis gibt es auch bei dreifacher Stellungswiederholung, nach 50 Zügen ohne Schlagen oder Bauernzug und wenn nur noch die Könige übrig sind. Ist deine Zeit abgelaufen, verlierst du.</p>
       <p><b>Karten-Schach:</b> Vor der Partie setzt du Karten auf deine Figuren. Die Figur zieht dann weiter wie gewohnt, bekommt aber die Fähigkeiten der Karte dazu. Wird ein Bauer mit Karte umgewandelt, behält er die Fähigkeiten, die nicht nur für Bauern sind. Den König kann man nie mit Fähigkeiten schlagen – Schach und Matt funktionieren wie immer.</p>

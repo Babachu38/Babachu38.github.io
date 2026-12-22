@@ -641,6 +641,8 @@ function dStartZeigen(nachricht) {
       <p class="dl-klein">Beide müssen gleichzeitig auf der Seite sein. Einer erstellt einen Raum und schickt den Code, der andere tritt bei. Der Sieger bekommt +20 ✨.</p>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="dlHost">Raum erstellen</button></div>
       <div class="dl-zeile"><input id="dlCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Raumcode"><button type="button" class="dl-knopf" id="dlBeitreten">Beitreten</button></div></section>
+    <section class="dl-box dl-wiki"><h3>📖 Fähigkeiten-Wiki</h3><p class="dl-klein">Alle Effekte, Typen und Zauber mit kleiner Vorschau – auch die von Karten, die du noch nicht hast.</p>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" data-wiki="duell">Wiki öffnen</button></div></section>
     <details class="dl-box dl-regeln"><summary>So wird gespielt</summary>
       <p><b>Ziel:</b> Bring die Lebenspunkte (LP) des Gegners auf 0. Deine LP sind die Summe der LP-Werte aller Monster in deinem Deck.</p>
       <p><b>Runde:</b> Du hast 3 Handkarten. Lege Monster und Zauber auf freie Plätze in deinen 3 Kanälen, dann drück <b>BAM!</b> Dein Gegner legt gleichzeitig. Danach wirkt alles von links nach rechts: erst Zauber, dann Kämpfe. Am Ende ziehst du wieder auf 3 Karten.</p>
