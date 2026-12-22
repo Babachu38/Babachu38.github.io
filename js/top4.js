@@ -35,16 +35,30 @@ function mtHTML(t, klein = false) {
         : `<div class="mt-ding leer"><i></i><span></span></div>`; }).join("")}</div></section>`).join("")}</div>`;
 }
 
-// ----- Kasten auf der Startseite (über Babachus Top 4) -----
+// ----- Kasten auf der Startseite (über Babachus Top 4, gleich groß) -----
 function mtBoxZeigen() {
   const box = document.getElementById("topEigen"); if (!box) return;
-  const t = mtLaden();
-  box.innerHTML = mtHat(t)
-    ? `<div class="mt-kopf"><h2>Deine Top 4</h2><button type="button" class="mt-knopf" data-mt-bearbeiten>✎ Bearbeiten</button></div>${mtHTML(t, true)}`
-    : `<h2>Deine Top 4</h2><p class="mt-leer">Welche Artists, Games, Filme und Anime sind deine Favoriten? Deine Freunde sehen sie in deinem Profil.</p>
+  const t = mtLaden(), hat = mtHat(t);
+  document.querySelector("#topEigenKlapp summary [data-mt-bearbeiten]")?.toggleAttribute("hidden", !hat);
+  box.innerHTML = hat
+    ? `<div class="top-seite-eigen">${MT_KAT.map(([k, name]) => `<section><h2>Top 4 ${name}</h2><div class="top-reihe${k === "artists" ? " rund" : ""}">${[0, 1, 2, 3].map(i => { const e = t[k][i];
+        return e ? `<div title="${esc(e.n)}">${e.b ? `<img src="${esc(e.b)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'leer'}))">` : `<i class="leer mt-buchstabe">${esc(e.n.charAt(0).toUpperCase())}</i>`}<span>${esc(e.n)}</span></div>`
+          : `<div class="mt-frei"><i class="leer"></i><span></span></div>`; }).join("")}</div></section>`).join("")}</div>`
+    : `<p class="mt-leer">Welche Artists, Games, Filme und Anime sind deine Favoriten? Deine Freunde sehen sie in deinem Profil.</p>
        <button type="button" class="mt-knopf gross" data-mt-bearbeiten>Top 4 eintragen</button>`;
 }
-document.addEventListener("click", e => { if (!e.target.closest("[data-mt-bearbeiten]")) return; try { if (g.el.classList.contains("offen")) gZu(); } catch {} mtOeffnen(); });
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-mt-bearbeiten]")) return;
+  e.preventDefault();   // im Klapp-Titel: nicht zuklappen
+  try { if (g.el.classList.contains("offen")) gZu(); } catch {}
+  mtOeffnen();
+});
+// Auf- und Zuklappen merken
+for (const id of ["topEigenKlapp", "topBabachuKlapp"]) {
+  const d = document.getElementById(id); if (!d) continue;
+  if (lsGet("zu-" + id, false)) d.open = false;
+  d.addEventListener("toggle", () => lsSet("zu-" + id, !d.open));
+}
 
 // ----- Bearbeiten -----
 const mt = {quellen: null, el: document.getElementById("topEigenFenster"), inhalt: document.getElementById("topEigenInhalt"), t: null, jikan: 0};

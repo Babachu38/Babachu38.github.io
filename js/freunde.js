@@ -62,7 +62,7 @@ function fNachricht(c, d) {
     c._fid = d.id; fn.conns[d.id] = c; delete fn.versuch[d.id];
     const name = String(d.name || "").slice(0, 20) || "Unbekannt", f = me.liste.find(x => x.id === d.id);
     if (typeof d.tun === "string") fn.tun[d.id] = d.tun.slice(0, 80);
-    if (f) { if (!f.umbenannt) f.name = name; f.gesehen = true; f.bild = d.bild ? (gLaden(), d.bild) : null; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); }
+    if (f) { if (!f.umbenannt) f.name = name; f.gesehen = true; f.bild = d.bild ? (gLaden(), d.bild) : null; f.zuletzt = Date.now(); fSpeichern(me); fGeschenkeSenden(d.id); c.send({t: "profil?"}); }
     else if (!me.anfragen.some(a => a.id === d.id)) {
       me.anfragen.push({id: d.id, name, bild: d.bild || null}); fSpeichern(me);
       fHinweis(`<b>${esc(name)}</b> möchte dich als Freund hinzufügen.`, [["Annehmen", () => fAnfrage(d.id, true)], ["Ablehnen", () => fAnfrage(d.id, false)]]);
@@ -138,14 +138,15 @@ async function fVerbindungTesten() {
 function fMeinProfil() {
   const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
-    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
+    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
 }
 function fProfilPruefen(p) {
   if (!p || typeof p !== "object") return null;
   const zahl = x => Math.max(0, Math.min(1e6, Math.floor(+x || 0)));
   return {name: String(p.name || "").slice(0, 20), karten: zahl(p.karten), gesamt: zahl(p.gesamt), shiny: zahl(p.shiny), siege: zahl(p.siege), niederlagen: zahl(p.niederlagen), sets: zahl(p.sets),
     vitrine: (Array.isArray(p.vitrine) ? p.vitrine : []).slice(0, 6).filter(e => e && typeof e.id === "string").map(e => ({id: e.id, shiny: !!e.shiny})),
-    top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null};
+    top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null,
+    spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null};
 }
 
 // ----- Live-Tausch -----

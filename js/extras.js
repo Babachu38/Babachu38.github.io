@@ -459,7 +459,7 @@ function songEnde() {
   if (rekord) lsSet(songRekordKey(), song.punkte);
   songBox.innerHTML = `<div class="match-ergebnis"><div class="prozent">${song.punkte}</div><p>Punkte von maximal ${Math.min(SONG_RUNDEN, song.gespielt.size) * 1000}${rekord ? " – neuer Rekord! 🎉" : ""}</p>
     <div class="r-knoepfe"><button type="button" class="rad-drehen" id="songNochmal">Nochmal</button><button type="button" class="match-knopf" id="songModus">Modus wechseln</button></div></div>`;
-  document.getElementById("songNochmal").addEventListener("click", () => { song.liste = [...song.listen[song.modus]]; song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
+  document.getElementById("songNochmal").addEventListener("click", () => { song.liste = songAuswahl(song.modus); song.runde = 0; song.punkte = 0; song.gespielt = new Set(); songRunde(); });
   document.getElementById("songModus").addEventListener("click", songStart);
 }
 songBox.addEventListener("click", e => { const b = e.target.closest(".song-antworten button[data-i]"); if (b) songAntwort(+b.dataset.i); });

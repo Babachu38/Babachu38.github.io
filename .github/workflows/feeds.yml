@@ -774,6 +774,9 @@ jobs:
                   raus.append(k)
           if raus:
               json.dump({"kategorien": raus}, open("data/songquiz-kategorien.json", "w", encoding="utf-8"), ensure_ascii=False)
+              # kleine Übersicht (für die Rangliste, ohne die vielen Songs)
+              json.dump({"kategorien": [{"id": k["id"], "name": k["name"], "gruppe": k.get("gruppe", ""), "bild": k.get("bild") or next((x["bild"] for x in k["songs"] if x.get("bild")), "")} for k in raus]},
+                        open("data/songquiz-index.json", "w", encoding="utf-8"), ensure_ascii=False)
 
       - name: Bilder und Links für meine Top 4 (Artists + Filme)
         shell: python
