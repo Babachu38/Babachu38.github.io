@@ -2,8 +2,8 @@
 // Spieler per Name finden und eine faire weltweite Rangliste (nur beidseitig bestätigte Live-Partien).
 // Solange KONTO_URL und KONTO_KEY leer sind, ist alles hier ausgeschaltet und die Seite läuft wie bisher.
 // Der "anon"-Key ist öffentlich – geschützt wird alles durch die Regeln in supabase/einrichtung.sql.
-const KONTO_URL = "";   // z. B. "https://abcdefghijkl.supabase.co"
-const KONTO_KEY = "";   // Project Settings → API → "anon public"
+const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https://abcdefghijkl.supabase.co"
+const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
 const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
 const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke"];
