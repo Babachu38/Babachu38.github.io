@@ -145,6 +145,16 @@ async function gLadenIntern() {
     reihen.get(key).karten.push(k);
   }
   for (const s of reihen.values()) if (s.karten.length >= 3) g.sets.push({...s, text: "Spielreihe", belohnung: 0});
+  // Automatische Sets, die von selbst mitwachsen (neue Karten kommen dazu)
+  const mal = await fetch("data/dle-mal.json?t=" + Math.floor(Date.now() / 3.6e6)).then(r => r.ok ? r.json() : []).catch(() => []);
+  const shounen = new Set(mal.filter(a => (a.genres || []).includes("Shounen")).map(a => String(a.id)));
+  const malNr = k => (k.id.match(/myanimelist\.net\/anime\/(\d+)/) || [])[1];
+  const auto = [
+    {name: "Alle Mythischen", text: "Jede mythische Karte – neue kommen automatisch dazu", karten: g.karten.filter(k => k.r === "mythisch"), belohnung: 2500},
+    {name: "Alle Legendären", text: "Jede legendäre Karte – neue kommen automatisch dazu", karten: g.karten.filter(k => k.r === "legendaer"), belohnung: 2000},
+    {name: "Shōnen", text: "Alle Shōnen-Anime", karten: g.karten.filter(k => k.quelle === "MAL" && shounen.has(malNr(k))), belohnung: 0}
+  ];
+  for (const s of auto) if (s.karten.length >= 2) g.sets.push({...s, eigen: true, auto: true});
   const gesehen = new Set();
   g.sets = g.sets.filter(x => { const k = x.name.toLowerCase(); if (gesehen.has(k)) return false; gesehen.add(k); return true; });
   g.sets.forEach(s => { if (!s.belohnung) s.belohnung = Math.max(100, s.karten.length * 25); });
@@ -409,7 +419,7 @@ function gSetsZeigen() {
   }).sort((a, b) => (a.abgeholt - b.abgeholt) || (b.fertig - a.fertig) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
   g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spielreihen erkennt die Seite selbst.</p>
     <div class="g-sets">${liste.map(({set, hat, fertig, abgeholt}, i) => `<section class="g-set${abgeholt ? " abgeholt" : fertig ? " fertig" : ""}">
-      <div class="g-set-kopf"><div><h3>${esc(set.name)}</h3><small>${esc([set.text, set.eigen ? "eigenes Set" : ""].filter(Boolean).join(" · "))}</small></div>
+      <div class="g-set-kopf"><div><h3>${esc(set.name)}</h3><small>${esc([set.text, set.eigen && !set.auto ? "eigenes Set" : ""].filter(Boolean).join(" · "))}</small></div>
         <div class="g-set-lohn">${abgeholt ? "✓ Abgeholt" : fertig ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : `+${set.belohnung} ✨`}</div></div>
       <div class="g-balken"><span style="width:${hat / set.karten.length * 100}%"></span></div>
       <div class="g-set-info">${hat}/${set.karten.length} Karten</div>
@@ -557,8 +567,9 @@ function vitrineLink(s, name) {
 function gVitrineZeigen() {
   const s = gStand();
   s.vitrine = s.vitrine.filter(e => g.nachId[e.id] && s.karten[e.id] && (!e.shiny || s.shiny[e.id] > 0));
-  const such = (g.vSuche || "").toLowerCase();
-  const besitz = g.karten.filter(k => s.karten[k.id] && (!such || k.titel.toLowerCase().includes(such)));
+  const such = (g.vSuche || "").toLowerCase(), vf = g.vF ||= {r: "", q: "", shiny: false, sort: "selten"};
+  const besitz = g.karten.filter(k => s.karten[k.id] && (!such || k.titel.toLowerCase().includes(such)) && (!vf.r || k.r === vf.r) && (!vf.q || k.quelle === vf.q) && (!vf.shiny || s.shiny[k.id] > 0))
+    .sort((a, b) => vf.sort === "name" ? a.titel.localeCompare(b.titel) : vf.sort === "anzahl" ? (s.karten[b.id] || 0) - (s.karten[a.id] || 0) : R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel));
   const gewaehlt = e => s.vitrine.findIndex(v => v.id === e.id && !!v.shiny === !!e.shiny);
   g.inhalt.innerHTML = `<div class="g-vitrine">
     <p class="g-ergebnis">Wähle bis zu ${VITRINE_MAX} Lieblingskarten und teile deine Vitrine als Link – z. B. in Discord.</p>
@@ -573,13 +584,19 @@ function gVitrineZeigen() {
         <div class="g-knoepfe" style="flex:0 0 auto"><button type="button" id="gvKopie"${s.vitrine.length ? "" : " disabled"}>Link kopieren</button></div></div>
         <div class="g-code" id="gvLink" style="font-size:12px;letter-spacing:0">${s.vitrine.length ? esc(vitrineLink(s, g.vName)) : "Wähle zuerst Karten aus."}</div></section>
     </div>
-    <div class="g-filter"><input id="gvSuche" placeholder="Karte suchen …" value="${esc(g.vSuche || "")}" aria-label="Karte suchen" style="min-width:240px"></div>
-    <div class="g-album">${besitz.flatMap(k => [{k, shiny: false}, ...(s.shiny[k.id] > 0 ? [{k, shiny: true}] : [])]).map(({k, shiny}) =>
+    <div class="g-filter"><input id="gvSuche" placeholder="Karte suchen …" value="${esc(g.vSuche || "")}" aria-label="Karte suchen" style="min-width:200px">
+      <select id="gvR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${vf.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <select id="gvQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${vf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${vf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="ORIG"${vf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
+      <select id="gvSort" aria-label="Sortierung"><option value="selten"${vf.sort === "selten" ? " selected" : ""}>Nach Seltenheit</option><option value="name"${vf.sort === "name" ? " selected" : ""}>Nach Name</option><option value="anzahl"${vf.sort === "anzahl" ? " selected" : ""}>Meiste zuerst</option></select>
+      <label class="g-check"><input type="checkbox" id="gvShiny"${vf.shiny ? " checked" : ""}> nur Shiny</label></div>
+    <div class="g-album">${besitz.flatMap(k => [...(vf.shiny ? [] : [{k, shiny: false}]), ...(s.shiny[k.id] > 0 ? [{k, shiny: true}] : [])]).map(({k, shiny}) =>
       `<button type="button" class="g-v-wahl${gewaehlt({id: k.id, shiny}) >= 0 ? " drin" : ""}" data-id="${esc(k.id)}"${shiny ? ' data-shiny="1"' : ""}>${karteHTML(k, {shiny})}</button>`).join("") || '<p class="info">Keine Karten gefunden.</p>'}</div>
   </div>`;
   gSpeichern(s);
   const neu = () => gVitrineZeigen();
   document.getElementById("gvSuche").addEventListener("input", e => { g.vSuche = e.target.value; const pos = e.target.selectionStart; neu(); const f = document.getElementById("gvSuche"); f.focus(); f.setSelectionRange(pos, pos); });
+  for (const [id, feld] of [["gvR", "r"], ["gvQ", "q"], ["gvSort", "sort"]]) document.getElementById(id).addEventListener("change", e => { vf[feld] = e.target.value; neu(); });
+  document.getElementById("gvShiny").addEventListener("change", e => { vf.shiny = e.target.checked; neu(); });
   document.getElementById("gvName").addEventListener("input", e => { g.vName = e.target.value; document.getElementById("gvLink").textContent = s.vitrine.length ? vitrineLink(s, g.vName) : "Wähle zuerst Karten aus."; });
   document.getElementById("gvKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(vitrineLink(gStand(), g.vName)); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = "Bitte von Hand kopieren"; } });
   g.inhalt.querySelectorAll(".g-v-wahl").forEach(b => b.addEventListener("click", ev => {
@@ -823,7 +840,10 @@ g.el.addEventListener("click", e => {
   gGross.hidden = false;
   if (typeof dDatenLaden === "function") dDatenLaden().then(() => {
     const d = dDef(k.id), box = document.getElementById("gGrossDuell"); if (!box) return;
-    box.innerHTML = d ? `<h4>⚔ Im Kartenduell</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`;
+    const sd = typeof schDef === "function" ? schDef(k.id) : null;
+    box.innerHTML = (d ? `<h4>⚔ Im Kartenduell</h4>${dDetailHTML({id: k.id})}` : `<p class="g-gross-kein">Im Kartenduell spielbar ab Seltenheit „Selten“.</p>`)
+      + (sd ? `<h4 class="g-gross-schach">${SCH_GLYPH(sd.fig)} Im Schach: ${SCH_FIG[sd.fig].n}</h4><b>✦ ${esc(sd.name)}</b><span>${sd.punkte} ${sd.punkte === 1 ? "Punkt" : "Punkte"} in der Aufstellung</span>${sd.fx.map(f => `<p>${esc(schFxText(f))}</p>`).join("")}`
+        : typeof schDef === "function" ? `<p class="g-gross-kein">Als Schachfigur spielbar ab Seltenheit „Episch“.</p>` : "");
   });
 }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !gGross.hidden) { gGross.hidden = true; e.stopImmediatePropagation(); } }, true);

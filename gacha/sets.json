@@ -2,7 +2,8 @@
   "_anleitung": [
     "Eigene Sets. 'karten' = IDs aus gacha/karten.json ODER genaue Kartentitel (auch Anime/Games, z. B. \"Persona 5 Royal\").",
     "belohnung = Sternenstaub fürs Vervollständigen (weglassen = automatisch 25 pro Karte, mindestens 100).",
-    "Spielreihen (Mega Man, Kirby, Persona …) erkennt die Seite automatisch, die musst du hier nicht eintragen."
+    "Spielreihen (Mega Man, Kirby, Persona …) erkennt die Seite automatisch, die musst du hier nicht eintragen.",
+    "Automatisch (nicht hier eintragen): Alle Mythischen, Alle Legendären und Shōnen wachsen von selbst mit."
   ],
   "sets": [
     {
@@ -89,7 +90,7 @@
       "name": "Zeichnungen",
       "karten": [
         "miimii",
-        "robal",
+        "robval",
         "clemmot",
         "mainy",
         "richpilot",
@@ -131,6 +132,197 @@
         "kahraman"
       ],
       "belohnung": 350
+    },
+    {
+      "name": "Die Dark Triad",
+      "text": "Machiavellismus, Narzissmus, Psychopathie",
+      "belohnung": 200,
+      "karten": [
+        "dermachiavellismus",
+        "dernarzissmus",
+        "diepsychopathie"
+      ]
+    },
+    {
+      "name": "Die Durchlöcherten",
+      "text": "We are Kirk",
+      "belohnung": 500,
+      "karten": [
+        "diedurchloechertenyaoi",
+        "diedurchloechertenmusikfuerdieohren",
+        "diedurchloechertendrache",
+        "diedurchloechertendieunschuld",
+        "diedurchloecherteneisenmann",
+        "diedurchloechertendieaufregung",
+        "diedurchloechertentraum",
+        "diedurchloechertengeschwindigkeit"
+      ]
+    },
+    {
+      "name": "Die Speisekarte",
+      "text": "Guten Appetit",
+      "karten": [
+        "tomate",
+        "gurke",
+        "tzaziki",
+        "salamburger",
+        "dercigkoefte",
+        "dasbrot",
+        "dieerdnussgarnele",
+        "dango"
+      ]
+    },
+    {
+      "name": "Zeitreise",
+      "text": "El Psy Kongroo",
+      "karten": [
+        "Steins;Gate",
+        "Steins;Gate 0",
+        "Boku dake ga Inai Machi",
+        "Tokyo Revengers",
+        "Re:Zero kara Hajimeru Isekai Seikatsu",
+        "Orange",
+        "Shiguang Dailiren",
+        "Suzumiya Haruhi no Shoushitsu",
+        "diezeitreisende",
+        "allwissend"
+      ]
+    },
+    {
+      "name": "Miku-Kult",
+      "text": "Niemand übertrifft diese Obsession",
+      "karten": [
+        "dievocaloid",
+        "matt",
+        "Hatsune Miku: Project DIVA Mega Mix",
+        "Project Sekai Movie: Kowareta Sekai to Utaenai Miku"
+      ]
+    },
+    {
+      "name": "Touhou",
+      "text": "Ein großes Touhouwabohu",
+      "karten": [
+        "bienetouhou",
+        "matgitarre",
+        "Gensokyo Odyssey",
+        "Touhou Luna Nights"
+      ]
+    },
+    {
+      "name": "Mitternachtsstunde",
+      "text": "Persona 3 – Tartarus wartet",
+      "karten": [
+        "dienavigatorindestartarus",
+        "dernyx",
+        "Persona 3 Reload",
+        "Persona 3 Portable",
+        "Persona 3: Dancing in Moonlight"
+      ]
+    },
+    {
+      "name": "Bikini Bottom",
+      "text": "Ich bin bereit!",
+      "karten": [
+        "bob",
+        "patrickversifft",
+        "Spongebob Squarepants: Battle For Bikini Bottom",
+        "SpongeBob SquarePants: Battle for Bikini Bottom - Rehydrated",
+        "Spongebob Squarepants: Creature From the Krusty Krab",
+        "Spongebob Squarepants: Lights, Camera, Pants!",
+        "SpongeBob SquarePants: The Cosmic Shake",
+        "Spongebob Squarepants: The Yellow Avenger",
+        "The Spongebob Squarepants Movie"
+      ]
+    },
+    {
+      "name": "Die Big 3",
+      "text": "Die großen Drei des Shōnen",
+      "belohnung": 300,
+      "karten": [
+        "One Piece",
+        "Naruto",
+        "Bleach"
+      ]
+    },
+    {
+      "name": "Sport-Anime",
+      "karten": [
+        "Haikyuu!!",
+        "Haikyuu!! Second Season",
+        "Haikyuu!! Karasuno Koukou vs. Shiratorizawa Gakuen Koukou",
+        "Haikyuu!! To the Top",
+        "Haikyuu!! Riku vs. Kuu",
+        "Kuroko no Basket",
+        "Blue Lock",
+        "Blue Lock vs. U-20 Japan",
+        "Ao Ashi",
+        "Hajime no Ippo",
+        "Yuri!!! on Ice"
+      ]
+    },
+    {
+      "name": "Makoto Shinkai",
+      "text": "Himmel, Licht und Tränen",
+      "karten": [
+        "Kimi no Na wa.",
+        "Tenki no Ko",
+        "Suzume no Tojimari",
+        "Byousoku 5 Centimeter"
+      ]
+    },
+    {
+      "name": "Gundam",
+      "karten": [
+        "Kidou Senshi Gundam",
+        "Kidou Senshi Zeta Gundam",
+        "Kidou Senshi Gundam ZZ",
+        "Kidou Senshi Gundam Thunderbolt",
+        "Kidou Senshi Gundam I",
+        "Kidou Senshi Gundam MS IGLOO",
+        "Gundam: Mission to the Rise"
+      ]
+    },
+    {
+      "name": "Isekai",
+      "text": "Von einem Truck überfahren",
+      "karten": [
+        "Re:Zero kara Hajimeru Isekai Seikatsu",
+        "Kono Subarashii Sekai ni Shukufuku wo!",
+        "Tensei shitara Slime Datta Ken",
+        "Mushoku Tensei",
+        "Overlord",
+        "Tate no Yuusha no Nariagari",
+        "Isekai Ojisan"
+      ]
+    },
+    {
+      "name": "Tatsuki Fujimoto",
+      "karten": [
+        "Chainsaw Man",
+        "Look Back",
+        "Fujimoto Tatsuki 17-26"
+      ]
+    },
+    {
+      "name": "Danganronpa",
+      "text": "Upupupu",
+      "karten": [
+        "Danganronpa",
+        "Super Danganronpa 2.5: Komaeda Nagito to Sekai no Hakaisha",
+        "Danganronpa: Trigger Happy Havoc",
+        "Danganronpa 2: Goodbye Despair"
+      ]
+    },
+    {
+      "name": "Toby Fox",
+      "text": "Undertale & Deltarune",
+      "karten": [
+        "Undertale",
+        "Deltarune: Chapter 1",
+        "Deltarune: Chapter 2",
+        "Deltarune: Chapter 3",
+        "Deltarune: Chapter 4"
+      ]
     }
   ]
 }

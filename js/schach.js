@@ -12,6 +12,7 @@ const SCH_GEGNER = [
 const SCH_LOHN = 20, SCH_LOHN_PRO_TAG = 5, SCH_PEER = "babachu38-schach-";
 const SCH_NAME_DE = {P: "", N: "S", B: "L", R: "T", Q: "D", K: "K"};
 const SCH_FARBE = ["Weiß", "Schwarz"];
+const SCH_SPEZ = ["ta", "te", "be", "bo", "op", "li", "kr"], SCH_SELBST = ["bo", "op", "li", "kr"];   // Sonderzüge (mit Knopf) / ohne Zielfeld
 const SCH_GLYPH = t => SCH_FIG[t].s + "\uFE0E";
 
 // ===== Karten -> Figuren =====
@@ -260,13 +261,13 @@ function scFigHTML(p, s) {
   if (!p) return "";
   const d = p.k && schDef(p.k);
   const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > sc.st.ply ? `<i class="sc-abz frost">❄</i>` : "",
-    p.fx.some((f, i) => ["e", "tausch", "heim", "teleport", "bekehren", "bombe"].includes(f[0]) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
+    p.fx.some((f, i) => (f[0] === "e" || SCH_AKTIV.includes(f[0])) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
     p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : ""].join("");
   if (d) return scKarteFigHTML(p.t, p.c, d, abz);
   return `<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
 }
 function scZieleVon(s) {
-  return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && ["ta", "te", "be", "bo"].includes(m.k) : !["ta", "te", "be", "bo"].includes(m.k)));
+  return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && SCH_SPEZ.includes(m.k) : !SCH_SPEZ.includes(m.k)));
 }
 const scIchAmZug = () => sc.laeuft && !sc.denkt && sc.st.am === sc.ich;
 function scSpielerHTML(c, oben) {
@@ -335,11 +336,11 @@ function scInfoHTML() {
   let html = `<div class="sc-info-kopf">${d ? scKarteFigHTML(p.t, p.c, d) : `<span class="sc-fig gross ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>`}<span><b>${SCH_FARBE[p.c]}er ${SCH_FIG[p.t].n}</b>${d ? `<small class="r-${d.r}">${esc(d.titel)} · ${R[d.r].n}</small>` : ""}</span></div>`;
   if (d) {
     html += `<p class="sc-fx-name">✦ ${esc(d.name)}</p><ul class="sc-fx">${p.fx.map((f, i) => {
-      const weg = (["e", "tausch", "heim", "teleport", "bekehren", "bombe"].includes(f[0]) && (p.eu & (1 << i))) || (f[0] === "rk" && !p.rk) || (SCH_BAUERNMUSTER.has(f[1]) && f[0] === "z" && p.t !== "P");
+      const weg = ((f[0] === "e" || SCH_AKTIV.includes(f[0])) && (p.eu & (1 << i))) || (f[0] === "rk" && !p.rk) || (SCH_BAUERNMUSTER.has(f[1]) && f[0] === "z" && p.t !== "P");
       return `<li class="${weg ? "weg" : ""}">${esc(schFxText(f))}${weg ? " <small>(verbraucht)</small>" : ""}${f[0] === "schild" ? ` <small>(noch ${p.sch})</small>` : ""}${f[0] === "rausch" && p.ra ? " <small>(aktiv!)</small>" : ""}</li>`; }).join("")}</ul>`;
     if (eigene && scIchAmZug()) {
-      const knoepfe = p.fx.map((f, i) => SCH_SONDER[f[0]] && sc.zuege.some(m => m.f === s && m.e === i && ["ta", "te", "be", "bo"].includes(m.k))
-        ? `<button type="button" class="dl-knopf${sc.sonder === i ? " gelb" : ""}" data-sonder="${i}">${sc.sonder === i ? "✕ Abbrechen" : (f[0] === "bombe" ? "💥 " : "✦ ") + SCH_SONDER[f[0]]}</button>` : "").join("");
+      const knoepfe = p.fx.map((f, i) => SCH_SONDER[f[0]] && sc.zuege.some(m => m.f === s && m.e === i && SCH_SPEZ.includes(m.k))
+        ? `<button type="button" class="dl-knopf${sc.sonder === i ? " gelb" : ""}" data-sonder="${i}">${sc.sonder === i ? "✕ Abbrechen" : ({bombe: "💥 ", lied: "♪ ", notop: "✚ ", kroenung: "👑 "}[f[0]] || "✦ ") + SCH_SONDER[f[0]]}</button>` : "").join("");
       if (knoepfe) html += `<div class="dl-knoepfe">${knoepfe}</div>${sc.sonder >= 0 ? `<p class="dl-klein">Wähle das Zielfeld (✦).</p>` : ""}`;
     }
   }
@@ -423,10 +424,10 @@ function scSonder(i) {
   if (!scIchAmZug() || sc.wahl < 0) return;
   if (sc.sonder === i) { sc.sonder = -1; scBrettZeigen(); return; }
   const p = sc.st.b[sc.wahl];
-  if (p.fx[i][0] === "bombe") {
-    const m = sc.zuege.find(x => x.f === sc.wahl && x.k === "bo");
-    if (m && confirm("Wirklich explodieren lassen? Die Figur verschwindet dabei.")) scMeinZug(m);
-    return;
+  const selbst = sc.zuege.find(x => x.f === sc.wahl && x.e === i && SCH_SELBST.includes(x.k));   // ohne Zielfeld: sofort
+  if (selbst) {
+    if (selbst.k === "bo" && !confirm("Wirklich explodieren lassen? Die Figur verschwindet dabei.")) return;
+    scMeinZug(selbst); return;
   }
   sc.sonder = i; scBrettZeigen();
 }
@@ -464,6 +465,9 @@ function scNotation(st, m, p, n, ende) {
   else if (m.k === "te") t = `✦ ${name}${scFeldName(m.f)}→${scFeldName(m.t)}`;
   else if (m.k === "be") t = `✦ ${name}${scFeldName(m.f)} bekehrt ${scFeldName(m.t)}`;
   else if (m.k === "bo") t = `💥 ${name}${scFeldName(m.f)}`;
+  else if (m.k === "op") t = `✚ ${name}${scFeldName(m.f)} Notoperation`;
+  else if (m.k === "li") t = `♪ ${name}${scFeldName(m.f)} singt`;
+  else if (m.k === "kr") t = `👑 ${scFeldName(m.f)}=D`;
   else if (m.k === "ab") t = `${name}${scFeldName(m.f)}×${scFeldName(m.t)} 🛡`;
   else t = `${name}${scFeldName(m.f)}${m.x ? "×" : "–"}${scFeldName(m.t)}${m.k === "ep" ? " e.p." : ""}${m.u ? "=" + SCH_NAME_DE[m.u] : ""}${m.e >= 0 && !m.k.startsWith("t") ? " ✦" : ""}`;
   if (ende?.grund === "matt") t += "#"; else if (schImSchach(n)) t += "+";
@@ -481,6 +485,12 @@ function scEreignisText(ev, wer) {
     case "be": out.push(`✦ ${name(e.k)} bekehrt eine gegnerische Figur!`); break;
     case "bo": out.push(`💥 ${name(e.k)} explodiert${e.anz ? ` und nimmt ${e.anz} ${e.anz > 1 ? "Figuren" : "Figur"} mit` : ""}!`); break;
     case "te": out.push(`✦ ${name(e.k)} teleportiert sich.`); break;
+    case "op": out.push(`✚ ${name(e.k)} verteilt Schilde an ihre Nachbarn.`); break;
+    case "li": out.push(`♪ ${name(e.k)} singt – ${e.anz} ${e.anz === 1 ? "Figur erstarrt" : "Figuren erstarren"}!`); break;
+    case "kr": out.push(`👑 ${name(e.k)} krönt sich zur Dame!`); break;
+    case "entern": out.push(`🏴‍☠️ ${name(e.k)} entert die Fähigkeiten von ${name(e.opfer)}!`); break;
+    case "fluch": out.push(`🩸 Blutfluch! Der Angreifer verliert alle Fähigkeiten.`); break;
+    case "walze": out.push(`💨 Bauchklatscher – ${e.anz} ${e.anz === 1 ? "Bauer fliegt" : "Bauern fliegen"} weg!`); break;
     case "ta": out.push(`✦ ${name(e.k)} tauscht den Platz.`); break;
   }
   return out.join("<br>");

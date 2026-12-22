@@ -18,10 +18,14 @@ const SCH_RITT = {R: [SCH_ORTH, 7], B: [SCH_DIAG, 7], Q: [SCH_ALLE, 7], R2: [SCH
 const SCH_BAUERNMUSTER = new Set(["vor", "vor2", "seit", "rueck", "dv", "dr"]);
 const SCH_BASIS = {P: [["vor", "z"], ["dv", "s"]], N: [["N", ""]], B: [["B", ""]], R: [["R", ""]], Q: [["Q", ""]], K: [["K", ""]]};
 // ungefährer Wert der Zusatzfähigkeiten (für den Computer)
-const SCH_MW = {N: 260, K: 160, W: 90, F: 90, A: 70, D: 70, C: 200, Z: 190, H: 110, R: 430, B: 290, Q: 760, R2: 200, R3: 280, B2: 160, B3: 220, G: 230, NN: 420,
+const SCH_MW = {N: 260, K: 160, W: 90, F: 90, A: 70, D: 70, C: 200, Z: 190, H: 110, R: 430, B: 290, Q: 760, R2: 200, R3: 280, B2: 160, B3: 220, G: 230, NN: 420, WT: 520, RJ: 560, N2: 260,
   vor: 20, vor2: 35, seit: 55, rueck: 55, dv: 40, dr: 55};
 const SCH_FW = {durch: 110, schild: 0, bfest: 50, fest: 70, rk: 140, rache: 110, frost: 70, satt: 90, frueh: 60, kleben: 140, schutz: 70, anfang: 30,
-  tausch: 50, heim: 40, teleport: 110, bekehren: 180, bombe: 140};
+  tausch: 50, heim: 40, teleport: 110, bekehren: 180, bombe: 140,
+  notop: 120, entern: 120, walze: 90, lied: 130, frieden: 140, kroenung: 260, fluch: 110, neutral: 120};
+const SCH_AKTIV = ["tausch", "heim", "teleport", "bekehren", "bombe", "notop", "lied", "kroenung"];   // Einmal-Fähigkeiten mit eigenem Knopf
+// Sprünge aus zwei Springerzügen (ohne Rückweg und ohne normale Springerfelder)
+const SCH_N2 = (() => { const m = new Map(); for (const [a, b] of SCH_SPR) for (const [c, d] of SCH_SPR) { const x = a + c, y = b + d; if ((x || y) && !SCH_SPR.some(([p, q]) => p === x && q === y)) m.set(x + "," + y, [x, y]); } return [...m.values()]; })();
 
 const schIn = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
 const schRel = (c, s) => c ? 7 - (s >> 3) : s >> 3;   // Reihe aus Sicht der Farbe (0 = eigene Grundreihe)
@@ -39,7 +43,7 @@ function schAbleiten(p) {
       w += (SCH_MW[f[1]] || 50) * (f[2] ? .55 : 1);
     } else if (a === "e") { if (!(p.eu & (1 << i))) { sp = true; w += 40; } }
     else if (a === "rausch") { if (p.ra) { pt.push([f[1], ""]); sp = true; w += SCH_MW[f[1]] || 50; } else w += 60; }
-    else { fl[a] = f[1] ?? 1; if (!["tausch", "heim", "teleport", "bekehren", "bombe"].includes(a) || !(p.eu & (1 << i))) w += SCH_FW[a] || 0; }
+    else { fl[a] = f[1] ?? 1; if (!SCH_AKTIV.includes(a) || !(p.eu & (1 << i))) w += SCH_FW[a] || 0; }
   });
   if (fl.durch) sp = true;
   if (p.t === "K") w = 0;
@@ -112,6 +116,25 @@ function schZiele(b, s, p, muster, fn) {
       continue;
     }
     switch (m) {
+      case "WT":   // Wendeltreppe: wie ein Turm, darf dabei einmal um die Ecke biegen
+        for (const [df, dr] of SCH_ORTH) {
+          let nf = f, nr = r;
+          while (true) {
+            nf += df; nr += dr; if (!schIn(nf, nr)) break;
+            const t = nr * 8 + nf, q = b[t];
+            if (q) { if (q.c !== p.c && mo !== "z") fn(t, true); break; }
+            if (mo !== "s") fn(t, false);
+            for (const [ef, er] of df ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]]) {
+              let xf = nf, xr = nr;
+              while (true) { xf += ef; xr += er; if (!schIn(xf, xr)) break; const u = xr * 8 + xf, w = b[u]; if (w) { if (w.c !== p.c && mo !== "z") fn(u, true); break; } if (mo !== "s") fn(u, false); }
+            }
+          }
+        }
+        break;
+      case "RJ":   // Rakete: springt gerade über alles hinweg
+        for (const [df, dr] of SCH_ORTH) { let nf = f + df, nr = r + dr; while (schIn(nf, nr)) { const t = nr * 8 + nf, q = b[t]; if (!q) { if (mo !== "s") fn(t, false); } else if (q.c !== p.c && mo !== "z") fn(t, true); nf += df; nr += dr; } }
+        break;
+      case "N2": for (const [df, dr] of SCH_N2) eins(df, dr, mo); break;
       case "G":   // Grashüpfer: springt über die erste Figur und landet direkt dahinter
         for (const [df, dr] of SCH_ALLE) {
           let nf = f + df, nr = r + dr;
@@ -137,16 +160,16 @@ const schEinmal = p => { const out = []; p.fx.forEach((f, i) => { if (f[0] === "
 // Wird Feld s von Farbe by angegriffen? (Gelähmte und festgeklebte Figuren bedrohen weiterhin.)
 function schBedroht(b, s, by) {
   const f = s & 7, r = s >> 3;
-  for (const [df, dr] of SCH_SPR) { const nf = f + df, nr = r + dr; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "N") return true; } }
-  for (const [df, dr] of SCH_ALLE) { const nf = f + df, nr = r + dr; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "K") return true; } }
+  for (const [df, dr] of SCH_SPR) { const nf = f + df, nr = r + dr; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "N" && !q.fl.neutral) return true; } }
+  for (const [df, dr] of SCH_ALLE) { const nf = f + df, nr = r + dr; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "K" && !q.fl.neutral) return true; } }
   const d = by ? -1 : 1;
-  for (const df of [-1, 1]) { const nf = f + df, nr = r - d; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "P") return true; } }
+  for (const df of [-1, 1]) { const nf = f + df, nr = r - d; if (schIn(nf, nr)) { const q = b[nr * 8 + nf]; if (q && q.c === by && q.t === "P" && !q.fl.neutral) return true; } }
   for (let i = 0; i < 8; i++) {
     const [df, dr] = SCH_ALLE[i], gerade = i < 4;
     let nf = f + df, nr = r + dr;
     while (schIn(nf, nr)) {
       const q = b[nr * 8 + nf];
-      if (q) { if (q.c === by && (q.t === "Q" || (gerade ? q.t === "R" : q.t === "B"))) return true; break; }
+      if (q) { if (q.c === by && !q.fl.neutral && (q.t === "Q" || (gerade ? q.t === "R" : q.t === "B"))) return true; break; }
       nf += df; nr += dr;
     }
   }
@@ -154,7 +177,7 @@ function schBedroht(b, s, by) {
   const alt = b[s]; let treffer = false;
   b[s] = alt && alt.c !== by ? alt : {c: 1 - by};
   for (let i = 0; i < 64 && !treffer; i++) {
-    const q = b[i]; if (!q || q.c !== by || !q.sp || i === s) continue;
+    const q = b[i]; if (!q || q.c !== by || !q.sp || i === s || q.fl.neutral) continue;
     const fn = (t, schlag) => { if (t === s && schlag) treffer = true; };
     schZiele(b, i, q, q.pt, fn);
     if (!treffer) { const e = schEinmal(q); if (e.length) schZiele(b, i, q, e, fn); }
@@ -166,8 +189,10 @@ const schImSchach = st => schBedroht(st.b, st.k[st.am], 1 - st.am);
 
 // Darf Angreifer a (auf as) die Figur q auf t schlagen? (Schutz-Fähigkeiten)
 function schDarfSchlagen(st, a, q, t) {
+  if (a.fl.neutral) return false;
   if (q.t === "K") return true;
   const fl = q.fl;
+  if (fl.neutral) return false;
   if (fl.anfang && st.ply < fl.anfang * 2) return false;
   if (a.t === "P" && fl.bfest) return false;
   if (fl.fest && SCH_STAERKE[a.t] < SCH_STAERKE[q.t]) return false;
@@ -183,17 +208,17 @@ const schGelaehmt = (st, p, s, kleber) => p.fr > st.ply || (p.t !== "K" && klebe
 
 // Alle erlaubten Züge
 function schZuege(st, nurVon = -1) {
-  const b = st.b, am = st.am, out = [], kleber = [];
-  for (let i = 0; i < 64; i++) { const q = b[i]; if (q && q.c !== am && q.fl.kleben) kleber.push(i); }
+  const b = st.b, am = st.am, out = [], kleber = [], friede = [];
+  for (let i = 0; i < 64; i++) { const q = b[i]; if (q && q.c !== am) { if (q.fl.kleben) kleber.push(i); if (q.fl.frieden) friede.push(i); } }
   const imSchach = schImSchach(st);
   for (let s = 0; s < 64; s++) {
     const p = b[s]; if (!p || p.c !== am || (nurVon >= 0 && s !== nurVon)) continue;
     if (schGelaehmt(st, p, s, kleber)) continue;
-    const roh = [], schon = new Set();
+    const roh = [], schon = new Set(), friedlich = friede.some(k => schNah(k, s));
     const neu = (m, key) => { if (schon.has(key)) return; schon.add(key); roh.push(m); };
     const add = (t, schlag, e) => {
       const q = b[t];
-      if (schlag && !schDarfSchlagen(st, p, q, t)) return;
+      if (schlag && (friedlich || !schDarfSchlagen(st, p, q, t))) return;
       const k = schlag && q.sch > 0 ? "ab" : "n";
       if (k === "n" && p.t === "P" && schRel(am, t) >= schUmwRang(p)) { for (const u of "QRBN") neu({f: s, t, k, u, x: schlag, e}, t + k + u); }
       else neu({f: s, t, k, x: schlag, e}, t + k);
@@ -220,6 +245,9 @@ function schZuege(st, nurVon = -1) {
         case "heim": for (let x = 0; x < 8; x++) { const t = (am ? 56 : 0) + x; if (!b[t] && schBauerDarfHin(p, t)) neu({f: s, t, k: "te", x: false, e: i}, t + "te"); } break;
         case "teleport": for (let t = 0; t < 64; t++) if (!b[t] && schBauerDarfHin(p, t)) neu({f: s, t, k: "te", x: false, e: i}, t + "te"); break;
         case "bekehren": schZiele(b, s, p, p.pt, (t, x) => { const q = b[t]; if (x && q.t !== "K" && q.t !== "Q" && (q.t !== "P" || schRel(am, t) < schUmwRang(q))) neu({f: s, t, k: "be", x: false, e: i}, t + "be"); }); break;
+        case "notop": if (SCH_ALLE.some(([df, dr]) => { const nf = (s & 7) + df, nr = (s >> 3) + dr; const q = schIn(nf, nr) && b[nr * 8 + nf]; return q && q.c === am && q.t !== "K" && q.sch < 3; })) neu({f: s, t: s, k: "op", x: false, e: i}, "op"); break;
+        case "lied": if (b.some((q, x) => q && q.c !== am && q.t !== "K" && Math.max(Math.abs((x & 7) - (s & 7)), Math.abs((x >> 3) - (s >> 3))) <= 2)) neu({f: s, t: s, k: "li", x: false, e: i}, "li"); break;
+        case "kroenung": if (p.t === "P" && schRel(am, s) >= 4) neu({f: s, t: s, k: "kr", x: false, e: i}, "kr"); break;
         case "bombe": if (SCH_ALLE.some(([df, dr]) => { const nf = (s & 7) + df, nr = (s >> 3) + dr; const q = schIn(nf, nr) && b[nr * 8 + nf]; return q && q.c !== am && q.t !== "K"; })) neu({f: s, t: s, k: "bo", x: true, e: i}, "bo"); break;
       }
     });
@@ -251,12 +279,22 @@ function schAusfuehren(st, m, schnell) {
       b[m.f] = null; n.halb = 0; let anz = 0;
       for (const [df, dr] of SCH_ALLE) {
         const nf = (m.f & 7) + df, nr = (m.f >> 3) + dr; if (!schIn(nf, nr)) continue;
-        const x = nr * 8 + nf, q = b[x]; if (!q || q.c === am || q.t === "K") continue;
+        const x = nr * 8 + nf, q = b[x]; if (!q || q.c === am || q.t === "K" || q.fl.neutral) continue;
         if (q.sch > 0) b[x] = {...q, sch: q.sch - 1}; else { b[x] = null; anz++; schZurueck(b, q, ev); }
       }
       schZurueck(b, p, ev);
       ev?.push({a: "bo", k: p.k, anz}); break;
     }
+    case "op": {   // Notoperation: Schilde für die Nachbarn
+      for (const [df, dr] of SCH_ALLE) { const nf = (m.f & 7) + df, nr = (m.f >> 3) + dr; if (!schIn(nf, nr)) continue; const x = nr * 8 + nf, q = b[x]; if (q && q.c === am && q.t !== "K" && q.sch < 3) b[x] = {...q, sch: q.sch + 1}; }
+      b[m.f] = schVerbraucht(p, m.e); ev?.push({a: "op", k: p.k}); break;
+    }
+    case "li": {   // Lied: Gegner in der Nähe erstarren eine Runde
+      let anz = 0;
+      for (let x = 0; x < 64; x++) { const q = b[x]; if (q && q.c !== am && q.t !== "K" && Math.max(Math.abs((x & 7) - (m.f & 7)), Math.abs((x >> 3) - (m.f >> 3))) <= 2) { b[x] = {...q, fr: Math.max(q.fr, n.ply + 2)}; anz++; } }
+      b[m.f] = schVerbraucht(p, m.e); ev?.push({a: "li", k: p.k, anz}); break;
+    }
+    case "kr": b[m.f] = schAbleiten({...schVerbraucht(p, m.e), t: "Q"}); n.halb = 0; ev?.push({a: "kr", k: p.k}); break;
     case "ro": {
       const r = am ? 56 : 0, kurz = m.t === r + 6;
       b[m.t] = {...p, mv: true}; b[m.f] = null;
@@ -282,7 +320,20 @@ function schAusfuehren(st, m, schnell) {
         if (q.fl.frost && a.t !== "K" && !weg) { a = {...a, fr: n.ply + 4}; ev?.push({a: "frost", k: q.k}); }
         if (a.fl.satt && a.sch < 3) a = {...a, sch: a.sch + 1};
         if (!a.ra && a.fx.some(f => f[0] === "rausch")) { a = schAbleiten({...a, ra: true}); ev?.push({a: "rausch", k: a.k}); }
+        if (a.fl.entern && q.fx.length) { a = schAbleiten({...a, fx: [...a.fx, ...q.fx.filter(f => !a.fx.some(g => g[0] === f[0] && g[1] === f[1]))].slice(0, 10)}); ev?.push({a: "entern", k: a.k, opfer: q.k}); }
+        if (q.fl.fluch && a.fx.length) { a = schAbleiten({...a, fx: [], eu: 0, sch: 0, rk: false, ra: false}); ev?.push({a: "fluch", k: q.k}); }
         b[m.t] = weg ? null : a;
+        if (!weg && a.fl.walze) {   // Bauchklatscher: gegnerische Bauern daneben werden weggeschubst
+          let anz = 0;
+          for (const [df, dr] of SCH_ALLE) {
+            const nf = (m.t & 7) + df, nr = (m.t >> 3) + dr; if (!schIn(nf, nr)) continue;
+            const x = nr * 8 + nf, w = b[x]; if (!w || w.c === am || w.t !== "P") continue;
+            const zf = nf + df, zr = nr + dr; if (!schIn(zf, zr)) continue;
+            const z = zr * 8 + zf; if (b[z] || !schBauerDarfHin(w, z)) continue;
+            b[z] = {...w, mv: true}; b[x] = null; anz++;
+          }
+          if (anz) ev?.push({a: "walze", k: a.k, anz});
+        }
         schZurueck(b, q, ev);
         if (weg) schZurueck(b, a, ev);
       } else b[m.t] = a;
@@ -329,6 +380,7 @@ function schOrdnen(st, zuege) {
     let o = 0;
     if (m.x) o += 10 * (m.k === "ep" ? 100 : m.k === "bo" ? 400 : (b[m.t]?.w || 100)) - (b[m.f]?.w || 0) / 10 + 1000;
     if (m.k === "ab") o -= 400;
+    if (m.k === "kr") o += 700;
     if (m.u) o += m.u === "Q" ? 900 : 100;
     if (m.e >= 0) o -= 60;
     m.o = o;
@@ -418,6 +470,18 @@ const SCH_EIGEN = {
   "ORIG:maid": ["Frühjahrsputz", "P", ["z", "seit", "z"], ["z", "rueck", "z"], ["schutz"]],
   "ORIG:salamburger": ["Völlerei", "R", ["satt"], ["z", "K"]],
   "ORIG:katzesehrgenervt": ["Wutanfall", "P", ["rausch", "K"], ["z", "vor2", "z"], ["rache"]],
+  "ORIG:derdoktor": ["Doktor El Perro", "B", ["notop"], ["z", "K"]],
+  "ORIG:derpirat": ["Entern!", "R", ["entern"], ["z", "F"]],
+  "ORIG:diemia": ["Bauchklatscher", "Q", ["walze"], ["schild", 1]],
+  "ORIG:dievocaloid": ["World is Mine", "B", ["lied"], ["z", "W", "z"]],
+  "ORIG:diewendeltreppe": ["Endlose Spirale", "R", ["z", "WT"], ["schild", 1]],
+  "ORIG:diedurchloechertengeschwindigkeit": ["Speedy Kirk", "N", ["z", "RJ"]],
+  // Legendär (neue Originale)
+  "ORIG:dielissy": ["Friedensstifterin", "P", ["frieden"]],
+  "ORIG:daslaufverhalten": ["Seltsamer Gang", "N", ["z", "N2", "z"]],
+  "ORIG:dergoat": ["Greatest of All Time", "P", ["kroenung"]],
+  "ORIG:dieblutigetat": ["Blutfluch", "B", ["fluch"]],
+  "ORIG:dereunuch": ["Unberührbar", "P", ["neutral"]],
   // Legendär (Originale)
   "ORIG:wetterapp": ["Unwetterwarnung", "P", ["schild", 2]],
   "ORIG:kahraman": ["Wüstenritt", "N", ["z", "C"]],
@@ -487,7 +551,8 @@ const SCH_MUSTER_TEXT = {
   H: "3 Felder gerade (springend)", C: "wie ein Kamel (3 + 1 Felder, springend)", Z: "wie ein Zebra (3 + 2 Felder, springend)",
   R: "wie ein Turm", B: "wie ein Läufer", Q: "wie eine Dame", R2: "bis zu 2 Felder gerade", R3: "bis zu 3 Felder gerade", B2: "bis zu 2 Felder schräg", B3: "bis zu 3 Felder schräg",
   G: "wie ein Grashüpfer (über eine Figur hinweg, direkt dahinter)", NN: "wie ein Nachtreiter (mehrere Springersprünge in dieselbe Richtung)",
-  vor2: "immer 2 Felder vor", seit: "1 Feld zur Seite", rueck: "1 Feld zurück", dv: "1 Feld schräg nach vorn", dr: "1 Feld schräg zurück"
+  WT: "wie eine Wendeltreppe (wie ein Turm, darf dabei einmal um die Ecke biegen)", RJ: "wie eine Rakete (gerade über alle Figuren hinweg)",
+  N2: "mit zwei Springersprüngen auf einmal", vor2: "immer 2 Felder vor", seit: "1 Feld zur Seite", rueck: "1 Feld zurück", dv: "1 Feld schräg nach vorn", dr: "1 Feld schräg zurück"
 };
 function schFxText(f) {
   const m = SCH_MUSTER_TEXT[f[1]] || "";
@@ -512,10 +577,19 @@ function schFxText(f) {
     case "teleport": return "Einmal pro Partie: teleportiert sich auf ein beliebiges freies Feld.";
     case "bekehren": return "Einmal pro Partie: bekehrt eine gegnerische Figur, die sie schlagen könnte (außer König und Dame) – sie spielt ab dann für dich.";
     case "bombe": return "Einmal pro Partie: explodiert und nimmt alle gegnerischen Figuren direkt neben sich mit (außer dem König).";
+    case "notop": return "Einmal pro Partie: Notoperation – alle eigenen Figuren direkt neben ihr bekommen einen Schild.";
+    case "entern": return "Entern: Schlägt sie eine Figur, übernimmt sie deren Fähigkeiten.";
+    case "walze": return "Bauchklatscher: Schlägt sie, werden gegnerische Bauern direkt daneben ein Feld weggeschubst.";
+    case "lied": return "Einmal pro Partie: singt – alle gegnerischen Figuren im Umkreis von 2 Feldern erstarren für einen Zug (außer dem König).";
+    case "frieden": return "Frieden: Gegnerische Figuren direkt neben ihr können nichts schlagen (bedrohen aber weiter).";
+    case "kroenung": return "Einmal pro Partie: krönt sich selbst zur Dame, sobald sie in der gegnerischen Hälfte steht.";
+    case "fluch": return "Blutfluch: Wer sie schlägt, verliert alle seine Fähigkeiten.";
+    case "neutral": return "Neutral: Kann nie geschlagen werden – schlägt aber selbst auch nie und bedroht niemanden.";
   }
   return "";
 }
-const SCH_SONDER = {tausch: "Platztausch", heim: "Heimsprung", teleport: "Teleport", bekehren: "Bekehren", bombe: "Explodieren"};
+const SCH_SONDER = {tausch: "Platztausch", heim: "Heimsprung", teleport: "Teleport", bekehren: "Bekehren", bombe: "Explodieren", notop: "Notoperation", lied: "Singen", kroenung: "Krönung"};
+const SCH_SONDER_ART = {tausch: "ta", heim: "te", teleport: "te", bekehren: "be", bombe: "bo", notop: "op", lied: "li", kroenung: "kr"};
 
 // Für Tests (Node)
 if (typeof module !== "undefined") module.exports = {SCH_EIGEN, SCH_POOL, schFxFuer, schFxText, schNeu, schAusFen, schZuege, schAusfuehren, schStatus, schKiZug, schImSchach, schBedroht, schSchluessel, schFigur, schAbleiten};

@@ -81,7 +81,19 @@ const FX = {
   bann: () => "Hebt den gegnerischen Zauber in seinem Kanal auf.",
   rache: n => `Wird er zerstört: Gegner verliert ${n} LP.`,
   mitreissen: () => "Wird er im Kampf zerstört, reißt er das gegnerische Monster mit.",
-  vermaechtnis: n => `Wird er zerstört: deine anderen Monster bekommen +${n} Power.`
+  vermaechtnis: n => `Wird er zerstört: deine anderen Monster bekommen +${n} Power.`,
+  // neue Effekte (gibt es nur bei diesen Karten)
+  visite: n => `Am Ende jeder Runde: deine Monster bekommen ${n} Leben zurück.`,
+  kapern: () => "Beim Legen: klaut eine zufällige Karte aus der Hand des Gegners.",
+  beben: n => `Beim Legen: alle gegnerischen Monster mit niedrigerem Level verlieren ${n} Leben.`,
+  verstummen: () => "Beim Legen: das gegnerische Monster in diesem Kanal macht diese Runde keinen Schaden.",
+  wandern: () => "Am Ende jeder Runde: wandert einen Kanal weiter (wenn dort frei ist).",
+  doppelschlag: () => "Trifft im Kampf zweimal.",
+  spiegeln: () => "Bekommt sie Kampfschaden, trifft derselbe Schaden auch den Angreifer.",
+  ausweichen: n => `Weicht Kampfschaden mit ${n} % Chance komplett aus.`,
+  verstaerker: () => "Solange er auf dem Feld ist, wirken alle deine Zauber 1,5-mal so stark.",
+  hinrichten: n => `Beim Legen: zerstört das gegnerische Monster in diesem Kanal, wenn es weniger als ${n} Leben hat.`,
+  abfangen: () => "Greift der Gegner in einem Nachbarkanal direkt an, fängt er den Angriff mit seinen Leben ab."
 };
 // Eigene Effekte für alle mythischen und legendären Karten
 const D_FX_EIGEN = {
@@ -103,6 +115,17 @@ const D_FX_EIGEN = {
   "ORIG:maid": ["Zu Diensten", ["heil", 1000], ["staerken", 300]],
   "ORIG:salamburger": ["Verschlingen", ["lebensraub"], ["siegesrausch", 400]],
   "ORIG:katzesehrgenervt": ["Unbändiger Zorn", ["steigern"], ["durchschlag"]],
+  "ORIG:derdoktor": ["Doktor El Perro", ["visite", 500], ["heil", 600]],
+  "ORIG:derpirat": ["Entern!", ["kapern"], ["siegesrausch", 400]],
+  "ORIG:diemia": ["Bauchklatscher", ["beben", 700], ["standhaft"]],
+  "ORIG:dievocaloid": ["World is Mine", ["verstummen"], ["aura", 300]],
+  "ORIG:diewendeltreppe": ["Endlose Spirale", ["wandern"], ["wachsen", 300]],
+  "ORIG:diedurchloechertengeschwindigkeit": ["Speedy Kirk", ["doppelschlag"], ["erstschlag"]],
+  "ORIG:dielissy": ["Friedensstifterin", ["spiegeln"]],
+  "ORIG:daslaufverhalten": ["Seltsamer Gang", ["ausweichen", 40]],
+  "ORIG:dergoat": ["Greatest of All Time", ["verstaerker"]],
+  "ORIG:dieblutigetat": ["Blutfluch", ["hinrichten", 1200]],
+  "ORIG:dereunuch": ["Unberührbar", ["abfangen"]],
   "GG:https://ggapp.io/games/GNUEKO/bayonetta": ["Hexenzeit", ["erstschlag"], ["sturm", 400]],
   "MAL:https://myanimelist.net/anime/31964/Boku_no_Hero_Academia": ["Plus Ultra", ["riese", 500], ["siegesrausch", 300]],
   "GG:https://ggapp.io/games/VusVfv/clair-obscur-expedition-33": ["Parade und Konter", ["standhaft"], ["rache", 500]],
@@ -287,17 +310,22 @@ function dAufloesen(st, zuege) {
     m.atk = Math.max(0, m.atk + n); E({t: "power", p, ch, n, atk: m.atk});
   };
   // Treffer auf ein Monster: zieht Leben ab. Gibt den Überschuss zurück (oder -1, wenn kein Schaden).
-  const treffen = (p, ch, n, von, vonP) => {
+  const treffen = (p, ch, n, von, vonP, gespiegelt) => {
     const m = st.p[p].m[ch]; if (!m || n <= 0) return -1;
+    const aw = von && dFx(m, "ausweichen"); if (aw && Math.random() * 100 < aw[1]) { E({t: "geschuetzt", p, ch, text: "Ausgewichen!"}); return -1; }
     if (m.schild) { E({t: "geschuetzt", p, ch, text: "Mitternachtsschild"}); return -1; }
     if (m.panzer) { m.panzer = false; E({t: "geschuetzt", p, ch, text: "Panzerung"}); return -1; }
     if (von && dFx(m, "standhaft") && von.def.lvl < m.def.lvl) { n = r50(n / 2); E({t: "effekt", p, ch, text: m.def.fxName}); }
     const vorher = m.hp; m.hp = Math.max(0, m.hp - n);
     E({t: "treffer", p, ch, n, hp: m.hp});
     if (von && dFx(von, "lebensraub")) lp(vonP, Math.min(n, vorher), von.def.fxName);
+    if (von && !gespiegelt && dFx(m, "spiegeln")) {   // Schaden zurück an den Angreifer
+      const vch = st.p[vonP].m.indexOf(von);
+      if (vch >= 0) { E({t: "effekt", p, ch, text: m.def.fxName}); treffen(vonP, vch, Math.min(n, vorher), null, null, true); }
+    }
     return Math.max(0, n - vorher);
   };
-  const kampfwert = (m, o, p, ch) => m.atk + dStatisch(m, o) + [ch - 1, ch + 1].reduce((a, i) => a + (dFx(st.p[p].m[i], "aura")?.[1] || 0), 0);
+  const kampfwert = (m, o, p, ch) => m.stumm ? 0 : m.atk + dStatisch(m, o) + [ch - 1, ch + 1].reduce((a, i) => a + (dFx(st.p[p].m[i], "aura")?.[1] || 0), 0);
   const fxZeigen = (p, ch, m) => E({t: "effekt", p, ch, text: m.def.fxName});
   const beleben = p => {
     const tote = st.p[p].grab.filter(x => x.art === "m");
@@ -324,7 +352,7 @@ function dAufloesen(st, zuege) {
     const m = st.p[p].m[ch]; if (!m?.neu) continue;
     if (m.def.typ === "drache" && st.p[geg(p)].m[ch]) { E({t: "effekt", p, ch, text: "Schock!"}); power(geg(p), ch, -400); }
     if (m.def.typ === "original") { E({t: "effekt", p, ch, text: "Chaos!"}); power(p, ch, (Math.floor(Math.random() * 9) - 2) * 100); }
-    const legen = (m.def.fx || []).filter(f => ["brand", "heil", "schwaechen", "alleSchwaechen", "staerken", "ziehen", "stehlen", "halbieren", "vernichten", "tauschen", "beleben", "gluecksspiel"].includes(f[0]));
+    const legen = (m.def.fx || []).filter(f => ["brand", "heil", "schwaechen", "alleSchwaechen", "staerken", "ziehen", "stehlen", "halbieren", "vernichten", "tauschen", "beleben", "gluecksspiel", "kapern", "beben", "verstummen", "hinrichten"].includes(f[0]));
     if (!legen.length || st.p[p].m[ch] !== m) continue;
     fxZeigen(p, ch, m);
     for (const [art, n] of legen) {
@@ -332,8 +360,8 @@ function dAufloesen(st, zuege) {
       if (art === "brand") lp(geg(p), -n, m.def.fxName);
       else if (art === "heil") lp(p, n, m.def.fxName);
       else if (art === "schwaechen") o ? power(geg(p), ch, -n) : null;
-      else if (art === "alleSchwaechen") for (let i = 0; i < 3; i++) power(geg(p), i, -n);
-      else if (art === "staerken") for (let i = 0; i < 3; i++) if (i !== ch) power(p, i, n);
+      else if (art === "alleSchwaechen") { for (let i = 0; i < 3; i++) power(geg(p), i, -n); }
+      else if (art === "staerken") { for (let i = 0; i < 3; i++) if (i !== ch) power(p, i, n); }
       else if (art === "ziehen") { for (let i = 0; i < n && st.p[p].deck.length; i++) st.p[p].hand.push(st.p[p].deck.shift()); E({t: "text", s: `${m.def.titel}: ${n} Karte gezogen.`}); }
       else if (art === "stehlen") { if (o) { const d = Math.min(n, o.atk); power(geg(p), ch, -d); power(p, ch, d); } }
       else if (art === "halbieren") { if (o) power(geg(p), ch, -r50(o.atk / 2)); }
@@ -341,6 +369,10 @@ function dAufloesen(st, zuege) {
       else if (art === "tauschen") { if (o) { const a = m.atk, b = o.atk; power(p, ch, b - a); power(geg(p), ch, a - b); } }
       else if (art === "beleben") beleben(p);
       else if (art === "gluecksspiel") power(p, ch, Math.random() < .5 ? n : -n / 2);
+      else if (art === "kapern") { const h = st.p[geg(p)].hand; if (h.length) { const c = h.splice(Math.floor(Math.random() * h.length), 1)[0]; st.p[p].hand.push(c); E({t: "text", s: `${m.def.titel} klaut eine Karte aus der gegnerischen Hand!`}); } else E({t: "text", s: "Die gegnerische Hand ist leer."}); }
+      else if (art === "beben") { for (let i = 0; i < 3; i++) { const x = st.p[geg(p)].m[i]; if (x && x.def.lvl < m.def.lvl) { treffen(geg(p), i, n); if (x.hp <= 0) zerstoeren(geg(p), i, "kampf"); } } }
+      else if (art === "verstummen") { if (o) { o.stumm = true; E({t: "effekt", p: geg(p), ch, text: "Verstummt"}); } }
+      else if (art === "hinrichten") { if (o && o.hp < n) zerstoeren(geg(p), ch); else E({t: "text", s: `${m.def.fxName}: kein Ziel mit so wenig Leben.`}); }
     }
   }
   // 4) Zauber, Kanal für Kanal
@@ -354,7 +386,7 @@ function dAufloesen(st, zuege) {
     }
     for (const p of [0, 1]) {
       const c = z[p]; if (!c || weg[p] || c.def.zid === "einspruch") continue;
-      const id = c.def.zid, mein = st.p[p].m[ch], f = mein?.def.typ === "magier" ? 1.5 : 1;
+      const id = c.def.zid, mein = st.p[p].m[ch], f = (mein?.def.typ === "magier" ? 1.5 : 1) * (st.p[p].m.some(x => dFx(x, "verstaerker")) ? 1.5 : 1);
       E({t: "zauber", p, ch, id});
       if (id === "stern") mein ? power(p, ch, r50(500 * f)) : E({t: "text", s: "Sternenstaub verpufft – kein Monster im Kanal."});
       else if (id === "kralle") { const o = st.p[geg(p)].m[ch]; if (!o) E({t: "text", s: "Katzenkralle geht ins Leere."}); else if (dFx(o, "zauberfest")) E({t: "text", s: `${o.def.titel} ist immun gegen Zauber!`}); else power(geg(p), ch, -r50(600 * f)); }
@@ -373,7 +405,11 @@ function dAufloesen(st, zuege) {
       E({t: "kampf", ch, pa, pb, bonus: [pa - a.atk, pb - b.atk]});
       const m = [a, b], dmg = [pa, pb], ueber = [-1, -1];
       const ers = [!!dFx(a, "erstschlag"), !!dFx(b, "erstschlag")];
-      const schlag = p => { if (st.p[p].m[ch] === m[p]) ueber[p] = treffen(geg(p), ch, dmg[p], m[p], p); };
+      const schlag = p => {
+        if (st.p[p].m[ch] !== m[p]) return;
+        ueber[p] = treffen(geg(p), ch, dmg[p], m[p], p);
+        if (dFx(m[p], "doppelschlag") && m[geg(p)].hp > 0 && st.p[p].m[ch] === m[p]) { E({t: "effekt", p, ch, text: m[p].def.fxName}); ueber[p] = treffen(geg(p), ch, dmg[p], m[p], p); }
+      };
       if (ers[0] !== ers[1]) {   // Erstschlag: erst der eine, dann (falls noch lebendig) der andere
         const zuerst = ers[0] ? 0 : 1; E({t: "effekt", p: zuerst, ch, text: m[zuerst].def.fxName});
         schlag(zuerst); if (m[geg(zuerst)].hp > 0) schlag(geg(zuerst));
@@ -390,7 +426,12 @@ function dAufloesen(st, zuege) {
       for (const [p, x] of [[0, a], [1, b]]) { const u = dFx(x, "ueberflieger"); if (u && x.atk > 0 && st.p[p].m[ch] === x) { E({t: "effekt", p, ch, text: x.def.fxName}); lp(geg(p), -r50(x.atk * u[1] / 100), x.def.fxName); } }
     } else if (a || b) {
       const p = a ? 0 : 1, m = a || b, n = m.atk + (dFx(m, "sturm")?.[1] || 0);
-      if (m.atk > 0) { E({t: "direkt", p, ch, n}); lp(geg(p), -n, "Direkter Angriff"); }
+      const waechter = [ch - 1, ch + 1].find(i => dFx(st.p[geg(p)].m[i], "abfangen"));
+      if (m.stumm) E({t: "text", s: `${m.def.titel} ist verstummt und greift nicht an.`});
+      else if (m.atk > 0 && waechter != null) {
+        const w = st.p[geg(p)].m[waechter]; E({t: "effekt", p: geg(p), ch: waechter, text: w.def.fxName});
+        treffen(geg(p), waechter, n, m, p); if (w.hp <= 0) zerstoeren(geg(p), waechter, "kampf");
+      } else if (m.atk > 0) { E({t: "direkt", p, ch, n}); lp(geg(p), -n, "Direkter Angriff"); }
     }
     dEndePruefen(st);
   }
@@ -403,8 +444,13 @@ function dAufloesen(st, zuege) {
         if (dFx(m, "steigern") && m.neu) { fxZeigen(p, ch, m); const n = r50(m.atk / 2); m.atk += n; E({t: "power", p, ch, n, atk: m.atk}); }
         const re = dFx(m, "regen"); if (re) lp(p, re[1], m.def.fxName);
         const gi = dFx(m, "gift"); if (gi) lp(geg(p), -gi[1], m.def.fxName);
+        const vi = dFx(m, "visite"); if (vi) for (let i = 0; i < 3; i++) { const x = s.m[i]; if (x && x.hp < x.def.leben) { const n = Math.min(vi[1], x.def.leben - x.hp); x.hp += n; E({t: "heilung", p, ch: i, n, hp: x.hp}); } }
       }
-      m.neu = false; m.schild = false; }
+      m.neu = false; m.schild = false; m.stumm = false; }
+    if (!st.ende) {   // Wandern: einen Kanal weiter, wenn frei
+      const wandernde = s.m.map((m, ch) => dFx(m, "wandern") ? ch : -1).filter(ch => ch >= 0);
+      for (const ch of wandernde) { const ziel = (ch + 1) % 3, m = s.m[ch]; if (m && !s.m[ziel]) { s.m[ziel] = m; s.m[ch] = null; E({t: "text", s: `${m.def.titel} wandert in Kanal ${ziel + 1}.`}); } }
+    }
     for (let ch = 0; ch < 3; ch++) if (s.z[ch]) { s.grab.push(s.z[ch]); s.z[ch] = null; }
     while (s.hand.length < D_HAND && s.deck.length) s.hand.push(s.deck.shift());
   }

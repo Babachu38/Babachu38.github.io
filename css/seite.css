@@ -1544,3 +1544,7 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .sc-geist{position:fixed;left:0;top:0;z-index:9999;display:grid;place-items:center;pointer-events:none;background:none!important;box-shadow:none!important;padding:0!important;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55));will-change:transform}
 .sc-geist>.sc-karte{width:96%}
 .sc-geist>.sc-abz{display:none}
+.g-gross-duell .g-gross-schach{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12)}
+.g-check{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#ddd;font:15px system-ui;cursor:pointer}
+.g-check input{width:18px;height:18px}
+.g-filter #gvSuche{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#14162b;color:#fff;font:16px system-ui;padding:0 10px}

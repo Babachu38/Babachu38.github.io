@@ -19,14 +19,14 @@
       "id": "annalena baerbock",
       "titel": "Die Grüne",
       "bild": "gacha/annalenabaerbock.webp",
-      "seltenheit": "gewoehnlch",
+      "seltenheit": "gewoehnlich",
       "text": "die anna und die lena"
     },
     {
       "id": "bclb",
       "titel": "Das schwarze glueckspiel",
       "bild": "gacha/blackcloverluckybag.webp",
-      "seltenheit": "ungewoehnlch",
+      "seltenheit": "ungewoehnlich",
       "text": "Das Ergebnis war profit"
     },
     {
@@ -325,8 +325,8 @@
     },
     {
       "id": "matpistole",
-      "titel": "Der ",
-      "bild": "gacha/simba.webp",
+      "titel": "Der Bewaffnete",
+      "bild": "gacha/matpistole.webp",
       "seltenheit": "mythisch",
       "text": "Alles für den Honig"
     },
