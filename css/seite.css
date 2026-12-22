@@ -1537,3 +1537,10 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .rl-ohne summary{cursor:pointer;color:#99a;font-size:13px;margin:4px 0}
 .rl-ohne .rl-zeile{opacity:.6;margin-top:6px}
 @media(max-width:560px){.rl-wert{width:44px}.rl-wert small{font-size:9.5px}.rl-zeile{gap:6px;padding:8px}}
+/* Schach: Ziehen mit Maus/Finger */
+.sc-feld{touch-action:none}
+.sc-feld.gezogen>.sc-fig,.sc-feld.gezogen>.sc-karte,.sc-feld.gezogen>.sc-abz{opacity:.25}
+.sc-feld.drueber{box-shadow:inset 0 0 0 4px rgba(255,255,255,.85)}
+.sc-geist{position:fixed;left:0;top:0;z-index:9999;display:grid;place-items:center;pointer-events:none;background:none!important;box-shadow:none!important;padding:0!important;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55));will-change:transform}
+.sc-geist>.sc-karte{width:96%}
+.sc-geist>.sc-abz{display:none}

@@ -311,7 +311,10 @@ function scBrettZeigen() {
       <div class="dl-knoepfe">${!sc.ende ? `${sc.modus !== "ki" ? `<button type="button" class="dl-knopf grau" id="scRemis">Remis anbieten</button>` : ""}<button type="button" class="dl-knopf rot" id="scAufgeben">Aufgeben</button>` : ""}</div>
     </aside>
     ${sc.ende ? scEndeHTML() : ""}</div>`;
-  document.getElementById("scBrett").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) scKlick(+b.dataset.s); });
+  const brett = document.getElementById("scBrett");
+  brett.addEventListener("click", e => { if (Date.now() - scZiehen.ende < 350) return; const b = e.target.closest("[data-s]"); if (b) scKlick(+b.dataset.s); });
+  brett.addEventListener("pointerdown", scZiehenStart);
+  if (scZiehen.s >= 0 && scZiehen.aktiv) brett.querySelector(`[data-s="${scZiehen.s}"]`)?.classList.add("gezogen");
   scEl.inhalt.querySelectorAll("[data-sonder]").forEach(b => b.addEventListener("click", () => scSonder(+b.dataset.sonder)));
   scEl.inhalt.querySelectorAll("[data-umw]").forEach(b => b.addEventListener("click", () => { const m = sc.umw.find(x => x.u === b.dataset.umw); sc.umw = null; if (m) scMeinZug(m); }));
   document.getElementById("scAufgeben")?.addEventListener("click", () => { if (confirm("Wirklich aufgeben?")) scAufgeben(); });
@@ -369,6 +372,53 @@ function scKlick(s) {
   sc.wahl = p && s !== sc.wahl ? s : -1;
   scBrettZeigen();
 }
+// ----- Ziehen mit Maus oder Finger (Drag & Drop) -----
+const scZiehen = {s: -1, x: 0, y: 0, aktiv: false, geist: null, id: null, ende: 0, ueber: null};
+function scZiehenStart(e) {
+  if (e.button !== 0 || sc.ende || sc.umw) return;
+  const b = e.target.closest("[data-s]"); if (!b) return;
+  const s = +b.dataset.s, p = sc.st.b[s];
+  if (!scIchAmZug() || !p || p.c !== sc.ich) return;
+  Object.assign(scZiehen, {s, x: e.clientX, y: e.clientY, aktiv: false, id: e.pointerId});
+}
+function scZiehenEnde(abbruch) {
+  scZiehen.geist?.remove(); scZiehen.geist = null;
+  scZiehen.ueber?.classList.remove("drueber"); scZiehen.ueber = null;
+  const war = scZiehen.aktiv; scZiehen.aktiv = false; scZiehen.s = -1;
+  if (war) { scZiehen.ende = Date.now(); if (abbruch) scBrettZeigen(); }
+}
+document.addEventListener("pointermove", e => {
+  if (scZiehen.s < 0 || e.pointerId !== scZiehen.id) return;
+  if (!scZiehen.aktiv) {
+    if (Math.hypot(e.clientX - scZiehen.x, e.clientY - scZiehen.y) < 6) return;
+    // Ziehen beginnt: Figur auswählen (zeigt die Zielfelder) und als „Geist“ an den Zeiger hängen
+    const feld = document.querySelector(`#scBrett [data-s="${scZiehen.s}"]`); if (!feld) { scZiehen.s = -1; return; }
+    const gr = feld.getBoundingClientRect().width;
+    scZiehen.aktiv = true;
+    if (sc.wahl !== scZiehen.s || sc.sonder >= 0) { sc.wahl = scZiehen.s; sc.sonder = -1; scBrettZeigen(); }
+    const neu = document.querySelector(`#scBrett [data-s="${scZiehen.s}"]`);
+    const geist = document.createElement("div");
+    geist.className = "sc-geist " + (document.querySelector(".sc-rahmen")?.className.match(/bs-\S+/)?.[0] || "");
+    geist.style.cssText = `width:${gr}px;height:${gr}px;--sc-feld:${gr}px;font-size:${gr * .78}px`;
+    geist.innerHTML = [...neu.childNodes].filter(n => !n.classList?.contains("sc-koord")).map(n => n.outerHTML || "").join("");
+    document.body.appendChild(geist); scZiehen.geist = geist;
+    neu.classList.add("gezogen");
+  }
+  scZiehen.geist.style.transform = `translate(${e.clientX - scZiehen.geist.offsetWidth / 2}px,${e.clientY - scZiehen.geist.offsetHeight / 2}px)`;
+  const unter = document.elementFromPoint(e.clientX, e.clientY)?.closest("#scBrett [data-s]") || null;
+  if (unter !== scZiehen.ueber) { scZiehen.ueber?.classList.remove("drueber"); unter?.classList.add("drueber"); scZiehen.ueber = unter; }
+});
+document.addEventListener("pointerup", e => {
+  if (scZiehen.s < 0 || e.pointerId !== scZiehen.id) return;
+  if (!scZiehen.aktiv) { scZiehen.s = -1; return; }   // nur geklickt -> normaler Klick
+  const von = scZiehen.s, ziel = scZiehen.ueber ? +scZiehen.ueber.dataset.s : -1;
+  scZiehenEnde(false);
+  const p = ziel >= 0 ? sc.st.b[ziel] : null;
+  const legal = ziel >= 0 && ziel !== von && (scZieleVon(von).some(m => m.t === ziel) || (p && p.c === sc.ich && p.t === "R" && sc.st.b[von]?.t === "K" && scZieleVon(von).some(m => m.k === "ro")));
+  if (legal) scKlick(ziel); else scBrettZeigen();   // ungültig: Figur springt zurück, bleibt ausgewählt
+});
+document.addEventListener("pointercancel", () => { if (scZiehen.s >= 0) scZiehenEnde(true); });
+
 function scSonder(i) {
   if (!scIchAmZug() || sc.wahl < 0) return;
   if (sc.sonder === i) { sc.sonder = -1; scBrettZeigen(); return; }
