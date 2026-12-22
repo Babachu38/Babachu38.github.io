@@ -943,6 +943,23 @@ jobs:
           json.dump(stand, open(datei, "w"))
           print("Rätsel heute:", stand)
 
+      - name: Supabase wach halten (Accounts)
+        # Kostenlose Supabase-Projekte werden nach einer Woche ohne Datenbank-Zugriff pausiert.
+        # Eine kleine Abfrage bei jedem Lauf verhindert das. Adresse und öffentlicher Key kommen aus js/konto.js.
+        continue-on-error: true
+        shell: python
+        run: |
+          import re, urllib.request
+          js = open("js/konto.js", encoding="utf-8").read()
+          url = (re.search(r'^const KONTO_URL = "([^"]*)"', js, re.M) or [None, ""])[1]
+          key = (re.search(r'^const KONTO_KEY = "([^"]*)"', js, re.M) or [None, ""])[1]
+          if not url or not key:
+              print("Accounts nicht eingerichtet – nichts zu tun."); raise SystemExit(0)
+          req = urllib.request.Request(url.rstrip("/") + "/rest/v1/rpc/rangliste_welt?p_spiel=schach", headers={"apikey": key, "User-Agent": "BabachuProfilseite/1.0"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r: print("Supabase antwortet:", r.status)
+          except Exception as e:
+              print(f"::warning::Supabase antwortet nicht ({e}). Falls das Projekt pausiert ist: im Supabase-Dashboard auf „Resume project“ klicken.")
       - name: Speichern, falls sich etwas geändert hat
         run: |
           git config user.name "github-actions"
