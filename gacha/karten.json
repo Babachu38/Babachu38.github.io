@@ -22,84 +22,84 @@
       "seltenheit": "gewoehnlch",
       "text": "die anna und die lena"
     },
-     {
+    {
       "id": "bclb",
       "titel": "Das schwarze glueckspiel",
       "bild": "gacha/blackcloverluckybag.webp",
       "seltenheit": "ungewoehnlch",
       "text": "Das Ergebnis war profit"
     },
-     {
+    {
       "id": "dango",
       "titel": "Vorbereitung auf die Jagd",
       "bild": "gacha/dango.webp",
       "seltenheit": "selten",
       "text": "lecker schmecker dango esser"
     },
-     {
+    {
       "id": "detektiv pikachu plueschtier",
       "titel": "Der Detektiv",
       "bild": "gacha/detektivbabachu.webp",
       "seltenheit": "episch",
       "text": "er ist so knuffig"
     },
-     {
+    {
       "id": "mort",
       "titel": "Die Tasche",
       "bild": "gacha/figgtasche.webp",
       "seltenheit": "episch",
       "text": "Sein Schicksal ist sehr tragisch"
     },
-     {
+    {
       "id": "happyschafftdas",
       "titel": "Der Allesschaffende",
       "bild": "gacha/happyschafft.webp",
       "seltenheit": "episch",
       "text": "Nein, er kriegts schon hin"
     },
-     {
+    {
       "id": "katzeaugegross",
       "titel": "Die Guckende",
       "bild": "gacha/katzeaugegross.webp",
       "seltenheit": "episch",
       "text": "warum schaut sie so"
     },
-     {
+    {
       "id": "katzeboden",
       "titel": "Die Liegende",
       "bild": "gacha/katzeboden.webp",
       "seltenheit": "legendaer",
       "text": "Sie denkt man merkt ihre Tarnung nicht"
     },
-     {
+    {
       "id": "katzegenervt",
       "titel": "Die Genervte",
       "bild": "gacha/katzegenervt.webp",
       "seltenheit": "episch",
       "text": "Sie wurde vom Schönheitsschlaf geweckt"
     },
-     {
+    {
       "id": "katze gezeichnet",
       "titel": "Die Gezeichnete",
       "bild": "gacha/katzegezeichnet.webp",
       "seltenheit": "legendaer",
       "text": "von einer netten Dame gemalt"
     },
-     {
+    {
       "id": "katze kanacke",
       "titel": "Der Pissende",
       "bild": "gacha/katzekanacke.webp",
       "seltenheit": "mythisch",
       "text": "Er ist ein Kanacke"
     },
-     {
+    {
       "id": "katzeloaf",
       "titel": "Die Brötchen Nachahmende",
       "bild": "gacha/katzeloaf.webp",
       "seltenheit": "episch",
       "text": "Sie sitzt wie ein loaf"
     },
-     {
+    {
       "id": "katzemuede",
       "titel": "Die Verschlossene",
       "bild": "gacha/katzemuede.webp",
@@ -113,27 +113,27 @@
       "seltenheit": "legendaer",
       "text": "aaaaaaaahh"
     },
-     {
+    {
       "id": "katzesehrgenervt",
       "titel": "Die Todsünde der Wut",
       "bild": "gacha/katzesehrgenervt.webp",
       "seltenheit": "mythisch",
       "text": "Ihre Stärkste Form"
     },
-     {
+    {
       "id": "kompassguy",
       "titel": "Der Gefangene im Albtraum",
       "bild": "gacha/kompass.webp",
       "seltenheit": "episch",
       "text": "Er versucht in einem endlos wirkendem Albtraum zu entkommen..."
     },
-     {
+    {
       "id": "memetcomic",
       "titel": "Der Originale",
       "bild": "gacha/mem.webp",
       "seltenheit": "mythisch",
       "text": "Er war die erste Schöpfung"
-    }, 
+    },
     {
       "id": "memetcomicafd",
       "titel": "Der taktische Heimreisende",
@@ -148,84 +148,84 @@
       "seltenheit": "selten",
       "text": "Er wird vielleicht nicht gewählt"
     },
-     {
+    {
       "id": "memcloud",
       "titel": "Der Klimaterrorist",
       "bild": "gacha/memcloud.webp",
       "seltenheit": "legendaer",
       "text": "Er hat seine Erinnerungen verloren und wird von seinem homoerotischen Langhaarkumpel psychisch terrorisiert"
     },
-     {
+    {
       "id": "memdevil",
       "titel": "Der Moloch",
       "bild": "gacha/memdevil.webp",
       "seltenheit": "selten",
       "text": "Er ist böse"
     },
-     {
+    {
       "id": "memengel",
       "titel": "Der Engel",
       "bild": "gacha/memengel.webp",
       "seltenheit": "selten",
       "text": "Er ist gut"
     },
-     {
+    {
       "id": "memgiorno",
       "titel": "Der Mafia Boss",
       "bild": "gacha/memgiorno.webp",
       "seltenheit": "episch",
       "text": "Er muss einen pinkhaarigen Twink besiegen"
     },
-     {
+    {
       "id": "memhaare",
       "titel": "Der Obdachlose",
       "bild": "gacha/memhaare.webp",
       "seltenheit": "selten",
       "text": "Er war seit langem nicht mehr beim Friseur"
     },
-     {
+    {
       "id": "memlehrer",
       "titel": "Der Lehrende",
       "bild": "gacha/memlehrer.webp",
       "seltenheit": "selten",
       "text": "Er hat sich doch nicht für das Informatik Studium entschieden"
     },
-     {
+    {
       "id": "panne",
       "titel": "Die Panne",
       "bild": "gacha/panne.webp",
       "seltenheit": "legendaer",
       "text": "Sie haben 8 Stunden gelitten"
     },
-     {
+    {
       "id": "patrickversifft",
       "titel": "Der Verwesene Stern",
       "bild": "gacha/patrick.webp",
       "seltenheit": "episch",
       "text": "NIEMAND weiß was mit ihm passiert ist"
     },
-     {
+    {
       "id": "richardlebt",
       "titel": "Der Nach Leben schreiende",
       "bild": "gacha/richardlebt.webp",
       "seltenheit": "episch",
       "text": "Er will leben"
     },
-     {
+    {
       "id": "salamburger",
       "titel": "Die Todsünde der Völlerei",
       "bild": "gacha/salamburger.webp",
       "seltenheit": "mythisch",
       "text": "Der Verlockendste seiner Art"
     },
-     {
+    {
       "id": "scatplaylp",
       "titel": "Der Lets Player seines Toilletengangs",
       "bild": "gacha/scatti.webp",
       "seltenheit": "selten",
       "text": "Man weiß nicht warum er das tut"
     },
-     {
+    {
       "id": "simba",
       "titel": "Der Simba",
       "bild": "gacha/simba.webp",
@@ -498,14 +498,14 @@
       "seltenheit": "episch",
       "text": "Teil der Big 2"
     },
-     {
+    {
       "id": "anwalt",
       "titel": "Der Anwalt",
       "bild": "gacha/Anwalt.webp",
       "seltenheit": "episch",
       "text": "Er tut alles um die Unschuld zu beweisen"
     },
-     {
+    {
       "id": "staatsanwalt",
       "titel": "Der Staatsanwalt",
       "bild": "gacha/Staatsanwalt.webp",
@@ -665,6 +665,426 @@
       "bild": "gacha/Jumbo_Schreiner.webp",
       "seltenheit": "selten",
       "text": "Jumbo sein Name, Schreiner sein Name"
+    },
+    {
+      "id": "derprofessorleckmich",
+      "titel": "Der Professor Leckmich",
+      "bild": "gacha/derprofessorleckmich.webp",
+      "seltenheit": "selten",
+      "text": "Er löst jedes Rätsel wie ein wahrer Englishman"
+    },
+    {
+      "id": "dererstearbeitstag",
+      "titel": "Der erste Arbeitstag",
+      "bild": "gacha/dererstearbeitstag.webp",
+      "seltenheit": "episch",
+      "text": "Dieser Herr hier hat zum ersten mal hier gearbeitet"
+    },
+    {
+      "id": "diesiegrid",
+      "titel": "Die Siegrid",
+      "bild": "gacha/diesiegrid.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "diemia",
+      "titel": "Die Mia",
+      "bild": "gacha/diemia.webp",
+      "seltenheit": "mythisch",
+      "text": "So fett"
+    },
+    {
+      "id": "dielissy",
+      "titel": "Die Lissy",
+      "bild": "gacha/dielissy.webp",
+      "seltenheit": "legendaer",
+      "text": ""
+    },
+    {
+      "id": "dercigkoefte",
+      "titel": "Der Cig köfte",
+      "bild": "gacha/dercigkoefte.webp",
+      "seltenheit": "selten",
+      "text": "so lecker mhh"
+    },
+    {
+      "id": "diedurchloechertenyaoi",
+      "titel": "Die Durchlöcherten: Yaoi",
+      "bild": "gacha/diedurchloechertenyaoi.webp",
+      "seltenheit": "selten",
+      "text": "We are Yaoi kirk"
+    },
+    {
+      "id": "diedurchloechertenmusikfuerdieohren",
+      "titel": "Die Durchlöcherten: Musik für die Ohren",
+      "bild": "gacha/diedurchloechertenmusikfuerdieohren.webp",
+      "seltenheit": "selten",
+      "text": "We are feety music org"
+    },
+    {
+      "id": "diedurchloechertendrache",
+      "titel": "Die Durchlöcherten: Drache",
+      "bild": "gacha/diedurchloechertendrache.webp",
+      "seltenheit": "selten",
+      "text": "We are Charlie Drake"
+    },
+    {
+      "id": "diedurchloechertendieunschuld",
+      "titel": "Die Durchlöcherten: Die Unschuld",
+      "bild": "gacha/diedurchloechertendieunschuld.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "diedurchloecherteneisenmann",
+      "titel": "Die Durchlöcherten: Eisen Mann",
+      "bild": "gacha/diedurchloecherteneisenmann.webp",
+      "seltenheit": "selten",
+      "text": "We are ironman"
+    },
+    {
+      "id": "diedurchloechertendieaufregung",
+      "titel": "Die Durchlöcherten: Die Aufregung",
+      "bild": "gacha/diedurchloechertendieaufregung.webp",
+      "seltenheit": "selten",
+      "text": "we are so ready"
+    },
+    {
+      "id": "diedurchloechertentraum",
+      "titel": "Die Durchlöcherten: Traum",
+      "bild": "gacha/diedurchloechertentraum.webp",
+      "seltenheit": "selten",
+      "text": "We are dreamy kirk"
+    },
+    {
+      "id": "derpirat",
+      "titel": "Der Pirat",
+      "bild": "gacha/derpirat.webp",
+      "seltenheit": "mythisch",
+      "text": "Piraterie oder so"
+    },
+    {
+      "id": "diedurchloechertengeschwindigkeit",
+      "titel": "Die Durchlöcherten: Geschwindigkeit",
+      "bild": "gacha/diedurchloechertengeschwindigkeit.webp",
+      "seltenheit": "mythisch",
+      "text": "We show speedy kirk"
+    },
+    {
+      "id": "dienazimilch",
+      "titel": "Die Nazi Milch",
+      "bild": "gacha/dienazimilch.webp",
+      "seltenheit": "selten",
+      "text": "Mh lecker Ausländer raus"
+    },
+    {
+      "id": "diezeitreisende",
+      "titel": "Die Zeitreisende",
+      "bild": "gacha/diezeitreisende.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "So ne tolle Frau"
+    },
+    {
+      "id": "derfingerfresser",
+      "titel": "Der Fingerfresser",
+      "bild": "gacha/derfingerfresser.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dienavigatorindestartarus",
+      "titel": "Die Navigatorin des Tartarus",
+      "bild": "gacha/dienavigatorindestartarus.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "Fuuka"
+    },
+    {
+      "id": "dienachrichtensprecherin",
+      "titel": "Die Nachrichtensprecherin",
+      "bild": "gacha/dienachrichtensprecherin.webp",
+      "seltenheit": "episch",
+      "text": "Christian"
+    },
+    {
+      "id": "dieentfernungdesbuergertums",
+      "titel": "Die Entfernung des Bürgertums",
+      "bild": "gacha/dieentfernungdesbuergertums.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "diedunklenfuesse",
+      "titel": "Die dunklen Füsse",
+      "bild": "gacha/diedunklenfuesse.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dieagnes",
+      "titel": "Die Agnes",
+      "bild": "gacha/dieagnes.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "Minecraft Developer"
+    },
+    {
+      "id": "daslaufverhalten",
+      "titel": "Das Laufverhalten",
+      "bild": "gacha/daslaufverhalten.webp",
+      "seltenheit": "legendaer",
+      "text": ""
+    },
+    {
+      "id": "dasopferderschlaegerei",
+      "titel": "Das Opfer der Schlägerei",
+      "bild": "gacha/dasopferderschlaegerei.webp",
+      "seltenheit": "selten",
+      "text": "GG ez"
+    },
+    {
+      "id": "derwurmbaendiger",
+      "titel": "Der Wurmbändiger",
+      "bild": "gacha/derwurmbaendiger.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "daddy"
+    },
+    {
+      "id": "dieschwester",
+      "titel": "Die Schwester",
+      "bild": "gacha/dieschwester.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "mario",
+      "titel": "mario",
+      "bild": "gacha/mario.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "Der klempner"
+    },
+    {
+      "id": "dernyx",
+      "titel": "Der Nyx",
+      "bild": "gacha/dernyx.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dergoat",
+      "titel": "Der Goat",
+      "bild": "gacha/dergoat.webp",
+      "seltenheit": "legendaer",
+      "text": "Er ist der Beste"
+    },
+    {
+      "id": "dieblutigetat",
+      "titel": "Die blutige Tat",
+      "bild": "gacha/dieblutigetat.webp",
+      "seltenheit": "legendaer",
+      "text": "Warum tut er das..."
+    },
+    {
+      "id": "daseichhoernchen",
+      "titel": "Das Eichhörnchen",
+      "bild": "gacha/daseichhoernchen.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "derbraun",
+      "titel": "Der Braun",
+      "bild": "gacha/derbraun.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "derfraaanky",
+      "titel": "Der FRAAANKY",
+      "bild": "gacha/derfraaanky.webp",
+      "seltenheit": "selten",
+      "text": "FRAAANKYY"
+    },
+    {
+      "id": "deroesterreichischeterrorist",
+      "titel": "Der Österreichische Terrorist",
+      "bild": "gacha/deroesterreichischeterrorist.webp",
+      "seltenheit": "episch",
+      "text": "Servas, i bin a österreichischer terrorist"
+    },
+    {
+      "id": "dereunuch",
+      "titel": "Der Eunuch",
+      "bild": "gacha/dereunuch.webp",
+      "seltenheit": "legendaer",
+      "text": "Er muss einer sein"
+    },
+    {
+      "id": "dasbrot",
+      "titel": "Das Brot",
+      "bild": "gacha/dasbrot.webp",
+      "seltenheit": "selten",
+      "text": "Mist"
+    },
+    {
+      "id": "derdoktor",
+      "titel": "Der Doktor",
+      "bild": "gacha/derdoktor.webp",
+      "seltenheit": "mythisch",
+      "text": "Doktor El Perro"
+    },
+    {
+      "id": "xiaojie",
+      "titel": "Xiaojie",
+      "bild": "gacha/xiaojie.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "derkaffeebecher",
+      "titel": "Der Kaffeebecher",
+      "bild": "gacha/derkaffeebecher.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dieerdnussgarnele",
+      "titel": "Die Erdnuss Garnele",
+      "bild": "gacha/dieerdnussgarnele.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": "what the"
+    },
+    {
+      "id": "dieverwesenefroehlichkeit",
+      "titel": "Die verwesene Fröhlichkeit",
+      "bild": "gacha/dieverwesenefroehlichkeit.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "dieschnelleschnecke",
+      "titel": "Die schnelle Schnecke",
+      "bild": "gacha/dieschnelleschnecke.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "diesprachhilfe",
+      "titel": "Die Sprachhilfe",
+      "bild": "gacha/diesprachhilfe.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dieoppa",
+      "titel": "Die Oppa",
+      "bild": "gacha/dieoppa.webp",
+      "seltenheit": "selten",
+      "text": "oppaaaa!!"
+    },
+    {
+      "id": "derrassistischetiefling",
+      "titel": "Der rassistische Tiefling",
+      "bild": "gacha/derrassistischetiefling.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "derschlaf",
+      "titel": "Der Schlaf",
+      "bild": "gacha/derschlaf.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "dieratsche",
+      "titel": "Die Ratsche",
+      "bild": "gacha/dieratsche.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "derverruecktewissenschaftler",
+      "titel": "Der verrückte Wissenschaftler",
+      "bild": "gacha/derverruecktewissenschaftler.webp",
+      "seltenheit": "selten",
+      "text": "so cool!"
+    },
+    {
+      "id": "dievocaloid",
+      "titel": "Die Vocaloid",
+      "bild": "gacha/dievocaloid.webp",
+      "seltenheit": "mythisch",
+      "text": "Hatsune ayse miku"
+    },
+    {
+      "id": "diebrotmagd",
+      "titel": "Die Brotmagd",
+      "bild": "gacha/diebrotmagd.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "derausbruch",
+      "titel": "Der Ausbruch",
+      "bild": "gacha/derausbruch.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "derleichtdickemastermind",
+      "titel": "Der leicht dicke Mastermind",
+      "bild": "gacha/derleichtdickemastermind.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "derteuflischebutler",
+      "titel": "Der teuflische Butler",
+      "bild": "gacha/derteuflischebutler.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "dieemotionslosigkeit",
+      "titel": "Die Emotionslosigkeit",
+      "bild": "gacha/dieemotionslosigkeit.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dasbayonett",
+      "titel": "Das Bayonett",
+      "bild": "gacha/dasbayonett.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "dermachiavellismus",
+      "titel": "Der Machiavellismus",
+      "bild": "gacha/dermachiavellismus.webp",
+      "seltenheit": "episch",
+      "text": "Teil der dark Triad"
+    },
+    {
+      "id": "dernarzissmus",
+      "titel": "Der Narzissmus",
+      "bild": "gacha/dernarzissmus.webp",
+      "seltenheit": "episch",
+      "text": "Teil der dark Triad"
+    },
+    {
+      "id": "diepsychopathie",
+      "titel": "Die Psychopathie",
+      "bild": "gacha/diepsychopathie.webp",
+      "seltenheit": "episch",
+      "text": "Teil der dark Triad"
+    },
+    {
+      "id": "diewendeltreppe",
+      "titel": "Die Wendeltreppe",
+      "bild": "gacha/diewendeltreppe.webp",
+      "seltenheit": "mythisch",
+      "text": "owo"
     }
   ]
 }
