@@ -10,11 +10,12 @@ const MUSIK = {
   aa:      [ {spotify: "https://open.spotify.com/playlist/0lHluJny1Q5Rq5IIG0benK?si=e1f06ef4844f420d"}],
   bc:      [], // hier z. B. {spotify: "Link zu deiner Black-Clover-Playlist"} eintragen
   dr:      [], // Danganronpa
-  sh2:     []  // Silent Hill 2
+  sh2:     [], // Silent Hill 2
+  zls:     []  // Zombie Land Saga
 };
 
 // ===== Design =====
-const DESIGNS = ["weltall", "ff7", "smt", "p3", "aa", "bc", "dr", "sh2"];
+const DESIGNS = ["weltall", "ff7", "smt", "p3", "aa", "bc", "dr", "sh2", "zls"];
 let design = lsGet("design", "weltall");
 if (!DESIGNS.includes(design)) design = "weltall";
 function designSetzen(d) {

@@ -551,10 +551,11 @@ const STILE = [
   {id: "bc", name: "Black Clover", preis: 300},
   {id: "dr", name: "Danganronpa", preis: 300},
   {id: "sh2", name: "Silent Hill 2", preis: 300},
+  {id: "zls", name: "Zombie Land Saga", preis: 300},
   {id: "katze", name: "Katzenpfoten", preis: 500},
   {id: "gold", name: "Gold", preis: 1000},
 ];
-const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", bc: "☘", dr: "✚", sh2: "◬", katze: "🐾", gold: "★"};
+const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", bc: "", dr: "✚", sh2: "◬", zls: "♥", katze: "🐾", gold: "★"};
 // Kartenrücken: Grund-Look kommt vom Kartenstil, Rahmen/Muster/Sterne von der Seltenheit
 const RUECK_STERNE = {muell: 0, gewoehnlich: 1, ungewoehnlich: 2, selten: 3, episch: 4, legendaer: 5, mythisch: 5};
 function rueckHTML(r, stil) {
