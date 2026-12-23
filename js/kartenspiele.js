@@ -651,6 +651,7 @@
         <button type="button" class="ksp-knopf" data-sl-info>📜 Gewinne</button>
         <button type="button" class="slot-dreh" id="slDreh" data-sl-dreh>DREHEN</button>
         <label class="ksp-option"><input type="checkbox" id="slTurbo" ${slSt.turbo ? "checked" : ""}> ⚡ Turbo</label>
+        <button type="button" class="ksp-knopf" data-sl-ton aria-label="Ton an/aus">${slTonAn() ? "🔊" : "🔇"}</button>
       </div>
       <div class="slot-info" id="slInfo" hidden></div>
       <p class="info" id="slBilanz"></p>
@@ -703,66 +704,242 @@
     document.getElementById("slLinien").innerHTML = ""; inhalt.querySelectorAll(".slot-zelle.gewinn").forEach(z => z.classList.remove("gewinn"));
     document.getElementById("slGross").hidden = true;
     document.getElementById("slGewinn").textContent = "0";
+    inhalt.querySelector(".slot-maschine")?.classList.remove("jubel", "jubel-gross");
     slMeldung(fsAktiv ? "Freispiel …" : "Dreht …");
-    await slAnimieren(f, nSc >= 2);
+    await slAnimieren(f);
     if (!document.getElementById("slStaub")) { slSt.dreht = false; return; }   // Fenster inzwischen gewechselt
-    slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv);
+    await slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv);
+    if (!document.getElementById("slStaub")) { slSt.dreht = false; return; }
     document.getElementById("slStaub").textContent = gStand().staub;
     slBilanz();
-    const fsEnde = slSt.fs && slSt.fs.n <= 0;
-    if (fsEnde) {
-      const summe = slSt.fs.gewinn; slSt.fs = null; lsSet("slotFS", null);
-      setTimeout(() => { slGross(`FREISPIELE VORBEI<br><b>${summe} ✨</b>`, summe >= einsatz * 10); slMeldung(`Die Freispiele haben dir insgesamt <b>${summe} ✨</b> gebracht.`, summe ? "gewinn" : ""); slFsZeigen(); }, 900);
+    if (slSt.fs && slSt.fs.n <= 0) {
+      const summe = slSt.fs.gewinn; slSt.fs = null; lsSet("slotFS", null); slFsZeigen();
+      await slWarte(500);
+      slMeldung(`Die Freispiele haben dir insgesamt <b>${summe} ✨</b> gebracht.`, summe ? "gewinn" : "");
+      if (summe >= einsatz * 10) await slJubel(summe, einsatz, "FREISPIELE GESAMT");
+      else await slBanner(`FREISPIELE VORBEI<br><b>${summe} ✨</b>`, "fs");
     }
     slFsZeigen();
     slSt.dreht = false;
-    if (slSt.fs && slSt.fs.n > 0) setTimeout(slDrehen, bonus && slSt.fs.start ? 2600 : (slSt.turbo ? 900 : 1500));
+    if (slSt.fs && slSt.fs.n > 0) setTimeout(slDrehen, slSt.turbo ? 500 : 900);
     if (slSt.fs) slSt.fs.start = false;
   }
-  function slAnimieren(f, spannung) {
+  function slAnimieren(f) {
+    // Spannung: Liegen auf den ersten Walzen schon 2 Bonus-Symbole, drehen die restlichen länger und glühen
+    const scBis = i => f.slice(0, i).flat().filter(x => x === "S").length;
+    const ab = [1, 2, 3, 4].find(i => scBis(i) >= 2) ?? 9;
     return new Promise(fertig => {
       const turbo = slSt.turbo, h = inhalt.querySelector(".slot-zelle")?.offsetHeight || 80;
       let offen = 5;
+      slTon("start");
       f.forEach((w, i) => {
         const band = document.getElementById("slBand" + i); if (!band) { if (!--offen) fertig(); return; }
+        const walze = band.parentElement, spannung = i >= ab;
         const alt = [...band.children].slice(0, 3).map(z => z.outerHTML).join("");
-        const extra = (turbo ? 6 : 10) + i * (turbo ? 2 : 4) + (spannung && i >= 3 ? (turbo ? 4 : 10) : 0);
+        const extra = (turbo ? 6 : 10) + i * (turbo ? 2 : 4) + (spannung ? (turbo ? 6 : 14) * (i - ab + 1) : 0);
         const mitte = Array.from({length: extra}, () => slZelle(slZieh())).join("");
         band.style.transition = "none";
         band.innerHTML = w.map(slZelle).join("") + mitte + alt;
         band.style.transform = `translateY(${-(extra + 3) * h}px)`;
+        walze.classList.add("dreht"); walze.classList.remove("stopp", "spannung");
         void band.offsetHeight;
-        const dauer = (turbo ? 260 : 520) + i * (turbo ? 90 : 190) + (spannung && i >= 3 ? (turbo ? 200 : 600) : 0);
+        const dauer = (turbo ? 260 : 520) + i * (turbo ? 90 : 190) + (spannung ? (turbo ? 350 : 900) * (i - ab + 1) : 0);
         band.style.transition = `transform ${dauer}ms cubic-bezier(.2,.75,.25,1.06)`;
         band.style.transform = "translateY(0)";
+        if (spannung) setTimeout(() => { walze.classList.add("spannung"); if (i === ab) slTon("spannung"); }, (turbo ? 260 : 520) + (ab - 1) * (turbo ? 90 : 190));
         setTimeout(() => {
           band.style.transition = "none"; band.innerHTML = w.map(slZelle).join(""); band.style.transform = "translateY(0)";
-          band.parentElement.classList.remove("stopp"); void band.offsetWidth; band.parentElement.classList.add("stopp");
+          walze.classList.remove("dreht", "spannung"); void band.offsetWidth; walze.classList.add("stopp");
+          const sc = w.includes("S") && scBis(i + 1) >= 1;
+          slTon(sc ? "scatter" : "stopp", scBis(i + 1));
+          if (sc) [...band.children].forEach((z, r) => { if (w[r] === "S") z.classList.add("landet"); });
           if (!--offen) fertig();
         }, dauer + 20);
       });
     });
   }
-  function slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv) {
-    const svg = document.getElementById("slLinien"), zelle = (i, r) => inhalt.querySelector(`#slBand${i}`).children[r];
-    svg.innerHTML = linien.map(l => `<polyline points="${SL_LINIEN[l.li].map((r, i) => `${i * 100 + 50},${r * 100 + 50}`).join(" ")}" style="--c:${SL_FARBEN[l.li]}"/>`).join("");
-    linien.forEach(l => SL_LINIEN[l.li].slice(0, l.n).forEach((r, i) => zelle(i, r)?.classList.add("gewinn")));
-    if (nSc >= 3) scat.forEach(([i, r]) => zelle(i, r)?.classList.add("gewinn"));
-    // Gewinn hochzählen
-    const g = document.getElementById("slGewinn"), t0 = performance.now(), d = Math.min(1500, 300 + gewinn * 2);
-    const tick = () => { const x = Math.min(1, (performance.now() - t0) / d); if (g) g.textContent = Math.round(gewinn * x); if (x < 1) requestAnimationFrame(tick); };
-    if (gewinn) tick();
-    if (bonus) { slGross(`🎴 ${nSc} × BONUS!<br><b>${bonus[1]} ${fsAktiv ? "weitere " : ""}Freispiele</b>`, true); slMeldung(`${nSc} Bonus-Symbole! +${bonus[0] * einsatz * (fsAktiv ? 2 : 1)} ✨ und ${bonus[1]} Freispiele mit doppelten Gewinnen.`, "gewinn"); }
-    else if (gewinn >= einsatz * 20) { slGross(`MEGA-GEWINN<br><b>${gewinn} ✨</b>`, true); slMeldung(`Riesig! ${gewinn} ✨ gewonnen.`, "gewinn"); }
-    else if (gewinn) slMeldung(`${linien.length} Gewinnlinie${linien.length > 1 ? "n" : ""} · +${gewinn} ✨${fsAktiv ? " (×2)" : ""}`, "gewinn");
-    else slMeldung(fsAktiv ? "Leider nichts – weiter geht's!" : ["Leider nichts.", "Knapp daneben …", "Nichts dabei.", "Nochmal?"][Math.floor(Math.random() * 4)]);
-    if (gewinn >= einsatz * 5) meldung(`+${gewinn} ✨ Sternenstaub`, {icon: "🎰", titel: "Slotmaschine"});
+  const slWarte = ms => new Promise(r => setTimeout(r, ms));
+  // ---------- Jubel: Stufen, Partikel, Töne ----------
+  const SL_STUFEN = [[60, "EPIC WIN", "episch"], [25, "MEGA WIN", "mega"], [10, "BIG WIN", "big"]];
+  async function slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv) {
+    const svg = document.getElementById("slLinien"), zelle = (i, r) => inhalt.querySelector(`#slBand${i}`)?.children[r];
+    const maschine = inhalt.querySelector(".slot-maschine"), r = gewinn / einsatz;
+    // Bonus-Symbole nacheinander aufleuchten lassen
+    if (bonus) {
+      for (const [i, rr] of scat) { zelle(i, rr)?.classList.add("gewinn", "bonus-zelle"); slFunken(zelle(i, rr), 18, ["#ff5fa2", "#ffd65d", "#fff"]); slTon("scatter", 3); await slWarte(slSt.turbo ? 120 : 260); }
+    }
+    if (linien.length) {
+      svg.innerHTML = linien.map(l => `<polyline points="${SL_LINIEN[l.li].map((rr, i) => `${i * 100 + 50},${rr * 100 + 50}`).join(" ")}" style="--c:${SL_FARBEN[l.li]}"/>`).join("");
+      const zellen = new Set(); linien.forEach(l => SL_LINIEN[l.li].slice(0, l.n).forEach((rr, i) => zellen.add(zelle(i, rr))));
+      zellen.forEach(z => { if (!z) return; z.classList.add("gewinn"); slFunken(z, r >= 3 ? 14 : 8, ["#ffd65d", "#fff", z.style.getPropertyValue("--c") || "#ffd65d"]); });
+    }
+    if (!gewinn) {
+      slMeldung(fsAktiv ? "Leider nichts – weiter geht's!" : ["Leider nichts.", "Knapp daneben …", "Nichts dabei.", "Nochmal?"][Math.floor(Math.random() * 4)]);
+      return;
+    }
+    maschine?.classList.add("jubel");
+    const g = document.getElementById("slGewinn");
+    if (bonus) {
+      slMeldung(`${nSc} Bonus-Symbole! +${bonus[0] * einsatz * (fsAktiv ? 2 : 1)} ✨ und ${bonus[1]} Freispiele mit doppelten Gewinnen.`, "gewinn");
+      slZaehlen(g, gewinn, 900);
+      await slBanner(`🎴 ${nSc}× BONUS!<br><b>${bonus[1]} ${fsAktiv ? "WEITERE " : ""}FREISPIELE</b>`, "bonus", true);
+      if (r >= 10) await slJubel(gewinn, einsatz);
+      return;
+    }
+    if (r >= 10) { slMeldung(`${linien.length} Gewinnlinie${linien.length > 1 ? "n" : ""}${fsAktiv ? " (×2)" : ""}`, "gewinn"); slZaehlen(g, gewinn, 400); await slJubel(gewinn, einsatz); return; }
+    slMeldung(`${linien.length} Gewinnlinie${linien.length > 1 ? "n" : ""} · +${gewinn} ✨${fsAktiv ? " (×2)" : ""}`, "gewinn");
+    slZaehlen(g, gewinn, Math.min(1400, 400 + r * 120));
+    if (r >= 3) {   // „Nice“-Stufe: Münzen aus dem Gewinnfeld, Lichter rasen
+      slTon("nice"); slMuenzen(g, Math.min(40, 10 + r * 4));
+      await slBanner(r >= 6 ? "GREAT!" : "NICE!", "nice");
+    } else { slTon("klein"); await slWarte(slSt.turbo ? 250 : 500); }
   }
-  function slGross(html, feuer) {
-    const el = document.getElementById("slGross"); if (!el) return;
-    el.innerHTML = `<div>${html}</div>`; el.hidden = false; el.classList.toggle("feuer", !!feuer);
-    clearTimeout(slGross.t); slGross.t = setTimeout(() => { if (el.isConnected) el.hidden = true; }, 2400);
+  function slZaehlen(el, ziel, dauer, beiSchritt) {
+    if (!el) return;
+    const t0 = performance.now();
+    const tick = () => { const x = Math.min(1, (performance.now() - t0) / dauer), w = Math.round(ziel * (1 - Math.pow(1 - x, 3))); el.textContent = w; beiSchritt?.(w); if (x < 1 && el.isConnected) requestAnimationFrame(tick); };
+    tick();
   }
+  // Kurzes Banner über den Walzen
+  function slBanner(html, art, feuer) {
+    return new Promise(fertig => {
+      const el = document.getElementById("slGross"); if (!el) return fertig();
+      el.className = `slot-gross ${art}`; el.innerHTML = `<div class="sg-strahlen"></div><div class="sg-text">${html}</div>`; el.hidden = false;
+      if (feuer) { slKonfetti(); slTon("bonus"); }
+      const zu = () => { clearTimeout(t); el.hidden = true; el.removeEventListener("click", zu); fertig(); };
+      const t = setTimeout(zu, slSt.turbo ? 1200 : 2000); el.addEventListener("click", zu);
+    });
+  }
+  // Großer Gewinn: Stufen steigen beim Hochzählen (BIG → MEGA → EPIC), Münzregen, Wackeln
+  function slJubel(gewinn, einsatz, titelFest) {
+    return new Promise(fertig => {
+      const el = document.getElementById("slGross"), maschine = inhalt.querySelector(".slot-maschine"); if (!el) return fertig();
+      const ziel = SL_STUFEN.find(([x]) => gewinn >= x * einsatz) || SL_STUFEN[2];
+      const dauer = (slSt.turbo ? .55 : 1) * ({episch: 5200, mega: 4000, big: 2800}[ziel[2]]);
+      el.className = "slot-gross jubel-voll"; el.hidden = false;
+      el.innerHTML = `<div class="sg-strahlen"></div><div class="sg-text"><span class="sg-titel" id="sgTitel"></span><b class="sg-zahl" id="sgZahl">0</b><small>✨ Sternenstaub</small></div><p class="sg-tipp">Tippen zum Überspringen</p>`;
+      maschine?.classList.add("jubel-gross");
+      let stufe = null, aus = false;
+      const titelSetzen = st => {
+        stufe = st; const t = document.getElementById("sgTitel"); if (!t) return;
+        el.dataset.stufe = st[2];
+        t.innerHTML = (titelFest || st[1]).split("").map((c, i) => `<i style="animation-delay:${i * 45}ms">${c === " " ? "&nbsp;" : c}</i>`).join("");
+        fenster.classList.remove("wackeln"); void fenster.offsetWidth; fenster.classList.add("wackeln");
+        slTon("stufe", SL_STUFEN.length - SL_STUFEN.indexOf(st)); slKonfetti(st[2] === "episch" ? 90 : 50);
+      };
+      titelSetzen(SL_STUFEN[2]);
+      const zahl = document.getElementById("sgZahl"), t0 = performance.now();
+      let letzteMuenze = 0, letzterTick = 0;
+      const schritt = jetzt => {
+        if (aus || !zahl.isConnected) return;
+        const x = Math.min(1, (jetzt - t0) / dauer), w = Math.round(gewinn * (1 - Math.pow(1 - x, 2.2)));
+        zahl.textContent = w.toLocaleString("de-DE");
+        if (!titelFest) { const neu = SL_STUFEN.find(([m]) => w >= m * einsatz); if (neu && neu !== stufe && SL_STUFEN.indexOf(neu) < SL_STUFEN.indexOf(stufe)) titelSetzen(neu); }
+        if (jetzt - letzteMuenze > 70) { letzteMuenze = jetzt; slMuenzen(zahl, stufe[2] === "episch" ? 6 : stufe[2] === "mega" ? 4 : 3, true); }
+        if (jetzt - letzterTick > 85) { letzterTick = jetzt; slTon("tick"); }
+        if (x < 1) requestAnimationFrame(schritt); else ende();
+      };
+      const ende = () => {
+        if (aus) return; aus = true;
+        zahl.textContent = gewinn.toLocaleString("de-DE"); zahl.classList.add("fertig");
+        if (!titelFest && stufe !== ziel) titelSetzen(ziel);
+        slTon("fanfare"); slMuenzen(zahl, 60, true); slKonfetti(70);
+        const zu = () => { clearTimeout(t); el.hidden = true; el.removeEventListener("click", zu2); maschine?.classList.remove("jubel-gross"); fertig(); };
+        const t = setTimeout(zu, slSt.turbo ? 1200 : 2200);
+        el.removeEventListener("click", vorspulen); el.addEventListener("click", zu2);
+        function zu2() { zu(); }
+      };
+      const vorspulen = () => ende();
+      el.addEventListener("click", vorspulen);
+      requestAnimationFrame(schritt);
+    });
+  }
+  // ---------- Partikel (nur ein Canvas, läuft nur solange etwas fliegt) ----------
+  const slPart = {cv: null, cx: null, liste: [], laeuft: false};
+  function slCanvas() {
+    if (!slPart.cv) {
+      slPart.cv = document.createElement("canvas"); slPart.cv.className = "slot-partikel"; fenster.appendChild(slPart.cv);
+      slPart.cx = slPart.cv.getContext("2d");
+    }
+    const d = Math.min(1.5, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+    if (slPart.cv.width !== Math.round(w * d)) { slPart.cv.width = Math.round(w * d); slPart.cv.height = Math.round(h * d); slPart.cx.setTransform(d, 0, 0, d, 0, 0); }
+    return slPart.cx;
+  }
+  function slStarteLoop() {
+    if (slPart.laeuft) return; slPart.laeuft = true;
+    let vorher = performance.now();
+    const loop = jetzt => {
+      const cx = slCanvas(), dt = Math.min(2.5, (jetzt - vorher) / 16.7); vorher = jetzt;
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      slPart.liste = slPart.liste.filter(p => (p.leben -= dt) > 0 && p.y < innerHeight + 40);
+      for (const p of slPart.liste) {
+        p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.dreh += p.vd * dt;
+        cx.globalAlpha = Math.min(1, p.leben / 25);
+        if (p.art === "muenze") {
+          const sx = Math.abs(Math.cos(p.dreh)) * p.r;
+          cx.fillStyle = "#b8860b"; cx.beginPath(); cx.ellipse(p.x, p.y, sx + 1.2, p.r + 1.2, 0, 0, 6.28); cx.fill();
+          cx.fillStyle = "#ffd65d"; cx.beginPath(); cx.ellipse(p.x, p.y, sx, p.r, 0, 0, 6.28); cx.fill();
+          if (sx > p.r * .4) { cx.fillStyle = "#fff5c0"; cx.beginPath(); cx.ellipse(p.x - sx * .3, p.y - p.r * .35, sx * .25, p.r * .2, 0, 0, 6.28); cx.fill(); }
+        } else if (p.art === "konfetti") {
+          cx.save(); cx.translate(p.x, p.y); cx.rotate(p.dreh); cx.scale(1, Math.cos(p.dreh * 1.7)); cx.fillStyle = p.c; cx.fillRect(-p.r, -p.r * .45, p.r * 2, p.r * .9); cx.restore();
+        } else {   // Funke
+          cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.r * Math.min(1, p.leben / 20), 0, 6.28); cx.fill();
+        }
+      }
+      cx.globalAlpha = 1;
+      if (slPart.liste.length && fenster.classList.contains("offen")) requestAnimationFrame(loop);
+      else { slPart.laeuft = false; slPart.liste = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    requestAnimationFrame(loop);
+  }
+  const slRuhig = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function slDazu(p) { if (slRuhig() || slPart.liste.length > 260) return; slPart.liste.push(p); slStarteLoop(); }
+  function slMitte(el) { const r = el?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]; }
+  function slFunken(el, n, farben) {
+    const [x, y] = slMitte(el);
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 4; slDazu({art: "funke", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, g: .12, r: 2 + Math.random() * 2.5, c: farben[i % farben.length], leben: 30 + Math.random() * 20, dreh: 0, vd: 0}); }
+  }
+  function slMuenzen(el, n, fontaene) {
+    const [x, y] = slMitte(el);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - .5) * (fontaene ? 1.9 : 2.6), v = (fontaene ? 9 : 6) + Math.random() * 6;
+      slDazu({art: "muenze", x: x + (Math.random() - .5) * 30, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .32, r: 6 + Math.random() * 5, leben: 120, dreh: Math.random() * 6, vd: .15 + Math.random() * .2});
+    }
+  }
+  function slKonfetti(n = 60) {
+    const farben = ["#ffd65d", "#ff5fa2", "#5fd4ff", "#8fe388", "#c77dff", "#fff"];
+    for (let i = 0; i < n; i++) {
+      const links = i % 2, x = links ? -10 : innerWidth + 10, a = links ? -Math.PI / 4 - Math.random() * .6 : -Math.PI * 3 / 4 + Math.random() * .6, v = 10 + Math.random() * 10;
+      slDazu({art: "konfetti", x, y: innerHeight * (.55 + Math.random() * .3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .25, r: 4 + Math.random() * 4, c: farben[i % farben.length], leben: 160, dreh: Math.random() * 6, vd: (Math.random() - .5) * .4});
+    }
+  }
+  // ---------- Töne (selbst erzeugt, keine Dateien) ----------
+  let slAudio = null;
+  const slTonAn = () => lsGet("slotTon", true);
+  function slTon(art, n = 1) {
+    if (!slTonAn()) return;
+    try { slAudio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+    const ac = slAudio; if (ac.state === "suspended") ac.resume();
+    const laut = Math.max(.05, Math.min(1, +lsGet("lautstaerke", .5) || .5)) * .25, t = ac.currentTime;
+    const note = (f, start, dauer, typ = "sine", v = 1, bis) => {
+      const o = ac.createOscillator(), gn = ac.createGain(); o.type = typ; o.frequency.setValueAtTime(f, t + start);
+      if (bis) o.frequency.exponentialRampToValueAtTime(bis, t + start + dauer);
+      gn.gain.setValueAtTime(0, t + start); gn.gain.linearRampToValueAtTime(laut * v, t + start + .01); gn.gain.exponentialRampToValueAtTime(.0001, t + start + dauer);
+      o.connect(gn).connect(ac.destination); o.start(t + start); o.stop(t + start + dauer + .05);
+    };
+    const tonleiter = [523, 659, 784, 1047, 1319, 1568, 2093];
+    if (art === "start") note(220, 0, .18, "triangle", .4, 440);
+    else if (art === "stopp") note(160, 0, .09, "triangle", .7, 70);
+    else if (art === "scatter") { note(160, 0, .09, "triangle", .7, 70); note(660 + n * 220, 0, .35, "sine", .7); note((660 + n * 220) * 1.5, .05, .35, "sine", .4); }
+    else if (art === "spannung") { for (let i = 0; i < 8; i++) note(110 + i * 18, i * .12, .1, "sawtooth", .18); }
+    else if (art === "klein") { note(988, 0, .12, "square", .25); note(1319, .08, .22, "square", .25); }
+    else if (art === "nice") tonleiter.slice(0, 4).forEach((f, i) => note(f, i * .07, .25, "square", .25));
+    else if (art === "tick") note(1800 + Math.random() * 400, 0, .04, "square", .12);
+    else if (art === "stufe") tonleiter.slice(0, 4 + n).forEach((f, i) => note(f / 2 * (1 + n * .25), i * .06, .3, "sawtooth", .2));
+    else if (art === "fanfare") { [[523, 0], [659, .12], [784, .24], [1047, .36], [784, .5], [1047, .62]].forEach(([f, s]) => { note(f, s, .45, "sawtooth", .22); note(f * 2, s, .45, "sine", .15); }); }
+    else if (art === "bonus") { note(300, 0, .6, "sine", .5, 1500); tonleiter.forEach((f, i) => note(f, .3 + i * .06, .3, "triangle", .3)); }
+  }
+
   function slMeldung(html, art) { const m = document.getElementById("slMeldung"); if (m) { m.innerHTML = html; m.className = "slot-meldung" + (art ? " " + art : ""); } }
   document.addEventListener("keydown", e => {
     if (e.code !== "Space" || ksp.art !== "slots" || !fenster.classList.contains("offen") || e.target.closest?.("input,textarea,button")) return;
@@ -775,6 +952,7 @@
     if (t.closest("[data-sl-dreh]")) { if (!slSt.fs) slDrehen(); return; }
     const se = t.closest("[data-sl-einsatz]"); if (se) { if (slSt.dreht || slSt.fs) return; slSt.einsatz = +se.dataset.slEinsatz; lsSet("slotEinsatz", slSt.einsatz); inhalt.querySelectorAll("[data-sl-einsatz]").forEach(b => b.setAttribute("aria-pressed", b === se)); if (slSt.info) { slSt.info = false; slInfoZeigen(); } return; }
     if (t.closest("[data-sl-info]")) return slInfoZeigen();
+    const tk = t.closest("[data-sl-ton]"); if (tk) { lsSet("slotTon", !slTonAn()); tk.textContent = slTonAn() ? "🔊" : "🔇"; if (slTonAn()) slTon("klein"); return; }
     if (t.id === "slTurbo") { slSt.turbo = t.checked; lsSet("slotTurbo", t.checked); return; }
     const mm = t.closest("[data-mem-modus]"); if (mm) { mem.modus = mm.dataset.memModus; return memStart(); }
     const mh = t.closest("[data-ml-host]"); if (mh) return mlHosten(mh.dataset.mlHost, mem.einladen?.senden);
