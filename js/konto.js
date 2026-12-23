@@ -6,7 +6,7 @@ const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https:
 const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
 const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
-const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke", "songLaut", "seiteKlapp"];
+const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke", "songLaut", "seiteKlapp", "gmOffen"];
 const KONTO_NAME_RE = /^[A-Za-z0-9ÄÖÜäöüß_.-]{3,20}$/;
 const KONTO_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

@@ -72,13 +72,24 @@ create table if not exists public.song_rekorde (
 );
 create index if not exists song_rekorde_artist on public.song_rekorde (artist, punkte desc);
 
+-- Gemeinschaftsziel: alle füttern zusammen die Katze (pro Woche, deutsche Zeit)
+create table if not exists public.gemeinschaft (
+  woche   text not null,
+  id      uuid not null references auth.users on delete cascade,
+  staub   integer not null default 0 check (staub between 0 and 100000),
+  belohnt boolean not null default false,
+  zeit    timestamptz not null default now(),
+  primary key (woche, id)
+);
+
 alter table public.song_rekorde enable row level security;
+alter table public.gemeinschaft enable row level security;
 alter table public.profile      enable row level security;
 alter table public.spielstaende enable row level security;
 alter table public.wertungen    enable row level security;
 alter table public.meldungen    enable row level security;
 alter table public.partien      enable row level security;
-revoke all on public.profile, public.spielstaende, public.wertungen, public.meldungen, public.partien, public.song_rekorde from anon, authenticated;
+revoke all on public.profile, public.spielstaende, public.wertungen, public.meldungen, public.partien, public.song_rekorde, public.gemeinschaft from anon, authenticated;
 
 -- ----- Hilfen -----
 create or replace function public._ich() returns uuid language plpgsql stable as $$
@@ -280,12 +291,56 @@ language sql security definer set search_path = public stable as $$
     order by s.punkte desc, s.zeit limit 100) t
 $$;
 
+-- ----- Gemeinschaftsziel -----
+-- Ziel und Grenzen: zusammen 10.000 ✨ pro Woche; jeder Spieler zählt höchstens 2.500 ✨ pro Woche, pro Aufruf höchstens 500.
+create or replace function public._woche(p_versatz integer default 0) returns text language sql stable as $$
+  select to_char((now() at time zone 'Europe/Berlin') + make_interval(weeks => p_versatz), 'IYYY-"KW"IW')
+$$;
+create or replace function public.gemeinschaft_stand() returns jsonb
+language sql security definer set search_path = public stable as $$
+  select jsonb_build_object(
+    'woche', public._woche(), 'ziel', 10000, 'max_pro_spieler', 2500,
+    'summe', coalesce((select sum(staub) from public.gemeinschaft where woche = public._woche()), 0),
+    'spieler', (select count(*) from public.gemeinschaft where woche = public._woche() and staub > 0),
+    'ich', coalesce((select staub from public.gemeinschaft where woche = public._woche() and id = auth.uid()), 0),
+    'ende', extract(epoch from (date_trunc('week', now() at time zone 'Europe/Berlin') + interval '7 days') at time zone 'Europe/Berlin')::bigint,
+    'abholbar', coalesce((select jsonb_agg(g.woche order by g.woche) from public.gemeinschaft g
+      where g.id = auth.uid() and g.staub > 0 and not g.belohnt and g.woche in (public._woche(), public._woche(-1))
+        and (select sum(staub) from public.gemeinschaft x where x.woche = g.woche) >= 10000), '[]'::jsonb),
+    'letzte', jsonb_build_object('woche', public._woche(-1), 'summe', coalesce((select sum(staub) from public.gemeinschaft where woche = public._woche(-1)), 0))
+  )
+$$;
+create or replace function public.gemeinschaft_beitragen(p_staub integer) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); p integer := least(greatest(coalesce(p_staub, 0), 0), 500);
+begin
+  if not exists (select 1 from public.profile where id = u) then return public.gemeinschaft_stand(); end if;
+  if p > 0 then
+    insert into public.gemeinschaft (woche, id, staub) values (public._woche(), u, least(p, 2500))
+      on conflict (woche, id) do update set staub = least(2500, gemeinschaft.staub + excluded.staub), zeit = now();
+  end if;
+  return public.gemeinschaft_stand();
+end $$;
+-- Belohnung abholen: einmal pro Woche, nur wenn das Ziel erreicht ist und man selbst mitgefüttert hat
+create or replace function public.gemeinschaft_abholen() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); w text; geholt jsonb := '[]'::jsonb;
+begin
+  for w in select g.woche from public.gemeinschaft g where g.id = u and g.staub > 0 and not g.belohnt and g.woche in (public._woche(), public._woche(-1))
+      and (select sum(staub) from public.gemeinschaft x where x.woche = g.woche) >= 10000 loop
+    update public.gemeinschaft set belohnt = true where woche = w and id = u and not belohnt;
+    if found then geholt := geholt || to_jsonb(w); end if;
+  end loop;
+  return geholt;
+end $$;
+
 -- ----- Konto löschen (alles weg, auch der Login) -----
 create or replace function public.konto_loeschen() returns boolean
 language plpgsql security definer set search_path = public, auth as $$
 declare u uuid := public._ich();
 begin
   delete from public.meldungen where von = u or gegner = u;
+  delete from public.gemeinschaft where id = u;
   delete from auth.users where id = u;   -- löscht über "on delete cascade" auch Profil, Spielstand und Wertungen
   return true;
 end $$;
@@ -295,8 +350,8 @@ revoke all on function public._ich(), public._profil_json(public.profile) from p
 revoke all on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
   public.konto_loeschen(), public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]),
-  public.song_rekorde_melden(jsonb), public.song_rangliste(text) from public;
+  public.song_rekorde_melden(jsonb), public.song_rangliste(text), public._woche(integer), public.gemeinschaft_stand(), public.gemeinschaft_beitragen(integer), public.gemeinschaft_abholen() from public;
 grant execute on function public.konto_ich(), public.profil_anlegen(text), public.profil_speichern(jsonb, jsonb, text, boolean),
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
-  public.konto_loeschen(), public.song_rekorde_melden(jsonb) to authenticated;
-grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]), public.song_rangliste(text) to anon, authenticated;
+  public.konto_loeschen(), public.song_rekorde_melden(jsonb), public.gemeinschaft_beitragen(integer), public.gemeinschaft_abholen() to authenticated;
+grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]), public.song_rangliste(text), public.gemeinschaft_stand() to anon, authenticated;

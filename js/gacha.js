@@ -732,6 +732,7 @@ function fuettern(st, k) {
   const w = futterWert(k.r, st); let extra = 0;
   if (skillWert(st, "schnurr") > 1 && st.schnurrTag !== futterHeuteTag()) { st.schnurrTag = futterHeuteTag(); extra = w * 2; }
   futterBuchen(st, w); st.gefuettert = (st.gefuettert || 0) + 1;
+  if (typeof gmMerken === "function") gmMerken(w);   // zählt fürs Gemeinschaftsziel
   staubDazu(st, w + extra);
   return w + extra;
 }

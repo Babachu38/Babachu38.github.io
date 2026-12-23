@@ -628,8 +628,10 @@ async function hauptVitrineZeigen() {
   }
   if (!g.karten) { try { await gLaden(); } catch { return; } }
   const karten = eintraege.map(e => ({k: g.nachId[e.id], shiny: e.shiny})).filter(x => x.k);
-  box.innerHTML = `<h2>Meine Vitrine</h2><div class="reihe">${karten.map(({k, shiny}) =>
-    `<button type="button" class="gk-klein" data-hv="vitrine" aria-label="${esc(k.titel)} – Vitrine bearbeiten">${karteHTML(k, {shiny})}</button>`).join("")}</div>`;
+  // Lebendige Vitrine: schweben, mit der Maus kippen, Holo-Glanz; Mythische mit Aura, Shinys funkeln
+  box.innerHTML = `<h2>Meine Vitrine</h2><div class="reihe">${karten.map(({k, shiny}, i) =>
+    `<button type="button" class="gk-klein hv-karte r-${k.r}${shiny ? " hv-shiny" : ""}" style="--i:${i}" data-hv="vitrine" aria-label="${esc(k.titel)} – Vitrine bearbeiten">
+      ${k.r === "mythisch" ? '<i class="hv-aura" aria-hidden="true"></i>' : ""}<span class="hv-schweben"><span class="hv-kippen">${karteHTML(k, {shiny})}<i class="hv-holo" aria-hidden="true"></i></span></span></button>`).join("")}</div>`;
   box.hidden = false;
 }
 document.getElementById("hauptVitrine").addEventListener("click", e => { const b = e.target.closest("[data-hv]"); if (b) gachaOeffnen(b.dataset.hv); });
@@ -726,7 +728,9 @@ menu.addEventListener("click", e => {
       (!gratis && !bonus && extra ? ` · Extra-Pack für ${PACK_PREIS} ✨ möglich` : "");
     const punkt = document.getElementById("hgFreundPunkt");
     if (punkt && typeof fStand === "function") { const f = fStand(); punkt.hidden = !f.anfragen.length && !f.liste.some(x => fOnline(x.id)); }
+    if (typeof startGachaZeigen === "function") startGachaZeigen();   // Pity, Müllhalde, Set-Jagd (start-gacha.js)
   }
+  window.hauptGachaZeigenExtern = hauptGachaZeigen;
   if (el) {
     el.addEventListener("click", e => {
       const b = e.target.closest("[data-hg]"); if (!b) return;
@@ -738,6 +742,7 @@ menu.addEventListener("click", e => {
     let hgZaehler = 0;
     setInterval(() => {
       if (document.visibilityState !== "visible" || document.body.style.overflow === "hidden") return;
+      if (typeof startGachaTick === "function") startGachaTick();
       const uhr = document.querySelector("#hgStatus .uhr"), sek = bisNaechstesFenster();
       if (!uhr || sek <= 1 || ++hgZaehler % 30 === 0) return hauptGachaZeigen();
       const hh = Math.floor(sek / 3600), mm = Math.floor(sek % 3600 / 60), ss = sek % 60;

@@ -193,6 +193,15 @@ function haldeBeute(st, dauer, team) {
   if (Math.random() < .5) log.push(`${wer()} ${w(HALDE_GESCHICHTEN.leer)}`);
   return {staub, karten: karten.filter(Boolean), pack, log};
 }
+// Beute gutschreiben (auch von der Startseite aus); gibt die Beute zurück oder null
+function haldeAbholen() {
+  const s2 = gStand(), b = s2.halde?.beute; if (!b || !haldeFertig(s2)) return null;
+  s2.staub += b.staub; for (const id of b.karten) s2.karten[id] = (s2.karten[id] || 0) + 1;
+  if (b.pack) s2.bonusPacks = (s2.bonusPacks || 0) + 1;
+  s2.haldeLaeufe = (s2.haldeLaeufe || 0) + 1; delete s2.halde; gSpeichern(s2); haldePunktZeigen();
+  if (typeof hauptGachaZeigenExtern === "function") hauptGachaZeigenExtern();
+  return b;
+}
 const haldeFertig = st => st.halde && Date.now() >= st.halde.start + st.halde.dauer * 3600e3;
 function haldePunktZeigen() { const p = document.getElementById("haldePunkt"); if (p) { const st = gStand(); p.hidden = !haldeFertig(st); } }
 function gHaldeZeigen(meldung) {
@@ -216,10 +225,8 @@ function gHaldeZeigen(meldung) {
         if (rest <= 0) { clearInterval(g.haldeUhr); gHaldeZeigen(); haldePunktZeigen(); } };
       tick(); g.haldeUhr = setInterval(tick, 1000);
     } else document.getElementById("haldeAbholen").addEventListener("click", () => {
-      const s2 = gStand(), b = s2.halde?.beute; if (!b || !haldeFertig(s2)) return;
-      s2.staub += b.staub; for (const id of b.karten) s2.karten[id] = (s2.karten[id] || 0) + 1;
-      if (b.pack) s2.bonusPacks = (s2.bonusPacks || 0) + 1;
-      s2.haldeLaeufe = (s2.haldeLaeufe || 0) + 1; delete s2.halde; gSpeichern(s2); gLeisteZeigen(); haldePunktZeigen();
+      const b = haldeAbholen(); if (!b) return;
+      gLeisteZeigen();
       gHaldeZeigen(`<div class="halde-beute" role="status"><h4>🎒 Die Beute</h4><ul>${b.log.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
         <div class="halde-funde"><span class="halde-staub">+${b.staub} ✨</span>${b.pack ? `<span class="halde-pack">+1 Booster-Pack 🎁</span>` : ""}</div>
         ${b.karten.length ? `<div class="halde-karten">${b.karten.map(id => g.nachId[id] ? karteHTML(g.nachId[id]) : "").join("")}</div>` : ""}</div>`);
