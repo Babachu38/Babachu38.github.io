@@ -1,24 +1,31 @@
 // ===== Gacha auf der Startseite: Pity- und Müllhalden-Status, Set-Jagd, Gemeinschaftsziel, lebendige Vitrine =====
 
-// ---------- Pity + Müllhalde im Gacha-Kasten ----------
+// ---------- Pity im Gacha-Kasten, Müllhalde als eigener Kasten neben dem Gemeinschaftsziel ----------
 function startGachaZeigen() {
-  const box = document.getElementById("hgExtra"); if (!box || typeof pityLegendaer !== "function") return;
+  const box = document.getElementById("hgExtra"), hb = document.getElementById("haldeBox"); if (!box || typeof pityLegendaer !== "function") return;
   const st = gStand(), p = st.pity || {l: 0, m: 0}, L = pityLegendaer(st), M = pityMythisch(st), h = st.halde;
   const mini = (n, max, farbe, name) => `<div class="hg-pity${max - n <= 3 ? " bald" : ""}" style="--c:${farbe}" title="${name}-Garantie: spätestens nach ${max} Packs">
     <span>${name}</span><i><b style="width:${Math.min(100, n / max * 100).toFixed(1)}%"></b></i><em>${n}/${max}</em></div>`;
-  let halde;
-  if (!h) halde = `<button type="button" class="hg-halde" data-hg="halde">🦝 Müllhalde: schick deine Müll-Rares auf Schatzsuche</button>`;
-  else if (haldeFertig(st)) halde = `<div class="hg-halde fertig"><span>🦝 Dein Trupp ist zurück!</span><button type="button" id="hgHaldeHolen">🎒 Beute abholen</button></div>`;
-  else halde = `<button type="button" class="hg-halde" data-hg="halde">🦝 Trupp auf der Müllhalde · zurück in <b id="hgHaldeUhr">${haldeRestText(st)}</b></button>`;
+  box.innerHTML = `<div class="hg-pitys">${mini(p.l, L, R.legendaer.c, "Legendär")}${mini(p.m, M, R.mythisch.c, "Mythisch")}</div>`;
+  if (!hb) return;
   const lb = startGachaZeigen.beute && Date.now() - startGachaZeigen.beute.zeit < 30000 ? startGachaZeigen.beute : null;
-  box.innerHTML = `<div class="hg-pitys">${mini(p.l, L, R.legendaer.c, "Legendär")}${mini(p.m, M, R.mythisch.c, "Mythisch")}</div>${halde}
+  const muell = g.karten ? g.karten.filter(k => k.r === "muell" && normal(st, k.id) > 0).length : 0;
+  let inhalt;
+  if (!h) inhalt = `<p>Schick deine Müll-Rares auf Schatzsuche – sie bringen Sternenstaub, Karten und manchmal ein Booster-Pack mit.</p>
+    <button type="button" class="hb-knopf" data-hb="halde">🦝 Expedition starten${g.karten ? ` <small>(${muell} Müll-Rares)</small>` : ""}</button>`;
+  else if (haldeFertig(st)) inhalt = `<p class="hb-zurueck">Dein Trupp ist zurück und riecht verdächtig nach Abenteuer!</p><button type="button" class="hb-knopf hb-holen" id="hgHaldeHolen">🎒 Beute abholen</button>`;
+  else { const f = Math.min(1, (Date.now() - h.start) / (h.dauer * 3600e3));
+    inhalt = `<p>${h.team.length} ${h.team.length === 1 ? "Müll-Rare durchwühlt" : "Müll-Rares durchwühlen"} die Müllhalde (${h.dauer} Std.).</p>
+      <div class="hb-fort"><i id="hgHaldeBalken" style="width:${(f * 100).toFixed(1)}%"></i></div><p class="hb-uhr">Zurück in <b id="hgHaldeUhr">${haldeRestText(st)}</b></p>
+      <button type="button" class="hb-knopf leise" data-hb="halde">Zur Müllhalde</button>`; }
+  hb.innerHTML = `<div class="hb-szene" aria-hidden="true"><span class="hs-zeug z1">🥫</span><span class="hs-zeug z2">🍕</span><span class="hs-zeug z3">📺</span><span class="hs-zeug z6">🦝</span></div>
+    <h2 id="hbTitel">🗑 Müllhalde</h2>${inhalt}
     ${lb ? `<div class="hg-beute" role="status"><b>+${lb.b.staub} ✨</b>${lb.b.pack ? " · +1 Booster-Pack 🎁" : ""}${lb.namen.length ? ` · ${lb.namen.map(esc).join(", ")}` : ""}<small>${esc(lb.b.log[0] || "")}</small></div>` : ""}`;
   document.getElementById("hgHaldeHolen")?.addEventListener("click", () => {
     const b = haldeAbholen(); if (!b) return;
     startGachaZeigen.beute = {b, zeit: Date.now(), namen: b.karten.map(id => g.karten ? g.nachId[id]?.titel : null).filter(Boolean)};
     startGachaZeigen();
   });
-  setJagdZeigen();
 }
 const haldeRestText = st => { const s = Math.max(0, Math.ceil((st.halde.start + st.halde.dauer * 3600e3 - Date.now()) / 1000));
   return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
@@ -28,35 +35,10 @@ function startGachaTick() {
   const st = gStand(); if (!st.halde) return startGachaZeigen();
   if (haldeFertig(st)) return startGachaZeigen();
   uhr.textContent = haldeRestText(st);
+  const b = document.getElementById("hgHaldeBalken"); if (b) b.style.width = (Math.min(1, (Date.now() - st.halde.start) / (st.halde.dauer * 3600e3)) * 100).toFixed(1) + "%";
 }
 
-// ---------- Set-Jagd: das Set, das am wenigsten fehlt ----------
-let sjIndex = 0;
-function setJagdKandidaten(st) {
-  return (g.sets || []).map(set => ({set, fehlt: set.karten.filter(k => !st.karten[k.id])}))
-    .filter(x => x.fehlt.length && x.fehlt.length < x.set.karten.length)   // angefangen, aber nicht fertig
-    .sort((a, b) => a.fehlt.length - b.fehlt.length || a.fehlt.length / a.set.karten.length - b.fehlt.length / b.set.karten.length || b.set.belohnung - a.set.belohnung)
-    .slice(0, 5);
-}
-function setJagdZeigen() {
-  const box = document.getElementById("setJagd"); if (!box) return;
-  if (!g.karten || !g.sets) { box.hidden = true; return; }
-  const st = gStand(), liste = setJagdKandidaten(st);
-  if (!liste.length) { box.hidden = true; return; }
-  sjIndex = ((sjIndex % liste.length) + liste.length) % liste.length;
-  const {set, fehlt} = liste[sjIndex], hat = set.karten.length - fehlt.length, zeig = fehlt.slice(0, 6);
-  box.innerHTML = `<div class="sj-kopf"><h2>🎯 Set-Jagd</h2>${liste.length > 1 ? `<div class="sj-blaettern"><button type="button" data-sj="-1" aria-label="Vorheriges Set">‹</button><span>${sjIndex + 1}/${liste.length}</span><button type="button" data-sj="1" aria-label="Nächstes Set">›</button></div>` : ""}</div>
-    <p class="sj-titel">Noch <b>${fehlt.length} ${fehlt.length === 1 ? "Karte" : "Karten"}</b> bis „${esc(set.name)}“${set.belohnung ? ` <span class="sj-lohn">+${set.belohnung} ✨</span>` : ""}</p>
-    <div class="sj-balken"><i style="width:${(hat / set.karten.length * 100).toFixed(1)}%"></i></div><p class="sj-zahl">${hat} von ${set.karten.length} gesammelt</p>
-    <div class="sj-fehlt">${zeig.map(k => `<div class="sj-karte" style="--c:${R[k.r].c}" title="${esc(k.titel)} (${R[k.r].n})">${k.bild ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : ""}<span class="sj-frage">?</span>
-      <small>${esc(k.titel)}</small><em>${R[k.r].n}</em></div>`).join("")}${fehlt.length > zeig.length ? `<div class="sj-mehr">+${fehlt.length - zeig.length}</div>` : ""}</div>
-    <div class="sj-knoepfe"><button type="button" data-hg="pack">🃏 Booster öffnen</button><button type="button" data-hg="sets">📚 Alle Sets</button></div>`;
-  box.hidden = false;
-}
-document.getElementById("setJagd")?.addEventListener("click", e => {
-  const b = e.target.closest("[data-sj]"); if (b) { sjIndex += +b.dataset.sj; setJagdZeigen(); return; }
-  const h = e.target.closest("[data-hg]"); if (h) gachaOeffnen(h.dataset.hg);
-});
+document.getElementById("haldeBox")?.addEventListener("click", e => { if (e.target.closest("[data-hb]")) gachaOeffnen("halde"); });
 
 // ---------- Gemeinschaftsziel: alle füttern zusammen die Katze ----------
 // Beiträge werden lokal gesammelt ("gmOffen") und, wenn man angemeldet ist, gebündelt an Supabase geschickt.

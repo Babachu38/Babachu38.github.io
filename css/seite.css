@@ -1976,29 +1976,9 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .hg-beute{padding:8px 12px;border-radius:10px;background:rgba(255,226,122,.1);font-size:13px;animation:auftauchen .4s}
 .hg-beute b{color:#ffe27a}.hg-beute small{display:block;color:#aab;margin-top:2px}
 @media(max-width:640px){.hg-pitys{grid-template-columns:1fr}.hg-extra{width:100%}}
-/* ----- Startseite: Set-Jagd ----- */
-.set-jagd{width:100%;max-width:1000px;padding:16px 20px;border-radius:18px;background:rgba(20,22,40,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08)}
-.sj-kopf{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sj-kopf h2{margin:0;font-size:18px}
-.sj-blaettern{display:flex;align-items:center;gap:6px;font-size:13px;color:#99a}
-.sj-blaettern button{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#eee;font-size:18px;cursor:pointer}
-.sj-titel{margin:8px 0 6px;font-size:15px}
-.sj-lohn{margin-left:6px;padding:2px 8px;border-radius:99px;background:rgba(255,226,122,.15);color:#ffe27a;font-size:12.5px;font-weight:700}
-.sj-balken{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
-.sj-balken i{display:block;height:100%;background:linear-gradient(90deg,#5865F2,#8fd3ff);border-radius:inherit}
-.sj-zahl{margin:4px 0 12px;font-size:12.5px;color:#99a}
-.sj-fehlt{display:flex;gap:12px;flex-wrap:wrap}
-.sj-karte{position:relative;width:96px;height:138px;border-radius:10px;overflow:hidden;border:2px solid var(--c);background:#14162c;box-shadow:inset 0 0 20px rgba(0,0,0,.6)}
-.sj-karte img{width:100%;height:96px;object-fit:cover;filter:brightness(0) drop-shadow(0 0 1px var(--c));opacity:.85}
-.sj-frage{position:absolute;left:0;right:0;top:26px;text-align:center;font:900 38px system-ui;color:var(--c);text-shadow:0 0 12px var(--c)}
-.sj-karte small{display:block;padding:3px 5px 0;font-size:10.5px;line-height:1.2;color:#cfd3e6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sj-karte em{position:absolute;left:5px;bottom:3px;font-size:9.5px;font-style:normal;color:var(--c)}
-.sj-mehr{width:60px;height:138px;display:grid;place-items:center;border-radius:10px;border:2px dashed rgba(255,255,255,.2);color:#99a;font-weight:800}
-.sj-knoepfe{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.sj-knoepfe button,.gm-knopf{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:600 14px system-ui;cursor:pointer}
-.sj-knoepfe button:first-child{background:#5865F2;border-color:#5865F2}
+.gm-knopf{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:600 14px system-ui;cursor:pointer}
 /* ----- Startseite: Gemeinschaftsziel ----- */
-.gemeinschaft{width:100%;max-width:1000px;display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;padding:16px 20px;border-radius:18px;
+.gemeinschaft{width:100%;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 20px;border-radius:18px;
   background:linear-gradient(135deg,rgba(40,30,20,.75),rgba(20,22,40,.75));backdrop-filter:blur(6px);border:1px solid rgba(255,190,110,.25)}
 .gm-schale{position:relative;width:120px;height:86px}
 .gm-schale::before{content:"";position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:0 0 60px 60px/0 0 50px 50px;background:linear-gradient(#c9563f,#8f2f22);box-shadow:inset 0 -8px 0 rgba(0,0,0,.2),0 6px 14px rgba(0,0,0,.4)}
@@ -2042,3 +2022,24 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .hv-shiny .hv-kippen::after{content:"✦";position:absolute;right:-4px;top:-6px;font-size:14px;color:#fff;text-shadow:0 0 8px #bfe6ff;animation:hvFunkel 1.6s ease-in-out infinite}
 @keyframes hvFunkel{50%{transform:scale(1.5) rotate(45deg);opacity:.4}}
 @media (prefers-reduced-motion:reduce){.hv-schweben,.hv-aura,.hv-holo,.hv-shiny .hv-kippen::after,.gm-fisch,.hg-halde.fertig,.gm-abholen{animation:none!important}}
+/* ----- Startseite: Zeile mit Müllhalde + Gemeinschaftsziel ----- */
+.haupt-zeile{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:stretch}
+.halde-box{position:relative;overflow:hidden;padding:16px 20px;border-radius:18px;background:linear-gradient(160deg,rgba(26,30,58,.85),rgba(48,38,28,.8));backdrop-filter:blur(6px);border:1px solid rgba(184,164,106,.3)}
+.halde-box h2{position:relative;margin:0 0 6px;font-size:18px}
+.halde-box p{position:relative;margin:0 0 10px;font-size:14px;color:#d8d2c6;max-width:78%}
+.hb-szene{position:absolute;right:8px;top:6px;width:110px;height:90px;opacity:.9;pointer-events:none}
+.hb-szene .hs-zeug{position:absolute;font-size:22px;animation:hsWackel 2.4s ease-in-out infinite alternate}
+.hb-szene .z1{right:70px;top:8px}.hb-szene .z2{right:30px;top:2px;animation-delay:-.7s}.hb-szene .z3{right:4px;top:34px;animation-delay:-1.4s}
+.hb-szene .z6{right:40px;top:52px;font-size:26px;animation:hsSchnueffel 2.2s ease-in-out infinite}
+.hb-knopf{position:relative;min-height:40px;padding:0 16px;border-radius:10px;border:0;background:#b8a46a;color:#22190a;font:800 14px system-ui;cursor:pointer}
+.hb-knopf small{font-weight:600;opacity:.75}
+.hb-knopf.leise{background:rgba(255,255,255,.08);color:#e9e0c4;border:1px solid rgba(184,164,106,.4);font-weight:600}
+.hb-knopf.hb-holen{background:linear-gradient(135deg,#ffe27a,#d8c27a);animation:hgHalde 1.2s ease-in-out infinite alternate}
+.hb-zurueck{color:#ffe9a8!important;font-weight:600}
+.hb-fort{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;max-width:80%}
+.hb-fort i{display:block;height:100%;background:linear-gradient(90deg,#7a6a3a,#d8c27a);transition:width 1s linear}
+.hb-uhr{margin:6px 0 10px!important}.hb-uhr b{font:800 18px "Saira Condensed",system-ui;color:#ffe9a8}
+.halde-box .hg-beute{position:relative;margin-top:10px}
+.gemeinschaft .gm-schale{width:96px;height:72px}
+@media(max-width:640px){.halde-box p,.hb-fort{max-width:100%}.hb-szene{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.hb-szene .hs-zeug,.hb-knopf.hb-holen{animation:none!important}}
