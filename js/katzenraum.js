@@ -1,0 +1,360 @@
+// ===== Katzenraum: 3D-Voxel-Zimmer der Katze mit Store =====
+// Öffnet sich beim Klick auf die Katze auf der Startseite. Echtes CSS-3D (wie der Festmahl-Film), die Katze ist
+// dieselbe Voxel-Figur. Gekaufte Möbel und Accessoires stehen auf festen Plätzen, die Vitrine zeigt deine
+// Vitrinen-Karten, an der Rückwand hängen 3 Poster mit Karten deiner Wahl.
+// Leistung: Texturen werden einmal erzeugt und geteilt, die Kamera bewegt sich nur beim Ziehen, und wenn der Raum
+// geschlossen ist, wird er komplett entfernt.
+(() => {
+const V = window.kfVoxel;
+const {vbox, gelenk, textur, VX} = V;
+
+// ---------- Pixel-Maler ----------
+const mCache = {};
+const M = (...farben) => mCache[farben.join()] ||= (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, farben[Math.floor(rnd() * farben.length)]); };
+const B = (...farben) => ({alle: M(...farben)});   // ganzer Quader in einer (leicht verrauschten) Farbe
+const maler = {
+  holz: (px, sp, ze, rnd) => { const t = ["#9a6a3f", "#8a5d36", "#a8754a", "#7f5432"]; for (let y = 0; y < ze; y++) { const reihe = Math.floor(y / 5), off = (reihe * 7) % 13; for (let x = 0; x < sp; x++) { const brett = Math.floor((x + off) / 13); px(x, y, y % 5 === 4 || (x + off) % 13 === 0 ? "#5e3d22" : t[(brett + reihe) % t.length]); } } },
+  fliesen: (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, x % 8 === 0 || y % 8 === 0 ? "#9aa3ad" : (Math.floor(x / 8) + Math.floor(y / 8)) % 2 ? "#e9edf1" : "#cfd8e0"); },
+  teppichboden: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, ["#6c4f8f", "#654888", "#735596"][Math.floor(rnd() * 3)]); },
+  marmor: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, ["#f4f1ec", "#ece8e1", "#f8f6f2"][Math.floor(rnd() * 3)]); for (let a = 0; a < 7; a++) { let x = rnd() * sp, y = rnd() * ze; for (let i = 0; i < 60; i++) { px(Math.floor(x), Math.floor(y), "#b9b2a7"); x += rnd() * 2 - .4; y += rnd() * 2 - 1; } } for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) if (x % 16 === 0 || y % 16 === 0) px(x, y, "#d8d2c8"); },
+  tapete: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (x % 6 === 3 && y % 6 === 3) ? "#d9c7a8" : ["#efe2c9", "#ecdec4", "#f1e5ce"][Math.floor(rnd() * 3)]); for (let x = 0; x < sp; x++) for (let y = ze - 6; y < ze; y++) px(x, y, y === ze - 6 ? "#8a5d36" : "#b28354"); },
+  sterne: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, rnd() < .02 ? (rnd() < .5 ? "#ffffff" : "#ffe9a8") : ["#141838", "#171c42", "#121533"][Math.floor(rnd() * 3)]); for (let x = 0; x < sp; x++) for (let y = ze - 6; y < ze; y++) px(x, y, "#2a2f66"); },
+  streifen: (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, Math.floor(x / 4) % 2 ? "#cfe6dd" : "#b4d6c9"); for (let x = 0; x < sp; x++) for (let y = ze - 6; y < ze; y++) px(x, y, "#ffffff"); },
+  ziegel: (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) { const r = Math.floor(y / 4), off = r % 2 ? 4 : 0; px(x, y, y % 4 === 3 || (x + off) % 8 === 0 ? "#cbb8a6" : (Math.floor((x + off) / 8) + r) % 3 ? "#a8513a" : "#984632"); } },
+  pink: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, ["#ffd1e3", "#ffcadf", "#ffd6e7"][Math.floor(rnd() * 3)]); for (let y = 2; y < ze - 6; y += 8) for (let x = (y / 8 % 2) * 4 + 2; x < sp; x += 8) [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]].forEach(([a, b]) => px(x + a, y + b, "#ff7ab6")); for (let x = 0; x < sp; x++) for (let y = ze - 6; y < ze; y++) px(x, y, "#ff7ab6"); },
+  teppich: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) { const rand = Math.min(x, y, sp - 1 - x, ze - 1 - y); px(x, y, rand < 2 ? "#e8c26a" : rand < 4 ? "#8b1f3a" : (x + y) % 6 === 0 ? "#c84a6a" : ["#a82a4b", "#a02848"][Math.floor(rnd() * 2)]); } },
+  buecher: (px, sp, ze, rnd) => { const f = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#ecf0f1"]; let x = 0; while (x < sp) { const b = 1 + Math.floor(rnd() * 2), c = f[Math.floor(rnd() * f.length)], h = ze - Math.floor(rnd() * 3); for (let i = 0; i < b && x < sp; i++, x++) for (let y = ze - h; y < ze; y++) px(x, y, y === ze - h + 1 ? "#ffffff" : c); } },
+  disco: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (x + y) % 2 ? ["#e8eef5", "#ffffff", "#bfc9d6"][Math.floor(rnd() * 3)] : ["#8fa0b5", "#a9b6c6"][Math.floor(rnd() * 2)]); },
+  arcade: (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, x < 1 || x >= sp - 1 ? "#ff5fa2" : "#2b1a5e"); },
+  bildschirm: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, rnd() < .08 ? ["#5fd4ff", "#ffd65d", "#ff5fa2"][Math.floor(rnd() * 3)] : "#0b0d24"); },
+  blaetter: (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, ["#2f8f46", "#3aa457", "#267a3b", "#47b865"][Math.floor(rnd() * 4)]); },
+  topf: (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y < 1 ? "#a0522d" : "#c0673a"); },
+  stoff: farbe => mCache["stoff" + farbe] ||= (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, rnd() < .12 ? tonenHell(farbe) : farbe); }
+};
+const tonenHell = hex => { const n = parseInt(hex.slice(1), 16); return `#${[n >> 16, n >> 8 & 255, n & 255].map(v => Math.min(255, v + 22).toString(16).padStart(2, "0")).join("")}`; };
+
+// ---------- Raum-Maße ----------
+const RB = 1300, RT = 900, RH = 780;   // Breite (x), Tiefe (z), Höhe (y nach oben negativ)
+const XL = -RB / 2, ZH = -RT / 2;
+const flaeche = (cls, w, h, tr, bild, innen = "") => `<i class="kf-vf kr-f ${cls}" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform:${tr};${bild ? `background-image:${bild}` : ""}">${innen}</i>`;
+const tex = (w, h, m, seed = 3) => textur(Math.max(1, Math.round(w / VX)), Math.max(1, Math.round(h / VX)), m, 1, seed);
+const an = (x, z, innen, dreh = 0) => `<div class="kf-vp" style="transform:translate3d(${x}px,0,${z}px) rotateY(${dreh}deg)">${innen}</div>`;
+
+// ---------- Katalog ----------
+// slot: wo es steht (pro Slot ist ein Gegenstand aktiv). preis: Sternenstaub. frei: Bedingung zum Freischalten (dann kostenlos).
+const st = () => gStand();
+const besitzt = () => Object.keys(st().karten).filter(id => st().karten[id] > 0);
+const B_WERT = {
+  mythisch: () => g.karten.filter(k => k.r === "mythisch" && st().karten[k.id] > 0).length,
+  sets: () => Object.keys(st().sets || {}).length,
+  erfolge: () => typeof erfolgeFrei === "function" ? erfolgeFrei().length : 0,
+  siege: () => (typeof dSpeicher === "function" ? dSpeicher().siege : 0) || 0,
+  karten: () => besitzt().length,
+  shiny: () => Object.values(st().shiny || {}).reduce((a, n) => a + n, 0),
+  slot: () => (lsGet("slotStat", {}) || {}).bester || 0
+};
+const KATALOG = [
+  // Katze
+  {id: "partyhut", kat: "katze", slot: "kopf", name: "Partyhut", icon: "🥳", preis: 300},
+  {id: "zauberhut", kat: "katze", slot: "kopf", name: "Zaubererhut", icon: "🧙", preis: 0, frei: ["sets", 5, "Schließe 5 Sets ab"]},
+  {id: "krone", kat: "katze", slot: "kopf", name: "Goldene Krone", icon: "👑", preis: 0, frei: ["mythisch", 1, "Besitze eine mythische Karte"]},
+  {id: "heiligenschein", kat: "katze", slot: "kopf", name: "Heiligenschein", icon: "😇", preis: 0, frei: ["erfolge", 10, "Schalte 10 Erfolge frei"]},
+  {id: "brille", kat: "katze", slot: "augen", name: "Coole Sonnenbrille", icon: "😎", preis: 400},
+  {id: "schleife", kat: "katze", slot: "hals", name: "Rote Schleife", icon: "🎀", preis: 200},
+  {id: "halsband", kat: "katze", slot: "hals", name: "Halsband mit Glöckchen", icon: "🔔", preis: 250},
+  // Möbel
+  {id: "teppich", kat: "moebel", slot: "teppich", name: "Orient-Teppich", icon: "🟥", preis: 300},
+  {id: "bett", kat: "moebel", slot: "bett", name: "Katzenbett", icon: "🛏", preis: 500},
+  {id: "kratzbaum", kat: "moebel", slot: "kratz", name: "Kratzbaum", icon: "🪵", preis: 900},
+  {id: "goldbaum", kat: "moebel", slot: "kratz", name: "Goldener Kratzbaum", icon: "🏆", preis: 0, frei: ["sets", 10, "Schließe 10 Sets ab"]},
+  {id: "pflanze", kat: "moebel", slot: "pflanze", name: "Zimmerpflanze", icon: "🪴", preis: 250},
+  {id: "lampe", kat: "moebel", slot: "lampe", name: "Stehlampe", icon: "💡", preis: 400},
+  {id: "regal", kat: "moebel", slot: "regal", name: "Bücherregal", icon: "📚", preis: 600},
+  {id: "aquarium", kat: "moebel", slot: "aquarium", name: "Aquarium", icon: "🐟", preis: 1200},
+  {id: "napf", kat: "moebel", slot: "napf", name: "Futternapf", icon: "🥣", preis: 150},
+  {id: "wolle", kat: "moebel", slot: "spielzeug", name: "Wollknäuel", icon: "🧶", preis: 120},
+  {id: "sofa", kat: "moebel", slot: "sofa", name: "Sofa", icon: "🛋", preis: 1500},
+  {id: "lichter", kat: "moebel", slot: "lichter", name: "Lichterkette", icon: "✨", preis: 350},
+  {id: "teleskop", kat: "moebel", slot: "teleskop", name: "Teleskop", icon: "🔭", preis: 0, frei: ["karten", 300, "Sammle 300 verschiedene Karten"]},
+  {id: "arcade", kat: "moebel", slot: "arcade", name: "Arcade-Automat", icon: "🕹", preis: 0, frei: ["slot", 1000, "Gewinne 1.000 ✨ auf einen Schlag an der Slotmaschine"]},
+  {id: "disco", kat: "moebel", slot: "decke", name: "Discokugel", icon: "🪩", preis: 0, frei: ["siege", 20, "Gewinne 20 Kartenduelle"]},
+  // Wand & Boden
+  {id: "w-tapete", kat: "wand", slot: "wand", name: "Cremetapete", icon: "🟨", preis: 0, std: true},
+  {id: "w-streifen", kat: "wand", slot: "wand", name: "Mintstreifen", icon: "🟩", preis: 200},
+  {id: "w-ziegel", kat: "wand", slot: "wand", name: "Ziegelwand", icon: "🧱", preis: 300},
+  {id: "w-pink", kat: "wand", slot: "wand", name: "Herzchen-Pink", icon: "💗", preis: 250},
+  {id: "w-sterne", kat: "wand", slot: "wand", name: "Sternenhimmel", icon: "🌌", preis: 400},
+  {id: "b-holz", kat: "wand", slot: "boden", name: "Holzdielen", icon: "🟫", preis: 0, std: true},
+  {id: "b-fliesen", kat: "wand", slot: "boden", name: "Fliesen", icon: "⬜", preis: 200},
+  {id: "b-teppich", kat: "wand", slot: "boden", name: "Teppichboden", icon: "🟪", preis: 250},
+  {id: "b-marmor", kat: "wand", slot: "boden", name: "Marmor", icon: "🤍", preis: 0, frei: ["shiny", 3, "Besitze 3 Shiny-Karten"]}
+];
+const NACH_ID = Object.fromEntries(KATALOG.map(x => [x.id, x]));
+const WAND_M = {"w-tapete": maler.tapete, "w-streifen": maler.streifen, "w-ziegel": maler.ziegel, "w-pink": maler.pink, "w-sterne": maler.sterne};
+const BODEN_M = {"b-holz": maler.holz, "b-fliesen": maler.fliesen, "b-teppich": maler.teppichboden, "b-marmor": maler.marmor};
+
+function raumStand(s = st()) {   // Achtung: gStand() liefert jedes Mal ein neues Objekt – zum Ändern s mitgeben und speichern
+  s.raum ||= {};
+  const r = s.raum; r.gekauft ||= {}; r.aktiv ||= {}; r.poster ||= [null, null, null];
+  if (!r.aktiv.wand) r.aktiv.wand = "w-tapete"; if (!r.aktiv.boden) r.aktiv.boden = "b-holz";
+  return r;
+}
+const freiWert = x => x.frei ? B_WERT[x.frei[0]]() : 0;
+const istFrei = x => !x.frei || freiWert(x) >= x.frei[1];
+const hat = x => x.std || !!raumStand().gekauft[x.id] || (x.frei && istFrei(x));
+
+// ---------- Möbel (Voxel) ----------
+const MOEBEL = {
+  teppich: () => an(0, 90, vbox("", 0, -2, 0, 560, 4, 380, {o: maler.teppich, alle: M("#8b1f3a")})),
+  bett: () => an(-380, 250, vbox("", 0, -22, 0, 230, 44, 170, B("#6b4a8f", "#73509a")) + vbox("", 0, -30, 0, 190, 30, 130, {o: maler.stoff("#f3d9e6"), alle: M("#e9c8da")})
+    + vbox("", 0, -62, -72, 230, 40, 26, B("#6b4a8f", "#73509a")) + vbox("", -102, -55, 0, 26, 30, 170, B("#6b4a8f")) + vbox("", 102, -55, 0, 26, 30, 170, B("#6b4a8f"))),
+  kratzbaum: (gold) => { const p = gold ? B("#ffd84a", "#f2c230", "#ffe680") : B("#c9b48f", "#bba680", "#d4c19e"), t = gold ? B("#b8860b", "#c9971b") : B("#7a5a9a", "#83629f");
+    return an(430, -110, vbox("", 0, -12, 0, 170, 24, 170, t) + vbox("", 0, -170, 0, 40, 300, 40, p) + vbox("", 0, -330, 0, 150, 20, 150, t)
+      + vbox("", 40, -440, 30, 30, 200, 30, p) + vbox("", 40, -550, 30, 110, 18, 110, t) + vbox("kr-baumel", -60, -300, 0, 14, 40, 14, B("#ff5fa2"))); },
+  pflanze: () => an(-570, -370, vbox("", 0, -40, 0, 80, 80, 80, {alle: maler.topf}) + vbox("", 0, -110, 0, 70, 70, 70, {alle: maler.blaetter})
+    + vbox("", -40, -150, 10, 50, 50, 50, {alle: maler.blaetter}) + vbox("", 35, -170, -10, 55, 55, 55, {alle: maler.blaetter}) + vbox("", 0, -210, 0, 44, 50, 44, {alle: maler.blaetter})),
+  lampe: () => an(590, -420, vbox("", 0, -6, 0, 70, 12, 70, B("#333a48")) + vbox("", 0, -200, 0, 12, 380, 12, B("#3c4456")) + vbox("kr-schirm", 0, -420, 0, 100, 76, 100, B("#ffe7a3", "#ffdf8c"))
+    + `<i class="kr-licht" style="transform:translate3d(0,-380px,0)"></i>`),
+  regal: () => an(-300, ZH + 30, vbox("", 0, -150, 0, 280, 300, 56, {v: M("#5e3d22"), alle: M("#7a5232", "#734d2f")})
+    + [0, 1, 2].map(i => vbox("", 0, -45 - i * 95, 8, 250, 70, 40, {v: maler.buecher, alle: M("#6b4a2c")})).join("")),
+  aquarium: () => an(300, ZH + 40, vbox("", 0, -60, 0, 220, 120, 70, B("#5e3d22", "#66432a"))
+    + `<div class="kf-vg kr-tank" style="transform:translate3d(0,-180px,0)">${flaeche("kr-glas", 200, 110, "translateZ(32px)", "")}${flaeche("kr-glas o", 200, 60, "translateY(-55px) rotateX(90deg)", "")}${flaeche("kr-wasser", 196, 96, "translateZ(-28px) translateY(6px)", "")}
+      <div class="kf-vp kr-fisch"><i class="kr-fisch-k"></i></div><div class="kf-vp kr-fisch zwei"><i class="kr-fisch-k"></i></div></div>`),
+  napf: () => an(190, 240, vbox("", 0, -12, 0, 90, 24, 70, B("#4aa8ff", "#3f9cf0")) + vbox("", 0, -26, 0, 64, 6, 46, B("#9a6a3f", "#b8864f"))),
+  wolle: () => an(-130, 320, vbox("kr-wolle", 0, -26, 0, 52, 52, 52, B("#e0405f", "#c93553", "#ef5a77")) + vbox("", 50, -3, 20, 70, 4, 6, B("#e0405f"))),
+  sofa: () => an(440, 270, vbox("", 0, -50, 0, 300, 60, 150, B("#2e7d6b", "#2a7262")) + vbox("", 0, -130, -60, 300, 110, 34, B("#2e7d6b", "#2a7262"))
+    + vbox("", -140, -95, 0, 30, 70, 150, B("#286b5c")) + vbox("", 140, -95, 0, 30, 70, 150, B("#286b5c")) + vbox("", -60, -86, 6, 110, 16, 110, B("#3a9a84")) + vbox("", 60, -86, 6, 110, 16, 110, B("#3a9a84"))
+    + vbox("", -120, -10, 50, 14, 20, 14, B("#3b2a1a")) + vbox("", 120, -10, 50, 14, 20, 14, B("#3b2a1a")), -90 + 90),
+  lichter: () => `<div class="kf-vp" style="transform:translate3d(0,${-RH + 70}px,${ZH + 6}px)">${Array.from({length: 23}, (_, i) => { const x = -560 + i * 51, y = Math.round(Math.sin(i / 22 * Math.PI * 4) ** 2 * 26); return `<i class="kr-birne" style="transform:translate3d(${x}px,${y}px,0);--c:${["#ffd65d", "#ff5fa2", "#5fd4ff", "#8fe388"][i % 4]};animation-delay:${-i * .27}s"></i>`; }).join("")}<i class="kr-kabel"></i></div>`,
+  teleskop: () => an(130, -300, vbox("", -24, -60, 0, 8, 120, 8, B("#5a4632")) + vbox("", 24, -60, 0, 8, 120, 8, B("#5a4632")) + vbox("", 0, -60, -24, 8, 120, 8, B("#5a4632"))
+    + `<div class="kf-vp" style="transform:translate3d(0,-130px,0) rotateX(35deg)">${vbox("", 0, 0, -30, 34, 34, 150, B("#d9b45a", "#c9a24a"))}${vbox("", 0, 0, 52, 44, 44, 20, B("#3c4456"))}</div>`),
+  arcade: () => an(600, 60, vbox("", 0, -170, 0, 130, 340, 120, {v: maler.arcade, alle: M("#2b1a5e", "#341f6e")}) + vbox("", 0, -250, 50, 100, 80, 24, {v: maler.bildschirm, alle: M("#111")})
+    + vbox("", 0, -160, 70, 120, 16, 60, B("#1b1240")) + vbox("", -26, -172, 80, 10, 18, 10, B("#ff4d6d")) + vbox("", 20, -170, 84, 14, 8, 14, B("#ffd65d")) + vbox("", 0, -320, 60, 130, 30, 6, B("#ff5fa2")), -90),
+  disco: () => `<div class="kf-vp" style="transform:translate3d(0,${-RH + 40}px,40px)"><i class="kr-schnur"></i><div class="kf-vp kr-disco" style="transform:translate3d(0,140px,0)">${vbox("", 0, 0, 0, 90, 90, 90, {alle: maler.disco})}</div></div>`
+};
+// Accessoires an der Katze (Koordinaten im Kopf- bzw. Körpergelenk)
+const ZUBEHOER = {
+  partyhut: () => [[90, 26, "#ff5fa2"], [66, 26, "#ffd65d"], [44, 26, "#5fd4ff"], [24, 24, "#8fe388"]].map(([b, h, c], i) => vbox("", 0, -165 - i * 26, 0, b, h, b, B(c))).join("") + vbox("", 0, -270, 0, 22, 22, 22, B("#ffffff")),
+  zauberhut: () => vbox("", 0, -156, 0, 230, 12, 210, B("#2b2a6b", "#332f7a")) + [[130, 50], [96, 50], [64, 46], [36, 40]].map(([b, h], i) => vbox("", i * 6, -186 - i * 46, -i * 6, b, h, b, B("#2b2a6b", "#332f7a", "#ffd65d"))).join(""),
+  krone: () => Array.from({length: 10}, (_, i) => { const a = i / 10 * Math.PI * 2; return vbox("", Math.round(Math.cos(a) * 62), -168, Math.round(Math.sin(a) * 52), 24, i % 2 ? 26 : 46, 24, B("#ffd84a", "#f2c230", "#ffe680")); }).join("") + vbox("", 0, -190, 56, 18, 18, 10, B("#ff2f63")),
+  heiligenschein: () => `<div class="kf-vp kr-schein">${Array.from({length: 12}, (_, i) => { const a = i / 12 * Math.PI * 2; return vbox("", Math.round(Math.cos(a) * 80), -240, Math.round(Math.sin(a) * 80), 18, 10, 18, B("#fff3a0", "#ffd84a")); }).join("")}</div>`,
+  brille: () => vbox("", -46, -88, 80, 70, 40, 8, B("#111216")) + vbox("", 46, -88, 80, 70, 40, 8, B("#111216")) + vbox("", 0, -96, 80, 26, 8, 8, B("#111216"))
+    + vbox("", -104, -96, 40, 8, 8, 80, B("#111216")) + vbox("", 104, -96, 40, 8, 8, 80, B("#111216")),
+  schleife: () => vbox("", 0, -168, 64, 22, 22, 14, B("#d01e3c")) + vbox("", -30, -168, 62, 40, 34, 12, B("#e8304f", "#d01e3c")) + vbox("", 30, -168, 62, 40, 34, 12, B("#e8304f", "#d01e3c")),
+  halsband: () => vbox("", 0, -172, 0, 138, 16, 128, B("#d01e3c")) + vbox("kr-gloeckchen", 0, -150, 66, 22, 22, 22, B("#ffd84a", "#f2c230"))
+};
+
+// ---------- Vitrine und Poster ----------
+const kartenBild = id => { const k = g.nachId?.[id]; return k?.bild ? `url('${k.bild.replace(/'/g, "%27").replace(/"/g, "%22")}')` : ""; };
+function vitrineHTML() {
+  const v = (st().vitrine || []).filter(e => g.nachId[e.id]).slice(0, 6);
+  const holz = B("#5e3d22", "#66432a");
+  let h = vbox("", 0, -10, 0, 90, 20, 320, holz) + vbox("", 0, -410, 0, 90, 20, 320, holz) + vbox("", -40, -210, 0, 10, 400, 320, holz)
+    + vbox("", 0, -210, -155, 90, 400, 10, holz) + vbox("", 0, -210, 155, 90, 400, 10, holz);
+  [-140, -280].forEach(y => { h += vbox("", 0, y, 0, 80, 8, 300, B("#d8c8a8", "#e2d4b6")); });
+  v.forEach((e, i) => {
+    const reihe = Math.floor(i / 2), spalte = i % 2, y = -26 - reihe * 140, z = spalte ? 70 : -70;
+    h += flaeche(`kr-vkarte${e.shiny ? " shiny" : ""}`, 82, 114, `translate3d(4px,${y - 57}px,${z}px) rotateY(90deg)`, kartenBild(e.id));
+  });
+  h += flaeche("kr-glas vorne", 320, 400, "translate3d(46px,-210px,0) rotateY(90deg)", "");
+  return an(XL + 130, 170, `<div class="kf-vp kr-vitrine">${h}${v.length ? "" : `<i class="kr-schild" style="transform:translate3d(50px,-210px,0) rotateY(90deg)">Vitrine leer – im Gacha bestücken</i>`}</div>`, -45);
+}
+const POSTER_X = [-470, -250, -30];
+function posterHTML() {
+  const r = raumStand();
+  return POSTER_X.map((x, i) => {
+    const id = r.poster[i], bild = id && kartenBild(id);
+    return `<div class="kf-vp" style="transform:translate3d(${x}px,-520px,${ZH + 8}px)">${vbox("", 0, 0, -4, 166, 226, 8, B("#2a2018", "#33281e"))}
+      ${flaeche(`kr-poster${bild ? "" : " leer"}`, 146, 206, "translateZ(1px)", bild, bild ? "" : "<b>+</b><small>Poster</small>")}<button type="button" class="kr-poster-knopf" data-kr-poster="${i}" aria-label="Poster ${i + 1} wählen"></button></div>`;
+  }).join("");
+}
+function fensterHTML() {
+  const h = new Date().getHours(), nacht = h < 7 || h >= 20, daemmer = !nacht && (h < 9 || h >= 18);
+  const himmel = nacht ? "linear-gradient(#0b1033,#1d2a6b)" : daemmer ? "linear-gradient(#ff9a6b,#ffd08a 60%,#ffe9b8)" : "linear-gradient(#5fb3ff,#bfe3ff)";
+  const deko = nacht ? `<i class="kr-mond"></i>` + Array.from({length: 14}, (_, i) => `<i class="kr-stern" style="left:${(i * 37) % 95}%;top:${(i * 53) % 80}%;animation-delay:${-i * .4}s"></i>`).join("")
+    : `<i class="kr-wolke" style="top:22%"></i><i class="kr-wolke klein" style="top:52%;animation-delay:-12s"></i>`;
+  const rahmen = B("#f4efe6", "#ebe4d8");
+  return `<div class="kf-vp" style="transform:translate3d(300px,-500px,${ZH + 6}px)">${flaeche("kr-himmel", 300, 250, "translateZ(0)", himmel, deko)}
+    ${vbox("", 0, -131, 4, 320, 14, 14, rahmen)}${vbox("", 0, 131, 8, 340, 14, 26, rahmen)}${vbox("", -157, 0, 4, 14, 260, 14, rahmen)}${vbox("", 157, 0, 4, 14, 260, 14, rahmen)}${vbox("", 0, 0, 4, 10, 250, 10, rahmen)}${vbox("", 0, 0, 4, 300, 10, 10, rahmen)}</div>`;
+}
+
+// ---------- Zusammenbauen ----------
+let el = null, welt = null, kam = {th: 24, ph: 16, zoom: 1}, idleT = null, kopfT = null;
+function katzeHTML() {
+  const r = raumStand(), kopf = [r.aktiv.kopf, r.aktiv.augen].filter(Boolean).map(id => ZUBEHOER[id]?.() || "").join(""), hals = r.aktiv.hals ? ZUBEHOER[r.aktiv.hals]?.() || "" : "";
+  return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze().replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
+}
+function weltHTML() {
+  const r = raumStand(), wandM = WAND_M[r.aktiv.wand] || maler.tapete, bodenM = BODEN_M[r.aktiv.boden] || maler.holz;
+  const moebel = Object.entries(r.aktiv).filter(([slot]) => !["kopf", "augen", "hals", "wand", "boden"].includes(slot)).map(([, id]) => id === "goldbaum" ? MOEBEL.kratzbaum(true) : MOEBEL[id]?.() || "").join("");
+  return flaeche("kr-boden", RB, RT, "rotateX(90deg)", tex(RB, RT, bodenM, 11))
+    + flaeche("kr-wand hinten", RB, RH, `translate3d(0,${-RH / 2}px,${ZH}px)`, tex(RB, RH, wandM, 12))
+    + flaeche("kr-wand links", RT, RH, `translate3d(${XL}px,${-RH / 2}px,0) rotateY(90deg)`, tex(RT, RH, wandM, 13))
+    + vbox("", 0, -10, ZH + 6, RB, 20, 12, B("#f4efe6", "#e8e1d4")) + vbox("", XL + 6, -10, 0, 12, 20, RT, B("#f4efe6", "#e8e1d4"))
+    + fensterHTML() + posterHTML() + vitrineHTML() + moebel + katzeHTML()
+    + `<i class="kr-schatten" style="transform:translate3d(0,-1px,60px) rotateX(90deg)"></i>`;
+}
+function kameraSetzen() {
+  if (!welt) return;
+  const W = el.querySelector(".kr-szene").clientWidth, H = el.querySelector(".kr-szene").clientHeight;
+  const k = Math.min(W / 1500, H / 1050) * kam.zoom;
+  welt.style.transform = `translate3d(0,${Math.round(220 * k)}px,0) scale3d(${k},${k},${k}) rotateX(${-kam.ph}deg) rotateY(${kam.th}deg)`;
+}
+function raumNeu() {
+  if (!welt) return;
+  welt.innerHTML = weltHTML();
+  kameraSetzen();
+}
+
+// ---------- Store ----------
+let storeTab = "katze", storeOffen = true;
+function storeZeigen() {
+  const box = el?.querySelector(".kr-store-inhalt"); if (!box) return;
+  const r = raumStand(), s = st();
+  el.querySelector("#krStaub").textContent = s.staub;
+  if (storeTab === "poster") {
+    box.innerHTML = `<p class="kr-tipp">Wähle für jedes der 3 Poster an der Wand eine Karte aus deiner Sammlung.</p>
+      ${[0, 1, 2].map(i => { const id = r.poster[i], k = id && g.nachId[id];
+        return `<div class="kr-item"><span class="kr-item-bild">${k?.bild ? `<img src="${esc(k.bild)}" alt="">` : "🖼"}</span><div><b>Poster ${i + 1}</b><small>${k ? esc(k.titel) : "leer"}</small></div>
+          <div class="kr-item-k"><button type="button" data-kr-poster="${i}">Wählen</button>${k ? `<button type="button" class="grau" data-kr-poster-weg="${i}">✕</button>` : ""}</div></div>`; }).join("")}
+      <p class="kr-tipp">Du kannst auch direkt auf ein Poster im Raum klicken.</p>`;
+    return;
+  }
+  const liste = KATALOG.filter(x => x.kat === storeTab);
+  const slotName = {kopf: "Kopf", augen: "Augen", hals: "Hals", wand: "Tapete", boden: "Boden"};
+  box.innerHTML = liste.map(x => {
+    const besitz = hat(x), aktiv = r.aktiv[x.slot] === x.id, gesperrt = x.frei && !istFrei(x);
+    let knopf;
+    if (besitz) knopf = x.kat === "wand" ? (aktiv ? `<span class="kr-aktiv">✓ aktiv</span>` : `<button type="button" data-kr-an="${x.id}">Benutzen</button>`)
+      : `<button type="button" class="${aktiv ? "grau" : ""}" data-kr-an="${x.id}">${aktiv ? "Entfernen" : x.kat === "katze" ? "Anziehen" : "Aufstellen"}</button>`;
+    else if (gesperrt) knopf = `<span class="kr-schloss" title="${esc(x.frei[2])}">🔒</span>`;
+    else knopf = `<button type="button" class="kaufen" data-kr-kauf="${x.id}" ${s.staub < x.preis ? "disabled" : ""}>${x.preis ? `${x.preis} ✨` : "Gratis"}</button>`;
+    const info = gesperrt ? `<small class="kr-frei">${esc(x.frei[2])} · ${Math.min(freiWert(x), x.frei[1])}/${x.frei[1]}</small><span class="kr-balken"><i style="width:${Math.min(100, freiWert(x) / x.frei[1] * 100)}%"></i></span>`
+      : `<small>${x.frei ? "🏅 Freigeschaltet" : besitz ? "Gekauft" : x.preis ? "" : "Gratis"}${slotName[x.slot] ? ` · ${slotName[x.slot]}` : ""}</small>`;
+    return `<div class="kr-item${aktiv ? " aktiv" : ""}${gesperrt ? " gesperrt" : ""}"><span class="kr-item-bild">${x.icon}</span><div><b>${esc(x.name)}</b>${info}</div><div class="kr-item-k">${knopf}</div></div>`;
+  }).join("");
+}
+function kaufen(id) {
+  const x = NACH_ID[id], s = st(), r = raumStand(s); if (!x || hat(x)) return;
+  if (x.frei && !istFrei(x)) return;
+  if (s.staub < x.preis) return meldung("Nicht genug Sternenstaub.", {icon: "✨"});
+  s.staub -= x.preis; r.gekauft[x.id] = 1; r.aktiv[x.slot] = x.id; gSpeichern(s);
+  meldung(`${x.icon} ${x.name} ${x.kat === "katze" ? "angezogen" : "aufgestellt"}!`, {icon: "🛒", titel: "Gekauft"});
+  raumNeu(); storeZeigen(); katzeFreut();
+}
+function umschalten(id) {
+  const x = NACH_ID[id], s = st(), r = raumStand(s); if (!x || !hat(x)) return;
+  if (x.kat === "wand") r.aktiv[x.slot] = x.id;
+  else if (r.aktiv[x.slot] === x.id) delete r.aktiv[x.slot]; else r.aktiv[x.slot] = x.id;
+  gSpeichern(s); raumNeu(); storeZeigen();
+  if (x.kat === "katze" && r.aktiv[x.slot] === x.id) katzeFreut();
+}
+
+// ---------- Poster-Auswahl ----------
+function posterWahl(i) {
+  const s = st(), dlg = document.createElement("div"); dlg.className = "kr-dialog";
+  const zeigen = (suche = "") => {
+    const liste = g.karten.filter(k => k.bild && s.karten[k.id] > 0 && (!suche || k.titel.toLowerCase().includes(suche.toLowerCase())))
+      .sort((a, b) => R[a.r].i - R[b.r].i || a.titel.localeCompare(b.titel)).slice(0, 240);
+    dlg.querySelector(".kr-wahl").innerHTML = liste.length ? liste.map(k => `<button type="button" data-kr-wahl="${esc(k.id)}" title="${esc(k.titel)}"><img src="${esc(k.bild)}" alt="${esc(k.titel)}" loading="lazy"></button>`).join("")
+      : '<p class="kr-tipp">Keine Karten gefunden. Poster kannst du aus Karten machen, die du besitzt.</p>';
+  };
+  dlg.innerHTML = `<div class="kr-dialog-box"><div class="kr-dialog-kopf"><b>🖼 Poster ${i + 1} wählen</b><button type="button" data-kr-dlg-zu aria-label="Schließen">×</button></div>
+    <input class="kr-suche" placeholder="Karte suchen …" aria-label="Karte suchen"><div class="kr-wahl"></div></div>`;
+  el.appendChild(dlg); zeigen();
+  const su = dlg.querySelector(".kr-suche"); su.addEventListener("input", () => zeigen(su.value)); su.focus();
+  dlg.addEventListener("click", e => {
+    if (e.target === dlg || e.target.closest("[data-kr-dlg-zu]")) return dlg.remove();
+    const b = e.target.closest("[data-kr-wahl]"); if (!b) return;
+    const s2 = st(); raumStand(s2).poster[i] = b.dataset.krWahl; gSpeichern(s2); dlg.remove(); raumNeu(); storeZeigen();
+  });
+}
+
+// ---------- Katze: Blinzeln, Kopf folgt der Maus, Freude beim Antippen ----------
+const gesicht = art => { const f = el?.querySelector(".kf-vgesicht"); if (f && V.GESICHT[art]) f.style.backgroundImage = V.GESICHT[art]; };
+function katzeFreut() {
+  const k = el?.querySelector(".kf-v"); if (!k) return;
+  k.classList.remove("kr-hopp"); void k.offsetWidth; k.classList.add("kr-hopp");
+  gesicht(Math.random() < .5 ? "freude" : "herz"); clearTimeout(katzeFreut.t); katzeFreut.t = setTimeout(() => gesicht("normal"), 1600);
+  const ui = el.querySelector(".kr-ui"), r = el.querySelector(".kf-vgesicht")?.getBoundingClientRect(); if (!ui || !r) return;
+  const text = ["Miau!", "Prrrr …", "Mrrp!", "♥", "Miau~"][Math.floor(Math.random() * 5)];
+  ui.insertAdjacentHTML("beforeend", `<span class="kr-blase" style="left:${r.left + r.width / 2}px;top:${r.top - 10}px">${text}</span>`
+    + Array.from({length: 6}, (_, i) => `<i class="kr-herz" style="left:${r.left + r.width / 2 + (i - 2.5) * 18}px;top:${r.top + 20}px;animation-delay:${i * .08}s;--x:${(i - 2.5) * 14}px">♥</i>`).join(""));
+  setTimeout(() => ui.querySelectorAll(".kr-blase,.kr-herz").forEach(e => e.remove()), 1800);
+}
+function idle() {
+  clearTimeout(idleT);
+  idleT = setTimeout(() => {
+    if (!el) return;
+    const f = el.querySelector(".kf-vgesicht"), alt = f?.style.backgroundImage;
+    if (alt === V.GESICHT.normal || !alt) { gesicht("zu"); setTimeout(() => gesicht("normal"), 160); }
+    if (Math.random() < .15) { gesicht("halb"); setTimeout(() => gesicht("normal"), 1800); }
+    idle();
+  }, 2600 + Math.random() * 3200);
+}
+
+// ---------- Öffnen / Schließen ----------
+function oeffnen() {
+  if (el) return;
+  raumStand();
+  el = document.createElement("div"); el.className = "kr"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Katzenraum");
+  el.innerHTML = `<div class="kr-szene"><div class="kf-welt kr-welt"></div></div><div class="kr-ui"></div>
+    <div class="kr-kopf"><b>🐱 Katzenzimmer</b><span class="kr-hinweis">Ziehen zum Drehen · Mausrad zum Zoomen · Katze antippen</span><button type="button" class="kr-zu" aria-label="Schließen">×</button></div>
+    <aside class="kr-store${storeOffen ? " offen" : ""}"><button type="button" class="kr-store-griff" aria-label="Store ein- oder ausklappen">🛒<span>Store</span></button>
+      <div class="kr-store-box"><div class="kr-store-kopf"><b>Katzen-Store</b><span>✨ <b id="krStaub">0</b></span></div>
+        <div class="kr-tabs" role="tablist">${[["katze", "🐱 Katze"], ["moebel", "🛋 Möbel"], ["wand", "🧱 Wand & Boden"], ["poster", "🖼 Poster"]].map(([k, n]) => `<button type="button" role="tab" data-kr-tab="${k}" aria-selected="${k === storeTab}">${n}</button>`).join("")}</div>
+        <div class="kr-store-inhalt"></div></div></aside>`;
+  document.body.appendChild(el); document.body.style.overflow = "hidden";
+  welt = el.querySelector(".kr-welt");
+  raumNeu(); storeZeigen(); idle();
+  requestAnimationFrame(() => el.classList.add("da"));
+  // Kamera ziehen
+  const szene = el.querySelector(".kr-szene");
+  let zug = null, plan = false;
+  szene.addEventListener("pointerdown", e => {
+    if (e.target.closest(".kr-poster-knopf")) return;
+    zug = {x: e.clientX, y: e.clientY, th: kam.th, ph: kam.ph, bewegt: false}; szene.setPointerCapture(e.pointerId); welt.classList.add("zieht");
+  });
+  szene.addEventListener("pointermove", e => {
+    if (zug) {
+      const dx = e.clientX - zug.x, dy = e.clientY - zug.y; if (Math.hypot(dx, dy) > 4) zug.bewegt = true;
+      kam.th = Math.max(-8, Math.min(58, zug.th + dx * .18)); kam.ph = Math.max(4, Math.min(32, zug.ph + dy * .12));
+      if (!plan) { plan = true; requestAnimationFrame(() => { plan = false; kameraSetzen(); }); }
+      return;
+    }
+    // Kopf schaut zur Maus (sanft, höchstens einmal pro Bild)
+    if (e.pointerType !== "mouse" || kopfT) return;
+    kopfT = requestAnimationFrame(() => {
+      kopfT = null; const k = el?.querySelector(".kf-vdick"); if (!k) return;
+      const r = szene.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width - .5, my = (e.clientY - r.top) / r.height - .5;
+      k.style.transform = `rotateY(${(mx * 40).toFixed(1)}deg) rotateX(${(-my * 20).toFixed(1)}deg)`;
+    });
+  });
+  const ende = e => {
+    if (!zug) return; const z = zug; zug = null; welt.classList.remove("zieht");
+    if (!z.bewegt) { const ziel = document.elementsFromPoint(e.clientX, e.clientY); if (ziel.some(x => x.closest?.(".kr-katze"))) katzeFreut(); else { const p = ziel.find(x => x.dataset?.krPoster); if (p) posterWahl(+p.dataset.krPoster); } }
+  };
+  szene.addEventListener("pointerup", ende); szene.addEventListener("pointercancel", () => { zug = null; welt.classList.remove("zieht"); });
+  szene.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = Math.max(.7, Math.min(1.6, kam.zoom * (e.deltaY < 0 ? 1.08 : .93))); kameraSetzen(); }, {passive: false});
+  addEventListener("resize", kameraSetzen);
+  el.addEventListener("click", e => {
+    const t = e.target;
+    if (t.closest(".kr-zu")) return schliessen();
+    if (t.closest(".kr-store-griff")) { storeOffen = !storeOffen; el.querySelector(".kr-store").classList.toggle("offen", storeOffen); setTimeout(kameraSetzen, 320); return; }
+    const tab = t.closest("[data-kr-tab]"); if (tab) { storeTab = tab.dataset.krTab; el.querySelectorAll("[data-kr-tab]").forEach(b => b.setAttribute("aria-selected", b === tab)); return storeZeigen(); }
+    const kauf = t.closest("[data-kr-kauf]"); if (kauf) return kaufen(kauf.dataset.krKauf);
+    const anb = t.closest("[data-kr-an]"); if (anb) return umschalten(anb.dataset.krAn);
+    const pw = t.closest("[data-kr-poster]"); if (pw) return posterWahl(+pw.dataset.krPoster);
+    const pweg = t.closest("[data-kr-poster-weg]"); if (pweg) { const s2 = st(); raumStand(s2).poster[+pweg.dataset.krPosterWeg] = null; gSpeichern(s2); raumNeu(); storeZeigen(); }
+  });
+  document.addEventListener("keydown", taste);
+}
+const taste = e => { if (e.key === "Escape" && el && !el.querySelector(".kr-dialog")) schliessen(); else if (e.key === "Escape") el?.querySelector(".kr-dialog")?.remove(); };
+function schliessen() {
+  if (!el) return;
+  clearTimeout(idleT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen);
+  const alt = el; el = null; welt = null; alt.classList.remove("da"); document.body.style.overflow = "";
+  setTimeout(() => alt.remove(), 300);
+}
+window.katzenraumOeffnen = oeffnen;
+})();

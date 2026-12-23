@@ -87,17 +87,19 @@ function fNachricht(c, d) {
     case "tun": fn.tun[id] = String(d.text || "").slice(0, 80); fBoxZeigen(); break;
     case "profil?": c.send({t: "profil", profil: fMeinProfil()}); break;
     case "profil": f.profil = fProfilPruefen(d.profil); f.zuletzt = Date.now(); fSpeichern(me); if (fn.ansicht === id) fNeu(); break;
-    case "duell": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Kartenduell heraus!`, [["Annehmen", () => fDuellAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "duell-nein"})]], 60000); break;
+    case "duell": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "duell", "⚔", `${wer} fordert dich zum Kartenduell heraus!`, "", () => fDuellAnnehmen(d.code), () => fSenden(id, {t: "duell-nein"})); break;
     case "duell-nein": fHinweis(`${wer} hat die Duell-Einladung abgelehnt.`); break;
-    case "schach": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zu einer Partie Schach heraus! <small>(${d.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${[5, 10, 20].includes(d.zeit) ? d.zeit + " Min" : d.zeit === 0 ? "ohne Uhr" : "10 Min"})</small>`, [["Annehmen", () => fSchachAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "schach-nein"})]], 60000); break;
+    case "schach": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "schach", "♞", `${wer} fordert dich zu einer Partie Schach heraus!`, `${d.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${[5, 10, 20].includes(d.zeit) ? d.zeit + " Min" : d.zeit === 0 ? "ohne Uhr" : "10 Min"}`, () => fSchachAnnehmen(d.code), () => fSenden(id, {t: "schach-nein"})); break;
     case "schach-nein": fHinweis(`${wer} hat die Schach-Einladung abgelehnt.`); break;
-    case "song": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zum Song-Quiz heraus! <small>(${esc(String(d.kat || "").slice(0, 40))})</small>`, [["Annehmen", () => fSongAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "song-nein"})]], 60000); break;
+    case "song": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "song", "♪", `${wer} fordert dich zum Song-Quiz heraus!`, String(d.kat || "").slice(0, 40), () => fSongAnnehmen(d.code), () => fSenden(id, {t: "song-nein"})); break;
     case "song-nein": fHinweis(`${wer} hat die Song-Quiz-Einladung abgelehnt.`); break;
-    case "memory": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fHinweis(`${wer} fordert dich zu Memory heraus! <small>(${esc(String(d.stufe || "").slice(0, 40))})</small>`, [["Annehmen", () => fMemoryAnnehmen(d.code)], ["Ablehnen", () => fSenden(id, {t: "memory-nein"})]], 60000); break;
+    case "memory": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "memory", "🧠", `${wer} fordert dich zu Memory heraus!`, String(d.stufe || "").slice(0, 40), () => fMemoryAnnehmen(d.code), () => fSenden(id, {t: "memory-nein"})); break;
+    case "poker": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "poker", "🂡", `${wer} lädt dich zu einer Runde Poker ein!`, String(d.info || "").slice(0, 40), () => fPokerAnnehmen(d.code), () => fSenden(id, {t: "poker-nein"})); break;
+    case "poker-nein": fHinweis(`${wer} hat die Poker-Einladung abgelehnt.`); break;
     case "memory-nein": fHinweis(`${wer} hat die Memory-Einladung abgelehnt.`); break;
     case "tausch?":
       if (fn.tausch) { c.send({t: "tausch-nein", grund: "beschaeftigt"}); break; }
-      fHinweis(`${wer} möchte mit dir tauschen.`, [["Tauschen", () => { if (!fn.tausch) { fSenden(id, {t: "tausch-ja"}); fTauschBeginnen(id); } }], ["Ablehnen", () => fSenden(id, {t: "tausch-nein"})]], 60000); break;
+      fSpielAnfrage(id, "tausch", "🔁", `${wer} möchte mit dir tauschen.`, "", () => { if (!fn.tausch) { fSenden(id, {t: "tausch-ja"}); fTauschBeginnen(id); } }, () => fSenden(id, {t: "tausch-nein"}), "Tauschen"); break;
     case "tausch-ja": if (fn.tausch?.fid === id && fn.tausch.wartet) { fn.tausch.wartet = false; fNeu(); } break;
     case "tausch-nein": if (fn.tausch?.fid === id && fn.tausch.wartet) fn.tausch = null; fHinweis(`${wer} ${d.grund === "beschaeftigt" ? "tauscht gerade mit jemand anderem" : "möchte gerade nicht tauschen"}.`); fNeu(); break;
     case "tausch-angebot": gLaden().then(() => { if (fn.tausch?.fid === id) { fn.tausch.sein = fAngebotPruefen(d.angebot); fn.tausch.meinOk = fn.tausch.seinOk = null; fNeu(); } }); break;
@@ -236,6 +238,12 @@ async function fMemoryAnnehmen(code) {
   try { await kspielLaden(); } catch { fHinweis("Memory konnte nicht geladen werden."); return; }
   window.kspMemBeitreten?.(code);
 }
+// ----- Poker-Einladung: öffnet einen eigenen Tisch und lädt den Freund dorthin ein -----
+async function fPokerEinladen(id) {
+  if (!fOnline(id)) return;
+  pokerStarten("einladen", null, code => fSenden(id, {t: "poker", code, info: `Tisch ${code}`}));
+}
+async function fPokerAnnehmen(code) { pokerStarten("beitreten", code); }
 async function fSchachAnnehmen(code) {
   try { gZu(); } catch {}
   if (typeof scAnnehmen === "function") scAnnehmen(code);
@@ -257,6 +265,60 @@ function fGeschenkMachen(id, wahl) {
   if (typeof aufgabeMelden === "function") aufgabeMelden("geschenk", 1);
   return code;
 }
+
+// ===== Ausstehende Spieleanfragen (Glocke oben links + Menü) =====
+// Einladungen bleiben 3 Minuten offen – auch wenn der Hinweis unten schon weg ist.
+const F_SA_DAUER = 180000, fSA = [];
+function fSpielAnfrage(id, spiel, icon, text, info, annehmen, ablehnen, jaText = "Annehmen") {
+  const alt = fSA.findIndex(a => a.von === id && a.spiel === spiel); if (alt >= 0) fSA.splice(alt, 1);
+  const a = {key: Math.random().toString(36).slice(2), von: id, spiel, icon, text, info, jaText, zeit: Date.now(), annehmen, ablehnen};
+  fSA.unshift(a); if (fSA.length > 20) fSA.pop();
+  fHinweis(`${text}${info ? ` <small>(${esc(info)})</small>` : ""}`, [[jaText, () => fSAErledigen(a.key, true)], ["Ablehnen", () => fSAErledigen(a.key, false)]], 60000);
+  fSAZeigen(true);
+}
+function fSAErledigen(key, ja) {
+  const i = fSA.findIndex(a => a.key === key); if (i < 0) return;
+  const [a] = fSA.splice(i, 1); fSAZeigen();
+  document.getElementById("saPanel")?.setAttribute("hidden", "");
+  try { ja ? a.annehmen() : a.ablehnen(); } catch {}
+}
+function fSAAufraeumen() { const jetzt = Date.now(); for (let i = fSA.length - 1; i >= 0; i--) if (jetzt - fSA[i].zeit > F_SA_DAUER) fSA.splice(i, 1); }
+function fSAZeigen(neu) {
+  fSAAufraeumen();
+  const n = fSA.length, glocke = document.getElementById("saGlocke"), zahl = document.getElementById("saZahl"), kachel = document.getElementById("saKachelZahl");
+  if (zahl) { zahl.textContent = n; zahl.hidden = !n; }
+  if (kachel) kachel.textContent = n ? `${n} offen` : "Keine offen";
+  if (glocke) { glocke.classList.toggle("hat", !!n); if (neu) { glocke.classList.remove("klingelt"); void glocke.offsetWidth; glocke.classList.add("klingelt"); } }
+  const panel = document.getElementById("saPanel"); if (!panel || panel.hidden) return;
+  const me = fStand();
+  panel.innerHTML = `<div class="sa-kopf"><b>🔔 Spieleanfragen</b><button type="button" class="sa-zu" aria-label="Schließen">×</button></div>
+    ${n ? fSA.map(a => { const f = fFreund(a.von), rest = Math.max(0, Math.ceil((F_SA_DAUER - (Date.now() - a.zeit)) / 60000));
+      return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)} · ${fOnline(a.von) ? "online" : "offline"} · läuft in ${rest} Min. ab</small></div>
+        <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ablehnen</button></div></div>`; }).join("")
+      : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory oder Poker einladen, landen die Einladungen hier.</small></p>'}
+    ${me.anfragen.length ? `<button type="button" class="sa-link" data-sa-freunde>👥 ${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen →</button>` : ""}`;
+}
+function fSAPanel(auf) {
+  const panel = document.getElementById("saPanel"); if (!panel) return;
+  panel.hidden = auf === undefined ? !panel.hidden : !auf;
+  document.getElementById("saGlocke")?.setAttribute("aria-expanded", String(!panel.hidden));
+  fSAZeigen();
+}
+document.getElementById("saGlocke")?.addEventListener("click", e => { e.stopPropagation(); fSAPanel(); });
+document.getElementById("saPanel")?.addEventListener("click", e => {
+  e.stopPropagation();
+  const t = e.target;
+  if (t.closest(".sa-zu")) return fSAPanel(false);
+  const ja = t.closest("[data-sa-ja]"), nein = t.closest("[data-sa-nein]");
+  if (ja) return fSAErledigen(ja.dataset.saJa, true);
+  if (nein) return fSAErledigen(nein.dataset.saNein, false);
+  if (t.closest("[data-sa-freunde]")) { fSAPanel(false); gachaOeffnen("freunde"); }
+});
+document.addEventListener("click", e => { const p = document.getElementById("saPanel"); if (p && !p.hidden && !e.target.closest("#saPanel,#saGlocke,[data-sa-oeffnen]")) fSAPanel(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = document.getElementById("saPanel"); if (p && !p.hidden) fSAPanel(false); } });
+document.querySelectorAll("[data-sa-oeffnen]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); try { menuZu(); } catch {} fSAPanel(true); }));
+setInterval(() => fSAZeigen(), 15000);
+fSAZeigen();
 
 // ----- Hinweise (unten links, mit Knöpfen) -----
 function fHinweis(html, knoepfe = [], dauer = 9000) {
@@ -462,7 +524,7 @@ function gFreundeZeigen() {
   const nOn = alle.filter(f => fOnline(f.id)).length;
   const sichtbar = alle.filter(f => (fi.nur !== "online" || fOnline(f.id)) && (!fi.suche || f.name.toLowerCase().includes(fi.suche.toLowerCase())));
   const konto = typeof kontoAktiv === "function" && kontoAktiv();
-  const SPIELE = [["duell", "⚔", "Kartenduell"], ["schach", "♞&#xFE0E;", "Schach"], ["songlive", "♪", "Song-Quiz"], ["memory", "🧠", "Memory"]];
+  const SPIELE = [["duell", "⚔", "Kartenduell"], ["schach", "♞&#xFE0E;", "Schach"], ["songlive", "♪", "Song-Quiz"], ["memory", "🧠", "Memory"], ["pokerinv", "🂡", "Poker"]];
   const karte = f => {
     const on = fOnline(f.id), tun = on ? (fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : f.gesehen ? "offline" : "noch nie verbunden";
     const p = f.profil;
@@ -543,6 +605,7 @@ function gFreundeZeigen() {
   g.inhalt.querySelectorAll("[data-schach]").forEach(b => b.addEventListener("click", () => { zu(); fSchachEinladen(b.dataset.schach); }));
   g.inhalt.querySelectorAll("[data-songlive]").forEach(b => b.addEventListener("click", () => { zu(); fSongEinladen(b.dataset.songlive); }));
   g.inhalt.querySelectorAll("[data-memory]").forEach(b => b.addEventListener("click", () => { zu(); fMemoryEinladen(b.dataset.memory); }));
+  g.inhalt.querySelectorAll("[data-pokerinv]").forEach(b => b.addEventListener("click", () => { zu(); fPokerEinladen(b.dataset.pokerinv); }));
   g.inhalt.querySelectorAll("[data-geschenk]").forEach(b => b.addEventListener("click", () => { fn.geschenk = {an: b.dataset.geschenk, wahl: {}, suche: ""}; gFreundeZeigen(); }));
   g.inhalt.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => kopieren(b.dataset.code, b)));
   g.inhalt.querySelectorAll("[data-umbenennen]").forEach(b => b.addEventListener("click", () => {
@@ -581,6 +644,8 @@ function fTaetigkeit() {
   if (typeof du !== "undefined" && du.laeuft) return du.modus === "ki" ? `duelliert sich gegen ${du.gegner?.name || "die KI"}` : "ist in einem Live-Duell";
   if (fOffen("duellFenster")) return "baut am Duell-Deck";
   if (fOffen("kspFenster")) return window.kspTun?.() || "spielt ein Kartenspiel";
+  if (document.querySelector(".kr.da")) return "ist im Katzenzimmer";
+  if (document.querySelector(".pk.offen")) return window.pkTun?.() || "spielt Poker";
   if (g.el.classList.contains("offen")) return F_GACHA_TUN[g.tab] || "ist im Gacha";
   for (const [id, t] of Object.entries(F_FENSTER_TUN)) if (fOffen(id)) return t;
   if (menu.classList.contains("offen")) return "schaut ins Menü";

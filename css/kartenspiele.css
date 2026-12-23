@@ -206,3 +206,15 @@
 .ksp.wackeln{animation:slWackeln .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes slWackeln{10%,90%{translate:-2px 1px}20%,80%{translate:4px -2px}30%,50%,70%{translate:-6px 2px}40%,60%{translate:6px -1px}}
 @media(prefers-reduced-motion:reduce){.slot-maschine::before,.sg-strahlen,.slot-walze.spannung,.slot-zelle.gewinn span,.sg-titel i{animation:none!important}.ksp.wackeln{animation:none}}
+
+/* ----- Spider ----- */
+.sp-farben{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(480px,100%)}
+.sp-farben button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit;font:inherit;cursor:pointer}
+.sp-farben button small{opacity:.75;font-size:12px}
+.sp-farben button[aria-pressed=true]{border-color:#5865F2;background:rgba(88,101,242,.25);box-shadow:0 0 0 1px #5865F2}
+.sol-brett.spider .sol-platz[data-platz^="a-"]{font-size:calc(var(--cw) * .17);border-style:dotted}
+.sol-brett.spider .sol-platz[data-platz="stock"]{cursor:pointer}
+.sol-platz.blitz{animation:spBlitz .8s ease-out}
+@keyframes spBlitz{0%{box-shadow:0 0 0 0 rgba(255,214,93,.9)}100%{box-shadow:0 0 0 18px rgba(255,214,93,0)}}
+[data-sp-austeilen].wackel{animation:solWackel .3s}
+[data-sp-austeilen]:disabled{opacity:.45;cursor:default}

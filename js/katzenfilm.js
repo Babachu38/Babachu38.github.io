@@ -115,7 +115,7 @@ const katzeHTML = note => (katzeFertig ||= voxelKatze("§NOTE§")).replace("§NO
 const stuhlHTML = () => stuhlFertig ||= stuhl();
 // Wird schon beim Öffnen des Futter-Tabs im Leerlauf aufgerufen, damit der Film sofort startet
 window.katzenFilmVorbereiten = () => { gesichterBauen(); katzeHTML(""); stuhlHTML(); };
-function voxelKatze(note) {
+function voxelKatze(note, raum) {
   const fellAlle = {alle: fell};
   // Schwanz: Kette aus 5 Gliedern, jedes wedelt ein wenig nach (Welle)
   const glied = (i, rest) => gelenk(`kf-vschw kf-vschw${i}`, `translate3d(0,${i ? -40 : 0}px,0) rotateZ(${[34, -14, -22, -26, -20][i]}deg)`,
@@ -125,7 +125,7 @@ function voxelKatze(note) {
     vbox("", 0, -13, 0, 46, 26, 18, {v: ohrVorne, alle: fell}) + vbox("", s * -2, -36, 0, 26, 20, 14, fellAlle));
   const bein = s => gelenk(`kf-vbein ${s < 0 ? "kf-vbeinL" : "kf-vbeinR"}`, `translate3d(${s * 40}px,-130px,62px)`,
     vbox("", 0, 65, 0, 34, 130, 34, {v: beinVorne, s: beinVorne, u: weiss, alle: fell})
-    + platte("kf-vbesteck", s * -2, 66, 19, 30, 110, s < 0 ? gabel : messer));
+    + (raum ? "" : platte("kf-vbesteck", s * -2, 66, 19, 30, 110, s < 0 ? gabel : messer)));
   const kopf = gelenk("kf-vkopf", "translate3d(0,-180px,8px)", gelenk("kf-vdick", "translate3d(0,0,0)", gelenk("kf-vbacken", "translate3d(0,0,0)",
       vbox("kf-vkopfbox", 0, -75, 0, 200, 150, 150, {v: GESICHT.normal, o: (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); }, alle: fell}, {vK: "kf-vgesicht"})
       + ohr(-1) + ohr(1)
@@ -135,14 +135,15 @@ function voxelKatze(note) {
       + `<i class="kf-vmund" style="transform:translate3d(0,-12px,104px)"></i>`
       + gelenk("kf-vschein", "translate3d(0,-200px,0)", Array.from({length: 8}, (_, i) => { const a = i / 8 * Math.PI * 2; return vbox("", Math.round(Math.cos(a) * 70), 0, Math.round(Math.sin(a) * 70), 16, 10, 16, {alle: gold}); }).join(""))
       + vbox("kf-vschweiss", 112, -132, 30, 12, 18, 12, {alle: fuellen("#9fd8ff")})
+      + (raum ? "§KOPF§" : "")
   )));
   return `<div class="kf-vp kf-v" style="transform:translate3d(0,-150px,-215px) scale3d(1.15,1.15,1.15)">` + gelenk("kf-vganz", "translate3d(0,0,0)",
       gelenk("kf-vschwanz", "translate3d(52px,-12px,-48px)", schwanz)
     + gelenk("kf-vbauch", "translate3d(0,0,0)", vbox("", 0, -90, 0, 130, 180, 120, {v: torsoVorne, alle: fell})
-        + platte("kf-vserviette", 0, -128, 61.5, 100, 90, serviette))
+        + (raum ? "§HALS§" : platte("kf-vserviette", 0, -128, 61.5, 100, 90, serviette)))
     + bein(-1) + bein(1) + kopf
-    + gelenk("kf-vschild", "translate3d(205px,40px,70px)", vbox("", 0, -140, 0, 10, 280, 10, {alle: holz})
-        + vbox("", 0, -300, 0, 124, 86, 12, {alle: fuellen("#fbf7ee")}, {vK: "kf-vtafel", vI: `<span class="kf-note">${note}</span>`}))
+    + (raum ? "" : gelenk("kf-vschild", "translate3d(205px,40px,70px)", vbox("", 0, -140, 0, 10, 280, 10, {alle: holz})
+        + vbox("", 0, -300, 0, 124, 86, 12, {alle: fuellen("#fbf7ee")}, {vK: "kf-vtafel", vI: `<span class="kf-note">${note}</span>`})))
   ) + `</div>`;
 }
 // Gesichter (gleiche Fellpixel, nur die Augen ändern sich)
@@ -409,4 +410,8 @@ window.katzenFilm = function (daten, fertig) {
   el.querySelector(".kf-kamera").style.perspective = P + "px";
   raf = requestAnimationFrame(bild);
 };
+// Werkzeuge für den Katzenraum (katzenraum.js)
+let raumKatzeFertig = "";
+window.kfVoxel = {vbox, gelenk, textur, fell, holz, gold, weiss, fuellen, GESICHT, gesichterBauen, VX,
+  raumKatze: () => { gesichterBauen(); return raumKatzeFertig ||= voxelKatze("", true); }};
 })();

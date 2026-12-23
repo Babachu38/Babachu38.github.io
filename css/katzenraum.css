@@ -1,0 +1,117 @@
+/* ===== Katzenraum (3D-Voxel-Zimmer) ===== */
+.kr{position:fixed;inset:0;z-index:70;background:radial-gradient(ellipse at 45% 40%,#2a2440,#0d0b18 75%);opacity:0;transition:opacity .3s;color:#fff;overflow:hidden}
+.kr.da{opacity:1}
+.kr-szene{position:absolute;inset:0;perspective:1800px;perspective-origin:50% 38%;cursor:grab;touch-action:none;transition:right .3s}
+.kr:has(.kr-store.offen) .kr-szene{right:min(380px,40vw)}
+.kr-szene:active{cursor:grabbing}
+.kr-welt{top:50%;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.kr-welt.zieht{transition:none}
+.kr .kf-v{transform:scale3d(.95,.95,.95)!important}
+.kr .kr-f{image-rendering:pixelated}
+.kr .kr-wand::after,.kr .kr-boden::after{content:"";position:absolute;inset:0;pointer-events:none}
+.kr .kr-wand.hinten::after{background:linear-gradient(90deg,rgba(0,0,0,.28),transparent 25%,transparent 80%,rgba(0,0,0,.08)),linear-gradient(0deg,rgba(0,0,0,.25),transparent 30%)}
+.kr .kr-wand.links::after{background:linear-gradient(90deg,rgba(0,0,0,.05),rgba(0,0,0,.35)),linear-gradient(0deg,rgba(0,0,0,.25),transparent 30%)}
+.kr .kr-boden::after{background:radial-gradient(ellipse at 50% 55%,transparent 30%,rgba(0,0,0,.35) 100%)}
+.kr .kr-schatten{position:absolute;left:0;top:0;width:300px;height:200px;margin:-100px 0 0 -150px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent)}
+/* Fenster */
+.kr .kr-himmel{image-rendering:auto;overflow:hidden;background-size:100% 100%}
+.kr .kr-himmel .kr-mond{position:absolute;right:16%;top:14%;width:46px;height:46px;border-radius:50%;background:#fff6d0;box-shadow:0 0 30px #fff6d0,inset -10px -4px 0 #e9dca4}
+.kr .kr-himmel .kr-stern{position:absolute;width:4px;height:4px;background:#fff;animation:krFunkel 2.4s ease-in-out infinite}
+.kr .kr-himmel .kr-wolke{position:absolute;left:-30%;width:110px;height:34px;border-radius:20px;background:#fff;box-shadow:30px -14px 0 4px #fff;animation:krWolke 40s linear infinite}
+.kr .kr-himmel .kr-wolke.klein{width:70px;height:22px;opacity:.85}
+@keyframes krFunkel{50%{opacity:.2}}
+@keyframes krWolke{to{left:120%}}
+/* Poster und Vitrine */
+.kr .kr-poster{background-size:cover;background-position:center;box-shadow:inset 0 0 0 4px #fbf7ee;image-rendering:auto}
+.kr .kr-poster.leer{display:grid;place-content:center;text-align:center;background:repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 10px,transparent 10px 20px),rgba(0,0,0,.25);box-shadow:inset 0 0 0 3px rgba(255,255,255,.35);color:rgba(255,255,255,.7)}
+.kr .kr-poster.leer b{font-size:56px;line-height:1}.kr .kr-poster.leer small{font:700 16px system-ui}
+.kr .kr-poster-knopf{position:absolute;left:0;top:0;width:146px;height:206px;margin:-103px 0 0 -73px;transform:translateZ(3px);border:0;background:none;cursor:pointer;border-radius:4px}
+.kr .kr-poster-knopf:hover{box-shadow:0 0 0 4px #ffd65d,0 0 30px rgba(255,214,93,.6)}
+.kr .kr-vkarte{background-size:cover;background-position:center;image-rendering:auto;border-radius:6px;box-shadow:0 0 0 3px #f4efe6}
+.kr .kr-vkarte.shiny::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 45%,rgba(160,220,255,.4) 52%,transparent 65%) 0 0/250% 100%;animation:krGlanz 3s linear infinite}
+@keyframes krGlanz{to{background-position:-250% 0}}
+.kr .kr-glas{background:linear-gradient(120deg,rgba(255,255,255,.22),rgba(190,225,255,.08) 40%,rgba(255,255,255,.18) 60%,rgba(190,225,255,.06));box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);backface-visibility:visible;image-rendering:auto}
+.kr .kr-schild{position:absolute;left:0;top:0;width:260px;margin:-20px 0 0 -130px;padding:8px;border-radius:8px;background:rgba(0,0,0,.6);font:700 18px system-ui;text-align:center;color:#ffd65d}
+/* Lampe, Lichter, Disco, Aquarium */
+.kr .kr-licht{position:absolute;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,226,140,.45),rgba(255,210,120,.12) 60%,transparent);pointer-events:none;animation:krLicht 4s ease-in-out infinite}
+@keyframes krLicht{50%{opacity:.75}}
+.kr .kr-birne{position:absolute;left:0;top:0;width:14px;height:18px;margin:-9px 0 0 -7px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 14px 4px var(--c);animation:krBirne 2.2s ease-in-out infinite}
+@keyframes krBirne{50%{opacity:.35;box-shadow:0 0 4px 1px var(--c)}}
+.kr .kr-kabel{position:absolute;left:-570px;top:-6px;width:1140px;height:30px;border-bottom:2px solid #2c2c2c;border-radius:0 0 50% 50%/0 0 30px 30px}
+.kr .kr-schnur{position:absolute;left:-1px;top:0;width:2px;height:100px;background:#888}
+.kr-disco{animation:krDreh 6s linear infinite}
+@keyframes krDreh{to{transform:translate3d(0,140px,0) rotateY(360deg)}}
+.kr .kr-wasser{background:linear-gradient(#3fa9e0,#1d5f8f);opacity:.85;image-rendering:auto}
+.kr-fisch{animation:krSchwimm 7s ease-in-out infinite}
+.kr-fisch.zwei{animation-duration:9s;animation-delay:-3s}
+.kr .kr-fisch-k{position:absolute;left:0;top:0;width:26px;height:14px;margin:-7px 0 0 -13px;border-radius:50% 40% 40% 50%;background:#ff8a2a;box-shadow:inset -4px 0 0 #ffb15c}
+.kr .kr-fisch-k::after{content:"";position:absolute;right:-9px;top:2px;border:5px solid transparent;border-left:10px solid #ff8a2a}
+.kr-fisch.zwei .kr-fisch-k{background:#ffd23f;transform:translateY(-22px)}
+@keyframes krSchwimm{0%{transform:translate3d(-70px,0,0)}45%{transform:translate3d(70px,8px,0)}50%{transform:translate3d(70px,8px,0) rotateY(180deg)}95%{transform:translate3d(-70px,0,0) rotateY(180deg)}100%{transform:translate3d(-70px,0,0)}}
+.kr-baumel{animation:krBaumel 2.6s ease-in-out infinite;transform-origin:50% -20px}
+@keyframes krBaumel{50%{transform:translate3d(-60px,-300px,0) rotateZ(14deg)}}
+.kr-schein{animation:krSchein 3s ease-in-out infinite}
+@keyframes krSchein{50%{transform:translateY(-10px) rotateY(180deg)}}
+.kr-gloeckchen{animation:krBimmel 1.6s ease-in-out infinite}
+@keyframes krBimmel{50%{transform:translate3d(0,-150px,66px) rotateZ(14deg)}}
+.kf-v.kr-hopp .kf-vganz{animation:kfVHops .44s cubic-bezier(.3,0,.5,1) 2}
+/* Kopfzeile und Effekte */
+.kr-kopf{position:absolute;left:14px;top:12px;right:14px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:3}
+.kr-kopf b{font-size:18px;text-shadow:0 2px 8px #000}
+.kr-hinweis{font-size:12.5px;opacity:.6}
+.kr-zu{pointer-events:auto;margin-left:auto;width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(20,22,40,.85);color:#fff;font-size:22px;cursor:pointer}
+.kr:has(.kr-store.offen) .kr-zu{margin-right:min(380px,40vw)}
+.kr-ui{position:fixed;inset:0;pointer-events:none;z-index:4}
+.kr-blase{position:fixed;translate:-50% -100%;padding:6px 14px;border-radius:16px;background:#fff;color:#3a2a20;font:800 18px system-ui;box-shadow:0 6px 18px rgba(0,0,0,.4);animation:krBlase 1.8s ease-out forwards}
+@keyframes krBlase{0%{scale:.3;opacity:0}15%{scale:1.1;opacity:1}25%{scale:1}80%{opacity:1}100%{opacity:0;translate:-50% -160%}}
+.kr-herz{position:fixed;color:#ff5f8a;font-size:22px;font-style:normal;text-shadow:0 0 8px rgba(255,95,138,.7);animation:krHerz 1.5s ease-out forwards;opacity:0}
+@keyframes krHerz{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),-110px) scale(1.2)}}
+/* Store */
+.kr-store{position:absolute;top:0;right:0;bottom:0;width:min(380px,40vw);z-index:5;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.kr-store.offen{transform:none}
+.kr-store-griff{position:absolute;left:-52px;top:50%;translate:0 -50%;width:52px;padding:12px 0;border-radius:14px 0 0 14px;border:1px solid rgba(255,255,255,.18);border-right:0;background:rgba(20,22,40,.95);color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:22px}
+.kr-store-griff span{writing-mode:vertical-rl;font:800 13px system-ui;letter-spacing:.12em;text-transform:uppercase}
+.kr-store-box{height:100%;display:flex;flex-direction:column;background:rgba(16,18,34,.97);border-left:1px solid rgba(255,255,255,.12);box-shadow:-20px 0 50px rgba(0,0,0,.4)}
+.kr-store-kopf{display:flex;align-items:center;justify-content:space-between;padding:70px 16px 10px;font-size:17px}
+.kr-store-kopf span{color:#ffd65d;font-weight:700}
+.kr-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.kr-tabs button{min-height:34px;padding:0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#ccd;font:700 12.5px system-ui;cursor:pointer}
+.kr-tabs button[aria-selected=true]{background:#5865F2;border-color:#5865F2;color:#fff}
+.kr-store-inhalt{flex:1;overflow:auto;padding:10px 12px 20px;display:flex;flex-direction:column;gap:8px}
+.kr-item{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.kr-item.aktiv{border-color:rgba(63,220,106,.5);background:rgba(63,220,106,.08)}
+.kr-item.gesperrt{opacity:.75}
+.kr-item-bild{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;background:rgba(0,0,0,.3);font-size:26px;overflow:hidden}
+.kr-item-bild img{width:100%;height:100%;object-fit:cover}
+.kr-item b{display:block;font-size:14px}.kr-item small{display:block;font-size:12px;color:#99a;margin-top:2px}
+.kr-item small.kr-frei{color:#ffd65d}
+.kr-balken{display:block;height:5px;margin-top:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}.kr-balken i{display:block;height:100%;background:#ffd65d}
+.kr-item-k{display:flex;gap:4px}
+.kr-item-k button{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid transparent;background:#5865F2;color:#fff;font:700 13px system-ui;cursor:pointer;white-space:nowrap}
+.kr-item-k button.grau{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.kr-item-k button.kaufen{background:linear-gradient(180deg,#ffcf4a,#f08a1c);color:#2a1400}
+.kr-item-k button:disabled{opacity:.4;cursor:default}
+.kr-aktiv{font-size:13px;color:#8fe3a8;font-weight:700}
+.kr-schloss{font-size:20px}
+.kr-tipp{margin:4px 2px;font-size:13px;color:#aab;line-height:1.45}
+.kr-dialog{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:rgba(0,0,0,.55)}
+.kr-dialog-box{width:min(720px,92vw);max-height:80vh;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:#161a30;border:1px solid rgba(255,255,255,.15)}
+.kr-dialog-kopf{display:flex;justify-content:space-between;align-items:center}
+.kr-dialog-kopf button{width:34px;height:34px;border-radius:9px;border:0;background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}
+.kr-suche{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font:15px system-ui;padding:0 12px}
+.kr-wahl{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.kr-wahl button{padding:0;border:2px solid transparent;border-radius:8px;background:#000;cursor:pointer;aspect-ratio:2/3;overflow:hidden}
+.kr-wahl button:hover{border-color:#ffd65d}
+.kr-wahl img{width:100%;height:100%;object-fit:cover;display:block}
+img.katze{cursor:pointer}
+@media(max-width:760px){
+  .kr:has(.kr-store.offen) .kr-szene{right:0;bottom:48vh}
+  .kr-store{top:auto;width:100%;height:48vh;transform:translateY(100%)}
+  .kr-store.offen{transform:none}
+  .kr-store-griff{left:50%;top:-44px;translate:-50% 0;width:auto;height:44px;padding:0 16px;flex-direction:row;border-radius:14px 14px 0 0;border:1px solid rgba(255,255,255,.18);border-bottom:0}
+  .kr-store-griff span{writing-mode:horizontal-tb}
+  .kr-store-kopf{padding-top:12px}
+  .kr:has(.kr-store.offen) .kr-zu{margin-right:0}
+  .kr-hinweis{display:none}
+}
+@media(prefers-reduced-motion:reduce){.kr *{animation:none!important}}

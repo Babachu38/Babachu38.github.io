@@ -22,6 +22,39 @@ menu.addEventListener("click", e => {
   if (e.target.closest("[data-schach]") && !schachGeladen()) schachOeffnen();
   if (e.target.closest("[data-badapple]") && !window.baOeffnen) skriptLaden("badapple").then(() => window.baOeffnen?.()).catch(() => alert("Bad Apple konnte nicht geladen werden."));
 });
+// Katzenzimmer: Klick auf die Katze auf der Startseite (Voxel-Katze aus dem Festmahl-Film + eigenes Zimmer)
+let katzenraumLadung = null;
+function katzenraumLaden() {
+  return katzenraumLadung ??= Promise.all([
+    katzeFilmVorladen(),
+    new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/katzenraum.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); })
+  ]).then(() => skriptLaden("katzenraum")).catch(e => { katzenraumLadung = null; throw e; });
+}
+async function katzenraumStarten() {
+  try { await gLaden(); await katzenraumLaden(); } catch { alert("Das Katzenzimmer konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  window.katzenraumOeffnen?.();
+}
+(() => {
+  const k = document.querySelector("img.katze"); if (!k) return;
+  k.setAttribute("role", "button"); k.tabIndex = 0; k.title = "Ins Katzenzimmer";
+  k.addEventListener("click", katzenraumStarten);
+  k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); katzenraumStarten(); } });
+})();
+// Poker (Skript + CSS erst beim ersten Öffnen)
+let pokerLadung = null;
+function pokerLaden() {
+  return pokerLadung ??= Promise.all([
+    new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/poker.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); }),
+    skriptLaden("poker")
+  ]).catch(e => { pokerLadung = null; throw e; });
+}
+async function pokerStarten(art, code, einladen) {
+  try { menuZu(); } catch {}
+  try { gZu(); } catch {}
+  try { await pokerLaden(); } catch { alert("Poker konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  window.pokerOeffnen?.(art, code, einladen);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-poker]")) { e.preventDefault(); pokerStarten(); } });
 // Memory & Karten-Solitär (Skript + CSS erst beim ersten Öffnen)
 function kspielLaden() {
   if (!document.getElementById("kspCss")) {

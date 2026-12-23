@@ -192,7 +192,7 @@ body[data-design=aa] .nebel::after{content:"";position:fixed;left:0;right:0;bott
 body[data-design=aa] #weltall{opacity:.35}
 body[data-design=aa] h2,body[data-design=aa] h3{font-family:"Arial Black",system-ui,sans-serif;letter-spacing:.02em;color:#fff;text-shadow:2px 2px 0 #12306e}
 body[data-design=aa] h2 a{color:#fff}
-body[data-design=aa] .liste a,body[data-design=aa] .liste .eintrag,body[data-design=aa] .player,body[data-design=aa] .menu,body[data-design=aa] .burger,
+body[data-design=aa] .liste a,body[data-design=aa] .liste .eintrag,body[data-design=aa] .player,body[data-design=aa] .menu,body[data-design=aa] .burger,.sa-glocke,
 body[data-design=aa] .top,body[data-design=aa] .projekte,body[data-design=aa] .projekte li a,body[data-design=aa] .karte,body[data-design=aa] .dle-suche input,body[data-design=aa] .dle-vorschlaege,
 body[data-design=aa] .rang-liste li,body[data-design=aa] .u-karte,body[data-design=aa] .r-tipps li{
  background:rgba(14,24,64,.88);border:3px solid #f4f1ea;border-radius:10px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
@@ -509,7 +509,7 @@ body[data-design=ff7] .nebel{background:
 body[data-design=ff7] h2,body[data-design=ff7] h3{font-family:Cinzel,serif;letter-spacing:.03em}
 body[data-design=ff7] h2 a{color:#e8f0ff}
 body[data-design=ff7] .liste a,body[data-design=ff7] .liste .eintrag,body[data-design=ff7] .karte,body[data-design=ff7] .dle-ende,
-body[data-design=ff7] .player,body[data-design=ff7] .menu,body[data-design=ff7] .burger,body[data-design=ff7] .dle-suche input,body[data-design=ff7] .dle-vorschlaege{
+body[data-design=ff7] .player,body[data-design=ff7] .menu,body[data-design=ff7] .burger,.sa-glocke,body[data-design=ff7] .dle-suche input,body[data-design=ff7] .dle-vorschlaege{
  background:linear-gradient(180deg,#2348b8 0%,#0c1f6e 55%,#050f3c 100%);border:2px solid #dfe6ff;border-radius:8px;
  box-shadow:inset 0 0 0 1px #1a2c78,0 4px 18px rgba(0,0,0,.5);color:#fff;text-shadow:1px 1px 0 #000}
 body[data-design=ff7] .liste a:hover,body[data-design=ff7] .karte:hover:not(:disabled){background:linear-gradient(180deg,#3460d8,#142a88 60%,#081650)}
@@ -533,7 +533,7 @@ body[data-design=smt] .kagutsuchi{display:block;position:fixed;left:50%;top:-14v
 body[data-design=smt] h2,body[data-design=smt] h3,body[data-design=smt] .dle-kopf div{font-family:"Marcellus SC",serif;letter-spacing:.06em}
 body[data-design=smt] h2 a{color:#f3f6f8}
 body[data-design=smt] .liste a,body[data-design=smt] .liste .eintrag,body[data-design=smt] .karte,body[data-design=smt] .dle-ende,
-body[data-design=smt] .player,body[data-design=smt] .menu,body[data-design=smt] .burger,body[data-design=smt] .dle-suche input,body[data-design=smt] .dle-vorschlaege{
+body[data-design=smt] .player,body[data-design=smt] .menu,body[data-design=smt] .burger,.sa-glocke,body[data-design=smt] .dle-suche input,body[data-design=smt] .dle-vorschlaege{
  background:rgba(6,7,9,.82);border:1px solid rgba(240,244,246,.55);border-radius:2px;box-shadow:0 0 0 3px rgba(0,0,0,.35)}
 body[data-design=smt] .liste a:hover,body[data-design=smt] .karte:hover:not(:disabled){border-color:#4dffa6;box-shadow:0 0 14px rgba(77,255,166,.35)}
 body[data-design=smt] .liste small{color:#b7bec4}
@@ -591,7 +591,7 @@ body[data-design=aa] *:not(.song-platte):not(.song-platte *):not(.rund img):not(
 body[data-design=aa] .katze{border:4px solid #f4f1ea;transform:none;box-shadow:0 0 0 4px #0a1238,8px 8px 0 4px rgba(0,0,0,.5)}
 body[data-design=aa] h2,body[data-design=aa] h3{font-weight:700;text-shadow:2px 2px 0 #0a1238;letter-spacing:.04em}
 /* Pixel-Rahmen: weiß, dunkelblau, harter Schatten */
-body[data-design=aa] :is(.liste a,.liste .eintrag,.player,.burger,.top,.projekte li a,.karte,.dle-suche input,.dle-vorschlaege,.rang-liste li,.u-karte,.r-tipps li,.haupt-vitrine,.menu .m-kachel,.menu .m-gacha,.menu .m-design button,.menu .m-gacha-knoepfe button,.top-extra button,.socials a,.socials button,.spiel-kopf .zu){
+body[data-design=aa] :is(.liste a,.liste .eintrag,.player,.burger,.sa-glocke,.top,.projekte li a,.karte,.dle-suche input,.dle-vorschlaege,.rang-liste li,.u-karte,.r-tipps li,.haupt-vitrine,.menu .m-kachel,.menu .m-gacha,.menu .m-design button,.menu .m-gacha-knoepfe button,.top-extra button,.socials a,.socials button,.spiel-kopf .zu){
  border:3px solid #f4f1ea!important;box-shadow:0 0 0 3px #0a1238,5px 5px 0 3px rgba(0,0,0,.45)!important}
 body[data-design=aa] :is(.haupt-vitrine,.menu .m-kachel,.menu .m-gacha,.menu .m-design button,.menu .m-gacha-knoepfe button,.top-extra button){background:rgba(14,24,64,.92)}
 body[data-design=aa] :is(.menu .m-kachel,.top-extra button,.menu .m-gacha-knoepfe button,.projekte li a):hover{background:#1d48a8;border-color:#ffd65d!important}
@@ -677,7 +677,7 @@ body[data-design=p3] #weltall{opacity:.9}
 body[data-design=p3] h2,body[data-design=p3] h3,body[data-design=p3] .dle-kopf div{font-family:"Saira Condensed",system-ui,sans-serif;font-style:italic;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#7fe6ff;text-shadow:0 0 12px rgba(63,208,255,.45)}
 body[data-design=p3] h2 a{color:#7fe6ff}
 body[data-design=p3] .liste a,body[data-design=p3] .liste .eintrag,body[data-design=p3] .karte,body[data-design=p3] .dle-ende,body[data-design=p3] .projekte li a,
-body[data-design=p3] .haupt-vitrine,body[data-design=p3] .top-extra button,body[data-design=p3] .player,body[data-design=p3] .burger,
+body[data-design=p3] .haupt-vitrine,body[data-design=p3] .top-extra button,body[data-design=p3] .player,body[data-design=p3] .burger,.sa-glocke,
 body[data-design=p3] .dle-suche input,body[data-design=p3] .dle-vorschlaege,body[data-design=p3] .menu .m-kachel,body[data-design=p3] .menu .m-gacha,body[data-design=p3] .menu .m-gacha-knoepfe button,body[data-design=p3] .menu .m-design button{
  background:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.78));border:1px solid rgba(127,230,255,.35);border-radius:4px 14px 4px 14px;box-shadow:0 6px 18px rgba(0,10,40,.45),inset 0 1px 0 rgba(190,240,255,.18)}
 body[data-design=p3] .liste a:hover,body[data-design=p3] .projekte li a:hover,body[data-design=p3] .karte:hover:not(:disabled),
@@ -2134,7 +2134,7 @@ body[data-design=bc]{background:#050203;color:#ece4dc;--box-bg:linear-gradient(1
 body[data-design=bc] .nebel{background:radial-gradient(ellipse 90% 45% at 50% 115%,rgba(150,10,18,.55),transparent 65%),radial-gradient(ellipse 50% 35% at 10% 0%,rgba(80,0,10,.4),transparent 60%),radial-gradient(ellipse 50% 35% at 95% 10%,rgba(60,0,8,.35),transparent 60%),radial-gradient(ellipse at 50% 45%,#120507,#020102 75%)}
 body[data-design=bc] :is(h2,h3,.dle-kopf div){font-family:Cinzel,serif;letter-spacing:.05em;text-shadow:0 0 14px rgba(200,20,30,.55),0 2px 0 #000}
 body[data-design=bc] h2 a,body[data-design=bc] .spiel-kopf h2{color:#d8b56a}
-body[data-design=bc] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(160deg,rgba(30,10,12,.92),rgba(8,4,5,.94));border:1px solid rgba(150,28,34,.55);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 0 0 1px rgba(201,162,90,.08)}
+body[data-design=bc] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.sa-glocke,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(160deg,rgba(30,10,12,.92),rgba(8,4,5,.94));border:1px solid rgba(150,28,34,.55);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 0 0 1px rgba(201,162,90,.08)}
 body[data-design=bc] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:linear-gradient(160deg,rgba(60,10,14,.95),rgba(14,4,6,.95));border-color:#d02a30;box-shadow:0 0 18px rgba(208,42,48,.35)}
 body[data-design=bc] :is(.liste small,.m-kachel small,.player .titel small){color:#b9a59c}
 body[data-design=bc] .menu{background:#070203f2}
@@ -2151,7 +2151,7 @@ body[data-design=dr]{background:#0b0b0f;color:#f5f2f6;--box-bg:linear-gradient(1
 body[data-design=dr] .nebel{background:radial-gradient(circle at 1px 1px,rgba(255,45,138,.22) 1px,transparent 1.6px) 0 0/9px 9px,linear-gradient(115deg,#0b0b0f 0 52%,#1a1a20 52% 100%)}
 body[data-design=dr] :is(h2,h3,.dle-kopf div){font-family:"Saira Condensed",system-ui,sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-shadow:3px 3px 0 #000}
 body[data-design=dr] h2 a,body[data-design=dr] .spiel-kopf h2{color:#ff2d8a}
-body[data-design=dr] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:#111116;border:1px solid #ff2d8a;border-radius:0;box-shadow:4px 4px 0 #ff2d8a}
+body[data-design=dr] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.sa-glocke,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:#111116;border:1px solid #ff2d8a;border-radius:0;box-shadow:4px 4px 0 #ff2d8a}
 body[data-design=dr] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:#1c1c24;border-color:#ff2d8a}
 body[data-design=dr] :is(.liste small,.m-kachel small,.player .titel small){color:#d9b8c9}
 body[data-design=dr] .menu{background:#0b0b0ff2}
@@ -2168,7 +2168,7 @@ body[data-design=sh2]{background:#1a1b1a;color:#dcd9d2;--box-bg:linear-gradient(
 body[data-design=sh2] .nebel{background:radial-gradient(ellipse 120% 60% at 50% 55%,rgba(170,172,166,.45),transparent 75%),linear-gradient(180deg,#4a4c48 0%,#6f716c 35%,#8a8c86 60%,#8f918b 100%)}
 body[data-design=sh2] :is(h2,h3,.dle-kopf div){font-family:Georgia,"Times New Roman",serif;letter-spacing:.12em;font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
 body[data-design=sh2] h2 a,body[data-design=sh2] .spiel-kopf h2{color:#ece8df}
-body[data-design=sh2] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(180deg,rgba(40,38,35,.88),rgba(22,21,19,.9));border:1px solid rgba(120,60,45,.6);border-radius:2px;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+body[data-design=sh2] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.sa-glocke,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(180deg,rgba(40,38,35,.88),rgba(22,21,19,.9));border:1px solid rgba(120,60,45,.6);border-radius:2px;box-shadow:0 8px 22px rgba(0,0,0,.55)}
 body[data-design=sh2] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:linear-gradient(180deg,rgba(60,48,42,.9),rgba(30,24,21,.92));border-color:#9d2a22}
 body[data-design=sh2] :is(.liste small,.m-kachel small,.player .titel small){color:#a9a49a}
 body[data-design=sh2] .menu{background:#1a1b1af2}
@@ -2219,7 +2219,7 @@ body[data-design=zls]{background:#1a0820;color:#fff0f7;--box-bg:linear-gradient(
 body[data-design=zls] .nebel{background:radial-gradient(ellipse 80% 40% at 50% 0%,rgba(255,95,162,.35),transparent 70%),radial-gradient(ellipse 70% 30% at 50% 100%,rgba(199,125,255,.35),transparent 70%),radial-gradient(circle at 1px 1px,rgba(255,180,220,.12) 1px,transparent 1.6px) 0 0/14px 14px,linear-gradient(180deg,#2a0a2e,#1a0820 55%,#12041a)}
 body[data-design=zls] :is(h2,h3,.dle-kopf div){font-family:"Mochiy Pop One",system-ui,sans-serif;font-weight:400;color:#ffd1e8;text-shadow:2px 2px 0 #b0236b,0 0 14px rgba(255,95,162,.6)}
 body[data-design=zls] h2 a,body[data-design=zls] .spiel-kopf h2{color:#ffd1e8}
-body[data-design=zls] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(160deg,rgba(70,16,60,.88),rgba(36,8,40,.9));border:2px dashed rgba(255,122,182,.75);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4),inset 0 0 0 3px rgba(26,8,32,.6)}
+body[data-design=zls] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.sa-glocke,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(160deg,rgba(70,16,60,.88),rgba(36,8,40,.9));border:2px dashed rgba(255,122,182,.75);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4),inset 0 0 0 3px rgba(26,8,32,.6)}
 body[data-design=zls] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:linear-gradient(160deg,rgba(110,24,90,.92),rgba(50,10,56,.92));border-color:#8fe388;box-shadow:0 0 20px rgba(255,95,162,.45)}
 body[data-design=zls] :is(.liste small,.m-kachel small,.player .titel small){color:#e6b3d0}
 body[data-design=zls] .menu{background:#1a0820f2}
@@ -2357,3 +2357,23 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 .f-tausch,.f-profil{background:var(--box-bg,rgba(20,22,40,.85));border:var(--box-randb,1px) solid var(--box-rand,rgba(255,255,255,.1));border-radius:var(--box-r,14px);box-shadow:var(--box-schatten,none)}
 
 .top-extra button:last-child:nth-child(odd){grid-column:1/-1}
+
+/* ===== Ausstehende Spieleanfragen ===== */
+.sa-glocke{position:fixed;top:12px;left:116px;z-index:8;width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.8);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-items:center;font-size:19px;padding:0;color:#fff}
+.sa-glocke span{opacity:.55;transition:opacity .2s}
+.sa-glocke.hat span{opacity:1}
+.sa-glocke:hover{border-color:rgba(143,160,255,.6)}
+.sa-glocke b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#ff4d6d;color:#fff;font:800 11.5px/20px system-ui;box-shadow:0 0 0 2px #14162b}
+.sa-glocke.klingelt span{animation:saKlingeln .9s ease}
+@keyframes saKlingeln{10%,30%,50%,70%{rotate:16deg}20%,40%,60%{rotate:-16deg}80%{rotate:0deg}}
+.sa-panel{position:fixed;top:64px;left:12px;z-index:40;width:min(400px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;padding:12px;border-radius:16px;background:rgba(18,20,38,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.6);animation:frAuf .16s ease-out}
+.sa-kopf{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+.sa-zu{width:32px;height:32px;border-radius:9px;border:0;background:rgba(255,255,255,.07);color:#fff;font-size:18px;cursor:pointer}
+.sa-eintrag{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:8px}
+.sa-icon{grid-row:1/3;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(88,101,242,.25);font-size:18px}
+.sa-text>b{display:block;font-size:14px;line-height:1.35}.sa-text>b b{display:inline}.sa-text small{color:#99a;font-size:12px}
+.sa-knoepfe{grid-column:2;display:flex;gap:6px;margin-top:4px}
+.sa-knoepfe button{min-height:32px;padding:0 12px;border-radius:9px;border:1px solid transparent;background:#5865F2;color:#fff;font:700 13px system-ui;cursor:pointer}
+.sa-knoepfe button.grau{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.sa-leer{margin:10px 4px;color:#aab;font-size:14px;line-height:1.5}.sa-leer small{font-size:12.5px;color:#889}
+.sa-link{width:100%;min-height:36px;margin-top:4px;border-radius:10px;border:1px dashed rgba(255,214,93,.5);background:rgba(255,214,93,.08);color:#ffd65d;font:700 13px system-ui;cursor:pointer}

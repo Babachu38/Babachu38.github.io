@@ -361,21 +361,29 @@
     return {eigen, fremd};
   }
 
+  const SP_LOHN = {1: 40, 2: 80, 4: 150};
   function solStart() {
     uhrStopp();
     const {eigen} = solEigene(), nEigen = SOL_EL.reduce((a, e) => a + Math.min(13, eigen[e].length), 0);
-    const rek = lsGet("solRekord", null), rest = lohnRest("solitaer"), drei = lsGet("solDrei", false);
+    const art = lsGet("solArt", "klondike"), spF = lsGet("spiderFarben", 1), rest = lohnRest("solitaer"), drei = lsGet("solDrei", false);
+    const rek = art === "spider" ? lsGet("spiderRekord", {})[spF] : lsGet("solRekord", null);
     inhalt.innerHTML = `<div class="ksp-start">
-      <p>Klassisches Klondike mit deinen Karten. Lege die Karten absteigend und <b>abwechselnd warm und kalt</b> an:</p>
-      <div class="sol-regel"><span class="warm">🔥 Feuer · ☀ Licht = warm</span><span class="kalt">💧 Wasser · 🌑 Finsternis = kalt</span></div>
-      <p>Ziel: Alle vier Elemente von <b>Ass</b> (schwächste Karte) bis <b>König</b> (stärkste Karte) ablegen. Der Rang hängt von der Duell-Power ab – jede Partie mischt neue Karten.</p>
-      <p class="info">${nEigen >= 52 ? "Alle 52 Karten kommen aus deiner Sammlung." : `${nEigen} von 52 Karten kommen aus deiner Sammlung, der Rest wird mit anderen Karten des passenden Elements aufgefüllt.`}</p>
-      <label class="ksp-option"><input type="checkbox" id="solDrei" ${drei ? "checked" : ""}> Drei Karten ziehen (schwerer)</label>
-      <div class="ksp-knoepfe"><button type="button" class="ksp-knopf haupt" data-sol-neu>Spiel starten</button>${sol && !sol.fertig ? '<button type="button" class="ksp-knopf" data-sol-weiter>Weiterspielen</button>' : ""}</div>
-      <p class="info">${rek ? `🏆 Bestzeit ${zeit(rek.sek)} · ${rek.zuege} Züge · ` : ""}${rest ? `Heute gibt es noch ${rest}× +60 ✨ für einen Sieg.` : "Für heute gab es schon genug Sternenstaub."}</p></div>`;
+      <div class="ksp-modus" role="tablist"><button type="button" role="tab" data-sol-art="klondike" aria-selected="${art === "klondike"}">♠ Klondike</button><button type="button" role="tab" data-sol-art="spider" aria-selected="${art === "spider"}">🕷 Spider</button></div>
+      ${art === "spider" ? `
+        <p>Spider mit <b>104 Karten</b> auf 10 Stapeln. Lege Karten absteigend an – egal welches Element. Bewegen lassen sich aber nur Reihen <b>eines</b> Elements. Eine komplette Reihe von <b>König bis Ass</b> in einem Element wird abgelegt.</p>
+        <div class="sp-farben" role="group" aria-label="Anzahl Elemente">${[1, 2, 4].map(n => `<button type="button" data-sp-farben="${n}" aria-pressed="${n === spF}"><b>${n} ${n === 1 ? "Element" : "Elemente"}</b><small>${n === 1 ? "Leicht" : n === 2 ? "Mittel" : "Schwer"} · +${SP_LOHN[n]} ✨</small></button>`).join("")}</div>
+        <p class="info">Hast du keinen Zug mehr, teilt „Austeilen“ eine neue Karte auf jeden Stapel aus (5× möglich, kein Stapel darf leer sein).</p>`
+      : `<p>Klassisches Klondike mit deinen Karten. Lege die Karten absteigend und <b>abwechselnd warm und kalt</b> an:</p>
+        <div class="sol-regel"><span class="warm">🔥 Feuer · ☀ Licht = warm</span><span class="kalt">💧 Wasser · 🌑 Finsternis = kalt</span></div>
+        <p>Ziel: Alle vier Elemente von <b>Ass</b> (schwächste Karte) bis <b>König</b> (stärkste Karte) ablegen.</p>
+        <label class="ksp-option"><input type="checkbox" id="solDrei" ${drei ? "checked" : ""}> Drei Karten ziehen (schwerer)</label>`}
+      <p class="info">Der Rang hängt von der Duell-Power ab (Ass = schwächste, König = stärkste Karte), jede Partie mischt neu. ${nEigen >= 52 ? "Alle Karten kommen aus deiner Sammlung." : `${nEigen} von 52 Karten kommen aus deiner Sammlung, der Rest wird aufgefüllt.`}</p>
+      <div class="ksp-knoepfe"><button type="button" class="ksp-knopf haupt" data-sol-neu>Spiel starten</button>${sol && !sol.fertig && (sol.art || "klondike") === art ? '<button type="button" class="ksp-knopf" data-sol-weiter>Weiterspielen</button>' : ""}</div>
+      <p class="info">${rek ? `🏆 Bestzeit ${zeit(rek.sek)} · ${rek.zuege} Züge · ` : ""}${rest ? `Heute gibt es noch ${rest}× Sternenstaub für einen Sieg.` : "Für heute gab es schon genug Sternenstaub."}</p></div>`;
   }
 
   function solNeu() {
+    if (lsGet("solArt", "klondike") === "spider") return spiderNeu();
     const {eigen, fremd} = solEigene(), karten = {};
     let n = 0;
     for (const e of SOL_EL) {
@@ -384,7 +392,22 @@
     }
     const ids = mischen(Object.keys(karten)), tab = [], offen = new Set();
     for (let i = 0; i < 7; i++) { tab.push(ids.splice(0, i + 1)); offen.add(tab[i][i]); }
-    sol = {karten, stock: ids, waste: [], found: Object.fromEntries(SOL_EL.map(e => [e, []])), tab, offen, zuege: 0, sek: 0, verlauf: [], fertig: false, drei: lsGet("solDrei", false), gestartet: false};
+    sol = {art: "klondike", spalten: 7, karten, stock: ids, waste: [], found: Object.fromEntries(SOL_EL.map(e => [e, []])), ablage: [], tab, offen, zuege: 0, sek: 0, verlauf: [], fertig: false, drei: lsGet("solDrei", false), gestartet: false};
+    solAufbauen();
+  }
+  // Spider: 104 Karten = 8 Reihen à 13. Bei 1 Element 8×, bei 2 Elementen 4× (eins warm, eins kalt), bei 4 Elementen 2× jede Reihe.
+  function spiderNeu() {
+    const n = [1, 2, 4].includes(lsGet("spiderFarben", 1)) ? lsGet("spiderFarben", 1) : 1;
+    const els = n === 4 ? SOL_EL : n === 2 ? [mischen(["feuer", "licht"])[0], mischen(["wasser", "finsternis"])[0]] : [mischen(SOL_EL)[0]];
+    const {eigen, fremd} = solEigene(), karten = {};
+    let z = 0;
+    for (const e of els) {
+      const reihe = [...mischen(eigen[e]), ...mischen(fremd[e])].slice(0, 13).sort((a, b) => a.d.atk - b.d.atk || a.d.leben - b.d.leben || a.k.titel.localeCompare(b.k.titel));
+      for (let kopie = 0; kopie < 8 / n; kopie++) reihe.forEach(({k, d}, r) => { const id = "c" + z++; karten[id] = {id, k, d, el: e, rang: r + 1, warm: WARM.has(e)}; });
+    }
+    const ids = mischen(Object.keys(karten)), tab = [], offen = new Set();
+    for (let i = 0; i < 10; i++) { tab.push(ids.splice(0, i < 4 ? 6 : 5)); offen.add(tab[i].at(-1)); }
+    sol = {art: "spider", spalten: 10, farben: n, karten, stock: ids, waste: [], found: {}, ablage: [], tab, offen, zuege: 0, sek: 0, verlauf: [], fertig: false, gestartet: false};
     solAufbauen();
   }
 
@@ -393,12 +416,13 @@
     await bilderLaden(Object.values(sol.karten).map(c => c.k.bild));
     const rueck = rueckKlein();
     inhalt.innerHTML = `<div class="ksp-leiste"><span>Züge <b id="solZuege">${sol.zuege}</b></span><span>Zeit <b id="solZeit">${zeit(sol.sek)}</b></span>
-      <button type="button" class="ksp-knopf" data-sol-undo>↶ Zurück</button><button type="button" class="ksp-knopf" data-sol-auto hidden>⚡ Fertig legen</button>
+      <button type="button" class="ksp-knopf" data-sol-undo>↶ Zurück</button><button type="button" class="ksp-knopf" data-sol-auto hidden>⚡ Fertig legen</button>${sol.art === "spider" ? '<button type="button" class="ksp-knopf haupt" data-sp-austeilen>🂠 Austeilen <span id="spRest"></span></button>' : ""}
       <button type="button" class="ksp-knopf" data-sol-neu>↻ Neu</button><button type="button" class="ksp-knopf" data-sol-menue>Regeln</button></div>
-      <div class="sol-brett">
-        <div class="sol-platz" data-platz="stock"><span>↻</span></div><div class="sol-platz leer-platz" data-platz="waste"></div>
-        ${SOL_EL.map(e => `<div class="sol-platz" data-platz="f-${e}" style="--c:${D_ATTR[e].c}"><span>${D_ATTR[e].s}</span></div>`).join("")}
-        ${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="sol-platz" data-platz="t-${i}"><span>K</span></div>`).join("")}
+      <div class="sol-brett${sol.art === "spider" ? " spider" : ""}">
+        ${sol.art === "spider" ? `<div class="sol-platz" data-platz="stock"><span>🕷</span></div>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<div class="sol-platz" data-platz="a-${i}"><span>K→A</span></div>`).join("")}`
+          : `<div class="sol-platz" data-platz="stock"><span>↻</span></div><div class="sol-platz leer-platz" data-platz="waste"></div>
+        ${SOL_EL.map(e => `<div class="sol-platz" data-platz="f-${e}" style="--c:${D_ATTR[e].c}"><span>${D_ATTR[e].s}</span></div>`).join("")}`}
+        ${Array.from({length: sol.spalten}, (_, i) => `<div class="sol-platz" data-platz="t-${i}"><span>${sol.art === "spider" ? "" : "K"}</span></div>`).join("")}
         ${Object.values(sol.karten).map(c => `<div class="sol-k ${c.warm ? "warm" : "kalt"}" data-id="${c.id}" style="--c:${D_ATTR[c.el].c}">
           <div class="sol-vorne"><img src="${esc(c.k.bild)}" alt="" draggable="false"><span class="sol-ecke"><b>${RANG[c.rang - 1]}</b><i>${D_ATTR[c.el].s}</i></span><span class="sol-ecke unten"><b>${RANG[c.rang - 1]}</b><i>${D_ATTR[c.el].s}</i></span></div>
           <div class="sol-hinten">${rueck}</div></div>`).join("")}
@@ -414,16 +438,18 @@
   // Positionen aller Karten berechnen (nur transform – das ist billig und lässt sich animieren)
   function solLayout(ohneAnimation) {
     const brett = solBrett(); if (!brett || !sol) return;
-    const B = brett.clientWidth, gap = Math.max(4, Math.min(12, B * .015)), cw = Math.floor((B - gap * 6) / 7), ch = Math.round(cw * 1.45);
+    const S = sol.spalten || 7, B = brett.clientWidth, gap = Math.max(3, Math.min(12, B * .015)), cw = Math.floor((B - gap * (S - 1)) / S), ch = Math.round(cw * 1.45);
     const zu = Math.max(6, Math.round(cw * .11));
     const y0 = ch + gap * 2, frei = Math.max(ch * 2, innerHeight - brett.getBoundingClientRect().top - y0 - ch - 16);
     brett.style.setProperty("--cw", cw + "px"); brett.style.setProperty("--ch", ch + "px");
     const x = i => i * (cw + gap), pos = {};
     sol.lay = {cw, ch, gap, y0};
-    sol.stock.forEach((id, i) => pos[id] = [x(0), 0, i]);
+    if (sol.art === "spider") sol.stock.forEach((id, i) => pos[id] = [x(0) + Math.floor(i / 10) * Math.round(cw * .06), 0, i]);
+    else sol.stock.forEach((id, i) => pos[id] = [x(0), 0, i]);
+    sol.ablage.forEach((reihe, j) => reihe.forEach((id, i) => pos[id] = [x(2 + j) - Math.round(cw * .55) * (j > 7 ? 0 : 0), 0, i]));
     const sicht = sol.drei ? 3 : 1, wl = sol.waste.length;
     sol.waste.forEach((id, i) => { const v = Math.max(0, i - (wl - sicht)); pos[id] = [x(1) + v * Math.round(cw * .22), 0, i]; });
-    SOL_EL.forEach((e, j) => sol.found[e].forEach((id, i) => pos[id] = [x(3 + j), 0, i]));
+    SOL_EL.forEach((e, j) => sol.found[e]?.forEach((id, i) => pos[id] = [x(3 + j), 0, i]));
     let maxH = 0;
     sol.tab.forEach((st, i) => {
       const nOff = st.filter(id => sol.offen.has(id)).length, nZu = st.length - nOff;
@@ -437,7 +463,7 @@
     brett.style.height = Math.max(y0 + ch * 2, maxH) + 10 + "px";
     brett.querySelectorAll(".sol-platz").forEach(p => {
       const a = p.dataset.platz;
-      const i = a === "stock" ? 0 : a === "waste" ? 1 : a.startsWith("f-") ? 3 + SOL_EL.indexOf(a.slice(2)) : +a.slice(2);
+      const i = a === "stock" ? 0 : a === "waste" ? 1 : a.startsWith("f-") ? 3 + SOL_EL.indexOf(a.slice(2)) : a.startsWith("a-") ? 2 + +a.slice(2) : +a.slice(2);
       p.style.transform = `translate(${x(i)}px,${a.startsWith("t-") ? y0 : 0}px)`;
     });
     brett.classList.toggle("ohne-anim", !!ohneAnimation);
@@ -448,21 +474,25 @@
     }
     if (ohneAnimation) requestAnimationFrame(() => brett.classList.remove("ohne-anim"));
     const auto = inhalt.querySelector("[data-sol-auto]");
-    if (auto) auto.hidden = !(sol.stock.length === 0 && sol.waste.length === 0 && sol.tab.every(st => st.every(id => sol.offen.has(id))) && !sol.fertig);
+    if (auto) auto.hidden = sol.art === "spider" || !(sol.stock.length === 0 && sol.waste.length === 0 && sol.tab.every(st => st.every(id => sol.offen.has(id))) && !sol.fertig);
+    const rest = document.getElementById("spRest"); if (rest) { rest.textContent = `(${sol.stock.length / 10})`; rest.parentElement.disabled = !sol.stock.length; }
   }
 
   // ----- Regeln -----
   const oben = st => st[st.length - 1];
   const passtAufAblage = c => sol.found[c.el].length === c.rang - 1;
   function passtAufStapel(c, i) {
-    const st = sol.tab[i]; if (!st.length) return c.rang === 13;
+    const st = sol.tab[i];
+    if (sol.art === "spider") { if (!st.length) return true; const t = sol.karten[oben(st)]; return sol.offen.has(t.id) && t.rang === c.rang + 1; }
+    if (!st.length) return c.rang === 13;
     const t = sol.karten[oben(st)]; return sol.offen.has(t.id) && t.rang === c.rang + 1 && t.warm !== c.warm;
   }
   // Wo liegt die Karte? → {art, i, pos}
   function fundort(id) {
     if (sol.waste.includes(id)) return {art: "waste", pos: sol.waste.indexOf(id)};
-    for (const e of SOL_EL) if (sol.found[e].includes(id)) return {art: "f", e, pos: sol.found[e].indexOf(id)};
-    for (let i = 0; i < 7; i++) { const p = sol.tab[i].indexOf(id); if (p >= 0) return {art: "t", i, pos: p}; }
+    for (const e of SOL_EL) if (sol.found[e]?.includes(id)) return {art: "f", e, pos: sol.found[e].indexOf(id)};
+    for (let i = 0; i < sol.tab.length; i++) { const p = sol.tab[i].indexOf(id); if (p >= 0) return {art: "t", i, pos: p}; }
+    if (sol.ablage.some(r => r.includes(id))) return {art: "a"};
     return {art: "stock"};
   }
   // Welche Karten werden mitgenommen, wenn man diese greift? (null = darf man nicht)
@@ -470,11 +500,15 @@
     const o = fundort(id);
     if (o.art === "waste") return o.pos === sol.waste.length - 1 ? [id] : null;
     if (o.art === "f") return o.pos === sol.found[o.e].length - 1 ? [id] : null;
-    if (o.art === "t" && sol.offen.has(id)) return sol.tab[o.i].slice(o.pos);
+    if (o.art === "t" && sol.offen.has(id)) {
+      const run = sol.tab[o.i].slice(o.pos);
+      if (sol.art === "spider") for (let k = 1; k < run.length; k++) { const a = sol.karten[run[k - 1]], b = sol.karten[run[k]]; if (b.el !== a.el || b.rang !== a.rang - 1) return null; }
+      return run;
+    }
     return null;
   }
   function merken() {
-    sol.verlauf.push(JSON.stringify({stock: sol.stock, waste: sol.waste, found: sol.found, tab: sol.tab, offen: [...sol.offen], zuege: sol.zuege}));
+    sol.verlauf.push(JSON.stringify({stock: sol.stock, waste: sol.waste, found: sol.found, ablage: sol.ablage, tab: sol.tab, offen: [...sol.offen], zuege: sol.zuege}));
     if (sol.verlauf.length > 200) sol.verlauf.shift();
   }
   function starten() { if (!sol.gestartet) { sol.gestartet = true; solUhr(); } }
@@ -494,11 +528,13 @@
     merken(); starten();
     const weg = wegnehmen(o, mit.length);
     if (ziel.art === "f") sol.found[c.el].push(...weg); else sol.tab[ziel.i].push(...weg);
+    if (sol.art === "spider") spiderReihePruefen(ziel.i);
     sol.zuege++; zuegeZeigen();
     solLayout(); pruefeSieg();
     return true;
   }
   function vomStapelZiehen() {
+    if (sol.art === "spider") return spiderAusteilen();
     merken(); starten();
     if (!sol.stock.length) {
       if (!sol.waste.length) { sol.verlauf.pop(); return; }
@@ -514,13 +550,21 @@
   function rueckgaengig() {
     const v = sol.verlauf.pop(); if (!v) return;
     const s = JSON.parse(v);
-    Object.assign(sol, {stock: s.stock, waste: s.waste, found: s.found, tab: s.tab, offen: new Set(s.offen), zuege: s.zuege});
+    Object.assign(sol, {stock: s.stock, waste: s.waste, found: s.found, ablage: s.ablage || [], tab: s.tab, offen: new Set(s.offen), zuege: s.zuege});
     zuegeZeigen();
     solLayout();
   }
   // Antippen: automatisch an die beste Stelle legen
   function automatisch(id) {
     const c = sol.karten[id], mit = greifbar(id); if (!mit) return false;
+    if (sol.art === "spider") {
+      const o = fundort(id), andere = sol.tab.map((_, i) => i).filter(i => i !== o.i);
+      const gleich = andere.filter(i => sol.tab[i].length && sol.karten[oben(sol.tab[i])].el === c.el && passtAufStapel(c, i));
+      const fremd = andere.filter(i => sol.tab[i].length && passtAufStapel(c, i));
+      const leer = o.pos > 0 ? andere.filter(i => !sol.tab[i].length) : [];
+      for (const i of [...gleich, ...fremd, ...leer]) if (ziehen(id, {art: "t", i})) return true;
+      return false;
+    }
     if (mit.length === 1 && ziehen(id, {art: "f"})) return true;
     const o = fundort(id), reihen = [0, 1, 2, 3, 4, 5, 6].filter(i => !(o.art === "t" && o.i === i));
     const voll = reihen.filter(i => sol.tab[i].length), leer = reihen.filter(i => !sol.tab[i].length);
@@ -538,12 +582,36 @@
     };
     schritt();
   }
+  // Spider: fertige Reihe König→Ass eines Elements ablegen
+  function spiderReihePruefen(i) {
+    const st = sol.tab[i]; if (st.length < 13) return;
+    const reihe = st.slice(-13), el = sol.karten[reihe[0]].el;
+    if (!reihe.every((id, k) => sol.offen.has(id) && sol.karten[id].el === el && sol.karten[id].rang === 13 - k)) return;
+    st.splice(-13); sol.ablage.push(reihe.reverse());
+    if (st.length) sol.offen.add(oben(st));
+    setTimeout(() => { const b = solBrett(); if (b) { const p = b.querySelector(`[data-platz="a-${sol.ablage.length - 1}"]`); p?.classList.add("blitz"); } }, 50);
+  }
+  function spiderAusteilen() {
+    if (!sol.stock.length || sol.fertig) return;
+    if (sol.tab.some(st => !st.length)) { inhalt.querySelector("[data-sp-austeilen]")?.classList.add("wackel"); setTimeout(() => inhalt.querySelector("[data-sp-austeilen]")?.classList.remove("wackel"), 400); meldung("Erst jeden leeren Stapel belegen, dann austeilen.", {icon: "🕷"}); return; }
+    merken(); starten();
+    for (let i = 0; i < 10; i++) { const id = sol.stock.pop(); sol.offen.add(id); sol.tab[i].push(id); }
+    for (let i = 0; i < 10; i++) spiderReihePruefen(i);
+    sol.zuege++; zuegeZeigen(); solLayout(); pruefeSieg();
+  }
   function pruefeSieg() {
-    if (sol.fertig || SOL_EL.some(e => sol.found[e].length < 13)) return;
+    if (sol.fertig || (sol.art === "spider" ? sol.ablage.length < 8 : SOL_EL.some(e => sol.found[e].length < 13))) return;
     sol.fertig = true; uhrStopp();
-    const rek = lsGet("solRekord", null), neu = !rek || sol.sek < rek.sek;
-    if (neu) lsSet("solRekord", {sek: sol.sek, zuege: sol.zuege});
-    const lohn = lohnGeben("solitaer", 60);
+    let neu, lohn;
+    if (sol.art === "spider") {
+      const alle = lsGet("spiderRekord", {}), rek = alle[sol.farben]; neu = !rek || sol.sek < rek.sek;
+      if (neu) { alle[sol.farben] = {sek: sol.sek, zuege: sol.zuege}; lsSet("spiderRekord", alle); }
+      lohn = lohnGeben("solitaer", SP_LOHN[sol.farben] || 40);
+    } else {
+      const rek = lsGet("solRekord", null); neu = !rek || sol.sek < rek.sek;
+      if (neu) lsSet("solRekord", {sek: sol.sek, zuege: sol.zuege});
+      lohn = lohnGeben("solitaer", 60);
+    }
     if (lohn) meldung(`+${lohn} ✨ Sternenstaub`, {icon: "♠", titel: "Solitär gewonnen!"});
     solBrett()?.classList.add("gewonnen");
     const box = document.createElement("div"); box.className = "ksp-sieg";
@@ -578,9 +646,10 @@
     if (!z.los) { if (!automatisch(z.id)) wackeln(z.id); return; }
     // Ziel aus der Position der gezogenen Karte bestimmen
     const {cw, gap, y0, ch} = sol.lay, mx = z.start[0][0] + (e.clientX - z.x0) + cw / 2, my = z.start[0][1] + (e.clientY - z.y0) + ch / 4;
-    const spalte = Math.max(0, Math.min(6, Math.floor(mx / (cw + gap))));
+    const spalte = Math.max(0, Math.min((sol.spalten || 7) - 1, Math.floor(mx / (cw + gap))));
     let ok = false;
-    if (my < y0 - gap && spalte >= 3) ok = ziehen(z.id, {art: "f"});
+    if (sol.art === "spider") ok = ziehen(z.id, {art: "t", i: spalte});
+    else if (my < y0 - gap && spalte >= 3) ok = ziehen(z.id, {art: "f"});
     else if (my >= y0 - gap) ok = ziehen(z.id, {art: "t", i: spalte});
     if (!ok) solLayout();
   };
@@ -968,6 +1037,9 @@
     if (t.closest("[data-mem-neu]")) return memSpiel(mem.st.id);
     if (t.closest("[data-mem-zurueck]")) return memStart();
     if (t.closest("#solDrei")) { lsSet("solDrei", t.checked); return; }
+    const sa = t.closest("[data-sol-art]"); if (sa) { lsSet("solArt", sa.dataset.solArt); return solStart(); }
+    const sf = t.closest("[data-sp-farben]"); if (sf) { lsSet("spiderFarben", +sf.dataset.spFarben); return solStart(); }
+    if (t.closest("[data-sp-austeilen]")) return spiderAusteilen();
     if (t.closest("[data-sol-neu]")) return solNeu();
     if (t.closest("[data-sol-weiter]")) return solAufbauen();
     if (t.closest("[data-sol-menue]")) { uhrStopp(); removeEventListener("resize", solLayout); return solStart(); }
