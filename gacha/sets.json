@@ -126,10 +126,10 @@
         "bonnie",
         "gooner",
         "chrislind",
-        "matpistole",
         "maivalentine",
         "mort",
-        "kahraman"
+        "kahraman",
+        "derdoktor"
       ],
       "belohnung": 350
     },
@@ -324,6 +324,17 @@
         "Deltarune: Chapter 2",
         "Deltarune: Chapter 3",
         "Deltarune: Chapter 4"
+      ]
+    },
+    {
+      "name": "Die inzeströse Familie",
+      "text": "",
+      "karten": [
+        "diemutter",
+        "dervater",
+        "dieschwester",
+        "derbruder",
+        "diekindheitsfreundin"
       ]
     }
   ]
