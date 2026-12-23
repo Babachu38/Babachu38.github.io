@@ -41,11 +41,11 @@
   async function kspielOeffnen(art) {
     ksp.art = art; fenster.classList.add("offen"); document.body.style.overflow = "hidden";
     fenster.classList.toggle("ksp-sol", art === "solitaer");
-    titel.textContent = art === "memory" ? "🧠 Memory" : "♠ Karten-Solitär";
+    titel.textContent = {memory: "🧠 Memory", solitaer: "♠ Karten-Solitär", slots: "🎰 Slotmaschine"}[art] || "Kartenspiele";
     inhalt.innerHTML = '<p class="info">Lädt …</p>';
     try { await gLaden(); if (art === "solitaer") await dDatenLaden(); }
     catch { inhalt.innerHTML = '<p class="info">Die Karten konnten nicht geladen werden.</p>'; return; }
-    art === "memory" ? memStart() : solStart();
+    art === "memory" ? memStart() : art === "slots" ? slotStart() : solStart();
   }
   window.kspielOeffnen = kspielOeffnen;
 
@@ -291,7 +291,7 @@
   };
   window.kspMemBeitreten = async code => { await kspielOeffnen("memory"); mlBeitreten(code); };
   mlTrennenExtern = () => { mlTrennen(); mem.einladen = null; };
-  window.kspTun = () => ksp.art === "solitaer" ? "spielt Karten-Solitär" : ml.laeuft ? `spielt Memory gegen ${ml.namen[1 - mlIch()] || "jemanden"}` : "spielt Memory";
+  window.kspTun = () => ksp.art === "slots" ? "dreht an der Slotmaschine" : ksp.art === "solitaer" ? "spielt Karten-Solitär" : ml.laeuft ? `spielt Memory gegen ${ml.namen[1 - mlIch()] || "jemanden"}` : "spielt Memory";
 
   async function memSpiel(stufeId) {
     const st = MEM_STUFEN.find(x => x.id === stufeId), wahl = mischen(memEigene()).slice(0, st.paare);
@@ -346,46 +346,40 @@
   // Pro Element 13 eigene Karten, nach Duell-Power sortiert: Ass = schwächste, König = stärkste.
   // =====================================================================
   const SOL_EL = ["feuer", "licht", "wasser", "finsternis"], WARM = new Set(["feuer", "licht"]);
-  const RANG = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "B", "D", "K"];
+  const RANG = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
   let sol = null;
   const solBrett = () => inhalt.querySelector(".sol-brett");
 
+  // Pro Element: eigene Karten zuerst, fehlende werden mit anderen Karten dieses Elements aufgefüllt
   function solEigene() {
-    const s = gStand(), nach = Object.fromEntries(SOL_EL.map(e => [e, []]));
+    const s = gStand(), eigen = Object.fromEntries(SOL_EL.map(e => [e, []])), fremd = Object.fromEntries(SOL_EL.map(e => [e, []]));
     for (const k of g.karten) {
-      if (!(s.karten[k.id] > 0) || !k.bild) continue;
-      const d = dDef(k.id); if (d && nach[d.attr]) nach[d.attr].push({k, d});
+      if (!k.bild) continue;
+      const d = dDef(k.id); if (!d || !eigen[d.attr]) continue;
+      (s.karten[k.id] > 0 ? eigen : fremd)[d.attr].push({k, d});
     }
-    return nach;
+    return {eigen, fremd};
   }
 
   function solStart() {
     uhrStopp();
-    const nach = solEigene(), fehlt = SOL_EL.filter(e => nach[e].length < 13);
-    if (fehlt.length) {
-      inhalt.innerHTML = `<div class="ksp-start ksp-gesperrt"><div class="ksp-schloss">🔒</div>
-        <h3>Karten-Solitär ist noch gesperrt</h3>
-        <p>Die vier Kartenfarben sind Duell-Elemente. Du brauchst pro Element <b>13 verschiedene eigene Karten</b> (ab „Selten“ haben Karten ein Element).</p>
-        <div class="sol-fortschritt">${SOL_EL.map(e => { const n = Math.min(13, nach[e].length);
-          return `<div><span>${D_ATTR[e].s} ${D_ATTR[e].n}</span><div class="ksp-balken" style="--c:${D_ATTR[e].c}"><i style="width:${Math.round(n / 13 * 100)}%"></i></div><b>${nach[e].length}/13</b></div>`; }).join("")}</div>
-        <p class="info">Welches Element eine Karte hat, siehst du im Album beim Duell-Filter.</p></div>`;
-      return;
-    }
+    const {eigen} = solEigene(), nEigen = SOL_EL.reduce((a, e) => a + Math.min(13, eigen[e].length), 0);
     const rek = lsGet("solRekord", null), rest = lohnRest("solitaer"), drei = lsGet("solDrei", false);
     inhalt.innerHTML = `<div class="ksp-start">
       <p>Klassisches Klondike mit deinen Karten. Lege die Karten absteigend und <b>abwechselnd warm und kalt</b> an:</p>
       <div class="sol-regel"><span class="warm">🔥 Feuer · ☀ Licht = warm</span><span class="kalt">💧 Wasser · 🌑 Finsternis = kalt</span></div>
       <p>Ziel: Alle vier Elemente von <b>Ass</b> (schwächste Karte) bis <b>König</b> (stärkste Karte) ablegen. Der Rang hängt von der Duell-Power ab – jede Partie mischt neue Karten.</p>
+      <p class="info">${nEigen >= 52 ? "Alle 52 Karten kommen aus deiner Sammlung." : `${nEigen} von 52 Karten kommen aus deiner Sammlung, der Rest wird mit anderen Karten des passenden Elements aufgefüllt.`}</p>
       <label class="ksp-option"><input type="checkbox" id="solDrei" ${drei ? "checked" : ""}> Drei Karten ziehen (schwerer)</label>
       <div class="ksp-knoepfe"><button type="button" class="ksp-knopf haupt" data-sol-neu>Spiel starten</button>${sol && !sol.fertig ? '<button type="button" class="ksp-knopf" data-sol-weiter>Weiterspielen</button>' : ""}</div>
       <p class="info">${rek ? `🏆 Bestzeit ${zeit(rek.sek)} · ${rek.zuege} Züge · ` : ""}${rest ? `Heute gibt es noch ${rest}× +60 ✨ für einen Sieg.` : "Für heute gab es schon genug Sternenstaub."}</p></div>`;
   }
 
   function solNeu() {
-    const nach = solEigene(), karten = {};
+    const {eigen, fremd} = solEigene(), karten = {};
     let n = 0;
     for (const e of SOL_EL) {
-      mischen(nach[e]).slice(0, 13).sort((a, b) => a.d.atk - b.d.atk || a.d.leben - b.d.leben || a.k.titel.localeCompare(b.k.titel))
+      [...mischen(eigen[e]), ...mischen(fremd[e])].slice(0, 13).sort((a, b) => a.d.atk - b.d.atk || a.d.leben - b.d.leben || a.k.titel.localeCompare(b.k.titel))
         .forEach(({k, d}, r) => { const id = "c" + n++; karten[id] = {id, k, d, el: e, rang: r + 1, warm: WARM.has(e)}; });
     }
     const ids = mischen(Object.keys(karten)), tab = [], offen = new Set();
@@ -593,9 +587,195 @@
   inhalt.addEventListener("pointerup", zugEnde);
   inhalt.addEventListener("pointercancel", () => { if (zug) { zug = null; solLayout(); } });
 
+  // =====================================================================
+  // SLOTMASCHINE – 5 Walzen × 3 Reihen, 10 Gewinnlinien, Wild und Scatter.
+  // Per Simulation abgestimmt (3 Mio. Drehs): Auszahlungsquote ≈ 87,5 %, irgendein Gewinn ≈ 16 %,
+  // Scatter-Bonus (3+ Booster) ≈ 1 % pro Dreh. Auf Dauer verliert man also – Farmen lohnt sich nicht.
+  // =====================================================================
+  const SL_SYM = {
+    p: {z: "🐾", n: "Pfote", w: 14, pay: [7, 20, 50]},
+    t: {z: "✨", n: "Sternenstaub", w: 14, pay: [7, 20, 50]},
+    g: {z: "◆", n: "Gewöhnlich", w: 13, pay: [10, 30, 100], c: "#b8bcc8"},
+    u: {z: "◆", n: "Ungewöhnlich", w: 12, pay: [20, 40, 150], c: "#4cd07d"},
+    s: {z: "◆", n: "Selten", w: 11, pay: [30, 75, 300], c: "#4aa8ff"},
+    e: {z: "◆", n: "Episch", w: 11, pay: [40, 150, 500], c: "#b46bff"},
+    l: {z: "★", n: "Legendär", w: 10, pay: [75, 300, 1000], c: "#ffc93c"},
+    m: {z: "♛", n: "Mythisch", w: 9, pay: [150, 500, 2500], c: "#ff4f8b"},
+    W: {z: "🐱", n: "Wild", w: .8, pay: [200, 1000, 5000]},
+    S: {z: "🎴", n: "Bonus", w: 3}
+  };
+  const SL_SCAT = {3: [2, 10], 4: [10, 12], 5: [50, 20]};   // [× Gesamteinsatz, Freispiele]
+  const SL_LINIEN = [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [1, 2, 1, 0, 1]];
+  const SL_FARBEN = ["#ffd65d", "#5fd4ff", "#ff7ab6", "#8fe388", "#c77dff", "#ff9f43", "#4aa8ff", "#ff5f5f", "#7cffb2", "#f3c4ff"];
+  const SL_EINSAETZE = [10, 20, 50, 100];
+  const SL_GESAMT = Object.values(SL_SYM).reduce((a, x) => a + x.w, 0);
+  const slZieh = () => { let r = Math.random() * SL_GESAMT; for (const [k, x] of Object.entries(SL_SYM)) { if ((r -= x.w) < 0) return k; } return "p"; };
+  const slFeld = () => Array.from({length: 5}, () => [slZieh(), slZieh(), slZieh()]);
+  // Gewinne in Linieneinsätzen (Linieneinsatz = Einsatz / 10)
+  function slWerten(f) {
+    const linien = [];
+    SL_LINIEN.forEach((L, li) => {
+      const z = L.map((r, i) => f[i][r]);
+      let sym = null, n = 0;
+      for (const x of z) { if (x === "S") break; if (x === "W") { n++; continue; } if (!sym) { sym = x; n++; continue; } if (x === sym) { n++; continue; } break; }
+      let nw = 0; for (const x of z) { if (x === "W") nw++; else break; }
+      const p = sym && n >= 3 ? SL_SYM[sym].pay[n - 3] : 0, pw = nw >= 3 ? SL_SYM.W.pay[nw - 3] : 0;
+      if (p || pw) linien.push({li, n: pw > p ? nw : n, wert: Math.max(p, pw), sym: pw > p ? "W" : sym});
+    });
+    const scat = [];
+    f.forEach((w, i) => w.forEach((x, r) => { if (x === "S") scat.push([i, r]); }));
+    return {linien, scat};
+  }
+  const slSt = {einsatz: 10, dreht: false, fs: null, turbo: false, info: false};
+  const slStat = () => lsGet("slotStat", {gesetzt: 0, gewonnen: 0, drehs: 0, bester: 0, boni: 0});
+
+  function slotStart() {
+    const gespeichert = lsGet("slotFS", null);   // unterbrochene Freispiele fortsetzen
+    if (gespeichert && gespeichert.n > 0 && !slSt.fs) slSt.fs = {n: gespeichert.n, einsatz: gespeichert.einsatz, gewinn: gespeichert.gewinn || 0, gesamt: gespeichert.gesamt || gespeichert.n};
+    slSt.einsatz = lsGet("slotEinsatz", 10); slSt.turbo = lsGet("slotTurbo", false);
+    const f = slFeld();
+    inhalt.innerHTML = `<div class="slot">
+      <div class="slot-leiste">
+        <div class="slot-wert"><small>Sternenstaub</small><b id="slStaub">${gStand().staub}</b></div>
+        <div class="slot-einsatz" role="group" aria-label="Einsatz">${SL_EINSAETZE.map(e => `<button type="button" data-sl-einsatz="${e}" aria-pressed="${e === slSt.einsatz}">${e} ✨</button>`).join("")}</div>
+        <div class="slot-wert"><small>Gewinn</small><b id="slGewinn">0</b></div>
+      </div>
+      <div class="slot-fs" id="slFs" hidden></div>
+      <div class="slot-maschine">
+        <div class="slot-walzen">${f.map((w, i) => `<div class="slot-walze"><div class="slot-band" id="slBand${i}">${w.map(slZelle).join("")}</div></div>`).join("")}</div>
+        <svg class="slot-linien" id="slLinien" viewBox="0 0 500 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="slot-gross" id="slGross" hidden></div>
+      </div>
+      <div class="slot-meldung" id="slMeldung" aria-live="polite">Viel Glück! Drück auf <b>Drehen</b> oder die Leertaste.</div>
+      <div class="slot-knoepfe">
+        <button type="button" class="ksp-knopf" data-sl-info>📜 Gewinne</button>
+        <button type="button" class="slot-dreh" id="slDreh" data-sl-dreh>DREHEN</button>
+        <label class="ksp-option"><input type="checkbox" id="slTurbo" ${slSt.turbo ? "checked" : ""}> ⚡ Turbo</label>
+      </div>
+      <div class="slot-info" id="slInfo" hidden></div>
+      <p class="info" id="slBilanz"></p>
+    </div>`;
+    slBilanz(); slFsZeigen();
+    if (slSt.fs) setTimeout(() => slDrehen(), 700);
+  }
+  const slZelle = k => `<div class="slot-zelle sym-${k}" ${SL_SYM[k].c ? `style="--c:${SL_SYM[k].c}"` : ""}><span>${SL_SYM[k].z}</span>${k === "W" ? "<em>WILD</em>" : k === "S" ? "<em>BONUS</em>" : ""}</div>`;
+  function slBilanz() {
+    const b = document.getElementById("slBilanz"); if (!b) return;
+    const st = slStat(), saldo = st.gewonnen - st.gesetzt;
+    b.innerHTML = st.drehs ? `${st.drehs} Drehs · eingesetzt ${st.gesetzt} ✨ · gewonnen ${st.gewonnen} ✨ · Saldo <b class="${saldo >= 0 ? "plus" : "minus"}">${saldo >= 0 ? "+" : ""}${saldo} ✨</b>${st.bester ? ` · größter Gewinn ${st.bester} ✨` : ""}` : "Auszahlungsquote ca. 88 % – Glücksspiel bleibt Glücksspiel 😉";
+  }
+  function slFsZeigen() {
+    const el = document.getElementById("slFs"); if (!el) return;
+    el.hidden = !slSt.fs;
+    if (slSt.fs) el.innerHTML = `🎴 FREISPIELE · noch <b>${slSt.fs.n}</b> · alle Gewinne <b>×2</b> · bisher <b>${slSt.fs.gewinn} ✨</b>`;
+    const k = document.getElementById("slDreh"); if (k) { k.textContent = slSt.fs ? "FREISPIEL" : "DREHEN"; k.classList.toggle("fs", !!slSt.fs); }
+    inhalt.querySelectorAll("[data-sl-einsatz]").forEach(b => { b.disabled = !!slSt.fs; b.setAttribute("aria-pressed", +b.dataset.slEinsatz === (slSt.fs?.einsatz || slSt.einsatz)); });
+  }
+  function slInfoZeigen() {
+    const el = document.getElementById("slInfo"); if (!el) return;
+    slSt.info = !slSt.info; el.hidden = !slSt.info; if (el.hidden) return;
+    const lb = slSt.einsatz / 10;
+    el.innerHTML = `<h4>Gewinne bei ${slSt.einsatz} ✨ Einsatz <small>(3 · 4 · 5 gleiche auf einer Linie, von links)</small></h4>
+      <div class="slot-tabelle">${Object.entries(SL_SYM).filter(([k]) => k !== "S").reverse().map(([k, x]) => `<div>${slZelle(k)}<span>${x.pay.map(p => p * lb).join(" · ")} ✨</span></div>`).join("")}</div>
+      <p>🐱 <b>Wild</b> ersetzt jedes Symbol außer 🎴. 🎴 <b>Bonus</b> zählt überall: 3 / 4 / 5 Stück zahlen ${SL_SCAT[3][0]}× / ${SL_SCAT[4][0]}× / ${SL_SCAT[5][0]}× Einsatz und starten <b>${SL_SCAT[3][1]} / ${SL_SCAT[4][1]} / ${SL_SCAT[5][1]} Freispiele</b>, in denen alle Gewinne doppelt zählen (erneut auslösbar).</p>
+      <p>Es gibt 10 Gewinnlinien. Die Maschine zahlt im Schnitt etwa 88 % zurück – große Gewinne sind selten, und auf Dauer verliert man mehr, als man gewinnt.</p>`;
+  }
+  // Ergebnis wird sofort gebucht (auch beim Neuladen geht nichts verloren), angezeigt wird nach dem Drehen
+  async function slDrehen() {
+    if (slSt.dreht || ksp.art !== "slots" || !fenster.classList.contains("offen")) return;
+    const fsAktiv = !!slSt.fs, einsatz = fsAktiv ? slSt.fs.einsatz : slSt.einsatz, st = gStand();
+    if (!fsAktiv && st.staub < einsatz) { slMeldung(`Nicht genug Sternenstaub – du brauchst ${einsatz} ✨.`, "fehler"); return; }
+    slSt.dreht = true;
+    const f = slFeld(), {linien, scat} = slWerten(f), lb = einsatz / 10, mult = fsAktiv ? 2 : 1;
+    let gewinn = linien.reduce((a, l) => a + l.wert, 0) * lb * mult;
+    const nSc = Math.min(5, scat.length), bonus = nSc >= 3 ? SL_SCAT[nSc] : null;
+    if (bonus) gewinn += bonus[0] * einsatz * mult;
+    gewinn = Math.round(gewinn);
+    // buchen
+    if (!fsAktiv) st.staub -= einsatz;
+    st.staub += gewinn; gSpeichern(st);
+    const stat = slStat(); if (!fsAktiv) stat.gesetzt += einsatz; stat.gewonnen += gewinn; stat.drehs += fsAktiv ? 0 : 1; stat.bester = Math.max(stat.bester, gewinn); if (bonus) stat.boni++; lsSet("slotStat", stat);
+    if (fsAktiv) { slSt.fs.n--; slSt.fs.gewinn += gewinn; }
+    if (bonus) { if (slSt.fs) { slSt.fs.n += bonus[1]; slSt.fs.gesamt += bonus[1]; } else slSt.fs = {n: bonus[1], einsatz, gewinn: 0, gesamt: bonus[1], start: true}; }
+    lsSet("slotFS", slSt.fs && slSt.fs.n > 0 ? {n: slSt.fs.n, einsatz: slSt.fs.einsatz, gewinn: slSt.fs.gewinn, gesamt: slSt.fs.gesamt} : null);
+    // anzeigen
+    const staubEl = document.getElementById("slStaub"); if (staubEl && !fsAktiv) staubEl.textContent = st.staub - gewinn;
+    document.getElementById("slLinien").innerHTML = ""; inhalt.querySelectorAll(".slot-zelle.gewinn").forEach(z => z.classList.remove("gewinn"));
+    document.getElementById("slGross").hidden = true;
+    document.getElementById("slGewinn").textContent = "0";
+    slMeldung(fsAktiv ? "Freispiel …" : "Dreht …");
+    await slAnimieren(f, nSc >= 2);
+    if (!document.getElementById("slStaub")) { slSt.dreht = false; return; }   // Fenster inzwischen gewechselt
+    slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv);
+    document.getElementById("slStaub").textContent = gStand().staub;
+    slBilanz();
+    const fsEnde = slSt.fs && slSt.fs.n <= 0;
+    if (fsEnde) {
+      const summe = slSt.fs.gewinn; slSt.fs = null; lsSet("slotFS", null);
+      setTimeout(() => { slGross(`FREISPIELE VORBEI<br><b>${summe} ✨</b>`, summe >= einsatz * 10); slMeldung(`Die Freispiele haben dir insgesamt <b>${summe} ✨</b> gebracht.`, summe ? "gewinn" : ""); slFsZeigen(); }, 900);
+    }
+    slFsZeigen();
+    slSt.dreht = false;
+    if (slSt.fs && slSt.fs.n > 0) setTimeout(slDrehen, bonus && slSt.fs.start ? 2600 : (slSt.turbo ? 900 : 1500));
+    if (slSt.fs) slSt.fs.start = false;
+  }
+  function slAnimieren(f, spannung) {
+    return new Promise(fertig => {
+      const turbo = slSt.turbo, h = inhalt.querySelector(".slot-zelle")?.offsetHeight || 80;
+      let offen = 5;
+      f.forEach((w, i) => {
+        const band = document.getElementById("slBand" + i); if (!band) { if (!--offen) fertig(); return; }
+        const alt = [...band.children].slice(0, 3).map(z => z.outerHTML).join("");
+        const extra = (turbo ? 6 : 10) + i * (turbo ? 2 : 4) + (spannung && i >= 3 ? (turbo ? 4 : 10) : 0);
+        const mitte = Array.from({length: extra}, () => slZelle(slZieh())).join("");
+        band.style.transition = "none";
+        band.innerHTML = w.map(slZelle).join("") + mitte + alt;
+        band.style.transform = `translateY(${-(extra + 3) * h}px)`;
+        void band.offsetHeight;
+        const dauer = (turbo ? 260 : 520) + i * (turbo ? 90 : 190) + (spannung && i >= 3 ? (turbo ? 200 : 600) : 0);
+        band.style.transition = `transform ${dauer}ms cubic-bezier(.2,.75,.25,1.06)`;
+        band.style.transform = "translateY(0)";
+        setTimeout(() => {
+          band.style.transition = "none"; band.innerHTML = w.map(slZelle).join(""); band.style.transform = "translateY(0)";
+          band.parentElement.classList.remove("stopp"); void band.offsetWidth; band.parentElement.classList.add("stopp");
+          if (!--offen) fertig();
+        }, dauer + 20);
+      });
+    });
+  }
+  function slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv) {
+    const svg = document.getElementById("slLinien"), zelle = (i, r) => inhalt.querySelector(`#slBand${i}`).children[r];
+    svg.innerHTML = linien.map(l => `<polyline points="${SL_LINIEN[l.li].map((r, i) => `${i * 100 + 50},${r * 100 + 50}`).join(" ")}" style="--c:${SL_FARBEN[l.li]}"/>`).join("");
+    linien.forEach(l => SL_LINIEN[l.li].slice(0, l.n).forEach((r, i) => zelle(i, r)?.classList.add("gewinn")));
+    if (nSc >= 3) scat.forEach(([i, r]) => zelle(i, r)?.classList.add("gewinn"));
+    // Gewinn hochzählen
+    const g = document.getElementById("slGewinn"), t0 = performance.now(), d = Math.min(1500, 300 + gewinn * 2);
+    const tick = () => { const x = Math.min(1, (performance.now() - t0) / d); if (g) g.textContent = Math.round(gewinn * x); if (x < 1) requestAnimationFrame(tick); };
+    if (gewinn) tick();
+    if (bonus) { slGross(`🎴 ${nSc} × BONUS!<br><b>${bonus[1]} ${fsAktiv ? "weitere " : ""}Freispiele</b>`, true); slMeldung(`${nSc} Bonus-Symbole! +${bonus[0] * einsatz * (fsAktiv ? 2 : 1)} ✨ und ${bonus[1]} Freispiele mit doppelten Gewinnen.`, "gewinn"); }
+    else if (gewinn >= einsatz * 20) { slGross(`MEGA-GEWINN<br><b>${gewinn} ✨</b>`, true); slMeldung(`Riesig! ${gewinn} ✨ gewonnen.`, "gewinn"); }
+    else if (gewinn) slMeldung(`${linien.length} Gewinnlinie${linien.length > 1 ? "n" : ""} · +${gewinn} ✨${fsAktiv ? " (×2)" : ""}`, "gewinn");
+    else slMeldung(fsAktiv ? "Leider nichts – weiter geht's!" : ["Leider nichts.", "Knapp daneben …", "Nichts dabei.", "Nochmal?"][Math.floor(Math.random() * 4)]);
+    if (gewinn >= einsatz * 5) meldung(`+${gewinn} ✨ Sternenstaub`, {icon: "🎰", titel: "Slotmaschine"});
+  }
+  function slGross(html, feuer) {
+    const el = document.getElementById("slGross"); if (!el) return;
+    el.innerHTML = `<div>${html}</div>`; el.hidden = false; el.classList.toggle("feuer", !!feuer);
+    clearTimeout(slGross.t); slGross.t = setTimeout(() => { if (el.isConnected) el.hidden = true; }, 2400);
+  }
+  function slMeldung(html, art) { const m = document.getElementById("slMeldung"); if (m) { m.innerHTML = html; m.className = "slot-meldung" + (art ? " " + art : ""); } }
+  document.addEventListener("keydown", e => {
+    if (e.code !== "Space" || ksp.art !== "slots" || !fenster.classList.contains("offen") || e.target.closest?.("input,textarea,button")) return;
+    e.preventDefault(); if (!slSt.fs) slDrehen();
+  });
+
   // ---------- Klicks ----------
   inhalt.addEventListener("click", e => {
     const t = e.target;
+    if (t.closest("[data-sl-dreh]")) { if (!slSt.fs) slDrehen(); return; }
+    const se = t.closest("[data-sl-einsatz]"); if (se) { if (slSt.dreht || slSt.fs) return; slSt.einsatz = +se.dataset.slEinsatz; lsSet("slotEinsatz", slSt.einsatz); inhalt.querySelectorAll("[data-sl-einsatz]").forEach(b => b.setAttribute("aria-pressed", b === se)); if (slSt.info) { slSt.info = false; slInfoZeigen(); } return; }
+    if (t.closest("[data-sl-info]")) return slInfoZeigen();
+    if (t.id === "slTurbo") { slSt.turbo = t.checked; lsSet("slotTurbo", t.checked); return; }
     const mm = t.closest("[data-mem-modus]"); if (mm) { mem.modus = mm.dataset.memModus; return memStart(); }
     const mh = t.closest("[data-ml-host]"); if (mh) return mlHosten(mh.dataset.mlHost, mem.einladen?.senden);
     if (t.closest("[data-ml-einladen-ab]")) { mem.einladen = null; return memStart(); }

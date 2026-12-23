@@ -2355,3 +2355,5 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 }
 /* Profil-, Tausch- und Geschenk-Ansicht im gleichen Kastenstil */
 .f-tausch,.f-profil{background:var(--box-bg,rgba(20,22,40,.85));border:var(--box-randb,1px) solid var(--box-rand,rgba(255,255,255,.1));border-radius:var(--box-r,14px);box-shadow:var(--box-schatten,none)}
+
+.top-extra button:last-child:nth-child(odd){grid-column:1/-1}
