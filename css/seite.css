@@ -1873,3 +1873,89 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 @keyframes opVerglueh{to{opacity:0;filter:brightness(3) sepia(1);transform:translateY(-30px) scale(.7)}}
 @media(max-width:620px){.op-wahl-karte{width:30vw;height:45vw}.op-wahl-karten{gap:10px}}
 @media (prefers-reduced-motion:reduce){.op-wahl *,.op-wahl-karte{animation:none!important}}
+/* ----- Pity-Anzeige im Booster ----- */
+.pity{display:grid;gap:6px;width:min(420px,100%);margin:2px auto 6px}
+.pity-zeile{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:13px;color:#cdd3ea}
+.pity-zeile span{min-width:132px}
+.pity-zeile b{color:var(--c);min-width:44px;text-align:right}
+.pity-balken{height:9px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pity-balken i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#000),var(--c));transition:width .6s}
+.pity-zeile.bald .pity-balken i{box-shadow:0 0 12px var(--c);animation:pityGlut 1.2s ease-in-out infinite alternate}
+@keyframes pityGlut{to{filter:brightness(1.5)}}
+@media(max-width:520px){.pity-zeile span{min-width:0;font-size:12px}}
+/* ----- Skilltree ----- */
+.sk-kopf{text-align:center;margin-bottom:14px}
+.sk-kopf h3{margin:0 0 4px;font-size:22px}
+.sk-kopf p{margin:0 auto 10px;max-width:640px;color:#aab;font-size:14px}
+.sk-vorrat{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sk-vorrat span{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:14px}
+.sk-vorrat span[style] b{color:var(--c)}
+.sk-meldung{margin:12px auto 0;max-width:640px;padding:10px 14px;border-radius:12px;background:rgba(111,227,160,.12);border:1px solid rgba(111,227,160,.4);font-size:14px;animation:auftauchen .4s}
+.sk-baeume{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media(min-width:1500px){.sk-baeume{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:720px){.sk-baeume{grid-template-columns:1fr}}
+.sk-baum{padding:14px 12px 16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 12%,rgba(14,16,34,.9)),rgba(14,16,34,.75));border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.sk-baum>h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:18px;color:var(--c)}
+.sk-baum>h3 span{font-size:24px}
+.sk-baum>h3 small{margin-left:auto;font-size:12px;font-weight:500;color:#99a}
+.sk-pfad{position:relative;display:grid;gap:12px}
+.sk-pfad::before{content:"";position:absolute;left:25px;top:24px;bottom:24px;width:3px;border-radius:3px;background:linear-gradient(var(--c),color-mix(in srgb,var(--c) 20%,transparent))}
+.sk-knoten{position:relative;display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:start;padding:10px;border-radius:12px;background:rgba(8,10,24,.6);border:1px solid rgba(255,255,255,.08)}
+.sk-icon{position:relative;z-index:1;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;font-size:24px;background:#22263f;border:3px solid #3a3f5c;filter:grayscale(.7);margin-left:-10px}
+.sk-knoten.gelernt .sk-icon{filter:none;border-color:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 25%,#14162c)}
+.sk-knoten.voll{border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+.sk-knoten.gesperrt{opacity:.55}
+.sk-knoten.frisch{animation:skFrisch .9s ease-out}
+@keyframes skFrisch{0%{box-shadow:0 0 0 0 var(--c)}30%{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 50%,transparent);transform:scale(1.03)}100%{box-shadow:0 0 0 14px transparent}}
+.sk-info h4{margin:2px 0 4px;font-size:15px}
+.sk-pips{display:flex;gap:4px;margin-bottom:6px}
+.sk-pips i{width:14px;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.sk-pips i.an{background:var(--c);box-shadow:0 0 6px var(--c)}
+.sk-info p{margin:0 0 4px;font-size:12.5px;line-height:1.35}
+.sk-jetzt{color:#e6e9f7}.sk-naechst{color:#9aa3c4}.sk-max{color:var(--c);font-weight:700}.sk-braucht{color:#ffb4b4}.sk-fehlt{color:#ff9b9b}
+.sk-kauf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.sk-preis{font-size:13px;font-weight:700;color:#ffe27a}
+.sk-kauf button{min-height:36px;padding:0 14px;border-radius:9px;border:0;background:var(--c);color:#14101e;font:800 13px system-ui;cursor:pointer}
+.sk-kauf button:disabled{background:#3a3f5c;color:#8890aa;cursor:not-allowed}
+.sk-letzte{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:#ffb4d8}
+/* ----- Müllhalde ----- */
+.halde{text-align:center}
+.halde h3{margin:8px 0 4px;font-size:22px}
+.halde-szene{position:relative;height:120px;margin:0 auto;max-width:620px;border-radius:16px;overflow:hidden;background:linear-gradient(#141a3a,#2b2340 70%,#3a2e26)}
+.hs-mond{position:absolute;right:12%;top:14px;width:34px;height:34px;border-radius:50%;background:#f4efcf;box-shadow:0 0 30px #f4efcf88}
+.hs-berg{position:absolute;bottom:-20px;border-radius:50% 50% 0 0;background:#4a3d30}
+.hs-berg.b1{left:-5%;width:45%;height:90px;background:#3e3328}.hs-berg.b2{left:28%;width:50%;height:110px;background:#56473a}.hs-berg.b3{right:-6%;width:40%;height:80px}
+.hs-zeug{position:absolute;font-size:26px;animation:hsWackel 2.4s ease-in-out infinite alternate}
+.hs-zeug.z1{left:12%;bottom:34px}.hs-zeug.z2{left:34%;bottom:62px;animation-delay:-.6s}.hs-zeug.z3{left:52%;bottom:72px;font-size:30px;animation-delay:-1.2s}
+.hs-zeug.z4{left:66%;bottom:46px;animation-delay:-.3s}.hs-zeug.z5{left:80%;bottom:30px;animation-delay:-1.8s}.hs-zeug.z6{left:44%;bottom:18px;font-size:30px;animation:hsSchnueffel 1.6s ease-in-out infinite}
+@keyframes hsWackel{to{transform:rotate(12deg) translateY(-3px)}}
+@keyframes hsSchnueffel{0%,100%{transform:translateX(0) scaleX(1)}45%{transform:translateX(40px) scaleX(1)}50%{transform:translateX(40px) scaleX(-1)}95%{transform:translateX(0) scaleX(-1)}}
+.halde-text{max-width:620px;margin:6px auto 12px;color:#c4c9de;font-size:14px}
+.halde-wahl{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.halde-platz{width:100px;height:151px;border-radius:10px;border:2px dashed rgba(184,164,106,.5);background:rgba(184,164,106,.06);display:grid;place-items:center;padding:0;cursor:pointer}
+.halde-platz.voll{border-style:solid;border-color:#b8a46a;background:none}
+.halde-dauern{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.halde-dauer{display:grid;gap:2px;min-width:120px;padding:10px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#dde;cursor:pointer;font:inherit}
+.halde-dauer b{font-size:17px}.halde-dauer small{font-size:12px;color:#aab}
+.halde-dauer.an{border-color:#b8a46a;background:rgba(184,164,106,.16);box-shadow:0 0 16px rgba(184,164,106,.3)}
+.halde-unter{margin:18px 0 8px;color:#b8a46a}
+.halde-liste{max-height:420px}
+.halde-trupp{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.halde-sucher{width:120px;height:181px}
+.halde-sucher .gk{transform:scale(.8);transform-origin:top left}
+.halde-trupp.sucht .halde-sucher{animation:haldeGraben .9s ease-in-out var(--d) infinite alternate}
+.halde-trupp.zurueck .halde-sucher{animation:haldeHuepf .6s ease-in-out var(--d) infinite alternate}
+@keyframes haldeGraben{from{transform:translateY(8px) rotate(-4deg)}to{transform:translateY(-4px) rotate(4deg)}}
+@keyframes haldeHuepf{to{transform:translateY(-12px)}}
+.halde-fort{width:min(420px,90%);height:12px;margin:0 auto;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.halde-fort i{display:block;height:100%;background:linear-gradient(90deg,#7a6a3a,#d8c27a);transition:width 1s linear}
+.halde-uhr{font:800 20px "Saira Condensed",system-ui;color:#d8c27a;margin:8px 0}
+.halde-beute{max-width:620px;margin:16px auto 0;padding:14px 16px;border-radius:14px;background:rgba(184,164,106,.1);border:1px solid rgba(184,164,106,.45);animation:auftauchen .5s;text-align:left}
+.halde-beute h4{margin:0 0 6px;text-align:center}
+.halde-beute ul{margin:0 0 10px;padding-left:18px;font-size:14px;color:#dfe2ee}
+.halde-beute li{margin:3px 0}
+.halde-funde{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.halde-staub,.halde-pack{padding:6px 14px;border-radius:99px;font-weight:800;background:rgba(255,226,122,.15);color:#ffe27a}
+.halde-pack{background:rgba(125,255,176,.15);color:#7dffb0}
+.halde-karten{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+@media (prefers-reduced-motion:reduce){.hs-zeug,.halde-sucher,.pity-zeile.bald .pity-balken i{animation:none!important}}

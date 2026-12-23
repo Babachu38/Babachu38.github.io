@@ -12,7 +12,7 @@ const g = { el: document.getElementById("gacha"), inhalt: document.getElementByI
   karten: null, nachId: {}, nachHash: {}, tab: "pack", zug: null };
 const gStand = () => ({karten: {}, staub: 0, letzterPack: "", eingeloest: [], shiny: {}, sets: {}, vitrine: [], ...lsGet("gacha", {})});
 const SHINY_CHANCE = 0.01;   // 1 %
-const normal = (s, id) => (s.karten[id] || 0) - (s.shiny[id] || 0);   // Exemplare ohne Shiny
+const normal = (s, id) => (s.karten[id] || 0) - (s.shiny[id] || 0) - (s.halde?.team?.includes(id) ? 1 : 0);   // Exemplare ohne Shiny (und ohne die auf der Müllhalde)
 const gSpeichern = s => lsSet("gacha", s);
 
 
@@ -180,6 +180,7 @@ function karteHTML(k, {anzahl = 0, fehlt = false, shiny = false} = {}) {
 
 function gLeisteZeigen() {
   const s = gStand();
+  if (typeof haldePunktZeigen === "function") haldePunktZeigen();
   const gesammelt = Object.keys(s.karten).filter(id => g.nachId[id]).length;
   const shinys = Object.values(s.shiny).filter(n => n > 0).length;
   const sets = (g.sets || []).filter(x => setFertig(s, x)).length;
@@ -225,6 +226,7 @@ function gPackZeigen() {
     <p class="g-ergebnis">${gratis ? "Dein Gratis-Pack wartet! Klick drauf. (Neue gibt es um 0, 2, 4 … 22 Uhr.)" : bonus > 0 ? `Du hast ${bonus} geschenkte${bonus === 1 ? "s Pack" : " Packs"} – klick drauf!` : s.staub >= PACK_PREIS
       ? `Gratis-Pack schon geöffnet – aber du hast genug Sternenstaub für ein Extra-Pack (${PACK_PREIS} ✨).`
       : `Das nächste Gratis-Pack gibt es um ${naechste} Uhr (in ${Math.floor(bis / 60)} Std. ${bis % 60} Min.). Extra-Packs kosten ${PACK_PREIS} ✨ Sternenstaub – den gibt es für doppelte Karten oder wenn du Karten an die Katze verfütterst.`}</p>
+    ${pityHTML(s)}
     <div class="g-tabelle">${SELTENHEIT.map(([k, n, c, p]) => `<span style="--c:${c}">${n} ${String(p).replace(".", ",")} %</span>`).join("")}</div>
     <p class="g-ergebnis" style="font-size:13px">Mythische Karten gibt es nur im Set „${esc(g.setName || "Babachu Originals")}“. Sonst gilt: Seltenheit = meine Bewertung, 10/10 bzw. 5★ ist legendär, ab 9 episch, ab 8 selten, ab 6 ungewöhnlich, ab 4 gewöhnlich, darunter Müll-Rare. Die 5. Karte ist immer mindestens selten.</p>
   </div>`;
@@ -234,8 +236,9 @@ function gPackZeigen() {
     else if ((st.bonusPacks || 0) > 0) st.bonusPacks--;
     else { if (st.staub < PACK_PREIS) return; st.staub -= PACK_PREIS; }
     const zug = Array.from({length: PACK_KARTEN}, (_, i) => ziehen(i === PACK_KARTEN - 1 ? "selten" : null));
+    const getauscht = frischAnwenden(st, zug), garantie = pityAnwenden(st, zug);
     let staubNeu = 0;
-    const shiny = zug.map(() => Math.random() < SHINY_CHANCE);
+    const shiny = zug.map(() => Math.random() < shinyChance(st));
     zug.forEach((k, i) => {
       if (st.karten[k.id] && !shiny[i]) staubNeu += R[k.r].s;
       st.karten[k.id] = (st.karten[k.id] || 0) + 1;
@@ -243,7 +246,7 @@ function gPackZeigen() {
     });
     st.staub += staubNeu; gSpeichern(st);
     if (typeof aufgabeMelden === "function") setTimeout(() => aufgabeMelden("pack", 1, {nacht: new Date().getHours() < 4}), 0);
-    g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
+    g.zug = {karten: zug, shiny, offen: [], staub: staubNeu, getauscht, garantie, neu: zug.map(k => st.karten[k.id] === 1 && zug.filter(z => z.id === k.id).length === 1)};
     const pack = e.currentTarget; pack.disabled = true; pack.classList.add("wackeln");
     const mythisch = zug.find(k => k.r === "mythisch");
     const weiter = () => { pack.classList.remove("wackeln"); pack.classList.add("reissen"); setTimeout(() => mythisch ? gMythischZeigen(mythisch, gZugZeigen) : gZugZeigen(), 430); };
@@ -282,7 +285,8 @@ function gZugZeigen() {
     if (fertig) {
       const neu = z.neu.filter(Boolean).length;
       const sh = z.shiny.filter(Boolean).length;
-      document.getElementById("gErg").textContent = (sh ? `✦ ${sh === 1 ? "EINE SHINY-KARTE" : sh + " SHINY-KARTEN"}! ✦ · ` : "") + `${neu} neue ${neu === 1 ? "Karte" : "Karten"}` + (z.staub ? ` · Doppelte → +${z.staub} ✨ Sternenstaub` : "");
+      document.getElementById("gErg").textContent = (z.garantie ? `⏳ ${z.garantie === "mythisch" ? "Mythisch" : "Legendär"}-Garantie eingelöst! · ` : "") + (sh ? `✦ ${sh === 1 ? "EINE SHINY-KARTE" : sh + " SHINY-KARTEN"}! ✦ · ` : "") + `${neu} neue ${neu === 1 ? "Karte" : "Karten"}`
+        + (z.getauscht ? ` (🌬 ${z.getauscht}× Frischer Wind)` : "") + (z.staub ? ` · Doppelte → +${z.staub} ✨ Sternenstaub` : "");
     }
     gLeisteZeigen();
   };
@@ -700,6 +704,7 @@ function gTab(tab) {
   g.el.querySelector(".g-nav")?.classList.remove("auf"); document.getElementById("gNavAuf")?.setAttribute("aria-expanded", "false");
   gLeisteZeigen();
   const ansicht = ({pack: gPackZeigen, album: gAlbumZeigen, tausch: gTauschZeigen, futter: gFutterZeigen, opfer: gOpferZeigen, sets: gSetsZeigen, vitrine: gVitrineZeigen, ansehen: gVitrineAnsehen, rang: gRangZeigen, stile: gStileZeigen, freunde: typeof gFreundeZeigen === "function" ? gFreundeZeigen : null, profil: typeof gProfilZeigen === "function" ? gProfilZeigen : null,
+    skills: gSkillsZeigen, halde: gHaldeZeigen,
     konto: typeof kontoZeigen === "function" ? kontoZeigen : null, spieler: typeof kontoSpielerZeigen === "function" ? kontoSpielerZeigen : null})[tab];
   if (ansicht) ansicht();
   else g.inhalt.innerHTML = '<p class="info" style="text-align:center">Dieser Bereich konnte nicht geladen werden. Bitte lade die Seite neu (Strg + F5).</p>';
@@ -718,9 +723,19 @@ document.getElementById("gZu").addEventListener("click", () => { gZu(); burger.f
 document.addEventListener("keydown", e => { if (e.key === "Escape" && g.el.classList.contains("offen")) gZu(); });
 // Katze füttern: Karten gegen Sternenstaub
 // Ausgeglichen: Doppelte geben schon beim Ziehen Sternenstaub, Füttern gibt nur noch etwas dazu – und höchstens FUTTER_TAG pro Tag
-const FUTTER = {mythisch: 100, legendaer: 40, episch: 15, selten: 8, ungewoehnlich: 4, gewoehnlich: 2, muell: 6}, FUTTER_TAG = 250;
-const futterRest = s => { const heute = new Date().toLocaleDateString("de-DE"); return s.futterHeute?.tag === heute ? Math.max(0, FUTTER_TAG - s.futterHeute.staub) : FUTTER_TAG; };
-const futterBuchen = (s, n) => { const heute = new Date().toLocaleDateString("de-DE"); if (s.futterHeute?.tag !== heute) s.futterHeute = {tag: heute, staub: 0}; s.futterHeute.staub += n; };
+// Werte (mit Skilltree-Boni) kommen aus gacha-fortschritt.js: futterWert(r, st), futterTag(st)
+const futterHeuteTag = () => new Date().toLocaleDateString("de-DE");
+const futterRest = s => { const t = futterTag(s); return s.futterHeute?.tag === futterHeuteTag() ? Math.max(0, t - s.futterHeute.staub) : t; };
+const futterBuchen = (s, n) => { if (s.futterHeute?.tag !== futterHeuteTag()) s.futterHeute = {tag: futterHeuteTag(), staub: 0}; s.futterHeute.staub += n; };
+// Eine Karte verfüttern: Sternenstaub gutschreiben (mit Nachkommastellen), Hunger buchen, Morgen-Schnurren beachten
+function fuettern(st, k) {
+  const w = futterWert(k.r, st); let extra = 0;
+  if (skillWert(st, "schnurr") > 1 && st.schnurrTag !== futterHeuteTag()) { st.schnurrTag = futterHeuteTag(); extra = w * 2; }
+  futterBuchen(st, w); st.gefuettert = (st.gefuettert || 0) + 1;
+  staubDazu(st, w + extra);
+  return w + extra;
+}
+const fz = v => fzahl(v);
 const KATZE_SAGT = {
   mythisch: ["…!!! Die Katze starrt dich an, als hättest du ihr ein Heiligtum geopfert.", "Die Katze wird kurz zu einer Göttin."],
   legendaer: ["Die Katze schnurrt so laut, dass der Bildschirm vibriert.", "Ein Festmahl! Die Katze rollt sich zufrieden zusammen."],
@@ -753,33 +768,34 @@ function gFutterZeigen(nachricht) {
   const nurDoppelt = g.nurDoppelt ?? true;
   const besitz = g.karten.filter(k => normal(s, k.id) > (nurDoppelt ? 1 : 0));
   const rest = futterRest(s), satt = rest <= 0;
-  const doppeltWert = Math.min(rest, g.karten.reduce((a, k) => a + Math.max(0, normal(s, k.id) - 1) * (k.id === "ORIG:katze" ? 0 : FUTTER[k.r]), 0));
+  const doppeltWert = Math.round(Math.min(rest, g.karten.reduce((a, k) => a + Math.max(0, normal(s, k.id) - 1) * (k.id === "ORIG:katze" ? 0 : futterWert(k.r, s)), 0)));
   g.inhalt.innerHTML = `<div class="g-futter">
     <div class="g-kater"><div class="g-blase" id="gBlase" role="status">${esc(nachricht || (satt ? "Die Katze ist für heute pappsatt. Komm morgen wieder!" : "Miau? (Die Katze hat Hunger auf Karten.)"))}</div>
       <img src="${KATZE_BILD}" alt="Die Katze" id="gKater">
       <div class="g-satt">Schon ${s.gefuettert || 0} ${(s.gefuettert || 0) === 1 ? "Karte" : "Karten"} gefressen</div>
-      <div class="g-hunger"><span style="width:${rest / FUTTER_TAG * 100}%"></span></div>
-      <div class="g-satt">${satt ? "Satt bis morgen" : `Hunger heute: noch ${rest} von ${FUTTER_TAG} ✨`}</div>
+      <div class="g-hunger"><span style="width:${rest / futterTag(s) * 100}%"></span></div>
+      <div class="g-satt">${satt ? "Satt bis morgen" : `Hunger heute: noch ${Math.floor(rest)} von ${futterTag(s)} ✨`}</div>
+      ${skillWert(s, "schnurr") > 1 && s.schnurrTag !== futterHeuteTag() ? `<div class="g-satt" style="color:#ffd27a">☀ Morgen-Schnurren: die nächste Karte gibt dreifach!</div>` : ""}
       <div class="g-knoepfe"><button type="button" id="gAlleDoppelt"${doppeltWert ? "" : " disabled"}>Doppelte verfüttern${doppeltWert ? ` (+${doppeltWert} ✨)` : ""}</button></div>
     </div>
     <div>
       <div class="g-futter-kopf"><label><input type="checkbox" id="gNurDoppelt"${nurDoppelt ? " checked" : ""}> Nur doppelte Karten zeigen</label>
         <label><input type="checkbox" id="gFilm"${katzeFilmAn() ? " checked" : ""}> 🎬 Festmahl-Animation</label>
         <span style="color:#99a;font-size:13px">Karte antippen = an die Katze verfüttern</span></div>
-      <div class="g-futter-liste">${besitz.map(k => karteHTML(k, {anzahl: s.karten[k.id]}).replace('<b>', `<span class="gk-futter">+${k.id === "ORIG:katze" ? "?" : FUTTER[k.r]} ✨</span><b>`)).join("")
+      <div class="g-futter-liste">${besitz.map(k => karteHTML(k, {anzahl: s.karten[k.id]}).replace('<b>', `<span class="gk-futter">+${k.id === "ORIG:katze" ? "?" : fz(futterWert(k.r, s))} ✨</span><b>`)).join("")
         || `<p class="info">${nurDoppelt ? "Keine doppelten Karten – öffne mehr Booster!" : "Du hast noch keine Karten."}</p>`}</div>
     </div></div>`;
   document.getElementById("gNurDoppelt").addEventListener("change", e => { g.nurDoppelt = e.target.checked; gFutterZeigen(); });
   document.getElementById("gFilm").addEventListener("change", e => { try { localStorage.setItem("katzeFilm", e.target.checked ? "an" : "aus"); } catch {} });
   document.getElementById("gAlleDoppelt").addEventListener("click", () => {
-    const st = gStand(); let plus = 0, n = 0, rest = futterRest(st); const gefressen = [];
+    const st = gStand(); let plus = 0, n = 0; const gefressen = [], vorher = st.staub;
     // die wertvollsten Doppelten zuerst, bis die Katze satt ist
-    for (const k of g.karten.filter(k => k.id !== "ORIG:katze").sort((a, b) => FUTTER[b.r] - FUTTER[a.r])) {
+    for (const k of g.karten.filter(k => k.id !== "ORIG:katze").sort((a, b) => futterWert(b.r, st) - futterWert(a.r, st))) {
       let zuviel = normal(st, k.id) - 1;
-      while (zuviel > 0 && FUTTER[k.r] <= rest) { plus += FUTTER[k.r]; rest -= FUTTER[k.r]; n++; zuviel--; st.karten[k.id]--; gefressen.push(k); }
+      while (zuviel > 0 && futterWert(k.r, st) <= futterRest(st) + 1e-9) { fuettern(st, k); n++; zuviel--; st.karten[k.id]--; gefressen.push(k); }
     }
     if (!n) return;
-    st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; futterBuchen(st, plus); gSpeichern(st);
+    plus = st.staub - vorher; gSpeichern(st);
     if (typeof aufgabeMelden === "function") aufgabeMelden("futter", n);
     const danach = () => { gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`); plusZeigen(plus); gLeisteZeigen(); };
     if (katzeFilmAn()) katzeFilmZeigen({karten: gefressen.sort(() => Math.random() - .5), plus}, danach); else danach();
@@ -789,15 +805,16 @@ function gFutterZeigen(nachricht) {
     e.stopPropagation();
     const k = g.nachId[el.dataset.id], st = gStand(); if (!k || normal(st, k.id) < 1) return;
     if (k.id === "ORIG:katze") { document.getElementById("gBlase").textContent = "Die Katze schaut dich entsetzt an. Sie frisst sich doch nicht selbst!"; return; }
-    if (FUTTER[k.r] > futterRest(st)) { document.getElementById("gBlase").textContent = futterRest(st) ? `Das ist zu viel! Die Katze schafft heute nur noch ${futterRest(st)} ✨.` : "Die Katze ist für heute pappsatt. Komm morgen wieder!"; return; }
+    if (futterWert(k.r, st) > futterRest(st) + 1e-9) { document.getElementById("gBlase").textContent = futterRest(st) >= 1 ? `Das ist zu viel! Die Katze schafft heute nur noch ${Math.floor(futterRest(st))} ✨.` : "Die Katze ist für heute pappsatt. Komm morgen wieder!"; return; }
     if (normal(st, k.id) === 1 && !confirmLetzte(el)) return;
     const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
-    const danach = () => { gFutterZeigen(`${satz} (+${FUTTER[k.r]} ✨)`); document.getElementById("gKater").classList.add("mampf"); plusZeigen(FUTTER[k.r]); gLeisteZeigen(); };
+    let wert = 0;
+    const danach = () => { gFutterZeigen(`${satz} (+${fz(wert)} ✨)`); document.getElementById("gKater").classList.add("mampf"); plusZeigen(fz(wert)); gLeisteZeigen(); };
     if (katzeFilmAn()) {
       st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
-      st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; futterBuchen(st, FUTTER[k.r]); gSpeichern(st);
+      wert = fuettern(st, k); gSpeichern(st);
       if (typeof aufgabeMelden === "function") aufgabeMelden("futter", 1);
-      return katzeFilmZeigen({karten: [k], plus: FUTTER[k.r]}, danach);
+      return katzeFilmZeigen({karten: [k], plus: Math.round(wert)}, danach);
     }
     // Karte fliegt zur Katze
     const kater = document.getElementById("gKater"), von = el.getBoundingClientRect(), nach = kater.getBoundingClientRect();
@@ -806,7 +823,7 @@ function gFutterZeigen(nachricht) {
     document.body.appendChild(flug);
     requestAnimationFrame(() => Object.assign(flug.style, {left: (nach.left + nach.width / 2 - 75) + "px", top: (nach.top + nach.height / 2 - 113) + "px", transform: "scale(.15) rotate(25deg)", opacity: ".2"}));
     st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
-    st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; futterBuchen(st, FUTTER[k.r]); gSpeichern(st);
+    wert = fuettern(st, k); gSpeichern(st);
     if (typeof aufgabeMelden === "function") aufgabeMelden("futter", 1);
     setTimeout(() => { flug.remove(); danach(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
   });
@@ -818,19 +835,30 @@ function gFutterZeigen(nachricht) {
 // Es können auch Karten dabei sein, die man schon hat (sie sind dann in der Auswahl als "hast du" markiert).
 // Das Angebot wird vor der Animation gespeichert – neu laden würfelt nicht neu und verliert nichts.
 const OPFER_RITUALE = {
-  erneuerung: {n: "Erneuerung", i: "🔁", text: r => `Opfere 5 ${R[r].n}-Karten – wähle 1 von 3 anderen ${R[r].n}-Karten.`},
-  aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${OPFER_KOSTEN[r]} ${R[r].n}-Karten – wähle 1 von 3 ${R[OPFER_AUF[r]].n}-Karten.` : "Mythische Karten können nicht weiter aufsteigen."}
+  erneuerung: {n: "Erneuerung", i: "🔁", text: r => `Opfere 5 ${R[r].n}-Karten – wähle 1 von ${altarAnzahl(gStand())} anderen ${R[r].n}-Karten.`},
+  aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${opferAnzahl("aufstieg", r)} ${R[r].n}-Karten – wähle 1 von ${altarAnzahl(gStand())} ${R[OPFER_AUF[r]].n}-Karten.` : "Mythische Karten können nicht weiter aufsteigen."}
 };
 const OPFER_AUF = {muell: "ungewoehnlich", gewoehnlich: "ungewoehnlich", ungewoehnlich: "selten", selten: "episch", episch: "legendaer", legendaer: "mythisch"};
 const OPFER_KOSTEN = {muell: 5, gewoehnlich: 5, ungewoehnlich: 6, selten: 8, episch: 10, legendaer: 12};
 const opferErlaubt = k => k.id !== "ORIG:katze";
-const opferAnzahl = (ritual, r) => ritual === "aufstieg" ? OPFER_KOSTEN[r] || 0 : 5;
+const opferAnzahl = (ritual, r) => ritual === "aufstieg" ? (OPFER_KOSTEN[r] ? Math.max(4, OPFER_KOSTEN[r] - skillWert(gStand(), "sparsam")) : 0) : 5;
 const opferZiel = (ritual, r) => ritual === "aufstieg" ? OPFER_AUF[r] : r;
 function opferAngebot(ritual, r, geopfert = []) {
-  const ziel = opferZiel(ritual, r), mix = l => l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const alle = mix(g.karten.filter(k => opferErlaubt(k) && k.r === ziel));
-  const weg = new Set(geopfert), andere = alle.filter(k => !weg.has(k.id));   // bei der Erneuerung nicht die gerade geopferten Karten
-  return [...andere, ...alle.filter(k => weg.has(k.id))].slice(0, 3).map(k => k.id);
+  const st = gStand(), ziel = opferZiel(ritual, r), anzahl = altarAnzahl(st), vision = skillWert(st, "vision"), segen = skillWert(st, "segen");
+  const weg = new Set(geopfert), gewaehlt = [];
+  const pool = rr => g.karten.filter(k => opferErlaubt(k) && k.r === rr && !weg.has(k.id) && !gewaehlt.includes(k.id));
+  const nimm = l => l.length ? l[Math.floor(Math.random() * l.length)].id : null;
+  for (let i = 0; i < anzahl; i++) {
+    // Altarsegen: bei der Erneuerung manchmal eine Seltenheit höher (höchstens Legendär)
+    let rr = ziel;
+    if (ritual === "erneuerung" && segen && Math.random() < segen && OPFER_AUF[ziel] && OPFER_AUF[ziel] !== "mythisch") rr = OPFER_AUF[ziel];
+    const p = pool(rr).length ? pool(rr) : pool(ziel).length ? pool(ziel) : g.karten.filter(k => opferErlaubt(k) && k.r === ziel && !gewaehlt.includes(k.id));
+    // Neue Visionen: mit etwas Glück eine Karte, die man noch nicht hat
+    const neue = p.filter(k => !st.karten[k.id]);
+    const id = (vision && neue.length && Math.random() < vision) ? nimm(neue) : nimm(p);
+    if (id) gewaehlt.push(id);
+  }
+  return gewaehlt;
 }
 function gOpferZeigen(ergebnis) {
   const s = gStand();
