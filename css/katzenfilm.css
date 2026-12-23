@@ -1,0 +1,168 @@
+/* ===== Katzen-Festmahl (Animation beim Füttern) ===== */
+.kf-film{position:fixed;inset:0;z-index:300;background:#0b0608;overflow:hidden;cursor:pointer;animation:kfEin .45s ease;-webkit-tap-highlight-color:transparent}
+.kf-film.weg{animation:kfAus .45s ease forwards}
+@keyframes kfEin{from{opacity:0}}@keyframes kfAus{to{opacity:0}}
+.kf-wackel{position:absolute;inset:0}
+.kf-wackel.an{animation:kfWackel .07s linear infinite}
+@keyframes kfWackel{0%{transform:translate(var(--w),0)}25%{transform:translate(0,calc(var(--w) * -1))}50%{transform:translate(calc(var(--w) * -1),calc(var(--w) * .5))}75%{transform:translate(calc(var(--w) * .5),var(--w))}}
+.kf-kamera{position:absolute;inset:0;overflow:hidden}
+.kf-welt{position:absolute;left:50%;top:52%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
+.kf-welt i,.kf-welt b{display:block}
+.kf-g{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.kf-teil{position:absolute;left:0;top:0;transform-origin:50% 100%}
+.kf-teil svg{display:block;width:100%;height:100%;overflow:visible}
+.kf-f{position:absolute;left:0;top:0;backface-visibility:hidden}
+
+/* Raum: Schachbrett-Boden, Tapete mit Holzvertäfelung, Bilder, Wandleuchten (große Flächen in halber Auflösung) */
+.kf-boden{position:absolute;left:0;top:0;width:1600px;height:900px;margin:-450px 0 0 -800px;transform:translate3d(0,0,-200px) rotateX(90deg) scale(2);
+  background:radial-gradient(ellipse 46% 52% at 50% 58%,rgba(255,200,140,.10),transparent 50%),radial-gradient(ellipse 60% 60% at 50% 58%,transparent 25%,rgba(8,4,6,.94) 78%),
+    repeating-conic-gradient(#8e8375 0 25%,#1f171a 0 50%) 0 0/50px 50px}
+.kf-wand{position:absolute;left:0;top:0;width:1600px;height:500px;margin:-500px 0 0 -800px;transform-origin:50% 100%;transform:translate3d(0,0,-560px) scale(2);
+  background:linear-gradient(rgba(6,2,4,.78),rgba(6,2,4,.15) 45%,rgba(6,2,4,.35)),linear-gradient(to top,#24140e 0 21%,#c9a25a 21% 21.7%,#3a2116 21.7% 23.5%,transparent 23.5%),
+    radial-gradient(circle,rgba(255,210,130,.16) 0 4px,transparent 5px) 0 0/34px 34px,repeating-linear-gradient(90deg,#4b1420 0 30px,#5a1a28 30px 34px)}
+.kf-portrait,.kf-bild2{position:absolute;top:118px;padding:7px;background:linear-gradient(135deg,#f6d77d,#9c6c1c 40%,#f2cf72 60%,#7d5414);box-shadow:0 6px 18px rgba(0,0,0,.7),inset 0 0 0 2px #5a3b0c}
+.kf-portrait{left:400px;width:124px}.kf-bild2{left:1080px;width:110px}
+.kf-portrait img,.kf-bild2 svg{display:block;width:100%;aspect-ratio:251/161;object-fit:cover;border:2px solid #4a300a}
+.kf-bild2 svg{aspect-ratio:160/100;height:auto}
+.kf-portrait span,.kf-bild2 span{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);white-space:nowrap;padding:1px 6px;background:#c9a25a;color:#2a1a08;font:700 7px "Cinzel",serif;border-radius:2px}
+.kf-leuchte{position:absolute;top:150px;width:110px;height:110px;margin-left:-55px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,140,.55) 0 6%,rgba(255,170,80,.18) 25%,transparent 65%)}
+.kf-leuchte.l1{left:620px}.kf-leuchte.l2{left:980px}
+/* Vorhang und Volant */
+.kf-vorhang{background:linear-gradient(rgba(0,0,0,.35),transparent 20%,transparent 80%,rgba(0,0,0,.5)),repeating-linear-gradient(90deg,#3e050c 0,#a31d2e 24px,#6e0d19 40px,#3e050c 56px)}
+.kf-vorhang.links{border-right:10px solid #d8b15a;box-shadow:inset -30px 0 40px rgba(0,0,0,.5)}
+.kf-vorhang.rechts{border-left:10px solid #d8b15a;box-shadow:inset 30px 0 40px rgba(0,0,0,.5)}
+.kf-volant{background:linear-gradient(#3e050c,#9b1b2b 70%,#d8b15a 70% 76%,#9b1b2b 76%);
+  -webkit-mask:radial-gradient(70px 46px at 50% 100%,transparent 98%,#000) 0 0/140px 100% repeat-x;mask:radial-gradient(70px 46px at 50% 100%,transparent 98%,#000) 0 0/140px 100% repeat-x}
+/* Lichtkegel auf die Katze */
+.kf-kegel{pointer-events:none;background:linear-gradient(to top,rgba(255,236,190,.17),rgba(255,236,190,.05) 75%,transparent);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%)}
+/* Tisch mit Tischdecke, Läufer, Teller */
+.kf-tisch .kf-f.v{background:linear-gradient(rgba(0,0,0,0) 60%,rgba(0,0,0,.35)),linear-gradient(90deg,transparent 39%,#d8b15a 39% 40%,#8e1a28 40% 60%,#d8b15a 60% 61%,transparent 61%),
+  repeating-linear-gradient(90deg,#f7f3ec 0 24px,#ddd6ca 30px,#f7f3ec 36px 58px);border-bottom:6px solid #e6dfd2}
+.kf-tisch .kf-f.s{background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.5)),repeating-linear-gradient(90deg,#e8e2d7 0 24px,#cfc7b9 30px,#e8e2d7 36px 58px)}
+.kf-tisch .kf-f.o{background:radial-gradient(ellipse at 50% 60%,#fffaf1,#e9e2d5 80%)}
+.kf-tdeck{position:absolute;width:0;height:0}
+.kf-platz{position:absolute;left:-75px;top:-135px;width:150px;height:270px;background:linear-gradient(90deg,#d8b15a 0 4px,#8e1a28 4px calc(100% - 4px),#d8b15a calc(100% - 4px))}
+.kf-teller{position:absolute;left:-88px;top:-74px;width:176px;height:148px;border-radius:50%;background:radial-gradient(ellipse,#fff 0 52%,#e5e0d8 54%,#fff 62%,#d8d2c8 70%,#bfb8ad 72%,transparent 73%)}
+.kf-tlicht{position:absolute;left:-240px;top:-170px;width:480px;height:300px;border-radius:50%;background:radial-gradient(ellipse,rgba(255,190,110,.22),transparent 65%)}
+/* Kerzen (drehen sich zur Kamera) */
+.kf-kerze-k{position:absolute;left:24px;bottom:0;width:12px;border-radius:45% 45% 2px 2px/3px 3px 2px 2px;
+  background:radial-gradient(ellipse 50% 3px at 50% 2px,#fff2d2 60%,transparent 70%),linear-gradient(rgba(255,190,110,.6),transparent 35%),linear-gradient(90deg,#6a5848,#e7dcc6 30%,#fff7e6 48%,#d4c6ad 70%,#4f4338)}
+.kf-flamme{position:absolute;left:0;width:60px;height:70px;background:radial-gradient(circle at 50% 66%,rgba(255,180,90,.38),rgba(255,120,40,.12) 26%,transparent 48%)}
+.kf-flamme b{position:absolute;left:24px;bottom:0;width:12px;height:24px;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;transform-origin:50% 100%;
+  background:radial-gradient(ellipse at 50% 78%,#fff 0 13%,#ffe08a 27%,#ff9a2a 52%,rgba(255,70,0,0) 72%);animation:kfFlacker .16s ease-in-out infinite alternate}
+@keyframes kfFlacker{from{transform:scale(.9,.86) skewX(-4deg)}to{transform:scale(1.06,1.12) skewX(4deg)}}
+/* Karten */
+.kf-tk .gk,.kf-flug .gk{margin:0;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+.kf-flug{position:absolute;left:0;top:0;width:150px;height:226px;margin:-113px 0 0 -75px;display:none}
+.kf-kglanz{border-radius:50%;opacity:0;transition:opacity .4s;background:radial-gradient(circle,color-mix(in srgb,var(--rc) 60%,transparent),transparent 66%)}
+.kf-kglanz.an{opacity:1}
+
+/* ----- Die Voxel-Katze ----- */
+.kf-vp,.kf-vg{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.kf-vf{position:absolute;left:0;top:0;backface-visibility:hidden;background-size:100% 100%;background-repeat:no-repeat;image-rendering:crisp-edges;image-rendering:pixelated}
+.kf-vmund{position:absolute;left:0;top:0;width:2px;height:2px}
+.kf-welt i.kf-vtafel{display:grid;place-items:center;box-shadow:inset 0 0 0 6px var(--rc)}
+.kf-vtafel .kf-note{font:italic 800 40px/1 "Saira Condensed",system-ui,sans-serif;color:#c8102e;transform:rotate(-4deg)}
+.kf-vrachen{transform-origin:50% 0}
+/* Ruhezustand: atmen, Schwanz wedelt, Kiefer zu */
+.kf-vkopf{transition:transform .16s;animation:kfVAtmen 2.4s ease-in-out infinite}
+@keyframes kfVAtmen{50%{transform:translateY(3px) rotateZ(1.2deg)}}
+.kf-vschw{animation:kfVWedel 1.3s ease-in-out infinite alternate}
+.kf-vschw1{animation-delay:-.2s}.kf-vschw2{animation-delay:-.4s}.kf-vschw3{animation-delay:-.6s}.kf-vschw4{animation-delay:-.8s}
+@keyframes kfVWedel{from{transform:rotateZ(-9deg)}to{transform:rotateZ(9deg)}}
+.kf-vkiefer{transition:transform .15s cubic-bezier(.3,1.5,.5,1)}
+.kf-vmaul{transform:scaleY(0);transition:transform .15s cubic-bezier(.3,1.5,.5,1)}
+.kf-vohr{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.kf-vbein{transition:transform .2s}
+.kf-vschein,.kf-vschweiss{display:none}
+.kf-vschild{transform:translateY(330px);visibility:hidden;transition:transform .55s cubic-bezier(.3,1.45,.5,1)}
+/* Ungeduldig trommeln, Blick auf den Teller */
+.kf-trommeln .kf-vbeinL{animation:kfVTrommel .15s ease-in-out infinite alternate}
+.kf-trommeln .kf-vbeinR{animation:kfVTrommel .15s ease-in-out .075s infinite alternate}
+.kf-trommeln .kf-vkopf{animation:none;transform:rotateX(-12deg)}
+@keyframes kfVTrommel{to{transform:rotateX(20deg)}}
+/* Große Augen, Ohren hoch */
+.kf-gross .kf-vohr{transform:scale3d(1.25,1.3,1.25) translateY(-5px)}
+.kf-gross .kf-vkopf{animation:none;transform:translateY(-8px)}
+/* Maul gaaanz weit auf */
+.kf-auf .kf-vkiefer{transform:translateY(46px) rotateX(-22deg)}
+.kf-auf .kf-vmaul{transform:scaleY(1)}
+.kf-auf .kf-vkopf{animation:none;transform:rotateX(14deg) translateY(-14px)}
+.kf-gulp .kf-vkopf{animation:kfVGulp .32s ease-out}
+@keyframes kfVGulp{0%{transform:scale3d(1.22,.78,1.22) translateY(12px)}55%{transform:scale3d(.92,1.12,.92)}100%{transform:none}}
+/* Kauen mit dicken Backen */
+.kf-kaut .kf-vkopf{animation:kfVKopfKau .2s ease-in-out infinite alternate}
+.kf-kaut .kf-vbacken{animation:kfVBacke .2s ease-in-out infinite alternate}
+.kf-kaut .kf-vkiefer{animation:kfVKau .2s ease-in-out infinite alternate}
+.kf-kaut .kf-vmaul{animation:kfVMaulKau .2s ease-in-out infinite alternate}
+@keyframes kfVKopfKau{from{transform:rotateZ(-4deg)}to{transform:rotateZ(4deg) translateY(5px)}}
+@keyframes kfVBacke{from{transform:scale3d(1.04,1,1)}to{transform:scale3d(1.16,.95,1.08)}}
+@keyframes kfVKau{from{transform:translateY(0)}to{transform:translateY(14px) rotateX(-12deg)}}
+@keyframes kfVMaulKau{from{transform:scaleY(0)}to{transform:scaleY(.3)}}
+/* Reaktionen */
+.kf-meh .kf-vohrL{transform:rotateZ(-30deg)}.kf-meh .kf-vohrR{transform:rotateZ(30deg)}
+.kf-meh .kf-vkopf{animation:kfVMeh 2.2s ease-in-out infinite}
+@keyframes kfVMeh{50%{transform:rotateZ(-6deg) translateY(4px)}}
+.kf-nicken .kf-vkopf{animation:kfVNick .45s ease-in-out 3}
+@keyframes kfVNick{50%{transform:rotateX(-16deg) translateY(6px)}}
+.kf-hops .kf-vganz{animation:kfVHops .44s cubic-bezier(.3,0,.5,1) 4}
+@keyframes kfVHops{0%,100%{transform:translateY(0) scale3d(1.08,.92,1.08)}40%{transform:translateY(-70px) scale3d(.95,1.07,.95)}}
+.kf-heilig .kf-vschein{display:block;animation:kfVSchein 3s linear infinite}
+@keyframes kfVSchein{from{transform:rotateY(0) translateY(0)}50%{transform:rotateY(180deg) translateY(-8px)}to{transform:rotateY(360deg) translateY(0)}}
+.kf-heilig .kf-vganz{animation:kfVSchweben 2.2s ease-out forwards}
+@keyframes kfVSchweben{to{transform:translateY(-70px) rotateY(10deg)}}
+.kf-schild-hoch .kf-vschild{transform:translateY(0) rotateZ(-6deg);visibility:visible}
+.kf-ruelps .kf-vkiefer{animation:kfVKau .12s ease-in-out 2 alternate}
+.kf-voll .kf-vschweiss{display:block}
+.kf-voll .kf-vohrL{transform:rotateZ(-22deg)}.kf-voll .kf-vohrR{transform:rotateZ(22deg)}
+/* Kugelrund davonrollen (als Klotz um die eigene Mitte kippen) */
+.kf-rollen .kf-vganz{animation:kfVRollen 2.3s cubic-bezier(.55,0,.8,.55) forwards}
+@keyframes kfVRollen{0%{transform:translateX(0) translateY(-120px) rotateZ(0) translateY(120px)}
+  15%{transform:translateX(-20px) translateY(-170px) rotateZ(-18deg) translateY(120px)}
+  30%{transform:translateX(60px) translateY(-130px) rotateZ(90deg) translateY(120px)}
+  100%{transform:translateX(1150px) translateY(-120px) rotateZ(1080deg) translateY(120px)}}
+
+/* ----- 2D-Effekte ----- */
+.kf-ui{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.kf-licht{position:absolute;inset:0;background:radial-gradient(ellipse 60% 45% at 50% -8%,rgba(255,214,150,.30),transparent 70%)}
+.kf-funkeln i{position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(255,226,170,.7);box-shadow:0 0 5px rgba(255,200,120,.6);animation:kfFunkel var(--t) ease-in-out var(--d) infinite}
+@keyframes kfFunkel{0%,100%{opacity:0;transform:translate(0,0)}50%{opacity:1;transform:translate(14px,-26px)}}
+.kf-strahlen{position:absolute;left:50%;top:-30%;width:180vmax;height:180vmax;margin-left:-90vmax;opacity:0;transition:opacity 1s;
+  background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,236,170,.22) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 50%);mask:radial-gradient(circle,#000 10%,transparent 50%)}
+.goettlich .kf-strahlen{opacity:1;animation:kfStrahlen 12s linear infinite}
+.goettlich .kf-licht{background:radial-gradient(ellipse 50% 60% at 50% 20%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%)}
+@keyframes kfStrahlen{to{transform:rotate(360deg)}}
+.kf-menue{position:absolute;left:50%;top:18px;min-width:min(380px,84vw);max-width:90vw;padding:12px 22px 14px;text-align:center;transform:translate(-50%,-160%) rotate(-2deg);transition:transform .55s cubic-bezier(.3,1.4,.5,1);
+  background:linear-gradient(#fbf4df,#efe2bf);color:#3a2310;border:3px double #9c6c1c;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 0 0 6px #fbf4df,inset 0 0 0 7px #c9a25a}
+.menue-an .kf-menue{transform:translate(-50%,0) rotate(-2deg)}
+.kf-menue small{display:block;font:700 11px "Cinzel",serif;letter-spacing:.2em;text-transform:uppercase;color:#8a5a1a}
+.kf-menue b{display:block;margin:4px 0 2px;font:400 clamp(18px,3.4vw,26px)/1.15 "Marcellus SC",serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kf-menue em{display:block;font:italic 600 12px system-ui;color:color-mix(in srgb,var(--rc) 55%,#3a2310)}
+.kf-zaehler{position:absolute;right:18px;top:16px;padding:8px 16px;border-radius:99px;background:rgba(20,12,24,.85);border:2px solid #ffe27a;color:#fff;font:800 22px "Saira Condensed",system-ui;
+  box-shadow:0 0 24px rgba(255,226,122,.45);opacity:0;transform:scale(.6);transition:opacity .3s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.kf-zaehler b{color:#ffe27a;font-size:28px}
+.kf-zaehler.da{opacity:1;transform:none}
+.kf-zaehler.fertig{animation:kfPuls .5s ease-in-out 2}
+@keyframes kfPuls{50%{transform:scale(1.18)}}
+.kf-knall{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot)) scale(var(--s));animation:kfKnall var(--dauer,1.1s) ease-out forwards;z-index:2}
+.kf-knall::before{content:"";position:absolute;inset:-22px -30px;background:var(--c);filter:drop-shadow(0 4px 0 #1b1020) drop-shadow(0 0 10px rgba(0,0,0,.4));
+  clip-path:polygon(50% 0,58% 22%,78% 6%,74% 30%,100% 24%,82% 44%,100% 58%,78% 64%,88% 88%,64% 76%,54% 100%,44% 78%,22% 96%,26% 70%,0 74%,16% 54%,0 36%,24% 34%,14% 10%,38% 22%)}
+.kf-knall span{position:relative;display:block;white-space:nowrap;font:italic 800 40px/1 "Saira Condensed",system-ui,sans-serif;letter-spacing:.02em;color:#1b1020;
+  text-shadow:2px 2px 0 #fff,-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff}
+@keyframes kfKnall{0%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(0)}14%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(calc(var(--s) * 1.3))}
+  24%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(var(--s))}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) rotate(var(--rot)) scale(calc(var(--s) * 1.05))}}
+.kf-kruemel{position:absolute;width:8px;height:8px;margin:-4px;background:var(--c);border-radius:2px;animation:kfKruemel var(--t) cubic-bezier(.2,.6,.5,1) forwards}
+@keyframes kfKruemel{0%{transform:translate(0,0)}35%{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) * .4))}85%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) * 1.3),var(--fy)) rotate(var(--r))}}
+.kf-konfetti{position:absolute;top:-24px;height:14px;background:var(--c);border-radius:2px;opacity:0;animation:kfKonfetti var(--t) linear var(--d) forwards}
+@keyframes kfKonfetti{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:1;transform:translate(var(--dx),110vh) rotate(var(--r))}}
+.kf-ring{position:absolute;width:var(--w);height:var(--w);margin:calc(var(--w) / -2) 0 0 calc(var(--w) / -2);border:5px solid var(--c);border-radius:50%;opacity:0;
+  box-shadow:0 0 20px var(--c),inset 0 0 20px var(--c);animation:kfRing 1.5s ease-out forwards}
+@keyframes kfRing{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(3.2)}}
+.kf-note2{position:absolute;font:800 34px system-ui;color:#ffe27a;text-shadow:0 0 12px #ff4fd8;opacity:0;animation:kfNote 2.6s ease-out var(--d) forwards}
+@keyframes kfNote{0%{opacity:0;transform:translate(0,20px) scale(.5)}20%{opacity:1;transform:translate(calc(var(--dx) * .3),-20px) scale(1)}100%{opacity:0;transform:translate(var(--dx),-180px) rotate(20deg)}}
+.kf-stern{position:absolute;left:0;top:0;margin:-.5em 0 0 -.5em;color:#ffe27a;text-shadow:0 0 8px #ffb347,0 0 2px #fff;opacity:0;animation:kfStern 1.35s cubic-bezier(.45,0,.55,1) var(--d) forwards}
+@keyframes kfStern{0%{opacity:1;transform:translate(var(--x0),var(--y0)) scale(.3)}45%{opacity:1;transform:translate(var(--mx),var(--my)) scale(1.25) rotate(90deg)}
+  92%{opacity:1}100%{opacity:0;transform:translate(var(--x1),var(--y1)) scale(.4) rotate(220deg)}}
+.kf-vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(4,1,3,.65) 85%,#040103 100%)}
+.kf-weiter{position:absolute;right:16px;bottom:16px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font:600 14px system-ui;cursor:pointer}
+@media(max-width:620px){.kf-knall span{font-size:30px}.kf-zaehler{top:auto;bottom:70px;right:12px}}

@@ -731,6 +731,16 @@ const KATZE_SAGT = {
   muell: ["Die Katze LIEBT Müll! Bonus-Sternenstaub! 🗑️", "Endlich etwas Ehrliches. Die Katze ist begeistert."]
 };
 const KATZE_BILD = "katze.png";
+// Festmahl-Animation (eigene Datei, wird erst beim ersten Füttern geladen; abschaltbar)
+const katzeFilmAn = () => { try { return localStorage.getItem("katzeFilm") !== "aus"; } catch { return true; } };
+async function katzeFilmZeigen(daten, fertig) {
+  try {
+    if (!document.getElementById("kfCss")) await new Promise(ok => { const l = document.createElement("link"); l.id = "kfCss"; l.rel = "stylesheet"; l.href = `css/katzenfilm.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); });
+    await skriptLaden("katzenfilm");
+  } catch { return fertig(); }
+  if (typeof window.katzenFilm !== "function") return fertig();
+  window.katzenFilm(daten, fertig);
+}
 function gFutterZeigen(nachricht) {
   const s = gStand();
   const nurDoppelt = g.nurDoppelt ?? true;
@@ -747,23 +757,25 @@ function gFutterZeigen(nachricht) {
     </div>
     <div>
       <div class="g-futter-kopf"><label><input type="checkbox" id="gNurDoppelt"${nurDoppelt ? " checked" : ""}> Nur doppelte Karten zeigen</label>
+        <label><input type="checkbox" id="gFilm"${katzeFilmAn() ? " checked" : ""}> 🎬 Festmahl-Animation</label>
         <span style="color:#99a;font-size:13px">Karte antippen = an die Katze verfüttern</span></div>
       <div class="g-futter-liste">${besitz.map(k => karteHTML(k, {anzahl: s.karten[k.id]}).replace('<b>', `<span class="gk-futter">+${k.id === "ORIG:katze" ? "?" : FUTTER[k.r]} ✨</span><b>`)).join("")
         || `<p class="info">${nurDoppelt ? "Keine doppelten Karten – öffne mehr Booster!" : "Du hast noch keine Karten."}</p>`}</div>
     </div></div>`;
   document.getElementById("gNurDoppelt").addEventListener("change", e => { g.nurDoppelt = e.target.checked; gFutterZeigen(); });
+  document.getElementById("gFilm").addEventListener("change", e => { try { localStorage.setItem("katzeFilm", e.target.checked ? "an" : "aus"); } catch {} });
   document.getElementById("gAlleDoppelt").addEventListener("click", () => {
-    const st = gStand(); let plus = 0, n = 0, rest = futterRest(st);
+    const st = gStand(); let plus = 0, n = 0, rest = futterRest(st); const gefressen = [];
     // die wertvollsten Doppelten zuerst, bis die Katze satt ist
     for (const k of g.karten.filter(k => k.id !== "ORIG:katze").sort((a, b) => FUTTER[b.r] - FUTTER[a.r])) {
       let zuviel = normal(st, k.id) - 1;
-      while (zuviel > 0 && FUTTER[k.r] <= rest) { plus += FUTTER[k.r]; rest -= FUTTER[k.r]; n++; zuviel--; st.karten[k.id]--; }
+      while (zuviel > 0 && FUTTER[k.r] <= rest) { plus += FUTTER[k.r]; rest -= FUTTER[k.r]; n++; zuviel--; st.karten[k.id]--; gefressen.push(k); }
     }
     if (!n) return;
     st.staub += plus; st.gefuettert = (st.gefuettert || 0) + n; futterBuchen(st, plus); gSpeichern(st);
     if (typeof aufgabeMelden === "function") aufgabeMelden("futter", n);
-    gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`);
-    plusZeigen(plus); gLeisteZeigen();
+    const danach = () => { gFutterZeigen(`Die Katze hat ${n} ${n === 1 ? "Karte" : "Karten"} auf einmal verschlungen und rollt sich jetzt wie eine Kugel. +${plus} ✨`); plusZeigen(plus); gLeisteZeigen(); };
+    if (katzeFilmAn()) katzeFilmZeigen({karten: gefressen.sort(() => Math.random() - .5), plus}, danach); else danach();
   });
   g.inhalt.querySelector(".g-futter-liste").addEventListener("click", e => {
     const el = e.target.closest(".gk"); if (!el) return;
@@ -772,6 +784,14 @@ function gFutterZeigen(nachricht) {
     if (k.id === "ORIG:katze") { document.getElementById("gBlase").textContent = "Die Katze schaut dich entsetzt an. Sie frisst sich doch nicht selbst!"; return; }
     if (FUTTER[k.r] > futterRest(st)) { document.getElementById("gBlase").textContent = futterRest(st) ? `Das ist zu viel! Die Katze schafft heute nur noch ${futterRest(st)} ✨.` : "Die Katze ist für heute pappsatt. Komm morgen wieder!"; return; }
     if (normal(st, k.id) === 1 && !confirmLetzte(el)) return;
+    const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
+    const danach = () => { gFutterZeigen(`${satz} (+${FUTTER[k.r]} ✨)`); document.getElementById("gKater").classList.add("mampf"); plusZeigen(FUTTER[k.r]); gLeisteZeigen(); };
+    if (katzeFilmAn()) {
+      st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
+      st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; futterBuchen(st, FUTTER[k.r]); gSpeichern(st);
+      if (typeof aufgabeMelden === "function") aufgabeMelden("futter", 1);
+      return katzeFilmZeigen({karten: [k], plus: FUTTER[k.r]}, danach);
+    }
     // Karte fliegt zur Katze
     const kater = document.getElementById("gKater"), von = el.getBoundingClientRect(), nach = kater.getBoundingClientRect();
     const flug = el.cloneNode(true); flug.classList.add("flieg");
@@ -781,13 +801,7 @@ function gFutterZeigen(nachricht) {
     st.karten[k.id]--; if (!st.karten[k.id]) delete st.karten[k.id];
     st.staub += FUTTER[k.r]; st.gefuettert = (st.gefuettert || 0) + 1; futterBuchen(st, FUTTER[k.r]); gSpeichern(st);
     if (typeof aufgabeMelden === "function") aufgabeMelden("futter", 1);
-    const satz = KATZE_SAGT[k.r][Math.floor(Math.random() * KATZE_SAGT[k.r].length)];
-    setTimeout(() => {
-      flug.remove();
-      gFutterZeigen(`${satz} (+${FUTTER[k.r]} ✨)`);
-      document.getElementById("gKater").classList.add("mampf");
-      plusZeigen(FUTTER[k.r]); gLeisteZeigen();
-    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
+    setTimeout(() => { flug.remove(); danach(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600);
   });
 }
 
