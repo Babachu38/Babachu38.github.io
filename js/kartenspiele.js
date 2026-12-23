@@ -1267,7 +1267,7 @@
     ungewoehnlich: {n: "Ungewöhnlich", zone: .29, tempo: 1.05, gewinn: .36}, selten: {n: "Selten", zone: .24, tempo: 1.3, gewinn: .31},
     episch: {n: "Episch", zone: .2, tempo: 1.6, gewinn: .27}, legendaer: {n: "Legendär", zone: .17, tempo: 1.95, gewinn: .24}};
   const F_NACH = Object.fromEntries(FISCHE.map(f => [f.id, f]));
-  const F_IDLE_MIN = 20, F_IDLE_MAX = 10, F_EIMER_MAX = 40, F_VERKAUF_TAG = 250;
+  const F_IDLE_MIN = 20, F_IDLE_MAX = 10, F_EIMER_MAX = 40, F_VERKAUF_TAG = 100;
   const anStand = () => { const a = {gefangen: {}, rekord: {}, eimer: {}, koeder: 0, idleSeit: 0, gegeben: 0, gesamt: 0, verkauft: {tag: "", n: 0}, ...lsGet("angeln", {})}; if (a.verkauft.tag !== berlinJetzt().tag) a.verkauft = {tag: berlinJetzt().tag, n: 0}; return a; };
   const anSpeichern = a => lsSet("angeln", a);
   const eimerSumme = a => Object.values(a.eimer).reduce((x, y) => x + y, 0);
