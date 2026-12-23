@@ -370,7 +370,10 @@ body.wackeln{animation:wackeln2 .35s}
 .m-pack-knopf:hover .g-pack{transform:translateY(-4px) rotate(-1deg)}
 .menu .m-pack-knopf.zu .g-pack{filter:grayscale(.85) brightness(.55);animation:none}
 .menu .m-pack-knopf.bereit .g-pack{animation:glanz 4s linear infinite,mPochen 1.6s ease-in-out infinite}
-@keyframes mPochen{50%{transform:scale(1.04);box-shadow:0 0 50px rgba(160,190,255,.7)}}
+@keyframes mPochen{50%{transform:scale(1.04)}}
+.menu .m-pack-knopf.bereit .g-pack,.hg-pack.bereit .g-pack{box-shadow:0 0 40px rgba(160,190,255,.55)}
+/* Leistung: Pack-Animationen auf der Startseite pausieren, solange ein Vollbild-Fenster offen ist */
+body[style*="overflow: hidden"] .hg-pack .g-pack,body[style*="overflow: hidden"] .m-pack-knopf .g-pack{animation-play-state:paused}
 .menu .m-status{margin:0 0 4px;font:800 21px/1.35 system-ui;color:#fff}
 .menu .m-status .uhr{font-size:26px;font-variant-numeric:tabular-nums;color:#ffd65d}
 .menu .m-unterzeile{margin:0 0 16px;color:#aab;font-size:14px;min-height:18px}

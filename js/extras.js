@@ -664,6 +664,10 @@ menu.addEventListener("click", e => {
       const el = img.offsetParent;
       if (el && el !== img.parentElement && getComputedStyle(img.parentElement).position === "static") img.parentElement.style.position = "relative";
     }
+    if (c._w === w && c._h === h && c._src === img.currentSrc && !c.dataset.neu) {   // Bild unverändert -> nur Lage prüfen, nicht neu malen
+      const l = img.offsetLeft + "px", t = img.offsetTop + "px"; if (c.style.left !== l) c.style.left = l; if (c.style.top !== t) c.style.top = t; return;
+    }
+    c._w = w; c._h = h; c._src = img.currentSrc; delete c.dataset.neu;
     const cw = Math.max(1, Math.round(w / BLOCK)), ch = Math.max(1, Math.round(h / BLOCK));
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     // object-fit: cover nachbauen
@@ -689,7 +693,8 @@ menu.addEventListener("click", e => {
   }
   let geplant = 0;
   const bald = () => { if (!geplant) geplant = requestAnimationFrame(() => { geplant = 0; alle(); }); };
-  new MutationObserver(muts => { if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n.tagName !== "CANVAS"))) bald(); })
+  const egal = n => n.nodeType !== 1 || n.tagName === "CANVAS" || n.closest?.(".kf-film,.op-film,.kf-ui");   // Filme haben keine Pixel-Bilder
+  new MutationObserver(muts => { if (muts.some(m => [...m.addedNodes].some(n => !egal(n)))) bald(); })
     .observe(document.body, {childList: true, subtree: true});
   new MutationObserver(bald).observe(document.body, {attributes: true, attributeFilter: ["data-design"]});
   addEventListener("resize", () => { document.querySelectorAll("img.px-weg").forEach(i => { if (i._px) i._px.dataset.neu = "1"; }); bald(); });
@@ -729,7 +734,19 @@ menu.addEventListener("click", e => {
     });
     hauptGachaZeigen();
     gLaden().then(hauptGachaZeigen).catch(() => {});
-    setInterval(() => { if (document.visibilityState === "visible") hauptGachaZeigen(); }, 1000);
+    // Jede Sekunde nur die Uhr weiterzählen; alles andere (Spielstand lesen, Zählen) nur bei Bedarf
+    let hgZaehler = 0;
+    setInterval(() => {
+      if (document.visibilityState !== "visible" || document.body.style.overflow === "hidden") return;
+      const uhr = document.querySelector("#hgStatus .uhr"), sek = bisNaechstesFenster();
+      if (!uhr || sek <= 1 || ++hgZaehler % 30 === 0) return hauptGachaZeigen();
+      const hh = Math.floor(sek / 3600), mm = Math.floor(sek % 3600 / 60), ss = sek % 60;
+      uhr.textContent = `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    }, 1000);
+    // Nach dem Schließen des Gacha-Fensters sofort aktualisieren
+    const gFenster = document.getElementById("gacha");
+    if (gFenster) new MutationObserver(() => { if (!gFenster.classList.contains("offen")) hauptGachaZeigen(); }).observe(gFenster, {attributes: true, attributeFilter: ["class"]});
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) hauptGachaZeigen(); });
     addEventListener("storage", e => { if (e.key === "gacha") hauptGachaZeigen(); });
   }
 }

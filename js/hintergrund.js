@@ -3,7 +3,7 @@
 const c = document.getElementById("weltall"), x = c.getContext("2d");
 let liste = [], w, h;
 function groesse() {
-  const d = devicePixelRatio || 1;
+  const d = Math.min(1.5, devicePixelRatio || 1);   // feine Sterne brauchen keine volle Retina-Auflösung
   w = innerWidth; h = innerHeight; c.width = w * d; c.height = h * d; x.setTransform(d, 0, 0, d, 0, 0);
   liste = Array.from({length: Math.round(w * h / 2500)}, () => ({
     x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.4 + .2,
@@ -40,41 +40,54 @@ function block(k) {
   // Lichtkante oben
   x.globalAlpha = a * .8; x.fillStyle = "#fff"; x.fillRect(px, py, k.b, 1);
 }
+// Leistung: höchstens 30 Bilder pro Sekunde, Pause wenn ein Vollbild-Fenster offen ist (Gacha, Spiele, Filme)
+// oder der Tab im Hintergrund ist; bei "Bewegung reduzieren" nur ein ruhiges Standbild.
+const HG_RUHIG = matchMedia("(prefers-reduced-motion: reduce)");
+let hgZuletzt = 0, hgPause = false;
+const hgVerdeckt = () => document.body.style.overflow === "hidden" || document.hidden;
+function schleife(t) {
+  if (hgVerdeckt()) { hgPause = true; setTimeout(() => requestAnimationFrame(schleife), 400); return; }
+  hgPause = false; hgZuletzt = t; zeichne();
+  if (!HG_RUHIG.matches) setTimeout(() => requestAnimationFrame(schleife), 24);   // ~30 Bilder/s, ohne jedes Bild aufzuwachen
+}
 function zeichne() {
+  const F = 2;   // 30 statt 60 Bilder pro Sekunde -> doppelte Schritte, gleiche Geschwindigkeit
   x.clearRect(0, 0, w, h);
   const d = document.body.dataset.design;
   if (d === "smt") for (const k of bloecke) {
-    k.t += k.s; k.x += k.v * k.z;
+    k.t += k.s * F; k.x += k.v * k.z * F;
     if (k.x > w + 120) k.x = -k.b - 80; if (k.x < -k.b - 120) k.x = w + 80;
     block(k);
   }
   for (const s of liste) {
     if (d === "ff7") {          // Lebensstrom: grüne Lichtpunkte steigen auf
-      s.t += s.s; s.y -= s.v * 4; s.x += Math.sin(s.t) * .3;
+      s.t += s.s * F; s.y -= s.v * 4 * F; s.x += Math.sin(s.t) * .3 * F;
       if (s.y < 0) { s.y = h; s.x = Math.random() * w; }
       x.globalAlpha = (.25 + .5 * Math.abs(Math.sin(s.t))) * (s.y / h);
       x.fillStyle = s.r > 1 ? "#7dff9e" : "#b8ffd0";
       x.beginPath(); x.arc(s.x, s.y, s.r * 1.3, 0, 6.28); x.fill();
     } else if (d === "smt") {   // Staub im Vortex: helle Körnchen treiben schräg nach oben
-      s.t += s.s; s.y -= s.v * 1.5; s.x += s.v * 2;
+      s.t += s.s * F; s.y -= s.v * 1.5 * F; s.x += s.v * 2 * F;
       if (s.y < 0 || s.x > w) { s.y = h * Math.random() + h * .3; s.x = Math.random() * w - 50; }
       x.globalAlpha = .15 + .35 * Math.abs(Math.sin(s.t));
       x.fillStyle = "#e9eef2"; x.fillRect(s.x, s.y, s.r, s.r);
     } else if (d === "p3") {    // Persona 3: Luftblasen steigen im Wasser auf
-      s.t += s.s; s.y -= s.v * 2.2; s.x += Math.sin(s.t * 2) * .4;
+      s.t += s.s * F; s.y -= s.v * 2.2 * F; s.x += Math.sin(s.t * 2) * .4 * F;
       if (s.y < h * .08) { s.y = h + 10; s.x = Math.random() * w; }
       x.globalAlpha = .12 + .3 * Math.abs(Math.sin(s.t)) * Math.min(1, (s.y / h) * 1.6);
       x.strokeStyle = "#bff3ff"; x.lineWidth = .8;
       x.beginPath(); x.arc(s.x, s.y, s.r * 2.2, 0, 6.28); x.stroke();
     } else {                    // Weltall: Sterne
-      s.t += s.s; s.y += s.v; if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+      s.t += s.s * F; s.y += s.v * F; if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
       x.globalAlpha = .4 + .6 * Math.abs(Math.sin(s.t));
       x.fillStyle = "#fff"; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.28); x.fill();
     }
   }
-  requestAnimationFrame(zeichne);
 }
-addEventListener("resize", () => { groesse(); bloeckeBauen(); }); groesse(); bloeckeBauen(); zeichne();
+addEventListener("resize", () => { groesse(); bloeckeBauen(); if (HG_RUHIG.matches) zeichne(); }); groesse(); bloeckeBauen();
+zeichne(); requestAnimationFrame(schleife);
+HG_RUHIG.addEventListener?.("change", () => requestAnimationFrame(schleife));
+new MutationObserver(() => { if (HG_RUHIG.matches) zeichne(); }).observe(document.body, {attributes: true, attributeFilter: ["data-design"]});
 
 // ===== Ace Attorney: Gerichtssaal in Pixel-Optik (wie auf dem DS, 192 Pixel hoch) =====
 // Die Szene ist breiter als der Bildschirm: beim Scrollen schwenkt die "Kamera"

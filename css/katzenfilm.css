@@ -1,5 +1,5 @@
 /* ===== Katzen-Festmahl (Animation beim Füttern) ===== */
-.kf-film{position:fixed;inset:0;z-index:300;background:#0b0608;overflow:hidden;cursor:pointer;animation:kfEin .45s ease;-webkit-tap-highlight-color:transparent}
+.kf-film{position:fixed;inset:0;z-index:300;background:#0b0608;overflow:hidden;cursor:pointer;animation:kfEin .25s ease;-webkit-tap-highlight-color:transparent}
 .kf-film.weg{animation:kfAus .45s ease forwards}
 @keyframes kfEin{from{opacity:0}}@keyframes kfAus{to{opacity:0}}
 .kf-wackel{position:absolute;inset:0}

@@ -733,15 +733,22 @@ const KATZE_SAGT = {
 const KATZE_BILD = "katze.png";
 // Festmahl-Animation (eigene Datei, wird erst beim ersten Füttern geladen; abschaltbar)
 const katzeFilmAn = () => { try { return localStorage.getItem("katzeFilm") !== "aus"; } catch { return true; } };
+// CSS und Skript parallel laden; passiert schon beim Öffnen des Futter-Tabs (danach startet der Film ohne Wartezeit)
+let katzeFilmLadung = null;
+function katzeFilmVorladen() {
+  return katzeFilmLadung ??= Promise.all([
+    new Promise(ok => { const l = document.createElement("link"); l.id = "kfCss"; l.rel = "stylesheet"; l.href = `css/katzenfilm.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); }),
+    skriptLaden("katzenfilm")
+  ]).then(() => { (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => window.katzenFilmVorbereiten?.()); })
+    .catch(e => { katzeFilmLadung = null; throw e; });
+}
 async function katzeFilmZeigen(daten, fertig) {
-  try {
-    if (!document.getElementById("kfCss")) await new Promise(ok => { const l = document.createElement("link"); l.id = "kfCss"; l.rel = "stylesheet"; l.href = `css/katzenfilm.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); });
-    await skriptLaden("katzenfilm");
-  } catch { return fertig(); }
+  try { await katzeFilmVorladen(); } catch { return fertig(); }
   if (typeof window.katzenFilm !== "function") return fertig();
   window.katzenFilm(daten, fertig);
 }
 function gFutterZeigen(nachricht) {
+  if (katzeFilmAn() && !matchMedia("(prefers-reduced-motion: reduce)").matches) katzeFilmVorladen().catch(() => {});
   const s = gStand();
   const nurDoppelt = g.nurDoppelt ?? true;
   const besitz = g.karten.filter(k => normal(s, k.id) > (nurDoppelt ? 1 : 0));

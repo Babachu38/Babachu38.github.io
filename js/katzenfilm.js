@@ -69,7 +69,8 @@ const kopfVorne = art => (px, sp, ze, rnd) => {
 // Teile
 const torsoVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); for (let y = 2; y < ze; y++) { const b = Math.min(4, 1 + Math.floor(y / 3)); for (let x = 8 - b; x < 8 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } };
 const beinVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); for (let y = ze - 3; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); px(1, ze - 1, "#c9c0b2"); px(2, ze - 1, "#c9c0b2"); };
-const schwanzTex = dunkel => (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
+const schwanzTexe = [];
+const schwanzTex = dunkel => schwanzTexe[dunkel] ||= (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
 const ohrVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd, false); for (let x = 1; x < sp - 1; x++) px(x, 1, ROSA), px(x, 2, ROSA); };
 const schnauzeVorne = (px, sp, ze, rnd) => { weiss(px, sp, ze, rnd); px(3, 0, NASE); px(2, 0, ROSA); px(4, 0, ROSA); px(3, 1, STREIF); px(2, 2, STREIF); px(4, 2, STREIF); };
 const schnauzeUnten = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); px(1, 0, "#ffffff"); px(5, 0, "#ffffff"); };
@@ -86,10 +87,17 @@ const messer = (px) => { for (let y = 0; y < 7; y++) { px(1, y, "#e8ecf1"); if (
 
 // Quader aus 6 Flächen; maler: {v,h,l,r,o,u,s,alle}
 let seedZ = 7;
+const malerId = new WeakMap(); let malerNr = 0; const texCache = new Map();
+const texGeteilt = (sp, ze, maler, schatten) => {
+  if (!malerId.has(maler)) malerId.set(maler, ++malerNr);
+  const k = `${malerId.get(maler)}|${sp}|${ze}|${schatten}`;
+  if (!texCache.has(k)) texCache.set(k, textur(sp, ze, maler, schatten, seedZ++));
+  return texCache.get(k);
+};
 function vbox(cls, x, y, z, w, h, d, maler, extra = {}) {
   const f = (art, fw, fh, tr, schatten) => {
     const m = maler[art] || (art === "l" || art === "r" ? maler.s : null) || maler.alle;
-    const bg = typeof m === "string" ? m : textur(Math.max(1, Math.round(fw / VX)), Math.max(1, Math.round(fh / VX)), m, schatten, seedZ++);
+    const bg = typeof m === "string" ? m : texGeteilt(Math.max(1, Math.round(fw / VX)), Math.max(1, Math.round(fh / VX)), m, schatten);
     return `<i class="kf-vf ${art} ${extra[art + "K"] || ""}" style="width:${fw}px;height:${fh}px;margin:${-fh / 2}px 0 0 ${-fw / 2}px;transform:${tr};background-image:${bg}">${extra[art + "I"] || ""}</i>`;
   };
   return `<div class="kf-vg ${cls}" style="transform:translate3d(${x}px,${y}px,${z}px)">`
@@ -101,6 +109,12 @@ function vbox(cls, x, y, z, w, h, d, maler, extra = {}) {
 const gelenk = (cls, tr, innen) => `<div class="kf-vp" style="transform:${tr}"><div class="kf-vp ${cls}">${innen}</div></div>`;
 const platte = (cls, x, y, z, w, h, maler, tr = "") => `<i class="kf-vf ${cls}" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform:translate3d(${x}px,${y}px,${z}px) ${tr};background-image:${textur(Math.round(w / VX), Math.round(h / VX), maler, 1, seedZ++)}"></i>`;
 
+// Die Katze wird nur einmal pro Sitzung gebaut (Texturen erzeugen kostet Zeit) und danach wiederverwendet
+let katzeFertig = "", stuhlFertig = "";
+const katzeHTML = note => (katzeFertig ||= voxelKatze("§NOTE§")).replace("§NOTE§", note);
+const stuhlHTML = () => stuhlFertig ||= stuhl();
+// Wird schon beim Öffnen des Futter-Tabs im Leerlauf aufgerufen, damit der Film sofort startet
+window.katzenFilmVorbereiten = () => { gesichterBauen(); katzeHTML(""); stuhlHTML(); };
 function voxelKatze(note) {
   const fellAlle = {alle: fell};
   // Schwanz: Kette aus 5 Gliedern, jedes wedelt ein wenig nach (Welle)
@@ -177,7 +191,7 @@ window.katzenFilm = function (daten, fertig) {
   const tisch = box(0, TISCH_O / 2, 0, TW, -TISCH_O, TD, "kf-tisch", tischOben);
 
   // Karten: eine steht auf dem Teller (bzw. ein Fächer beim Buffet), dazu fliegende Karten
-  const kartenHTML = k => karteHTML(k);
+  const kartenHTML = k => karteHTML(k).replace(' loading="lazy"', "");   // im Film sofort laden
   const fach = buffet ? Math.min(n, 7) : 1;
   const tellerKarten = Array.from({length: fach}, (_, i) => { const a = fach > 1 ? (i - (fach - 1) / 2) * 11 : 0;
     return auf("kf-tk", (fach > 1 ? (i - (fach - 1) / 2) * 12 : 0), TISCH_O - 2, 16 - i * 1.5, 150, 226, kartenHTML(karten[i % n]), ` rotateZ(${a}deg) scale(.6)`); }).join("");
@@ -192,7 +206,7 @@ window.katzenFilm = function (daten, fertig) {
       <i class="kf-boden"></i>
       <div class="kf-wand"><div class="kf-portrait"><img src="${esc(KATZE_BILD)}" alt=""><span>Die Chefin · seit immer</span></div>
         <div class="kf-bild2">${fischSVG}<span>Stillleben mit Fisch</span></div><i class="kf-leuchte l1"></i><i class="kf-leuchte l2"></i></div>
-      ${stuhl()}${voxelKatze(KF_SCHILD[rk])}
+      ${stuhlHTML()}${katzeHTML(KF_SCHILD[rk])}
       ${auf("kf-kegel", 0, TISCH_O, -139, 760, 820)}
       ${tisch}
       ${kerze(-175, -70, 46)}${kerze(-140, -95, 30)}${kerze(185, -80, 40)}
