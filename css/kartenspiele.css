@@ -357,3 +357,22 @@
 .slot-dreh:not(:disabled){animation:slDrehPuls 2.2s ease-in-out infinite}
 @keyframes slDrehPuls{50%{box-shadow:0 6px 0 #8a4a00,0 10px 30px rgba(255,170,40,.65)}}
 @media(prefers-reduced-motion:reduce){.slot-lichter i,.slot-dreh{animation:none!important}}
+/* ===== Widget-Modus (Rainmeter & Co.): nur das Angeln ===== */
+.widget-modus,.widget-modus body{background:transparent!important;overflow:hidden!important;min-height:0!important}
+.widget-modus body>*:not(#kspFenster):not(.slot-partikel):not(#meldungsBox):not(#fHinweise):not(script){display:none!important}
+.widget-modus #kspFenster{display:flex!important;position:fixed;inset:0;padding:8px 10px 10px;border-radius:16px;background:rgba(10,12,26,.94);backdrop-filter:none;overflow-y:auto;scrollbar-width:thin}
+.widget-modus #kspFenster .spiel-kopf{width:100%;max-width:none;margin:0 0 6px;padding:4px 6px;min-height:0;border:0;background:none;box-shadow:none}
+.widget-modus #kspFenster .spiel-kopf h2{font-size:15px}
+.widget-modus #kspFenster [data-ksp-zu]{display:none}
+.widget-modus .ksp-inhalt{max-width:none}
+.widget-modus .an{gap:7px;padding-bottom:4px}
+.widget-modus .an-tabs button{min-height:32px;font-size:12px;padding:0 8px}
+.widget-modus .an-werte{font-size:12px;gap:10px}
+.widget-modus .an-haupt{min-width:0;width:100%;min-height:46px;font-size:15px}
+.widget-modus .an-klein{display:none}
+.widget-modus .an-info{font-size:13px}
+.widget-modus .an-buch{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.widget-modus .meldungen{bottom:8px;left:8px;right:8px}
+.widget-leiste{margin-left:auto;display:flex;align-items:center;gap:6px}
+.widget-leiste button,.widget-leiste a,.widget-leiste span{min-height:28px;padding:0 10px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#dde;font:700 12px/28px system-ui;text-decoration:none;cursor:pointer}
+.widget-fehler{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:14px system-ui}

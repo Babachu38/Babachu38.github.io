@@ -31,6 +31,7 @@
   const uhrStopp = () => { clearInterval(uhr); uhr = null; };
 
   function schliessen() {
+    if (document.documentElement.classList.contains("widget-modus")) return;   // im Widget bleibt das Angeln offen
     uhrStopp(); try { ksp.stopp?.(); } catch {} ksp.stopp = null; fenster.classList.remove("offen"); document.body.style.overflow = "";
     if (typeof mlTrennenExtern === "function") mlTrennenExtern();
     removeEventListener("resize", solLayout);

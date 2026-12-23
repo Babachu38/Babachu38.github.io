@@ -73,6 +73,32 @@ document.addEventListener("click", async e => {
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
   window.kspielOeffnen?.(b.dataset.kspiel);
 }, true);
+// ---------- Widget-Modus (z. B. Rainmeter): ?widget=angeln zeigt nur das Angel-Minispiel ----------
+const WIDGET = (() => {
+  let w = null;
+  try { const p = new URLSearchParams(location.search).get("widget"); if (p) sessionStorage.setItem("widget", p); w = p || sessionStorage.getItem("widget"); } catch {}
+  return w === "angeln" ? w : null;
+})();
+if (WIDGET) {
+  document.documentElement.classList.add("widget-modus");
+  document.addEventListener("DOMContentLoaded", async () => {
+    try { await kspielLaden(); } catch { document.body.insertAdjacentHTML("beforeend", '<p class="widget-fehler">Das Angeln konnte nicht geladen werden.</p>'); return; }
+    await window.kspielOeffnen?.("angeln");
+    widgetLeiste();
+  });
+}
+// Kleine Leiste im Widget: Anmelden (für denselben Spielstand wie auf der Seite) und Seite öffnen
+function widgetLeiste() {
+  const kopf = document.querySelector("#kspFenster .spiel-kopf"); if (!kopf || kopf.querySelector(".widget-leiste")) return;
+  const leiste = document.createElement("div"); leiste.className = "widget-leiste";
+  const zeigen = () => {
+    const angemeldet = typeof ko !== "undefined" && ko.user;
+    leiste.innerHTML = `${typeof kontoAktiv === "function" && kontoAktiv() && !angemeldet ? '<button type="button" data-widget-login title="Mit Discord anmelden – dann hast du denselben Spielstand wie auf der Seite">☁️ Anmelden</button>' : angemeldet ? '<span title="Spielstand wird mit der Cloud abgeglichen">☁️ ✓</span>' : ""}<a href="https://babachu38.github.io/" target="_blank" rel="noopener" title="Babachu im Browser öffnen">🌐</a>`;
+  };
+  leiste.addEventListener("click", e => { if (e.target.closest("[data-widget-login]")) kontoAnmelden(); });
+  kopf.insertBefore(leiste, kopf.querySelector(".zu")); zeigen();
+  setInterval(zeigen, 5000);
+}
 // ---------- Desktop-App (Tauri): externe Links im Browser öffnen, Benachrichtigungen über das System ----------
 const IN_APP = !!(window.__TAURI__ && window.__TAURI__.core);
 if (IN_APP) {
