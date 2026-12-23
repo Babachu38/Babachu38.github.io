@@ -624,7 +624,7 @@ window.packCodesErstellen = async (anzahl = 1, packs = 1) => {
 };
 
 // ===== Vitrine =====
-const VITRINE_MAX = 5;
+const VITRINE_MAX = 6;
 function vitrineLink(s, name) {
   const teile = s.vitrine.filter(e => g.nachId[e.id] && s.karten[e.id]).map(e => hash(e.id).toString(36) + (e.shiny ? "s" : ""));
   return location.origin + location.pathname + "#vitrine=" + teile.join(".") + (name ? "&von=" + encodeURIComponent(name.slice(0, 24)) : "");

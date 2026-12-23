@@ -209,7 +209,7 @@ function vitrineHTML() {
     h += flaeche(`kr-vkarte${e.shiny ? " shiny" : ""}`, 82, 114, `translate3d(4px,${y - 57}px,${z}px) rotateY(90deg)`, kartenBild(e.id));
   });
   h += flaeche("kr-glas vorne", 320, 400, "translate3d(46px,-210px,0) rotateY(90deg)", "");
-  return an(XL + 130, 170, `<div class="kf-vp kr-vitrine">${h}${v.length || besuch ? "" : `<i class="kr-schild" style="transform:translate3d(50px,-210px,0) rotateY(90deg)">Vitrine leer – im Gacha bestücken</i>`}</div>`, -45);
+  return an(XL + 48, -40, `<div class="kf-vp kr-vitrine">${h}${v.length || besuch ? "" : `<i class="kr-schild" style="transform:translate3d(50px,-210px,0) rotateY(90deg)">Vitrine leer – im Gacha bestücken</i>`}</div>`);
 }
 const POSTER_X = [-470, -250, -30];
 function posterHTML() {
@@ -231,7 +231,7 @@ function fensterHTML() {
 }
 
 // ---------- Zusammenbauen ----------
-let el = null, welt = null, kam = {th: 24, ph: 16, zoom: 1}, idleT = null, kopfT = null;
+let el = null, welt = null, kam = {th: -12, ph: 16, zoom: 1}, idleT = null, kopfT = null;
 function katzeHTML() {
   const r = daten(), kopf = [r.aktiv.kopf, r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
   return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze().replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
@@ -404,7 +404,7 @@ function oeffnen(gast) {
   szene.addEventListener("pointermove", e => {
     if (zug) {
       const dx = e.clientX - zug.x, dy = e.clientY - zug.y; if (Math.hypot(dx, dy) > 4) zug.bewegt = true;
-      kam.th = Math.max(-8, Math.min(58, zug.th + dx * .18)); kam.ph = Math.max(4, Math.min(32, zug.ph + dy * .12));
+      kam.th = Math.max(-40, Math.min(58, zug.th + dx * .18)); kam.ph = Math.max(4, Math.min(32, zug.ph + dy * .12));
       if (!plan) { plan = true; requestAnimationFrame(() => { plan = false; kameraSetzen(); }); }
       return;
     }

@@ -857,7 +857,7 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-set-karten .mini.fehlt{border-style:dashed;opacity:.5}
 .mini.r-mythisch{--rc:#ff4fd8}.mini.r-legendaer{--rc:#ffe27a}.mini.r-episch{--rc:#ffab2e}.mini.r-selten{--rc:#b05cff}.mini.r-ungewoehnlich{--rc:#4aa3ff}.mini.r-muell{--rc:#7a6a3a}
 /* Vitrine */
-.g-vitrine-reihe{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding:18px;border-radius:16px;
+.g-vitrine-reihe{display:grid;grid-template-columns:repeat(3,auto);gap:30px 14px;justify-content:center;padding:18px;border-radius:16px;
  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 -14px 24px rgba(0,0,0,.35)}
 .g-vitrine-reihe.ansehen .gk{transform:scale(1.15);margin:16px 12px}
 .g-v-platz{width:150px;height:226px;border-radius:12px;border:2px dashed rgba(255,255,255,.2);display:grid;place-items:center;color:#667;background:none;padding:0;font:600 13px system-ui}
@@ -868,7 +868,7 @@ body[data-design=p3] .spalten section:nth-child(4) .liste a{animation-delay:-.8s
 .g-v-wahl.drin .gk{outline:3px solid #2ecc71;outline-offset:2px}
 .g-v-titel{text-align:center;font-size:24px;margin:0 0 14px}
 .g-v-wahl:focus-visible,.g-v-platz:focus-visible{outline:2px solid #8fa0ff;outline-offset:3px}
-@media(max-width:600px){.g-vitrine-reihe.ansehen .gk{transform:none;margin:0}}
+@media(max-width:600px){.g-vitrine-reihe.ansehen .gk{transform:none;margin:0}.g-vitrine-reihe{grid-template-columns:repeat(2,auto)}}
 @media (prefers-reduced-motion:reduce){.gk.shiny::before,.gk .funken,.g-set-lohn button{animation:none}}
 
 /* ===== Opferaltar ===== */
