@@ -6,7 +6,7 @@
 <title>Babachu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Marcellus+SC&family=Saira+Condensed:ital,wght@0,600;0,800;1,800&family=Pixelify+Sans:wght@400;700&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/seite.css?v=20261223-1600">
+<link rel="stylesheet" href="css/seite.css?v=20261223-2000">
 </head>
 <body>
 <div class="nebel"></div>
@@ -30,6 +30,8 @@
       <button type="button" class="m-kachel" data-menu-oeffnen="matchFenster"><i style="background:#b2457a">❤</i><b>Match-Test</b><small>Wie gut passen wir?</small></button>
       <button type="button" class="m-kachel" data-duell><i style="background:linear-gradient(135deg,#7a1a1a,#2b55c8);color:#ffd65d">⚔</i><b>Kartenduell</b><small>Mit deinen Gacha-Karten</small></button>
       <button type="button" class="m-kachel" data-schach><i style="background:linear-gradient(135deg,#f4e3c3 50%,#3a2414 50%);color:#fff;text-shadow:0 0 3px #000,0 0 1px #000">♞&#xFE0E;</i><b>Schach</b><small>Klassisch oder mit Karten</small></button>
+      <button type="button" class="m-kachel" data-kspiel="memory"><i style="background:linear-gradient(135deg,#6a4cff,#ff5fa2)">🧠</i><b>Memory</b><small>Mit deinen Originalen</small></button>
+      <button type="button" class="m-kachel" data-kspiel="solitaer"><i style="background:linear-gradient(135deg,#127a45,#0a3d22);color:#fff">♠&#xFE0E;</i><b>Karten-Solitär</b><small>Mit deinen Gacha-Karten</small></button>
       <button type="button" class="m-kachel" data-badapple><i style="background:#f3f1ec;color:#111">🍎</i><b>Bad Apple!!</b><small>Aus deinen Karten</small></button>
     </div>
     <h3>Rätsel</h3>
@@ -194,6 +196,9 @@
           <button type="button" class="g-nav-extra" data-gduell>⚔ Kartenduell</button>
           <button type="button" class="g-nav-extra" data-gschach>♞&#xFE0E; Schach</button>
           <button type="button" class="g-nav-extra" data-wiki="duell">📖 Fähigkeiten-Wiki</button></div>
+        <div class="g-nav-gruppe"><h4>Minispiele</h4>
+          <button type="button" class="g-nav-extra" data-kspiel="memory">🧠 Memory</button>
+          <button type="button" class="g-nav-extra" data-kspiel="solitaer">♠&#xFE0E; Karten-Solitär</button></div>
         <div class="g-nav-gruppe"><h4>Fortschritt</h4>
           <button type="button" role="tab" data-tab="skills" aria-selected="false">🌳 Skilltree</button>
           <button type="button" role="tab" data-tab="halde" aria-selected="false">🦝 Müllhalde<span class="f-tab-punkt" id="haldePunkt" hidden></span></button></div>
@@ -298,22 +303,22 @@
 </div>
 
 
-<script src="js/basis.js?v=20261223-1600" defer></script>
-<script src="js/menue.js?v=20261223-1600" defer></script>
-<script src="js/dle.js?v=20261223-1600" defer></script>
-<script src="js/musik-design.js?v=20261223-1600" defer></script>
-<script src="js/lader.js?v=20261223-1600" defer></script>
-<script src="js/gacha.js?v=20261223-1600" defer></script>
-<script src="js/gacha-fortschritt.js?v=20261223-1600" defer></script>
-<script src="js/start-gacha.js?v=20261223-1600" defer></script>
-<script src="js/duell.js?v=20261223-1600" defer></script>
-<script src="js/top4.js?v=20261223-1600" defer></script>
-<script src="js/freunde.js?v=20261223-1600" defer></script>
-<script src="js/rangliste.js?v=20261223-1600" defer></script>
-<script src="js/aufgaben.js?v=20261223-1600" defer></script>
-<script src="js/hintergrund.js?v=20261223-1600" defer></script>
-<script src="js/extras.js?v=20261223-1600" defer></script>
-<script src="js/songlive.js?v=20261223-1600" defer></script>
-<script src="js/konto.js?v=20261223-1600" defer></script>
+<script src="js/basis.js?v=20261223-2000" defer></script>
+<script src="js/menue.js?v=20261223-2000" defer></script>
+<script src="js/dle.js?v=20261223-2000" defer></script>
+<script src="js/musik-design.js?v=20261223-2000" defer></script>
+<script src="js/lader.js?v=20261223-2000" defer></script>
+<script src="js/gacha.js?v=20261223-2000" defer></script>
+<script src="js/gacha-fortschritt.js?v=20261223-2000" defer></script>
+<script src="js/start-gacha.js?v=20261223-2000" defer></script>
+<script src="js/duell.js?v=20261223-2000" defer></script>
+<script src="js/top4.js?v=20261223-2000" defer></script>
+<script src="js/freunde.js?v=20261223-2000" defer></script>
+<script src="js/rangliste.js?v=20261223-2000" defer></script>
+<script src="js/aufgaben.js?v=20261223-2000" defer></script>
+<script src="js/hintergrund.js?v=20261223-2000" defer></script>
+<script src="js/extras.js?v=20261223-2000" defer></script>
+<script src="js/songlive.js?v=20261223-2000" defer></script>
+<script src="js/konto.js?v=20261223-2000" defer></script>
 </body>
 </html>

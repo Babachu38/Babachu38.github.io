@@ -22,6 +22,22 @@ menu.addEventListener("click", e => {
   if (e.target.closest("[data-schach]") && !schachGeladen()) schachOeffnen();
   if (e.target.closest("[data-badapple]") && !window.baOeffnen) skriptLaden("badapple").then(() => window.baOeffnen?.()).catch(() => alert("Bad Apple konnte nicht geladen werden."));
 });
+// Memory & Karten-Solitär (Skript + CSS erst beim ersten Öffnen)
+function kspielLaden() {
+  if (!document.getElementById("kspCss")) {
+    const l = document.createElement("link"); l.id = "kspCss"; l.rel = "stylesheet"; l.href = `css/kartenspiele.css${LADER_V ? "?v=" + LADER_V : ""}`;
+    document.head.append(l);
+  }
+  return skriptLaden("kartenspiele");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-kspiel]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  try { menuZu(); } catch {}
+  if (b.closest("#gacha")) try { gZu(); } catch {}
+  try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  window.kspielOeffnen?.(b.dataset.kspiel);
+}, true);
 // Fähigkeiten-Wiki (Skript + eigenes CSS erst beim ersten Öffnen)
 function wikiLaden() {
   if (!document.getElementById("wikiCss")) {
