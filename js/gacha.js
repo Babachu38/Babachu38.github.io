@@ -791,79 +791,140 @@ function gFutterZeigen(nachricht) {
   });
 }
 
-// ===== Opferaltar: 5 Karten derselben Seltenheit opfern -> 1 neue Karte dieser Seltenheit =====
-// 95 %: eine Karte, die man schon hat (auch eine der geopferten). 5 %: eine brandneue, falls es noch welche gibt.
-const OPFER_ANZAHL = 5, OPFER_NEU = 0.05;
+// ===== Opferaltar =====
+// Erneuerung: 5 Karten einer Seltenheit -> du wählst 1 von 3 Karten dieser Seltenheit, die du noch NICHT hast.
+// Aufstieg:   mehrere Karten einer Seltenheit -> du wählst 1 von 3 Karten der nächsthöheren Seltenheit (neue zuerst).
+// Das Angebot wird vor der Animation gespeichert – neu laden würfelt nicht neu und verliert nichts.
+const OPFER_RITUALE = {
+  erneuerung: {n: "Erneuerung", i: "🔁", text: r => `Opfere 5 ${R[r].n}-Karten – wähle 1 von 3 ${R[r].n}-Karten, die du noch nicht hast.`},
+  aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${OPFER_KOSTEN[r]} ${R[r].n}-Karten – wähle 1 von 3 ${R[OPFER_AUF[r]].n}-Karten (neue zuerst).` : "Mythische Karten können nicht weiter aufsteigen."}
+};
+const OPFER_AUF = {muell: "ungewoehnlich", gewoehnlich: "ungewoehnlich", ungewoehnlich: "selten", selten: "episch", episch: "legendaer", legendaer: "mythisch"};
+const OPFER_KOSTEN = {muell: 5, gewoehnlich: 5, ungewoehnlich: 6, selten: 8, episch: 10, legendaer: 12};
 const opferErlaubt = k => k.id !== "ORIG:katze";
+const opferAnzahl = (ritual, r) => ritual === "aufstieg" ? OPFER_KOSTEN[r] || 0 : 5;
+const opferZiel = (ritual, r) => ritual === "aufstieg" ? OPFER_AUF[r] : r;
+function opferAngebot(ritual, r, st) {
+  const ziel = opferZiel(ritual, r), mix = l => l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const alle = g.karten.filter(k => opferErlaubt(k) && k.r === ziel);
+  const neu = mix(alle.filter(k => !st.karten[k.id])), alt = mix(alle.filter(k => st.karten[k.id]));
+  return [...neu, ...alt].slice(0, 3).map(k => k.id);
+}
 function gOpferZeigen(ergebnis) {
   const s = gStand();
+  if (s.opferAngebot?.ids?.length) return opferWahlZeigen();
+  g.opferRitual ||= "erneuerung";
   g.opferWahl = g.opferWahl && typeof g.opferWahl === "object" ? g.opferWahl : {};
   for (const [id, n] of Object.entries(g.opferWahl)) { const max = normal(s, id); if (max <= 0 || !g.nachId[id]) delete g.opferWahl[id]; else g.opferWahl[id] = Math.min(n, max); }
-  const wahl = Object.entries(g.opferWahl).flatMap(([id, n]) => Array(n).fill(id));
+  const ritual = g.opferRitual, wahl = Object.entries(g.opferWahl).flatMap(([id, n]) => Array(n).fill(id));
   const typ = wahl.length ? g.nachId[wahl[0]].r : (g.opferFilter || "");
-  const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
+  const anzahl = typ ? opferAnzahl(ritual, typ) : (ritual === "aufstieg" ? 0 : 5);
+  const ziel = typ ? opferZiel(ritual, typ) : "";
+  const neuUebrig = ziel ? g.karten.filter(k => opferErlaubt(k) && k.r === ziel && !s.karten[k.id]).length : 0;
+  const moeglich = typ && anzahl && (ritual === "aufstieg" || neuUebrig > 0);
+  const bereit = moeglich && wahl.length === anzahl;
+  const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (ritual !== "aufstieg" || OPFER_AUF[k.r]) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
     .sort((a, b) => R[a.r].i - R[b.r].i || normal(s, b.id) - normal(s, a.id) || a.titel.localeCompare(b.titel));
-  const neuUebrig = typ ? g.karten.filter(k => opferErlaubt(k) && k.r === typ && !s.karten[k.id]).length : 0;
   const letzte = Object.entries(g.opferWahl).filter(([id, n]) => n >= normal(s, id)).map(([id]) => g.nachId[id].titel);
-  const plaetze = Array.from({length: OPFER_ANZAHL}, (_, i) => wahl[i]
+  const plaetze = Array.from({length: Math.max(anzahl, wahl.length, 5)}, (_, i) => wahl[i]
     ? `<button type="button" class="g-opfer-platz voll" data-raus="${esc(wahl[i])}" aria-label="${esc(g.nachId[wahl[i]].titel)} zurücknehmen"><span class="gk-klein">${karteHTML(g.nachId[wahl[i]])}</span></button>`
     : `<span class="g-opfer-platz" aria-hidden="true"></span>`).join("");
   g.inhalt.innerHTML = `<div class="g-opfer">
-    <section class="g-altar${wahl.length === OPFER_ANZAHL ? " bereit" : ""}" ${typ ? `style="--rc:${R[typ].c}"` : ""}>
+    <section class="g-altar${bereit ? " bereit" : ""}" ${typ ? `style="--rc:${R[typ].c}"` : ""}>
       <h3>Opferaltar</h3>
-      <p class="g-opfer-text">Lege <b>${OPFER_ANZAHL} Karten derselben Seltenheit</b> auf den Altar und erhalte <b>eine</b> Karte dieser Seltenheit zurück.<br>
-        <span>95 %: eine, die du schon besitzt (auch eine der geopferten) · <b>5 %: eine brandneue</b></span></p>
+      <div class="op-rituale" role="radiogroup" aria-label="Ritual">${Object.entries(OPFER_RITUALE).map(([k, v]) => `<button type="button" role="radio" aria-checked="${k === ritual}" data-ritual="${k}" class="${k === ritual ? "an" : ""}">${v.i} ${v.n}</button>`).join("")}</div>
+      <p class="g-opfer-text">${typ ? OPFER_RITUALE[ritual].text(typ) : ritual === "aufstieg" ? "Opfere mehrere Karten einer Seltenheit und wähle 1 von 3 Karten der nächsthöheren Seltenheit." : "Opfere 5 Karten einer Seltenheit und wähle 1 von 3 Karten dieser Seltenheit, die du noch nicht hast."}</p>
       <div class="g-opfer-plaetze">${plaetze}</div>
-      <div class="g-opfer-info">${typ ? `Seltenheit: <b style="color:${R[typ].c}">${R[typ].n}</b> · ${wahl.length}/${OPFER_ANZAHL} · ${neuUebrig ? `noch ${neuUebrig} neue ${R[typ].n}-Karten zu entdecken` : `du hast schon alle ${R[typ].n}-Karten`}` : "Wähle Karten aus deiner Sammlung."}
-        ${letzte.length ? `<br>⚠ Deine letzte: ${letzte.map(esc).join(", ")} – könnte danach fehlen.` : ""}</div>
-      <div class="g-knoepfe"><button type="button" id="goOpfern" class="g-opfer-knopf"${wahl.length === OPFER_ANZAHL ? "" : " disabled"}>🕯 Opfern</button>
-        <button type="button" class="grau" id="goLeeren"${wahl.length ? "" : " disabled"}>Altar leeren</button></div>
+      <div class="g-opfer-info">${typ ? `<b style="color:${R[typ].c}">${R[typ].n}</b> · ${wahl.length}/${anzahl || "–"}${ziel ? ` · ${neuUebrig ? `noch ${neuUebrig} neue ${R[ziel].n}-Karten` : `alle ${R[ziel].n}-Karten gesammelt`}` : ""}` : "Wähle Karten aus deiner Sammlung."}
+        ${typ && ritual === "erneuerung" && !neuUebrig ? `<br>Du hast schon alle ${R[typ].n}-Karten – probier den <b>Aufstieg</b>.` : ""}
+        ${letzte.length ? `<br>⚠ Deine letzte: ${letzte.map(esc).join(", ")} – fehlt danach im Album.` : ""}</div>
+      <div class="g-knoepfe"><button type="button" id="goOpfern" class="g-opfer-knopf"${bereit ? "" : " disabled"}>🕯 Opfern</button>
+        <button type="button" class="grau" id="goAuto"${typ && wahl.length < anzahl ? "" : " disabled"} title="Füllt den Altar mit deinen Doppelten">Mit Doppelten füllen</button>
+        <button type="button" class="grau" id="goLeeren"${wahl.length ? "" : " disabled"}>Leeren</button></div>
       <div id="goErgebnis">${ergebnis || ""}</div>
     </section>
     <section>
       <div class="g-filter" style="margin:0 0 8px">
-        <select id="goTyp" aria-label="Seltenheit"${wahl.length ? " disabled" : ""}><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${typ === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+        <select id="goTyp" aria-label="Seltenheit"${wahl.length ? " disabled" : ""}><option value="">Alle Seltenheiten</option>${SELTENHEIT.filter(([k]) => ritual !== "aufstieg" || OPFER_AUF[k]).map(([k, n]) => `<option value="${k}"${typ === k ? " selected" : ""}>${n}</option>`).join("")}</select>
         <input id="goSuche" placeholder="Karte suchen …" value="${esc(g.opferSuche || "")}" aria-label="Karte suchen">
       </div>
-      <p class="info-text" style="margin:0 0 6px">Karte antippen = auf den Altar legen. Shiny-Karten können nicht geopfert werden.</p>
+      <p class="info-text" style="margin:0 0 6px">Karte antippen = auf den Altar legen. Doppelte stehen oben. Shiny-Karten und die Katze können nicht geopfert werden.</p>
       <div class="g-tausch-karten" id="goKarten" style="max-height:460px">${liste.map(k => { const rest = normal(s, k.id) - (g.opferWahl[k.id] || 0);
-        return `<button type="button" data-id="${esc(k.id)}" ${rest <= 0 || wahl.length >= OPFER_ANZAHL ? "disabled" : ""} aria-label="${esc(k.titel)} opfern (${rest}× übrig)"><span class="gk-klein">${karteHTML(k, {anzahl: rest})}</span></button>`; }).join("")
+        return `<button type="button" data-id="${esc(k.id)}" ${rest <= 0 || (anzahl && wahl.length >= anzahl) ? "disabled" : ""} aria-label="${esc(k.titel)} opfern (${rest}× übrig)"><span class="gk-klein">${karteHTML(k, {anzahl: rest})}</span></button>`; }).join("")
         || '<p class="info">Keine passenden Karten.</p>'}</div>
     </section></div>`;
   g.inhalt.querySelector("#goKarten").addEventListener("click", e => {
     const b = e.target.closest("button[data-id]"); if (!b || b.disabled) return;
-    const id = b.dataset.id, k = g.nachId[id], st = gStand();
-    const summe = Object.values(g.opferWahl).reduce((a, n) => a + n, 0);
-    if (summe >= OPFER_ANZAHL || (typ && k.r !== typ) || (g.opferWahl[id] || 0) >= normal(st, id)) return;
+    const id = b.dataset.id, k = g.nachId[id], st = gStand(), n = opferAnzahl(ritual, k.r);
+    const summe = Object.values(g.opferWahl).reduce((a, x) => a + x, 0);
+    if (!n || summe >= n || (typ && k.r !== typ) || (g.opferWahl[id] || 0) >= normal(st, id)) return;
     g.opferWahl[id] = (g.opferWahl[id] || 0) + 1; gOpferZeigen();
   });
   g.inhalt.querySelectorAll("[data-raus]").forEach(b => b.addEventListener("click", () => { const id = b.dataset.raus; if (--g.opferWahl[id] <= 0) delete g.opferWahl[id]; gOpferZeigen(); }));
+  g.inhalt.querySelectorAll("[data-ritual]").forEach(b => b.addEventListener("click", () => { g.opferRitual = b.dataset.ritual; g.opferWahl = {}; g.opferFilter = ""; gOpferZeigen(); }));
   document.getElementById("goLeeren").addEventListener("click", () => { g.opferWahl = {}; gOpferZeigen(); });
+  document.getElementById("goAuto").addEventListener("click", () => {   // Doppelte zuerst, die häufigsten zuerst – nie die letzte Karte
+    const st = gStand();
+    for (const k of g.karten.filter(k => opferErlaubt(k) && k.r === typ).sort((a, b) => normal(st, b.id) - normal(st, a.id))) {
+      while (Object.values(g.opferWahl).reduce((a, x) => a + x, 0) < anzahl && normal(st, k.id) - (g.opferWahl[k.id] || 0) > 1) g.opferWahl[k.id] = (g.opferWahl[k.id] || 0) + 1;
+    }
+    gOpferZeigen();
+  });
   document.getElementById("goTyp").addEventListener("change", e => { g.opferFilter = e.target.value; gOpferZeigen(); });
   const suche = document.getElementById("goSuche");
   suche.addEventListener("input", () => { g.opferSuche = suche.value; const pos = suche.selectionStart; gOpferZeigen(); const n = document.getElementById("goSuche"); n.focus(); n.setSelectionRange(pos, pos); });
-  document.getElementById("goOpfern").addEventListener("click", () => opfern(typ));
+  document.getElementById("goOpfern").addEventListener("click", () => opfern(ritual, typ));
 }
-function opfern(typ) {
-  const st = gStand(), wahl = Object.entries(g.opferWahl);
-  if (wahl.reduce((a, [, n]) => a + n, 0) !== OPFER_ANZAHL || wahl.some(([id, n]) => g.nachId[id]?.r !== typ || normal(st, id) < n)) return;
-  // Was man vorher besaß (inkl. der geopferten) – daraus kommt die 95-%-Karte
-  const bekannt = g.karten.filter(k => opferErlaubt(k) && k.r === typ && st.karten[k.id] > 0);
-  const neu = g.karten.filter(k => opferErlaubt(k) && k.r === typ && !st.karten[k.id]);
-  const brandneu = neu.length > 0 && Math.random() < OPFER_NEU;
-  const pool = brandneu ? neu : bekannt, k = pool[Math.floor(Math.random() * pool.length)];
-  for (const [id, n] of wahl) { st.karten[id] -= n; if (st.karten[id] <= 0) delete st.karten[id]; }
-  st.karten[k.id] = (st.karten[k.id] || 0) + 1; st.geopfert = (st.geopfert || 0) + OPFER_ANZAHL;
+function opfern(ritual, typ) {
+  const st = gStand(), wahl = Object.entries(g.opferWahl), n = opferAnzahl(ritual, typ);
+  if (!n || wahl.reduce((a, [, x]) => a + x, 0) !== n || wahl.some(([id, x]) => g.nachId[id]?.r !== typ || normal(st, id) < x)) return;
+  const geopfert = wahl.flatMap(([id, x]) => Array(x).fill(id));
+  for (const [id, x] of wahl) { st.karten[id] -= x; if (st.karten[id] <= 0) delete st.karten[id]; }
+  const ids = opferAngebot(ritual, typ, st);
+  if (!ids.length) return;
+  st.opferAngebot = {ids, ritual, von: typ, zeit: Date.now()}; st.geopfert = (st.geopfert || 0) + n;
   gSpeichern(st); g.opferWahl = {}; gLeisteZeigen();
   if (typeof aufgabeMelden === "function") aufgabeMelden("opfer", 1);
-  const altar = g.inhalt.querySelector(".g-altar"); altar.classList.add("opfert");
-  setTimeout(() => {
-    gOpferZeigen(`<div class="g-opfer-ergebnis${brandneu ? " brandneu" : ""}" role="status">
-      <div class="g-opfer-titel">${brandneu ? "✦ BRANDNEU! ✦" : "Der Altar gibt dir zurück:"}</div>
-      <div class="g-opfer-karte">${karteHTML(k)}</div>
-      <p>${brandneu ? `„${esc(k.titel)}“ ist neu in deinem Album!` : `„${esc(k.titel)}“ – jetzt ${st.karten[k.id]}× in deinem Album.`}</p></div>`);
-    if (brandneu) try { aaWackeln(); } catch {}
-  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1400);
+  opferFilm(geopfert, typ, () => opferWahlZeigen(true));
+}
+
+// ----- 3D-Kamerafahrt über den Altar mit den geopferten Karten -----
+function opferFilm(ids, typ, fertig) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return fertig();
+  const n = ids.length, karten = ids.map((id, i) => { const k = g.nachId[id], a = i / n * 360, r = n > 6 ? 150 : 120;
+    return `<div class="op-karte" style="--a:${a}deg;--r:${r}px;--d:${(i * .09).toFixed(2)}s;--rc:${R[k.r].c}">${k.bild ? `<img src="${esc(k.bild)}" alt="">` : `<b>${esc(k.titel)}</b>`}</div>`; }).join("");
+  const kerzen = Array.from({length: 8}, (_, i) => `<div class="op-kerze" style="--a:${i * 45 + 22.5}deg"><i></i></div>`).join("");
+  const funken = Array.from({length: 26}, (_, i) => `<i style="--x:${(Math.random() * 300 - 150).toFixed(0)}px;--y:${(Math.random() * 300 - 150).toFixed(0)}px;--d:${(2.6 + Math.random() * 1.2).toFixed(2)}s"></i>`).join("");
+  const el = document.createElement("div");
+  el.className = "op-film"; el.style.setProperty("--rc", R[typ].c);
+  el.innerHTML = `<div class="op-kamera"><div class="op-welt"><div class="op-boden"></div><div class="op-kreis"></div>${kerzen}
+      <div class="op-altar"><div class="op-sockel"></div><div class="op-platte"><div class="op-rune"></div>${karten}</div></div>
+      <div class="op-funken">${funken}</div><div class="op-saeule"></div></div></div>
+    <div class="op-blitz"></div><button type="button" class="op-weiter">Überspringen ›</button>`;
+  document.body.append(el);
+  let zu = false; const ende = () => { if (zu) return; zu = true; el.classList.add("weg"); setTimeout(() => el.remove(), 400); fertig(); };
+  el.querySelector(".op-weiter").addEventListener("click", ende);
+  setTimeout(ende, 5200);
+}
+// Auswahl: 3 verdeckte Karten drehen sich um, eine darf man nehmen
+function opferWahlZeigen(neu) {
+  const st = gStand(), a = st.opferAngebot; if (!a?.ids?.length) return gOpferZeigen();
+  const karten = a.ids.map(id => g.nachId[id]).filter(Boolean);
+  g.inhalt.innerHTML = `<div class="op-wahl" style="--rc:${R[karten[0]?.r || "selten"].c}">
+    <h3>Der Altar bietet dir an</h3><p class="info-text">Wähle eine Karte – die anderen verglühen.</p>
+    <div class="op-wahl-karten">${karten.map((k, i) => `<button type="button" class="op-wahl-karte${neu ? " dreht" : ""}" style="--d:${(i * .25).toFixed(2)}s" data-nimm="${esc(k.id)}" aria-label="${esc(k.titel)} nehmen">
+      <span class="op-rueck"></span><span class="op-vorn">${karteHTML(k)}${st.karten[k.id] ? '<em class="op-hast">hast du schon</em>' : '<em class="op-neu">✦ NEU</em>'}</span></button>`).join("")}</div></div>`;
+  g.inhalt.querySelectorAll("[data-nimm]").forEach(b => b.addEventListener("click", () => {
+    const s2 = gStand(); if (!s2.opferAngebot?.ids?.includes(b.dataset.nimm)) return;
+    const k = g.nachId[b.dataset.nimm], warNeu = !s2.karten[k.id];
+    s2.karten[k.id] = (s2.karten[k.id] || 0) + 1; delete s2.opferAngebot; gSpeichern(s2); gLeisteZeigen();
+    g.inhalt.querySelectorAll("[data-nimm]").forEach(x => x.classList.add(x === b ? "genommen" : "verglueht"));
+    setTimeout(() => {
+      gOpferZeigen(`<div class="g-opfer-ergebnis${warNeu ? " brandneu" : ""}" role="status"><div class="g-opfer-titel">${warNeu ? "✦ NEU IN DEINEM ALBUM ✦" : "Erhalten:"}</div>
+        <div class="g-opfer-karte">${karteHTML(k)}</div><p>„${esc(k.titel)}“${warNeu ? " ist jetzt in deinem Album!" : ` – jetzt ${s2.karten[k.id]}× in deinem Album.`}</p></div>`);
+      if (warNeu) try { aaWackeln(); } catch {}
+    }, 900);
+  }));
 }
 
 // Letzte Karte: einmal nachfragen (Knopf auf der Karte statt Browser-Dialog)
