@@ -31,7 +31,7 @@
   const uhrStopp = () => { clearInterval(uhr); uhr = null; };
 
   function schliessen() {
-    uhrStopp(); fenster.classList.remove("offen"); document.body.style.overflow = "";
+    uhrStopp(); try { ksp.stopp?.(); } catch {} ksp.stopp = null; fenster.classList.remove("offen"); document.body.style.overflow = "";
     if (typeof mlTrennenExtern === "function") mlTrennenExtern();
     removeEventListener("resize", solLayout);
   }
@@ -39,13 +39,14 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape" && fenster.classList.contains("offen")) { e.stopImmediatePropagation(); schliessen(); } }, true);
 
   async function kspielOeffnen(art) {
+    try { ksp.stopp?.(); } catch {} ksp.stopp = null; uhrStopp();
     ksp.art = art; fenster.classList.add("offen"); document.body.style.overflow = "hidden";
     fenster.classList.toggle("ksp-sol", art === "solitaer");
-    titel.textContent = {memory: "🧠 Memory", solitaer: "♠ Karten-Solitär", slots: "🎰 Slotmaschine"}[art] || "Kartenspiele";
+    titel.textContent = {memory: "🧠 Memory", solitaer: "♠ Karten-Solitär", slots: "🎰 Slotmaschine", rad: "🎡 Tagesrad", angeln: "🎣 Angeln mit der Katze"}[art] || "Kartenspiele";
     inhalt.innerHTML = '<p class="info">Lädt …</p>';
     try { await gLaden(); if (art === "solitaer") await dDatenLaden(); }
     catch { inhalt.innerHTML = '<p class="info">Die Karten konnten nicht geladen werden.</p>'; return; }
-    art === "memory" ? memStart() : art === "slots" ? slotStart() : solStart();
+    art === "memory" ? memStart() : art === "slots" ? slotStart() : art === "rad" ? trStart() : art === "angeln" ? anStart() : solStart();
   }
   window.kspielOeffnen = kspielOeffnen;
 
@@ -291,7 +292,7 @@
   };
   window.kspMemBeitreten = async code => { await kspielOeffnen("memory"); mlBeitreten(code); };
   mlTrennenExtern = () => { mlTrennen(); mem.einladen = null; };
-  window.kspTun = () => ksp.art === "slots" ? "dreht an der Slotmaschine" : ksp.art === "solitaer" ? "spielt Karten-Solitär" : ml.laeuft ? `spielt Memory gegen ${ml.namen[1 - mlIch()] || "jemanden"}` : "spielt Memory";
+  window.kspTun = () => ksp.art === "rad" ? "dreht am Tagesrad" : ksp.art === "angeln" ? "angelt mit der Katze" : ksp.art === "slots" ? "dreht an der Slotmaschine" : ksp.art === "solitaer" ? "spielt Karten-Solitär" : ml.laeuft ? `spielt Memory gegen ${ml.namen[1 - mlIch()] || "jemanden"}` : "spielt Memory";
 
   async function memSpiel(stufeId) {
     const st = MEM_STUFEN.find(x => x.id === stufeId), wahl = mischen(memEigene()).slice(0, st.paare);
@@ -1048,4 +1049,393 @@
     const platz = t.closest('.sol-platz[data-platz="stock"]');
     if (platz || (t.closest(".sol-k") && fundort(t.closest(".sol-k").dataset.id).art === "stock")) { if (sol && !sol.fertig) vomStapelZiehen(); }
   });
+
+  // =====================================================================
+  // TAGESRAD – einmal pro Tag (deutsche Zeit) drehen, Serie gibt am 7. Tag doppelte Preise
+  // =====================================================================
+  const TR_FELDER = [
+    {t: "25 ✨", staub: 25, w: 24, c: "#3b4bc4"},
+    {t: "3 Köder", icon: "🪱", koeder: 3, w: 12, c: "#16809f"},
+    {t: "50 ✨", staub: 50, w: 20, c: "#6a3fc4"},
+    {t: "Booster", icon: "🎁", pack: 1, w: 9, c: "#c43a6e"},
+    {t: "75 ✨", staub: 75, w: 14, c: "#3b4bc4"},
+    {t: "200 ✨", staub: 200, w: 7, c: "#b8740c"},
+    {t: "100 ✨", staub: 100, w: 12, c: "#6a3fc4"},
+    {t: "500 ✨", icon: "💎", staub: 500, w: 2, c: "#d4a200", jackpot: true}
+  ];
+  const trHeute = () => berlinJetzt().tag;
+  const tagNr = tag => Math.round(Date.UTC(+tag.slice(0, 4), +tag.slice(5, 7) - 1, +tag.slice(8, 10)) / 864e5);
+  const trStand = () => ({tag: "", serie: 0, ...lsGet("tagesrad", {})});
+  const trSerie = t => { if (!t.tag) return 1; const d = tagNr(trHeute()) - tagNr(t.tag); return d === 0 ? t.serie : d === 1 ? t.serie + 1 : 1; };
+  const tr = {winkel: 0, laeuft: false, raf: 0};
+  function trSvg() {
+    const pkt = (r, w) => [r * Math.sin(w * Math.PI / 180), -r * Math.cos(w * Math.PI / 180)].map(v => v.toFixed(2)).join(",");
+    return `<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158" fill="#1a1530"/>
+      ${TR_FELDER.map((f, i) => { const a = i * 45 - 22.5, b = i * 45 + 22.5;
+        return `<path d="M0,0 L${pkt(150, a)} A150,150 0 0 1 ${pkt(150, b)} Z" fill="${f.c}" stroke="#ffe9a8" stroke-width="2"/>
+          <g transform="rotate(${i * 45})">${f.icon ? `<text y="-112" text-anchor="middle" font-size="24">${f.icon}</text>` : ""}<text y="${f.icon ? -82 : -100}" text-anchor="middle" class="tr-feld-t${f.jackpot ? " jp" : ""}">${f.t}</text></g>`; }).join("")}
+      ${Array.from({length: 24}, (_, i) => `<circle cx="${pkt(153, i * 15).split(",")[0]}" cy="${pkt(153, i * 15).split(",")[1]}" r="3.2" class="tr-lampe" style="--i:${i % 2}"/>`).join("")}
+      <circle r="40" fill="#241a3d" stroke="#ffe9a8" stroke-width="3"/></svg>`;
+  }
+  function trStart() {
+    ksp.stopp = () => { cancelAnimationFrame(tr.raf); tr.laeuft = false; };
+    const t = trStand(), gedreht = t.tag === trHeute(), serie = trSerie(t);
+    const pos = gedreht ? ((serie - 1) % 7) + 1 : (serie - 1) % 7, doppelt = gedreht ? !!t.doppelt : serie % 7 === 0;
+    tr.winkel = 0;
+    inhalt.innerHTML = `<div class="tr">
+      <div class="tr-serie" title="Drehst du jeden Tag, wächst deine Serie. Am 7. Tag zählt jeder Preis doppelt.">${Array.from({length: 7}, (_, i) => `<i class="${i < pos ? "an" : ""}${i === 6 ? " sieben" : ""}">${i === 6 ? "×2" : i + 1}</i>`).join("")}<span>🔥 Serie: <b>${serie}</b> ${serie === 1 ? "Tag" : "Tage"}</span></div>
+      <div class="tr-rad-box${gedreht ? " fertig" : ""}"><div class="tr-zeiger" id="trZeiger"></div><div class="tr-rad" id="trRad">${trSvg()}</div>
+        <button type="button" class="tr-mitte" id="trDreh" ${gedreht ? "disabled" : ""}>${gedreht ? "✓" : "DREH!"}</button></div>
+      <div class="tr-ergebnis" id="trErg">${gedreht ? `<p>Heute gewonnen: <b>${esc(t.preis || "")}</b></p>` : `<p>${doppelt ? "🔥 <b>7-Tage-Serie!</b> Heute zählt jeder Preis doppelt." : "Einmal pro Tag drehen – drehst du jeden Tag, gibt's am 7. Tag alles doppelt."}</p>`}</div>
+      <p class="tr-uhr" id="trUhr"></p>
+      <div class="tr-aktionen" id="trAkt">${gedreht ? trAktionen(t) : ""}</div>
+      <details class="tr-preise"><summary>Was kann ich gewinnen?</summary><ul>${[...TR_FELDER].sort((a, b) => b.w - a.w).map(f => `<li><span>${f.icon || "✨"} ${f.t}</span><small>${f.w} %</small></li>`).join("")}</ul></details>
+    </div>`;
+    trUhr();
+    uhr = setInterval(trUhr, 1000);
+    document.getElementById("trDreh").addEventListener("click", trDrehen);
+  }
+  function trUhr() {
+    const el = document.getElementById("trUhr"); if (!el) return uhrStopp();
+    if (trStand().tag !== trHeute()) { el.textContent = ""; if (document.querySelector(".tr-rad-box.fertig") && !tr.laeuft) trStart(); return; }
+    const b = berlinJetzt(), rest = 86400 - (b.h * 3600 + b.m * 60 + b.s);
+    el.textContent = `Nächster Dreh in ${Math.floor(rest / 3600)} Std. ${String(Math.floor(rest % 3600 / 60)).padStart(2, "0")} Min.`;
+  }
+  function trAktionen(t) {
+    return `${t.pack ? '<button type="button" class="ksp-knopf haupt" data-tr-pack>🎁 Pack jetzt öffnen</button>' : ""}${t.koeder ? '<button type="button" class="ksp-knopf haupt" data-kspiel="angeln">🎣 Angeln gehen</button>' : ""}`;
+  }
+  function trDrehen() {
+    const t = trStand(); if (t.tag === trHeute() || tr.laeuft) return;
+    const serie = trSerie(t), mal = serie % 7 === 0 ? 2 : 1;
+    let r = Math.random() * 100, idx = 0;
+    for (let i = 0; i < TR_FELDER.length; i++) { r -= TR_FELDER[i].w; if (r <= 0) { idx = i; break; } }
+    const f = TR_FELDER[idx];
+    // Sofort speichern – ein Neuladen während des Drehens bringt keinen zweiten Versuch
+    const preis = f.staub ? `${f.staub * mal} ✨ Sternenstaub` : f.pack ? `${mal} Booster-Pack${mal > 1 ? "s" : ""}` : `${f.koeder * mal} Köder`;
+    lsSet("tagesrad", {tag: trHeute(), serie, preis, doppelt: mal > 1, pack: !!f.pack, koeder: !!f.koeder});
+    const s = gStand();
+    if (f.staub) s.staub += f.staub * mal;
+    if (f.pack) s.bonusPacks = (s.bonusPacks || 0) + mal;
+    gSpeichern(s);
+    if (f.koeder) { const a = anStand(); a.koeder += f.koeder * mal; anSpeichern(a); }
+    try { tagesradPunkt(); } catch {}
+    const knopf = document.getElementById("trDreh"); knopf.disabled = true; knopf.textContent = "…";
+    const radEl = document.getElementById("trRad"), zeiger = document.getElementById("trZeiger");
+    const ziel = 360 * 7 + (360 - idx * 45) + (Math.random() - .5) * 34, dauer = slRuhig() ? 600 : 5600, t0 = performance.now();
+    let letztesFeld = 0; tr.laeuft = true; slTon("start");
+    const schritt = jetzt => {
+      if (!radEl.isConnected) { tr.laeuft = false; return; }
+      const x = Math.min(1, (jetzt - t0) / dauer), w = ziel * (1 - Math.pow(1 - x, 4));
+      radEl.style.transform = `rotate(${w}deg)`;
+      const feld = Math.floor((w + 22.5) / 45);
+      if (feld !== letztesFeld) { letztesFeld = feld; slTon("tick"); zeiger.classList.remove("tick"); void zeiger.offsetWidth; zeiger.classList.add("tick"); }
+      if (x < 1) tr.raf = requestAnimationFrame(schritt); else trFertig(f, mal, preis);
+    };
+    tr.raf = requestAnimationFrame(schritt);
+  }
+  function trFertig(f, mal, preis) {
+    tr.laeuft = false;
+    const box = inhalt.querySelector(".tr-rad-box"); box?.classList.add("fertig", f.jackpot ? "jackpot" : "gewonnen");
+    const knopf = document.getElementById("trDreh"); if (knopf) knopf.textContent = "✓";
+    const pos = ((trStand().serie - 1) % 7) + 1; inhalt.querySelectorAll(".tr-serie i").forEach((d, i) => d.classList.toggle("an", i < pos));
+    const erg = document.getElementById("trErg");
+    if (erg) erg.innerHTML = `<p class="tr-gewinn${f.jackpot ? " jp" : ""}">${f.jackpot ? "💎 JACKPOT! 💎<br>" : "🎉 "}<b>${esc(preis)}</b>${mal > 1 ? " <small>(Serien-Bonus ×2)</small>" : ""}</p>`;
+    const akt = document.getElementById("trAkt"); if (akt) akt.innerHTML = trAktionen(trStand());
+    slTon(f.jackpot ? "fanfare" : "nice", 3); slKonfetti(f.jackpot ? 120 : 50);
+    if (f.staub) slMuenzen(erg, f.jackpot ? 70 : Math.min(40, 8 + f.staub / 6), true);
+    else slFunken(erg, 40, ["#ffd65d", "#ff5fa2", "#5fd4ff"]);
+    try { gLeisteZeigen(); } catch {}
+    try { meldung(preis, {icon: "🎡", titel: "Tagesrad"}); } catch {}
+  }
+  inhalt.addEventListener("click", e => {
+    if (e.target.closest("[data-tr-pack]")) { schliessen(); gachaOeffnen("pack"); }
+  });
+
+  // =====================================================================
+  // ANGELN – die Katze angelt mit dir. Aktiv mit Drill-Minispiel, nebenbei fängt sie auch allein.
+  // =====================================================================
+  const FISCHE = [
+    {id: "sardine", n: "Sardine", e: "🐟", r: "gewoehnlich", w: 22, cm: [12, 20], wert: 3, hue: 0},
+    {id: "hering", n: "Hering", e: "🐟", r: "gewoehnlich", w: 20, cm: [18, 30], wert: 4, hue: 180},
+    {id: "barsch", n: "Barsch", e: "🐟", r: "gewoehnlich", w: 16, cm: [15, 40], wert: 5, hue: 80},
+    {id: "forelle", n: "Forelle", e: "🐟", r: "gewoehnlich", w: 14, cm: [25, 55], wert: 6, hue: 300},
+    {id: "stiefel", n: "Alter Stiefel", e: "👢", r: "muell", w: 6, cm: [28, 32], wert: 1},
+    {id: "dose", n: "Rostige Dose", e: "🥫", r: "muell", w: 5, cm: [10, 12], wert: 1},
+    {id: "karpfen", n: "Karpfen", e: "🐟", r: "ungewoehnlich", w: 9, cm: [35, 80], wert: 10, hue: 30},
+    {id: "lachs", n: "Lachs", e: "🐟", r: "ungewoehnlich", w: 8, cm: [50, 90], wert: 12, hue: 140},
+    {id: "hecht", n: "Hecht", e: "🐟", r: "ungewoehnlich", w: 7, cm: [50, 120], wert: 14, hue: 240},
+    {id: "wels", n: "Wels", e: "🐟", r: "ungewoehnlich", w: 5, cm: [80, 200], wert: 16, hue: 200},
+    {id: "kugelfisch", n: "Kugelfisch", e: "🐡", r: "selten", w: 3.5, cm: [15, 35], wert: 25},
+    {id: "koi", n: "Koi", e: "🐠", r: "selten", w: 3, cm: [40, 90], wert: 30},
+    {id: "thunfisch", n: "Thunfisch", e: "🐟", r: "selten", w: 2.5, cm: [100, 250], wert: 35, hue: 210},
+    {id: "krake", n: "Krake", e: "🐙", r: "episch", w: 1.2, cm: [60, 300], wert: 60},
+    {id: "schwertfisch", n: "Schwertfisch", e: "🐬", r: "episch", w: 1, cm: [150, 400], wert: 70, hue: 160},
+    {id: "mondfisch", n: "Mondfisch", e: "🐡", r: "episch", w: .9, cm: [150, 330], wert: 80, hue: 40, nacht: true},
+    {id: "goldkarpfen", n: "Goldener Karpfen", e: "🐠", r: "legendaer", w: .35, cm: [60, 110], wert: 180, hue: 25, gold: true},
+    {id: "kalmar", n: "Tiefsee-Kalmar", e: "🦑", r: "legendaer", w: .3, cm: [400, 1200], wert: 220, nacht: true}
+  ];
+  const F_RAR = {muell: {n: "Müll", zone: .42, tempo: .6, gewinn: .5}, gewoehnlich: {n: "Gewöhnlich", zone: .34, tempo: .8, gewinn: .42},
+    ungewoehnlich: {n: "Ungewöhnlich", zone: .29, tempo: 1.05, gewinn: .36}, selten: {n: "Selten", zone: .24, tempo: 1.3, gewinn: .31},
+    episch: {n: "Episch", zone: .2, tempo: 1.6, gewinn: .27}, legendaer: {n: "Legendär", zone: .17, tempo: 1.95, gewinn: .24}};
+  const F_NACH = Object.fromEntries(FISCHE.map(f => [f.id, f]));
+  const F_IDLE_MIN = 20, F_IDLE_MAX = 10, F_EIMER_MAX = 40, F_VERKAUF_TAG = 250;
+  const anStand = () => { const a = {gefangen: {}, rekord: {}, eimer: {}, koeder: 0, idleSeit: 0, gegeben: 0, gesamt: 0, verkauft: {tag: "", n: 0}, ...lsGet("angeln", {})}; if (a.verkauft.tag !== berlinJetzt().tag) a.verkauft = {tag: berlinJetzt().tag, n: 0}; return a; };
+  const anSpeichern = a => lsSet("angeln", a);
+  const eimerSumme = a => Object.values(a.eimer).reduce((x, y) => x + y, 0);
+  const nachts = () => { const h = berlinJetzt().h; return h >= 20 || h < 6; };
+  const fischHTML = (f, kl = "") => `<span class="an-fisch r-${f.r}${f.gold ? " gold" : ""} ${kl}" style="--hue:${f.hue || 0}deg">${f.e}</span>`;
+  function fischWuerfeln({koeder, idle}) {
+    const nacht = nachts();
+    const ws = FISCHE.map(f => {
+      let w = f.w;
+      if (koeder) w *= {muell: .3, selten: 2, episch: 2.5, legendaer: 3}[f.r] || 1;
+      if (idle) w *= {episch: .25, legendaer: 0, muell: 1.5}[f.r] ?? 1;
+      if (f.nacht) w *= nacht ? 3 : .3;
+      return w;
+    });
+    let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < FISCHE.length; i++) { r -= ws[i]; if (r <= 0) return FISCHE[i]; }
+    return FISCHE[0];
+  }
+  const groesse = f => Math.round(f.cm[0] + Math.pow(Math.random(), 1.8) * (f.cm[1] - f.cm[0]));
+  const an = {seite: "angeln", zustand: "bereit", raf: 0, t: 0, cv: null, cx: null, halten: false, drill: null, fang: null};
+  // Während du weg warst: die Katze angelt allein (1 Fisch alle 20 Min., höchstens 10 auf einmal)
+  function idleEinsammeln() {
+    const a = anStand(), jetzt = Date.now(), takt = F_IDLE_MIN * 60000;
+    if (!a.idleSeit) { a.idleSeit = jetzt; anSpeichern(a); return []; }
+    let n = Math.min(F_IDLE_MAX, Math.floor((jetzt - a.idleSeit) / takt), F_EIMER_MAX - eimerSumme(a));
+    const neu = [];
+    for (let i = 0; i < n; i++) { const f = fischWuerfeln({idle: true}), cm = groesse(f); neu.push(f); a.eimer[f.id] = (a.eimer[f.id] || 0) + 1; a.gefangen[f.id] = (a.gefangen[f.id] || 0) + 1; a.gesamt++; if (cm > (a.rekord[f.id] || 0)) a.rekord[f.id] = cm; }
+    a.idleSeit = n >= F_IDLE_MAX || n <= 0 && eimerSumme(a) >= F_EIMER_MAX ? jetzt : a.idleSeit + Math.max(0, n) * takt;
+    anSpeichern(a);
+    return neu;
+  }
+  function anStart() {
+    ksp.stopp = () => { cancelAnimationFrame(an.raf); an.raf = 0; an.halten = false; };
+    an.zustand = "bereit"; an.seite = "angeln";
+    const neu = idleEinsammeln();
+    anZeichnen(neu.length ? `😺 Während du weg warst, hat die Katze <b>${neu.length} ${neu.length === 1 ? "Fisch" : "Fische"}</b> gefangen: ${neu.map(f => fischHTML(f, "mini")).join("")}` : "");
+  }
+  function anKopf() {
+    const a = anStand();
+    return `<div class="an-kopf">
+      <div class="an-tabs" role="tablist">${[["angeln", "🎣 Angeln"], ["eimer", `🪣 Eimer (${eimerSumme(a)})`], ["buch", `📖 Fischbuch (${Object.keys(a.gefangen).length}/${FISCHE.length})`]].map(([k, n]) => `<button type="button" role="tab" aria-selected="${an.seite === k}" data-an-seite="${k}">${n}</button>`).join("")}</div>
+      <div class="an-werte"><span title="Köder erhöhen die Chance auf seltene Fische. Gibt es am Tagesrad.">🪱 Köder: <b>${a.koeder}</b></span><span>${nachts() ? "🌙 Nacht – andere Fische beißen" : "☀ Tag"}</span></div></div>`;
+  }
+  function anZeichnen(meldungHTML) {
+    cancelAnimationFrame(an.raf); an.raf = 0;
+    const a = anStand();
+    let haupt = "";
+    if (an.seite === "angeln") {
+      haupt = `<div class="an-szene"><canvas id="anCv" width="720" height="360"></canvas><div class="an-fang" id="anFang" hidden></div></div>
+        <div class="an-drill" id="anDrill" hidden><div class="an-spur" id="anSpur"><i class="an-zone" id="anZone"></i><span class="an-ico" id="anIco">🐟</span></div><div class="an-fortschritt"><i id="anFort"></i></div><small>Halte gedrückt (Maus, Finger oder Leertaste), damit der Fisch im grünen Bereich bleibt!</small></div>
+        <div class="an-steuer"><button type="button" class="an-haupt" id="anKnopf">🎣 Auswerfen</button>
+          ${a.koeder ? `<label class="an-koeder"><input type="checkbox" id="anKoeder" ${lsGet("anKoederAn", false) ? "checked" : ""}> 🪱 Köder benutzen (${a.koeder})</label>` : ""}</div>
+        <p class="an-info" id="anInfo">${meldungHTML || "Wirf die Angel aus und warte, bis der Schwimmer untertaucht. Dann schnell <b>Anschlagen</b>!"}</p>
+        <p class="an-klein">Die Katze angelt auch allein, wenn du weg bist (alle ${F_IDLE_MIN} Min. ein Fisch, bis zu ${F_IDLE_MAX}).</p>`;
+    } else if (an.seite === "eimer") {
+      const liste = FISCHE.filter(f => a.eimer[f.id] > 0), rest = Math.max(0, F_VERKAUF_TAG - a.verkauft.n);
+      haupt = `${meldungHTML ? `<p class="an-info">${meldungHTML}</p>` : ""}<p class="an-klein">Eimer: ${eimerSumme(a)}/${F_EIMER_MAX} · Der Händler zahlt heute noch bis zu <b>${rest} ✨</b> · Der Katze gegeben: <b>${a.gegeben}</b> 🐱</p>
+        ${liste.length ? `<ul class="an-eimer">${liste.map(f => `<li class="r-${f.r}">${fischHTML(f)}<div><b>${f.n}</b><small>${F_RAR[f.r].n} · ${f.wert} ✨ pro Stück</small></div><span class="an-anz">×${a.eimer[f.id]}</span>
+          <button type="button" class="ksp-knopf" data-an-verkauf="${f.id}" ${rest ? "" : "disabled"}>Verkaufen</button><button type="button" class="ksp-knopf" data-an-geben="${f.id}">🐱 Geben</button></li>`).join("")}</ul>
+          <div class="an-alle"><button type="button" class="ksp-knopf" data-an-verkauf="*" ${rest ? "" : "disabled"}>💰 Alles verkaufen</button><button type="button" class="ksp-knopf" data-an-geben="*">😻 Alles der Katze geben</button></div>`
+        : '<p class="an-leer">Dein Eimer ist leer. Ab ans Wasser! 🎣</p>'}`;
+    } else {
+      const arten = Object.keys(a.gefangen).length;
+      haupt = `<p class="an-klein">${arten} von ${FISCHE.length} Arten entdeckt · ${a.gesamt} Fänge insgesamt</p>
+        <div class="an-buch">${FISCHE.map(f => a.gefangen[f.id] ? `<div class="an-b r-${f.r}">${fischHTML(f)}<b>${f.n}</b><small>${F_RAR[f.r].n}${f.nacht ? " · 🌙" : ""}</small><small>×${a.gefangen[f.id]} · Rekord ${a.rekord[f.id] || "?"} cm</small></div>`
+          : `<div class="an-b leer"><span class="an-fisch">❔</span><b>???</b><small>${F_RAR[f.r].n}${f.nacht ? " · 🌙 nachts" : ""}</small></div>`).join("")}</div>
+        <h4 class="an-h">🏠 Deko fürs Katzenzimmer</h4><ul class="an-deko">${AN_DEKO.map(([n, txt, ok]) => `<li class="${ok(a) ? "ok" : ""}">${ok(a) ? "✅" : "🔒"} <b>${n}</b> <small>${txt}</small></li>`).join("")}</ul>`;
+    }
+    inhalt.innerHTML = `<div class="an">${anKopf()}${haupt}</div>`;
+    if (an.seite === "angeln") { an.cv = document.getElementById("anCv"); an.cx = an.cv.getContext("2d"); an.zustand = "bereit"; anLoop(); }
+  }
+  const AN_DEKO = [
+    ["Angler-Pokal", "10 verschiedene Arten fangen", a => Object.keys(a.gefangen).length >= 10],
+    ["Koi-Becken", "einen Koi fangen", a => a.gefangen.koi > 0],
+    ["Kraken-Plüsch", "eine Krake fangen", a => a.gefangen.krake > 0],
+    ["Schwertfisch-Trophäe", "einen Schwertfisch fangen", a => a.gefangen.schwertfisch > 0],
+    ["Goldener Karpfen", "den Goldenen Karpfen fangen", a => a.gefangen.goldkarpfen > 0],
+    ["Stiefel mit Blume", "einen alten Stiefel angeln", a => a.gefangen.stiefel > 0],
+    ["Goldener Napf", "der Katze 50 Fische geben", a => a.gegeben >= 50],
+    ["Angel an der Wand", "100 Fische fangen", a => a.gesamt >= 100]
+  ];
+  // ---------- Szene (Canvas) ----------
+  const KATZE_PX = ["..g......g..", ".gg......gg.", ".gggggggggg.", ".gdggggggdg.", ".gkwggggkwg.", ".ggggppgggg.", "..gwwwwwwg..", "..gggggggg..", ".gdggggggdgg", ".gggggggggg.t", ".gdggggggdg.t", ".gwwg..gwwg.t"];
+  const KATZE_F = {g: "#8a8f98", d: "#5c616b", w: "#f2f2f2", k: "#1a1a1a", p: "#f29bb0", t: "#6d727c"};
+  function anLoop() {
+    let vorher = performance.now();
+    const loop = jetzt => {
+      if (!an.cv?.isConnected || !fenster.classList.contains("offen")) { an.raf = 0; return; }
+      const dt = Math.min(.05, (jetzt - vorher) / 1000); vorher = jetzt; an.t += dt;
+      anLogik(dt); anSzene();
+      an.raf = requestAnimationFrame(loop);
+    };
+    an.raf = requestAnimationFrame(loop);
+  }
+  function anSzene() {
+    const cx = an.cx, W = 720, H = 360, t = an.t, nacht = nachts();
+    const himmel = cx.createLinearGradient(0, 0, 0, 190);
+    himmel.addColorStop(0, nacht ? "#0b1030" : "#6fb8f2"); himmel.addColorStop(1, nacht ? "#2a3060" : "#d4ecff");
+    cx.fillStyle = himmel; cx.fillRect(0, 0, W, 190);
+    if (nacht) { cx.fillStyle = "#fff"; for (let i = 0; i < 40; i++) { const x = (i * 97) % W, y = (i * 53) % 150; cx.globalAlpha = .4 + .4 * Math.sin(t * 2 + i); cx.fillRect(x, y, 2, 2); } cx.globalAlpha = 1;
+      cx.fillStyle = "#fff6c8"; cx.beginPath(); cx.arc(600, 60, 24, 0, 6.28); cx.fill(); cx.fillStyle = "#2a3060"; cx.beginPath(); cx.arc(611, 53, 22, 0, 6.28); cx.fill(); }
+    else { cx.fillStyle = "#fff4b0"; cx.beginPath(); cx.arc(600, 62, 28, 0, 6.28); cx.fill(); cx.fillStyle = "rgba(255,255,255,.85)"; [[120, 60], [330, 40], [470, 90]].forEach(([x, y], i) => { const ox = (x + t * (6 + i * 2)) % (W + 120) - 60; cx.beginPath(); cx.arc(ox, y, 18, 0, 6.28); cx.arc(ox + 20, y - 8, 22, 0, 6.28); cx.arc(ox + 42, y, 17, 0, 6.28); cx.fill(); }); }
+    cx.fillStyle = nacht ? "#16263a" : "#4f9a5a"; cx.beginPath(); cx.moveTo(0, 190); for (let x = 0; x <= W; x += 40) cx.lineTo(x, 170 - Math.sin(x / 90) * 18 - Math.sin(x / 37) * 6); cx.lineTo(W, 190); cx.fill();
+    const wasser = cx.createLinearGradient(0, 188, 0, H);
+    wasser.addColorStop(0, nacht ? "#1b3358" : "#3d9ad8"); wasser.addColorStop(1, nacht ? "#08142a" : "#14507f");
+    cx.fillStyle = wasser; cx.fillRect(0, 188, W, H - 188);
+    cx.strokeStyle = nacht ? "rgba(160,190,255,.18)" : "rgba(255,255,255,.28)"; cx.lineWidth = 2;
+    for (let r = 0; r < 7; r++) { const y = 205 + r * 22; cx.beginPath(); for (let x = 0; x <= W; x += 12) { const yy = y + Math.sin(x / 40 + t * (1.2 + r * .1) + r) * 2.5; x ? cx.lineTo(x, yy) : cx.moveTo(x, yy); } cx.stroke(); }
+    // Steg
+    cx.fillStyle = "#6b4426"; for (let i = 0; i < 4; i++) cx.fillRect(28 + i * 60, 236, 12, 90);
+    cx.fillStyle = "#9a6a3f"; cx.fillRect(0, 226, 250, 16); cx.fillStyle = "#7a5232"; for (let x = 0; x < 250; x += 26) cx.fillRect(x, 226, 2, 16);
+    // Katze (Pixel)
+    const P = 6, kx = 150, ky = 226 - KATZE_PX.length * P, wippen = an.zustand === "drill" ? Math.round(Math.sin(t * 18)) : 0;
+    KATZE_PX.forEach((zeile, y) => [...zeile].forEach((c, x) => { if (KATZE_F[c]) { cx.fillStyle = KATZE_F[c]; cx.fillRect(kx + x * P + wippen, ky + y * P, P, P); } }));
+    if (an.zustand === "fang" || an.herzBis > t) { cx.font = "22px system-ui"; cx.fillText("❤", kx + 60, ky - 6 - Math.sin(t * 4) * 4); }
+    // Angel + Schnur + Schwimmer
+    const spitze = [268, 120];
+    cx.strokeStyle = "#3a2414"; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(kx + 60, ky + 40); cx.lineTo(...spitze); cx.stroke();
+    let bx = 268, by = 160;
+    if (an.zustand === "wurf") { const x = Math.min(1, (t - an.t0) / .6); bx = 268 + (an.ziel - 268) * x; by = 120 + (an.wy - 120) * x - Math.sin(x * Math.PI) * 70; }
+    else if (an.zustand !== "bereit") { bx = an.ziel; by = an.wy + Math.sin(t * 2.2) * 2 + (an.zustand === "biss" ? 9 + Math.sin(t * 30) * 2 : an.knabbern > t ? 4 : 0) + (an.zustand === "drill" ? Math.sin(t * 9) * 4 : 0); }
+    cx.strokeStyle = "rgba(255,255,255,.7)"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(...spitze);
+    an.zustand === "bereit" ? cx.lineTo(bx, by) : cx.quadraticCurveTo((spitze[0] + bx) / 2, Math.max(spitze[1], by) + 30, bx, by); cx.stroke();
+    if (an.zustand !== "bereit") {
+      if (an.zustand === "biss" || an.knabbern > t) { cx.strokeStyle = "rgba(255,255,255,.55)"; for (let k = 0; k < 2; k++) { const rr = ((t * 30 + k * 12) % 26) + 6; cx.beginPath(); cx.ellipse(bx, an.wy + 6, rr, rr * .3, 0, 0, 6.28); cx.stroke(); } }
+      cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(bx, by, 7, 0, 6.28); cx.fill(); cx.fillStyle = "#e0303a"; cx.beginPath(); cx.arc(bx, by, 7, Math.PI, 0); cx.fill();
+      if (an.zustand === "biss") { cx.fillStyle = "#ffd65d"; cx.font = "bold 34px system-ui"; cx.fillText("!", bx - 6, by - 22 - Math.abs(Math.sin(t * 10)) * 6); }
+    }
+  }
+  // ---------- Ablauf ----------
+  function anInfo(html) { const e = document.getElementById("anInfo"); if (e) e.innerHTML = html; }
+  function anKnopf(text, kl = "") { const b = document.getElementById("anKnopf"); if (b) { b.textContent = text; b.className = "an-haupt " + kl; } }
+  function anAuswerfen() {
+    const a = anStand(), k = document.getElementById("anKoeder");
+    an.koeder = !!(k?.checked && a.koeder > 0);
+    if (k) lsSet("anKoederAn", k.checked);
+    if (an.koeder) { a.koeder--; anSpeichern(a); k.parentElement.lastChild.textContent = ` 🪱 Köder benutzen (${a.koeder})`; if (!a.koeder) k.checked = false; }
+    an.zustand = "wurf"; an.t0 = an.t; an.ziel = 420 + Math.random() * 220; an.wy = 232 + Math.random() * 60;
+    an.bissBei = an.t + .6 + (2.2 + Math.random() * 5) * (an.koeder ? .7 : 1); an.knabbern = 0; an.naechstesKnabbern = an.t + 1.2 + Math.random() * 1.5;
+    anKnopf("⏳ Warten …", "warten"); anInfo(an.koeder ? "🪱 Mit Köder ausgeworfen – seltene Fische beißen eher." : "Geduld … warte, bis der Schwimmer richtig untertaucht.");
+    slTon("start");
+  }
+  function anLogik(dt) {
+    const t = an.t;
+    if (an.zustand === "wurf" && t - an.t0 > .6) an.zustand = "warten";
+    if (an.zustand === "warten") {
+      if (t > an.naechstesKnabbern && t < an.bissBei - .6) { an.knabbern = t + .25; an.naechstesKnabbern = t + .9 + Math.random() * 1.8; }
+      if (t >= an.bissBei) { an.zustand = "biss"; an.bissEnde = t + 1.05; anKnopf("❗ ANSCHLAGEN!", "biss"); anInfo("<b>Jetzt!</b> Es hat angebissen!"); slTon("tick"); try { navigator.vibrate?.(80); } catch {} }
+    }
+    if (an.zustand === "biss" && t > an.bissEnde) { an.zustand = "bereit"; anKnopf("🎣 Nochmal auswerfen"); anInfo("Zu langsam – der Fisch hat sich den Köder geschnappt und ist weg. 🫧"); }
+    if (an.zustand === "drill") anDrill(dt);
+  }
+  function anAnschlagen() {
+    if (an.zustand === "warten") { an.zustand = "bereit"; anKnopf("🎣 Nochmal auswerfen"); anInfo("Zu früh angeschlagen – der Fisch ist erschrocken weggeschwommen. Warte aufs <b>!</b>"); return; }
+    if (an.zustand !== "biss") return;
+    const f = fischWuerfeln({koeder: an.koeder}), r = F_RAR[f.r];
+    an.fisch = f; an.zustand = "drill";
+    an.drill = {zone: r.zone, zp: .5 - r.zone / 2, zv: 0, fp: .5, ft: .5, wechsel: 0, fort: .3, tempo: r.tempo, gewinn: r.gewinn};
+    document.getElementById("anDrill").hidden = false;
+    document.getElementById("anIco").innerHTML = f.r === "muell" ? "❔" : "🐟";
+    anKnopf("💪 Halten zum Einholen", "drill");
+    anInfo(`Da zappelt was${f.r === "legendaer" || f.r === "episch" ? " – und es ist <b>stark</b>!" : "!"} Halte den Fisch im grünen Bereich.`);
+  }
+  function anDrill(dt) {
+    const d = an.drill, t = an.t;
+    d.zv += (an.halten ? 2.8 : -2.4) * dt; d.zv = Math.max(-1.3, Math.min(1.3, d.zv));
+    d.zp += d.zv * dt;
+    if (d.zp < 0) { d.zp = 0; d.zv = Math.max(0, d.zv) * .3; } if (d.zp > 1 - d.zone) { d.zp = 1 - d.zone; d.zv = Math.min(0, d.zv) * .3; }
+    if (t > d.wechsel) { d.ft = .05 + Math.random() * .9; d.wechsel = t + (.35 + Math.random() * 1.1) / d.tempo; }
+    d.fp += (d.ft - d.fp) * Math.min(1, dt * 2.4 * d.tempo);
+    const drin = d.fp >= d.zp && d.fp <= d.zp + d.zone;
+    d.fort += (drin ? d.gewinn : -.2 - d.tempo * .04) * dt;
+    const zone = document.getElementById("anZone"), ico = document.getElementById("anIco"), fort = document.getElementById("anFort");
+    if (zone) { zone.style.left = d.zp * 100 + "%"; zone.style.width = d.zone * 100 + "%"; zone.classList.toggle("drin", drin); }
+    if (ico) ico.style.left = d.fp * 100 + "%";
+    if (fort) fort.style.width = Math.max(0, Math.min(1, d.fort)) * 100 + "%";
+    if (d.fort >= 1) anGefangen();
+    else if (d.fort <= 0) { an.zustand = "bereit"; an.halten = false; document.getElementById("anDrill").hidden = true; anKnopf("🎣 Nochmal auswerfen"); anInfo("Die Schnur war zu locker – der Fisch hat sich losgerissen. 🫧"); }
+  }
+  function anGefangen() {
+    const f = an.fisch, cm = groesse(f), a = anStand(), neuArt = !a.gefangen[f.id], rekord = cm > (a.rekord[f.id] || 0);
+    const dekoVorher = AN_DEKO.filter(([, , ok]) => ok(a)).length;
+    a.gefangen[f.id] = (a.gefangen[f.id] || 0) + 1; a.gesamt++; if (rekord) a.rekord[f.id] = cm;
+    const platz = eimerSumme(a) < F_EIMER_MAX; if (platz) a.eimer[f.id] = (a.eimer[f.id] || 0) + 1;
+    anSpeichern(a);
+    const neueDeko = AN_DEKO.filter(([, , ok]) => ok(a)).slice(0);
+    an.zustand = "fang"; an.halten = false; an.fang = {f, platz}; an.fangZeit = an.t;
+    document.getElementById("anDrill").hidden = true;
+    const box = document.getElementById("anFang");
+    box.innerHTML = `<div class="an-karte r-${f.r}">${neuArt ? '<i class="an-neu">NEU!</i>' : ""}${fischHTML(f, "gross")}<b>${f.n}</b><small>${F_RAR[f.r].n} · ${cm} cm${rekord && !neuArt ? " · 🏆 Rekord!" : ""}</small>
+      ${neueDeko.length > dekoVorher ? '<p class="an-deko-neu">🏠 Neue Deko fürs Katzenzimmer freigeschaltet!</p>' : ""}
+      <div class="an-fang-knoepfe"><button type="button" class="ksp-knopf" data-an-fang="verkauf">💰 +${f.wert} ✨</button><button type="button" class="ksp-knopf" data-an-fang="geben">🐱 Der Katze</button><button type="button" class="ksp-knopf haupt" data-an-fang="weiter">${platz ? "🪣 Behalten" : "Weiter"}</button></div>
+      ${platz ? "" : '<small class="an-voll">Dein Eimer ist voll – verkaufen oder der Katze geben!</small>'}</div>`;
+    box.hidden = false;
+    anKnopf("🎣 Auswerfen"); anInfo(`Gefangen: <b>${f.n}</b>!`);
+    slTon(["episch", "legendaer"].includes(f.r) ? "fanfare" : "nice", 2);
+    if (["selten", "episch", "legendaer"].includes(f.r)) slKonfetti(f.r === "legendaer" ? 100 : 40);
+    slFunken(box, 24, ["#ffd65d", "#5fd4ff", "#fff"]);
+  }
+  function anVerkaufen(ids) {
+    const a = anStand(); let rest = Math.max(0, F_VERKAUF_TAG - a.verkauft.n), summe = 0, stueck = 0;
+    for (const id of ids) { const f = F_NACH[id]; while (a.eimer[id] > 0 && rest >= f.wert) { a.eimer[id]--; rest -= f.wert; summe += f.wert; stueck++; } if (!a.eimer[id]) delete a.eimer[id]; }
+    a.verkauft.n += summe; anSpeichern(a);
+    if (summe) { const s = gStand(); s.staub += summe; gSpeichern(s); try { gLeisteZeigen(); } catch {} slTon("klein", 1); }
+    return {summe, stueck, voll: rest <= 0 || ids.some(id => a.eimer[id] > 0)};
+  }
+  function anGeben(ids) {
+    const a = anStand(); let n = 0; const vorher = AN_DEKO.filter(([, , ok]) => ok(a)).length;
+    for (const id of ids) { n += a.eimer[id] || 0; delete a.eimer[id]; }
+    a.gegeben += n; anSpeichern(a);
+    an.herzBis = an.t + 3;
+    return {n, deko: AN_DEKO.filter(([, , ok]) => ok(a)).length > vorher};
+  }
+  inhalt.addEventListener("click", e => {
+    if (ksp.art !== "angeln") return;
+    const t = e.target;
+    const se = t.closest("[data-an-seite]"); if (se) { an.seite = se.dataset.anSeite; an.zustand = "bereit"; return anZeichnen(); }
+    if (t.closest("#anKnopf")) { if (an.zustand === "bereit" || an.zustand === "fang") { document.getElementById("anFang").hidden = true; anAuswerfen(); } else if (an.zustand === "warten" || an.zustand === "biss") anAnschlagen(); return; }
+    const fa = t.closest("[data-an-fang]"); if (fa && an.fang) {
+      const {f, platz} = an.fang, art = fa.dataset.anFang;
+      if (art === "verkauf") {
+        if (!platz) { const a = anStand(); a.eimer[f.id] = (a.eimer[f.id] || 0) + 1; anSpeichern(a); }
+        const r = anVerkaufen([f.id]); anInfo(r.summe ? `+${r.summe} ✨ für ${f.n}.` : "Der Händler kauft heute nichts mehr – gib den Fisch lieber der Katze! 🐱");
+        if (!r.summe && !platz) { const a = anStand(); a.eimer[f.id]--; if (!a.eimer[f.id]) delete a.eimer[f.id]; anSpeichern(a); return; }
+      } else if (art === "geben") {
+        const a = anStand(); if (platz) { a.eimer[f.id]--; if (!a.eimer[f.id]) delete a.eimer[f.id]; } a.gegeben++; anSpeichern(a); an.herzBis = an.t + 3;
+        anInfo(`😻 Die Katze schnurrt glücklich. (${a.gegeben} Fische gegeben)`);
+      }
+      an.fang = null; an.zustand = "bereit"; document.getElementById("anFang").hidden = true;
+      inhalt.querySelector(".an-kopf").outerHTML = anKopf();
+      return;
+    }
+    const vk = t.closest("[data-an-verkauf]"); if (vk) {
+      const a = anStand(), ids = vk.dataset.anVerkauf === "*" ? Object.keys(a.eimer) : [vk.dataset.anVerkauf];
+      const r = anVerkaufen(ids);
+      return anZeichnen(r.summe ? `💰 ${r.stueck} ${r.stueck === 1 ? "Fisch" : "Fische"} verkauft: <b>+${r.summe} ✨</b>${r.voll ? " – mehr kauft der Händler heute nicht." : ""}` : "Der Händler kauft heute nichts mehr. Gib die Fische der Katze! 🐱");
+    }
+    const gb = t.closest("[data-an-geben]"); if (gb) {
+      const a = anStand(), ids = gb.dataset.anGeben === "*" ? Object.keys(a.eimer) : [gb.dataset.anGeben];
+      const r = anGeben(ids);
+      return anZeichnen(`😻 Die Katze hat ${r.n} ${r.n === 1 ? "Fisch" : "Fische"} verputzt und schnurrt zufrieden.${r.deko ? " <b>🏠 Neue Deko freigeschaltet!</b>" : ""}`);
+    }
+  });
+  // Halten für den Drill: Maus/Finger oder Leertaste
+  const anHalten = an_ => { if (ksp.art === "angeln" && an.zustand === "drill") an.halten = an_; };
+  inhalt.addEventListener("pointerdown", e => { if (an.zustand === "drill" && (e.target.closest(".an-drill,.an-szene,#anKnopf"))) { e.preventDefault(); anHalten(true); } });
+  addEventListener("pointerup", () => anHalten(false)); addEventListener("pointercancel", () => anHalten(false)); addEventListener("blur", () => anHalten(false));
+  document.addEventListener("keydown", e => {
+    if (!fenster.classList.contains("offen") || ksp.art !== "angeln" || e.target.closest?.("input,textarea")) return;
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault(); if (e.repeat) return;
+      if (an.zustand === "drill") anHalten(true);
+      else if (an.zustand === "fang") { if (an.t - an.fangZeit > .9) inhalt.querySelector('[data-an-fang="weiter"]')?.click(); }
+      else document.getElementById("anKnopf")?.click();
+    }
+  });
+  document.addEventListener("keyup", e => { if (e.key === " ") anHalten(false); });
+  window.angelnStand = anStand;
+
 })();

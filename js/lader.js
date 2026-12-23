@@ -73,6 +73,29 @@ document.addEventListener("click", async e => {
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
   window.kspielOeffnen?.(b.dataset.kspiel);
 }, true);
+// Tagesrad: Punkt auf der Startseite und im Menü, solange heute noch nicht gedreht wurde
+function tagesradPunkt() {
+  let da = false; try { da = lsGet("tagesrad", {}).tag !== berlinJetzt().tag; } catch {}
+  document.querySelectorAll(".tr-punkt").forEach(p => p.hidden = !da);
+  document.querySelectorAll(".tr-info").forEach(p => p.textContent = da ? "✨ Heute noch frei!" : "Morgen wieder drehen");
+  document.querySelectorAll(".hg-rad,.tr-kachel").forEach(b => b.classList.toggle("tr-frei", da));
+}
+document.addEventListener("DOMContentLoaded", tagesradPunkt); setInterval(tagesradPunkt, 60000);
+// Blackjack (Skript + CSS erst beim ersten Öffnen)
+let bjLadung = null;
+function bjLaden() {
+  return bjLadung ??= Promise.all([
+    new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/blackjack.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); }),
+    skriptLaden("blackjack")
+  ]).catch(e => { bjLadung = null; throw e; });
+}
+async function bjStarten(art, code, einladen) {
+  try { menuZu(); } catch {}
+  try { gZu(); } catch {}
+  try { await bjLaden(); } catch { alert("Blackjack konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  window.bjOeffnen?.(art, code, einladen);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-blackjack]")) { e.preventDefault(); bjStarten(); } });
 // Fähigkeiten-Wiki (Skript + eigenes CSS erst beim ersten Öffnen)
 function wikiLaden() {
   if (!document.getElementById("wikiCss")) {

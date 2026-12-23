@@ -96,6 +96,10 @@ function fNachricht(c, d) {
     case "memory": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "memory", "🧠", `${wer} fordert dich zu Memory heraus!`, String(d.stufe || "").slice(0, 40), () => fMemoryAnnehmen(d.code), () => fSenden(id, {t: "memory-nein"})); break;
     case "poker": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "poker", "🂡", `${wer} lädt dich zu einer Runde Poker ein!`, String(d.info || "").slice(0, 40), () => fPokerAnnehmen(d.code), () => fSenden(id, {t: "poker-nein"})); break;
     case "poker-nein": fHinweis(`${wer} hat die Poker-Einladung abgelehnt.`); break;
+    case "blackjack": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "blackjack", "🃏", `${wer} lädt dich an den Blackjack-Tisch ein!`, String(d.info || "").slice(0, 40), () => fBjAnnehmen(d.code), () => fSenden(id, {t: "blackjack-nein"})); break;
+    case "blackjack-nein": fHinweis(`${wer} hat die Blackjack-Einladung abgelehnt.`); break;
+    case "raum-besuch": fRaumGast(f.name, false); fHinweis(`👀 ${wer} schaut sich gerade dein Katzenzimmer an.`); break;
+    case "raum-leckerli": { const lohn = fRaumGast(f.name, true); fHinweis(`🐟 ${wer} hat deiner Katze ein Leckerli dagelassen!${lohn ? ` <b>+${lohn} ✨</b>` : ""}`); break; }
     case "memory-nein": fHinweis(`${wer} hat die Memory-Einladung abgelehnt.`); break;
     case "tausch?":
       if (fn.tausch) { c.send({t: "tausch-nein", grund: "beschaeftigt"}); break; }
@@ -247,6 +251,21 @@ async function fMemoryAnnehmen(code) {
   try { await kspielLaden(); } catch { fHinweis("Memory konnte nicht geladen werden."); return; }
   window.kspMemBeitreten?.(code);
 }
+// ----- Katzenzimmer-Besuche: wer heute da war, Leckerli bringen Sternenstaub -----
+const F_RAUM_LOHN = 10, F_RAUM_MAX = 10;
+function fRaumGaeste() { const heute = new Date().toLocaleDateString("de-DE"), r = lsGet("raumGaeste", {}); return r.tag === heute ? {gaeste: [], lohn: 0, ...r} : {tag: heute, gaeste: [], lohn: 0}; }
+function fRaumGast(name, leckerli) {
+  const r = fRaumGaeste(); let g2 = r.gaeste.find(x => x.name === name);
+  if (!g2) { g2 = {name, leckerli: 0}; r.gaeste.push(g2); if (r.gaeste.length > 30) r.gaeste.shift(); }
+  let lohn = 0;
+  if (leckerli) { g2.leckerli++; if (r.lohn < F_RAUM_MAX) { r.lohn++; lohn = F_RAUM_LOHN; const s = gStand(); s.staub += lohn; gSpeichern(s); try { gLeisteZeigen(); } catch {} } }
+  lsSet("raumGaeste", r);
+  try { window.katzenraumGaesteNeu?.(); } catch {}
+  return lohn;
+}
+// ----- Blackjack-Einladung: öffnet einen eigenen Tisch und lädt den Freund dorthin ein -----
+async function fBjEinladen(id) { bjStarten("einladen", null, code => fSenden(id, {t: "blackjack", code, info: `Tisch ${code}`})); }
+async function fBjAnnehmen(code) { bjStarten("beitreten", code); }
 // ----- Poker-Einladung: öffnet einen eigenen Tisch und lädt den Freund dorthin ein -----
 async function fPokerEinladen(id) {
   if (!fOnline(id)) return;
@@ -282,8 +301,51 @@ function fSpielAnfrage(id, spiel, icon, text, info, annehmen, ablehnen, jaText =
   const alt = fSA.findIndex(a => a.von === id && a.spiel === spiel); if (alt >= 0) fSA.splice(alt, 1);
   const a = {key: Math.random().toString(36).slice(2), von: id, spiel, icon, text, info, jaText, zeit: Date.now(), annehmen, ablehnen};
   fSA.unshift(a); if (fSA.length > 20) fSA.pop();
+  fSABenachrichtigen(a);
   fHinweis(`${text}${info ? ` <small>(${esc(info)})</small>` : ""}`, [[jaText, () => fSAErledigen(a.key, true)], ["Ablehnen", () => fSAErledigen(a.key, false)]], 60000);
   fSAZeigen(true);
+}
+// ----- Benachrichtigungen: Ton, Browser-Mitteilung (wenn der Tab im Hintergrund ist) und blinkender Tab-Titel -----
+const fSAEinst = () => ({ton: true, push: false, ...lsGet("saEinst", {})});
+function fSATon() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ac = fSATon.ac ||= new AC(); if (ac.state === "suspended") ac.resume();
+    const t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    [[880, 0], [1318.5, 0.14]].forEach(([f, d]) => { const o = ac.createOscillator(); o.type = "sine"; o.frequency.value = f; o.connect(g); o.start(t + d); o.stop(t + d + 0.75); });
+  } catch {}
+}
+const fSATitel = {basis: document.title, timer: null};
+function fSATitelBlinken() {
+  if (!document.hidden || fSATitel.timer) return;
+  let an = false;
+  fSATitel.timer = setInterval(() => { an = !an; document.title = an ? `🔔 (${fSA.length}) Spieleanfrage!` : fSATitel.basis; }, 1000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && fSATitel.timer) { clearInterval(fSATitel.timer); fSATitel.timer = null; document.title = fSATitel.basis; } });
+function fSABenachrichtigen(a) {
+  const e = fSAEinst();
+  if (e.ton) fSATon();
+  fSATitelBlinken();
+  if (e.push && document.hidden && "Notification" in window && Notification.permission === "granted") {
+    try {
+      const n = new Notification("🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
+      n.onclick = () => { try { window.focus(); } catch {} fSAPanel(true); n.close(); };
+      setTimeout(() => n.close(), F_SA_DAUER);
+    } catch {}
+  }
+}
+async function fSAEinstUmschalten(was) {
+  const e = fSAEinst();
+  if (was === "push" && !e.push) {
+    if (!("Notification" in window)) { fHinweis("Dein Browser unterstützt keine Benachrichtigungen."); return; }
+    let erlaubt = Notification.permission;
+    if (erlaubt === "default") { try { erlaubt = await Notification.requestPermission(); } catch { erlaubt = "denied"; } }
+    if (erlaubt !== "granted") { fHinweis("Benachrichtigungen sind im Browser blockiert – du kannst sie über das Schloss-Symbol in der Adressleiste erlauben."); return; }
+  }
+  e[was] = !e[was]; lsSet("saEinst", e);
+  if (was === "ton" && e.ton) fSATon();
+  fSAZeigen();
 }
 function fSAErledigen(key, ja) {
   const i = fSA.findIndex(a => a.key === key); if (i < 0) return;
@@ -304,7 +366,8 @@ function fSAZeigen(neu) {
     ${n ? fSA.map(a => { const f = fFreund(a.von), rest = Math.max(0, Math.ceil((F_SA_DAUER - (Date.now() - a.zeit)) / 60000));
       return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)} · ${fOnline(a.von) ? "online" : "offline"} · läuft in ${rest} Min. ab</small></div>
         <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ablehnen</button></div></div>`; }).join("")
-      : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory oder Poker einladen, landen die Einladungen hier.</small></p>'}
+      : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory, Poker oder Blackjack einladen, landen die Einladungen hier.</small></p>'}
+    <div class="sa-einst">${(() => { const e = fSAEinst(); return `<button type="button" data-sa-einst="ton" aria-pressed="${e.ton}">${e.ton ? "🔊" : "🔇"} Ton</button><button type="button" data-sa-einst="push" aria-pressed="${e.push}" title="Meldung vom Browser, auch wenn die Seite im Hintergrund ist">${e.push ? "🔔" : "🔕"} Browser-Benachrichtigung</button>`; })()}</div>
     ${me.anfragen.length ? `<button type="button" class="sa-link" data-sa-freunde>👥 ${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen →</button>` : ""}`;
 }
 function fSAPanel(auf) {
@@ -322,6 +385,7 @@ document.getElementById("saPanel")?.addEventListener("click", e => {
   if (ja) return fSAErledigen(ja.dataset.saJa, true);
   if (nein) return fSAErledigen(nein.dataset.saNein, false);
   if (t.closest("[data-sa-freunde]")) { fSAPanel(false); gachaOeffnen("freunde"); }
+  const es = t.closest("[data-sa-einst]"); if (es) fSAEinstUmschalten(es.dataset.saEinst);
 });
 document.addEventListener("click", e => { const p = document.getElementById("saPanel"); if (p && !p.hidden && !e.target.closest("#saPanel,#saGlocke,[data-sa-oeffnen]")) fSAPanel(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = document.getElementById("saPanel"); if (p && !p.hidden) fSAPanel(false); } });
@@ -501,7 +565,7 @@ function gFreundeZeigen() {
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
       <div class="g-knoepfe">${p ? '<button type="button" id="fpZimmer">🏠 Zimmer besuchen</button>' : ""}<button type="button" class="grau" id="fpZurueck">Zurück</button></div></div>`;
     document.getElementById("fpZurueck").addEventListener("click", () => { fn.ansicht = null; gFreundeZeigen(); });
-    document.getElementById("fpZimmer")?.addEventListener("click", () => katzenraumBesuchen({name: f.name, raum: p.raum, vitrine: p.vitrine}));
+    document.getElementById("fpZimmer")?.addEventListener("click", () => katzenraumBesuchen({name: f.name, raum: p.raum, vitrine: p.vitrine, id: f.id}));
     return;
   }
   // --- Geschenk zusammenstellen ---
@@ -534,7 +598,7 @@ function gFreundeZeigen() {
   const nOn = alle.filter(f => fOnline(f.id)).length;
   const sichtbar = alle.filter(f => (fi.nur !== "online" || fOnline(f.id)) && (!fi.suche || f.name.toLowerCase().includes(fi.suche.toLowerCase())));
   const konto = typeof kontoAktiv === "function" && kontoAktiv();
-  const SPIELE = [["duell", "⚔", "Kartenduell"], ["schach", "♞&#xFE0E;", "Schach"], ["songlive", "♪", "Song-Quiz"], ["memory", "🧠", "Memory"], ["pokerinv", "🂡", "Poker"]];
+  const SPIELE = [["duell", "⚔", "Kartenduell"], ["schach", "♞&#xFE0E;", "Schach"], ["songlive", "♪", "Song-Quiz"], ["memory", "🧠", "Memory"], ["pokerinv", "🂡", "Poker"], ["bjinv", "🃏", "Blackjack"]];
   const karte = f => {
     const on = fOnline(f.id), tun = on ? (fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : f.gesehen ? "offline" : "noch nie verbunden";
     const p = f.profil;
@@ -549,7 +613,8 @@ function gFreundeZeigen() {
         : `<span class="fr-off" title="Spielen und Tauschen geht, wenn ihr beide online seid">🎮 offline</span>`}
         <button type="button" class="fr-icon" data-geschenk="${f.id}" title="Karten schenken" aria-label="${esc(f.name)} Karten schenken">🎁</button>
         <details class="fr-pop rechts"><summary class="fr-icon" title="Mehr" aria-label="Mehr Optionen">⋯</summary><div class="fr-pop-menue">
-          <button type="button" data-profil="${f.id}"><i>👤</i>Profil ansehen</button>
+          <button type="button" data-profil="${f.id}"><i>👤</i>Profil ansehen</button>${p?.raum ? `
+          <button type="button" data-zimmer="${f.id}"><i>🏠</i>Zimmer besuchen</button>` : ""}
           <button type="button" data-umbenennen="${f.id}"><i>✎</i>Umbenennen</button>
           <button type="button" class="gefahr" data-weg="${f.id}"><i>✕</i>Entfernen</button></div></details>
       </div></article>`;
@@ -616,6 +681,8 @@ function gFreundeZeigen() {
   g.inhalt.querySelectorAll("[data-songlive]").forEach(b => b.addEventListener("click", () => { zu(); fSongEinladen(b.dataset.songlive); }));
   g.inhalt.querySelectorAll("[data-memory]").forEach(b => b.addEventListener("click", () => { zu(); fMemoryEinladen(b.dataset.memory); }));
   g.inhalt.querySelectorAll("[data-pokerinv]").forEach(b => b.addEventListener("click", () => { zu(); fPokerEinladen(b.dataset.pokerinv); }));
+  g.inhalt.querySelectorAll("[data-zimmer]").forEach(b => b.addEventListener("click", () => { const f = me.liste.find(x => x.id === b.dataset.zimmer); if (f?.profil) katzenraumBesuchen({name: f.name, raum: f.profil.raum, vitrine: f.profil.vitrine, id: f.id}); }));
+  g.inhalt.querySelectorAll("[data-bjinv]").forEach(b => b.addEventListener("click", () => { zu(); fBjEinladen(b.dataset.bjinv); }));
   g.inhalt.querySelectorAll("[data-geschenk]").forEach(b => b.addEventListener("click", () => { fn.geschenk = {an: b.dataset.geschenk, wahl: {}, suche: ""}; gFreundeZeigen(); }));
   g.inhalt.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => kopieren(b.dataset.code, b)));
   g.inhalt.querySelectorAll("[data-umbenennen]").forEach(b => b.addEventListener("click", () => {
@@ -656,6 +723,7 @@ function fTaetigkeit() {
   if (fOffen("kspFenster")) return window.kspTun?.() || "spielt ein Kartenspiel";
   if (document.querySelector(".kr.da")) return "ist im Katzenzimmer";
   if (document.querySelector(".pk.offen")) return window.pkTun?.() || "spielt Poker";
+  if (document.querySelector(".bj.offen")) return window.bjTun?.() || "spielt Blackjack";
   if (g.el.classList.contains("offen")) return F_GACHA_TUN[g.tab] || "ist im Gacha";
   for (const [id, t] of Object.entries(F_FENSTER_TUN)) if (fOffen(id)) return t;
   if (menu.classList.contains("offen")) return "schaut ins Menü";

@@ -100,9 +100,31 @@ const KATALOG = [
   {id: "o-tzaziki", kat: "orig", slot: "deko", name: "Tzaziki-Schrein", preis: 800, karten: ["tzaziki"]},
   {id: "o-treppe", kat: "orig", slot: "deko", name: "Die Wendeltreppe", preis: 900, karten: ["diewendeltreppe"]},
   {id: "o-skelett", kat: "orig", slot: "deko", name: "Tanzendes Skelett", preis: 600, karten: ["Skelett"]},
-  {id: "o-baer", kat: "orig", slot: "deko", name: "Klebebär-Plüsch", preis: 300, karten: ["klebebär"]}
+  {id: "o-baer", kat: "orig", slot: "deko", name: "Klebebär-Plüsch", preis: 300, karten: ["klebebär"]},
+  {id: "o-brot", kat: "orig", slot: "deko", name: "Brot auf Schneidebrett", preis: 200, karten: ["dasbrot"]},
+  {id: "o-wolke", kat: "orig", slot: "deko", name: "Regenwolke", preis: 450, karten: ["wetterapp"]},
+  {id: "o-auge", kat: "orig", slot: "deko", name: "Das wachsame Auge", preis: 500, karten: ["auge"]},
+  {id: "o-gericht", kat: "orig", slot: "deko", name: "Richterpult mit Hammer", preis: 650, karten: ["anwalt", "staatsanwalt"]},
+  {id: "o-schnecke", kat: "orig", slot: "deko", name: "Renn-Schnecke", preis: 350, karten: ["dieschnelleschnecke"]},
+  {id: "o-eichhorn", kat: "orig", slot: "deko", name: "Eichhörnchen mit Nuss", preis: 300, karten: ["daseichhoernchen"]},
+  {id: "o-triade", kat: "orig", slot: "deko", name: "Kerzen der Dark Triad", preis: 750, karten: ["dermachiavellismus", "dernarzissmus", "diepsychopathie"]},
+  {id: "o-truhe", kat: "orig", slot: "deko", name: "Piraten-Schatztruhe", preis: 550, karten: ["derpirat"]},
+  {id: "o-jacuzzi", kat: "orig", slot: "deko", name: "Mini-Jacuzzi", preis: 800, karten: ["siemens"]},
+  {id: "o-motorrad", kat: "orig", slot: "deko", name: "Motorrad", preis: 700, karten: ["clemmot"]},
+  {id: "o-pong", kat: "orig", slot: "deko", name: "Pong-Automat", preis: 600, karten: ["tankstellenfrau"]},
+  {id: "o-schwamm", kat: "orig", slot: "deko", name: "Schwamm & Pfannenwender", preis: 250, karten: ["bob"]},
+  {id: "o-koerbchen", kat: "orig", slot: "deko", name: "Kätzchen im Körbchen", preis: 400, karten: ["katzeklein"]},
+  // Deko aus dem Angeln (kostenlos, wird durch Fänge freigeschaltet)
+  {id: "f-pokal", kat: "angel", slot: "deko", name: "Angler-Pokal", icon: "🏆", preis: 0, frei: ["angelArten", 10, "Fange 10 verschiedene Fischarten"]},
+  {id: "f-koi", kat: "angel", slot: "deko", name: "Koi-Becken", icon: "🐠", preis: 0, frei: ["fisch:koi", 1, "Fange einen Koi"]},
+  {id: "f-krake", kat: "angel", slot: "deko", name: "Kraken-Plüsch", icon: "🐙", preis: 0, frei: ["fisch:krake", 1, "Fange eine Krake"]},
+  {id: "f-schwert", kat: "angel", slot: "deko", name: "Schwertfisch-Trophäe", icon: "🐬", preis: 0, frei: ["fisch:schwertfisch", 1, "Fange einen Schwertfisch"]},
+  {id: "f-gold", kat: "angel", slot: "deko", name: "Goldener Karpfen", icon: "✨", preis: 0, frei: ["fisch:goldkarpfen", 1, "Fange den Goldenen Karpfen"]},
+  {id: "f-stiefel", kat: "angel", slot: "deko", name: "Stiefel mit Blume", icon: "👢", preis: 0, frei: ["fisch:stiefel", 1, "Angle einen alten Stiefel"]},
+  {id: "f-napf", kat: "angel", slot: "deko", name: "Goldener Fischnapf", icon: "🥣", preis: 0, frei: ["angelGegeben", 50, "Gib der Katze 50 Fische"]},
+  {id: "f-angel", kat: "angel", slot: "deko", name: "Angel an der Wand", icon: "🎣", preis: 0, frei: ["angelGesamt", 100, "Fange insgesamt 100 Fische"]}
 ];
-const DEKO_MAX = 8;
+const DEKO_MAX = 12;
 const kartenDa = x => (x.karten || []).every(id => (st().karten["ORIG:" + id] || 0) > 0);
 const NACH_ID = Object.fromEntries(KATALOG.map(x => [x.id, x]));
 const WAND_M = {"w-tapete": maler.tapete, "w-streifen": maler.streifen, "w-ziegel": maler.ziegel, "w-pink": maler.pink, "w-sterne": maler.sterne};
@@ -115,7 +137,9 @@ function raumStand(s = st()) {   // Achtung: gStand() liefert jedes Mal ein neue
   if (!Array.isArray(r.deko)) r.deko = [];
   return r;
 }
-const freiWert = x => x.frei ? B_WERT[x.frei[0]]() : 0;
+const angel = () => { const a = lsGet("angeln", {}) || {}; return {gefangen: a.gefangen || {}, gegeben: a.gegeben || 0, gesamt: a.gesamt || 0}; };
+const angelWert = key => { const a = angel(); return key === "angelArten" ? Object.keys(a.gefangen).length : key === "angelGegeben" ? a.gegeben : key === "angelGesamt" ? a.gesamt : key.startsWith("fisch:") ? a.gefangen[key.slice(6)] || 0 : 0; };
+const freiWert = x => x.frei ? (B_WERT[x.frei[0]] ? B_WERT[x.frei[0]]() : angelWert(x.frei[0])) : 0;
 const istFrei = x => x.karten ? kartenDa(x) : !x.frei || freiWert(x) >= x.frei[1];
 const hat = x => x.std || !!raumStand().gekauft[x.id] || (!x.karten && x.frei && istFrei(x));
 
@@ -149,7 +173,15 @@ const MOEBEL = {
   disco: () => `<div class="kf-vp" style="transform:translate3d(0,${-RH + 40}px,40px)"><i class="kr-schnur"></i><div class="kf-vp kr-disco" style="transform:translate3d(0,140px,0)">${vbox("", 0, 0, 0, 90, 90, 90, {alle: maler.disco})}</div></div>`
 };
 // Deko zu den Originalen. Sie stehen auf 8 freien Plätzen, die der Reihe nach belegt werden.
-const DEKO_PLATZ = [[-190, 380], [180, 410], [-460, -290], [-90, -330], [585, -230], [-230, 70], [240, 110], [20, 440]];
+const DEKO_PLATZ = [[-190, 380], [180, 410], [-460, -290], [-90, -330], [585, -230], [-230, 70], [240, 110], [20, 440], [-560, 400], [430, 415], [-260, -250], [300, -250]];
+// Hohe oder schwebende Deko kommt nach hinten, damit sie die Katze nicht verdeckt
+const DEKO_HOCH = new Set(["o-wolke", "o-treppe", "o-ufo", "o-auge", "o-gitarre", "o-tzaziki", "o-skelett", "o-pong", "f-angel", "f-schwert"]);
+function dekoPlaetze(ids) {
+  const frei = DEKO_PLATZ.map((p, i) => i), hinten = [...frei].sort((a, b) => DEKO_PLATZ[a][1] - DEKO_PLATZ[b][1]), belegt = new Set(), erg = [];
+  ids.forEach(id => { if (DEKO_HOCH.has(id)) { const i = hinten.find(x => !belegt.has(x)); belegt.add(i); erg.push([id, DEKO_PLATZ[i]]); } });
+  ids.forEach(id => { if (!DEKO_HOCH.has(id)) { const i = frei.find(x => !belegt.has(x)); belegt.add(i); erg.push([id, DEKO_PLATZ[i]]); } });
+  return erg;
+}
 const sockel = (h = 40) => vbox("", 0, -h / 2, 0, 110, h, 110, {o: M("#efe9df", "#f6f1e8"), alle: M("#d8cfc2", "#e2dacd")});
 const DEKO = {
   "o-big2": () => vbox("", -40, -34, 0, 66, 60, 60, B("#e4352c", "#d42d25", "#ef4a40")) + vbox("", -40, -70, 0, 30, 12, 30, B("#2f8f46")) + vbox("", -40, -26, 31, 28, 6, 4, B("#ffffff"))
@@ -179,6 +211,57 @@ const DEKO = {
     + vbox("", 0, -92, 28, 26, 18, 6, B("#e2c49a")) + vbox("", 0, -96, 32, 8, 6, 2, B("#2b1a10")) + vbox("", -12, -110, 26, 6, 6, 2, B("#111111")) + vbox("", 12, -110, 26, 6, 6, 2, B("#111111"))
     + vbox("", -42, -48, 10, 18, 40, 18, B("#a0683a")) + vbox("", 42, -48, 10, 18, 40, 18, B("#a0683a")) + vbox("", 0, -48, 29, 30, 22, 2, B("#ff5f8a"))
 };
+
+Object.assign(DEKO, {
+  "o-brot": () => vbox("", 0, -6, 0, 150, 12, 96, B("#b07a45", "#c08850")) + vbox("", -10, -40, 0, 112, 56, 66, B("#c98a4a", "#d99a5a", "#e8b070"))
+    + [0, 1, 2].map(i => vbox("", -38 + i * 26, -66, 0, 6, 4, 60, B("#f6d9a8"))).join("") + vbox("", 64, -24, 0, 20, 30, 62, {o: M("#f7e2b8"), alle: M("#f2d6a0", "#e8c98c")}),
+  "o-wolke": () => `<div class="kf-vp kr-schwebe" style="transform:translate3d(0,-330px,0)">${[[-40, 0, 70], [10, -20, 90], [60, 4, 66], [14, 16, 110]].map(([x, y, g]) => vbox("", x, y, 0, g, g * .7, g * .8, B("#e8ecf2", "#f6f8fb", "#d0d6e0"))).join("")}
+    ${Array.from({length: 7}, (_, i) => `<div class="kf-vp kr-tropfen" style="transform:translate3d(${-50 + i * 17}px,50px,${(i % 3 - 1) * 20}px);animation-delay:${-i * .17}s">${vbox("", 0, 0, 0, 5, 16, 5, B("#7fc8ff"))}</div>`).join("")}</div>`
+    + vbox("", 0, -4, 0, 120, 6, 80, B("#5a9ad6", "#6aaae6")),
+  "o-auge": () => vbox("", 0, -60, 0, 16, 120, 16, B("#3c4456")) + vbox("", 0, -6, 0, 70, 12, 70, B("#2b3140"))
+    + `<div class="kf-vp kr-schwebe" style="transform:translate3d(0,-170px,0)">${vbox("", 0, 0, 0, 96, 96, 96, B("#f4f1ec", "#ffffff", "#e6e1d8"))}${vbox("", 0, 0, 49, 52, 52, 4, B("#3b7ad9", "#4a8ae9"))}${vbox("", 0, 0, 51, 24, 24, 4, B("#111111"))}${vbox("", 10, -10, 53, 8, 8, 2, B("#ffffff"))}${vbox("kr-lid", 0, -24, 50, 100, 50, 6, B("#e8c8b0"))}</div>`,
+  "o-gericht": () => vbox("", 0, -55, 0, 170, 110, 80, {v: M("#4a2c16", "#5a3a20"), alle: M("#6b4426", "#5e3b20")}) + vbox("", 0, -114, 0, 186, 10, 96, B("#7a5232", "#8a6242"))
+    + vbox("", 0, -60, 41, 80, 40, 2, B("#d4a840")) + `<div class="kf-vp kr-hammer" style="transform:translate3d(30px,-130px,10px)">${vbox("", 0, -10, 0, 50, 22, 22, B("#5a3418", "#6a4428"))}${vbox("", 0, -10, 32, 8, 8, 50, B("#7a5232"))}</div>` + vbox("", -40, -122, 10, 40, 6, 30, B("#3a2414")),
+  "o-schnecke": () => `<div class="kf-vp kr-kriechen">${vbox("", 0, -12, 0, 130, 24, 44, B("#c6d96a", "#d6e97a")) + vbox("", 58, -40, 0, 22, 46, 26, B("#c6d96a"))
+    + vbox("", 52, -72, -8, 4, 22, 4, B("#9ab84a")) + vbox("", 52, -72, 8, 4, 22, 4, B("#9ab84a")) + vbox("", 52, -86, -8, 8, 8, 8, B("#222222")) + vbox("", 52, -86, 8, 8, 8, 8, B("#222222"))
+    + vbox("", -14, -64, 0, 80, 80, 50, B("#a4643a", "#b4744a", "#94542a")) + vbox("", -14, -64, 26, 50, 50, 2, B("#d4945a")) + vbox("", -14, -64, 27, 20, 20, 2, B("#7a4420"))
+    + vbox("", -14, -64, -26, 80, 10, 2, B("#e02a2a")) + vbox("", -14, -50, -26, 80, 10, 2, B("#ffffff"))}</div>`,
+  "o-eichhorn": () => vbox("", 0, -36, 0, 54, 64, 48, B("#c8642a", "#d8743a")) + vbox("", 0, -86, 8, 46, 42, 42, B("#c8642a", "#d8743a")) + vbox("", -14, -112, 8, 10, 16, 8, B("#a8441a")) + vbox("", 14, -112, 8, 10, 16, 8, B("#a8441a"))
+    + vbox("", -10, -88, 30, 6, 6, 2, B("#111111")) + vbox("", 10, -88, 30, 6, 6, 2, B("#111111")) + vbox("", 0, -40, 25, 30, 40, 2, B("#f2d6b0"))
+    + vbox("", 0, -60, -46, 44, 70, 40, B("#d8743a", "#e8844a")) + vbox("", 0, -116, -56, 40, 50, 36, B("#d8743a", "#e8844a")) + vbox("", 0, -146, -40, 34, 26, 30, B("#e8844a"))
+    + vbox("", 0, -52, 30, 22, 26, 20, B("#8a5a2a", "#a06a32")) + vbox("", 0, -68, 30, 16, 8, 16, B("#5a3a1a")),
+  "o-triade": () => vbox("", 0, -8, 0, 170, 16, 70, B("#2a2030", "#3a2a40")) + [[-55, 80, "#8a2be2"], [0, 120, "#d01e3c"], [55, 96, "#2bd0a0"]].map(([x, h, c]) =>
+    vbox("", x, -16 - h / 2, 0, 30, h, 30, B("#1a1a1f", "#242429")) + `<div class="kf-vp kr-flamme" style="transform:translate3d(${x}px,${-30 - h}px,0);--c:${c}">${vbox("", 0, 0, 0, 14, 24, 14, B(c, "#ffffff"))}</div>`).join(""),
+  "o-truhe": () => vbox("", 0, -34, 0, 130, 68, 86, {v: M("#6b3f1f", "#7a4a26"), alle: M("#5a3418", "#6b3f1f")}) + vbox("", 0, -34, 44, 134, 10, 2, B("#d4a840")) + vbox("", 0, -40, 45, 16, 22, 4, B("#e0b850"))
+    + [[-36, -74, -10], [-6, -80, 8], [24, -76, -6], [44, -72, 12], [6, -90, -4]].map(([x, y, z]) => vbox("", x, y, z, 26, 10, 26, B("#ffd84a", "#f2c230", "#ffe680"))).join("")
+    + `<div class="kf-vp" style="transform:translate3d(0,-70px,-44px) rotateX(-65deg)">${vbox("", 0, -24, 0, 130, 48, 14, B("#7a4a26", "#8a5a36"))}</div>`,
+  "o-jacuzzi": () => vbox("", 0, -30, -64, 190, 60, 14, B("#e8eef4", "#f6fafd")) + vbox("", 0, -30, 64, 190, 60, 14, B("#e8eef4", "#f6fafd")) + vbox("", -88, -30, 0, 14, 60, 114, B("#e8eef4", "#f6fafd")) + vbox("", 88, -30, 0, 14, 60, 114, B("#e8eef4", "#f6fafd"))
+    + vbox("", 0, -24, 0, 162, 40, 114, B("#3ab0e0", "#5ac8f0")) + Array.from({length: 8}, (_, i) => `<i class="kr-blase" style="transform:translate3d(${-60 + (i * 37) % 120}px,-50px,${-40 + (i * 23) % 80}px);animation-delay:${-i * .3}s"></i>`).join("")
+    + vbox("", 70, -76, -50, 30, 30, 4, B("#ffffff")) + vbox("", -60, -64, -58, 26, 8, 20, B("#ffd84a")),
+  "o-motorrad": () => `<div class="kf-vp" style="transform:rotateY(35deg)">${[-70, 70].map(x => vbox("", x, -34, 0, 64, 64, 18, B("#1a1a1f", "#2a2a30")) + vbox("", x, -34, 0, 24, 24, 22, B("#9aa6b8"))).join("")}${vbox("", 0, -74, 0, 120, 22, 22, B("#c0141c", "#d0242c"))}${vbox("", -20, -96, 0, 60, 14, 30, B("#222222"))}${vbox("", 60, -110, 0, 14, 60, 14, B("#9aa6b8"))}${vbox("", 60, -142, 0, 10, 10, 70, B("#2a2a30"))}${vbox("", 80, -96, 0, 10, 20, 24, B("#fff3a0"))}</div>`,
+  "o-pong": () => vbox("", 0, -90, 0, 120, 180, 90, {v: M("#2a2a30"), alle: M("#d84a2a", "#c83a1a")}) + vbox("", 0, -120, 46, 96, 72, 2, B("#0a0a0a"))
+    + vbox("", -40, -120, 48, 4, 20, 2, B("#ffffff")) + vbox("", 40, -120, 48, 4, 20, 2, B("#ffffff")) + `<div class="kf-vp kr-pongball" style="transform:translate3d(0,-120px,49px)">${vbox("", 0, 0, 0, 6, 6, 2, B("#ffffff"))}</div>`
+    + vbox("", 0, -60, 54, 100, 14, 20, B("#1a1a1f")) + vbox("", -26, -70, 60, 10, 10, 10, B("#ffd65d")) + vbox("", 26, -70, 60, 10, 10, 10, B("#5fd4ff")),
+  "o-schwamm": () => vbox("", 0, -18, 0, 80, 36, 54, B("#f4d23a", "#ffe24a", "#e4c22a")) + vbox("", 0, -40, 0, 80, 8, 54, B("#3a9a4a")) + vbox("", 0, -20, 28, 70, 20, 2, B("#e4b81a"))
+    + `<div class="kf-vp" style="transform:translate3d(70px,-60px,0) rotateZ(18deg)">${vbox("", 0, -30, 0, 8, 90, 8, B("#2a2a30"))}${vbox("", 0, 30, 0, 44, 40, 4, B("#9aa6b8", "#b4bfcf"))}</div>`,
+  "o-koerbchen": () => vbox("", 0, -20, 0, 130, 40, 100, B("#b8864f", "#c8965f", "#a8763f")) + vbox("", 0, -44, 0, 110, 8, 80, B("#e8d8f0")) + vbox("", 0, -64, 4, 46, 40, 40, B("#9a9fa8", "#aab0b8"))
+    + vbox("", -15, -90, 4, 12, 14, 10, B("#9a9fa8")) + vbox("", 15, -90, 4, 12, 14, 10, B("#9a9fa8")) + vbox("", -9, -66, 25, 6, 6, 2, B("#1a1a1a")) + vbox("", 9, -66, 25, 6, 6, 2, B("#1a1a1a")) + vbox("", 0, -58, 25, 6, 4, 2, B("#f29bb0"))
+    + `<i class="kr-zzz" style="transform:translate3d(30px,-110px,0)">z</i>`,
+  "f-pokal": () => sockel(30) + vbox("", 0, -50, 0, 50, 14, 50, B("#c9971b", "#d9a72b")) + vbox("", 0, -78, 0, 18, 44, 18, B("#ffd84a", "#f2c230")) + vbox("", 0, -124, 0, 80, 50, 80, B("#ffd84a", "#f2c230", "#ffe680"))
+    + vbox("", -46, -128, 0, 14, 30, 10, B("#ffd84a")) + vbox("", 46, -128, 0, 14, 30, 10, B("#ffd84a")) + vbox("kr-schwebe", 0, -172, 0, 50, 22, 14, B("#4aa3ff", "#6ab3ff")) + vbox("", 30, -172, 0, 14, 22, 8, B("#4aa3ff")),
+  "f-koi": () => vbox("", 0, -12, 0, 170, 24, 130, B("#8a8f98", "#9aa0a8", "#7a7f88")) + vbox("", 0, -20, 0, 140, 12, 100, B("#2a7fc0", "#3a8fd0"))
+    + `<div class="kf-vp kr-kreisen" style="transform:translate3d(0,-28px,0)">${vbox("", 36, 0, 0, 34, 8, 14, B("#ff7a2a", "#ffffff"))}${vbox("", 18, 0, 0, 12, 6, 10, B("#ff7a2a"))}</div>`,
+  "f-krake": () => vbox("", 0, -78, 0, 76, 70, 70, B("#9a4adf", "#aa5aef")) + vbox("", -16, -82, 36, 12, 14, 2, B("#111111")) + vbox("", 16, -82, 36, 12, 14, 2, B("#111111"))
+    + [[-40, -30], [-14, -40], [14, -40], [40, -30]].map(([x, z]) => vbox("", x, -22, z + 44, 16, 44, 16, B("#8a3acf", "#9a4adf"))).join("") + [[-40, 30], [40, 30]].map(([x, z]) => vbox("", x, -22, z - 20, 16, 44, 16, B("#8a3acf"))).join(""),
+  "f-schwert": () => vbox("", 0, -60, -20, 12, 120, 12, B("#5e3d22")) + vbox("", 0, -6, -20, 80, 12, 60, B("#5e3d22")) + vbox("", 0, -150, -26, 200, 70, 8, B("#7a5232", "#8a6242"))
+    + vbox("", -10, -150, -18, 110, 34, 8, B("#2a6ab0", "#3a7ac0")) + vbox("", 70, -150, -18, 70, 6, 6, B("#c0c8d8")) + vbox("", -70, -150, -18, 20, 44, 6, B("#2a6ab0")) + vbox("", -6, -172, -18, 26, 14, 6, B("#2a6ab0")),
+  "f-gold": () => sockel(40) + `<div class="kf-vp kr-schwebe" style="transform:translate3d(0,-110px,0)">${vbox("", 0, 0, 0, 80, 44, 24, B("#ffd84a", "#f2c230", "#ffe680"))}${vbox("", -50, 0, 0, 24, 40, 10, B("#f2c230"))}${vbox("", 26, -6, 13, 8, 8, 2, B("#111111"))}</div><i class="kr-heilig" style="transform:translate3d(0,-110px,0)"></i>`,
+  "f-stiefel": () => vbox("", 0, -40, 0, 44, 80, 50, B("#5a4632", "#6a5642")) + vbox("", 22, -14, 0, 60, 28, 50, B("#5a4632", "#6a5642")) + vbox("", 0, -82, 0, 48, 6, 54, B("#3a2a1a"))
+    + vbox("", 0, -110, 0, 6, 60, 6, B("#3a9a4a")) + [[0, -150, 0], [-12, -140, 0], [12, -140, 0], [0, -140, 12], [0, -140, -12]].map(([x, y, z]) => vbox("", x, y, z, 14, 14, 14, B(x || z ? "#ff7ab6" : "#ffd84a"))).join(""),
+  "f-napf": () => vbox("", 0, -16, 0, 110, 32, 90, B("#ffd84a", "#f2c230", "#ffe680")) + [[-26, -10], [0, 8], [24, -6], [-6, -20]].map(([x, z], i) => vbox("", x, -38 - i % 2 * 6, z, 40, 12, 16, B(["#8aa6c8", "#ff9a6a", "#c0c8d8", "#7fc8ff"][i]))).join(""),
+  "f-angel": () => vbox("", 0, -6, 0, 70, 12, 70, B("#5e3d22")) + `<div class="kf-vp" style="transform:translate3d(0,-10px,0) rotateZ(14deg)">${vbox("", 0, -150, 0, 8, 300, 8, B("#3a2414", "#5a3a20"))}${vbox("", 6, -60, 6, 16, 16, 10, B("#9aa6b8"))}</div>`
+    + vbox("", 70, -150, 0, 14, 14, 14, B("#e0303a", "#ffffff"))
+});
 
 // Accessoires an der Katze (Koordinaten im Kopf- bzw. Körpergelenk)
 const ZUBEHOER = {
@@ -217,7 +300,7 @@ function posterHTML() {
   return POSTER_X.map((x, i) => {
     const id = r.poster?.[i], bild = id && kartenBild(id);
     return `<div class="kf-vp" style="transform:translate3d(${x}px,-520px,${ZH + 8}px)">${vbox("", 0, 0, -4, 166, 226, 8, B("#2a2018", "#33281e"))}
-      ${flaeche(`kr-poster${bild ? "" : " leer"}`, 146, 206, "translateZ(1px)", bild, bild ? "" : "<b>+</b><small>Poster</small>")}${besuch ? "" : `<button type="button" class="kr-poster-knopf" data-kr-poster="${i}" aria-label="Poster ${i + 1} wählen"></button>`}</div>`;
+      ${flaeche(`kr-poster${bild ? "" : " leer"}`, 146, 206, "translateZ(1px)", bild, bild || besuch ? "" : "<b>+</b><small>Poster</small>")}${besuch ? "" : `<button type="button" class="kr-poster-knopf" data-kr-poster="${i}" aria-label="Poster ${i + 1} wählen"></button>`}</div>`;
   }).join("");
 }
 function fensterHTML() {
@@ -239,13 +322,19 @@ function katzeHTML() {
 function weltHTML() {
   const r = daten(), wandM = WAND_M[r.aktiv.wand] || maler.tapete, bodenM = BODEN_M[r.aktiv.boden] || maler.holz;
   const moebel = Object.entries(r.aktiv).filter(([slot, id]) => !["kopf", "augen", "hals", "wand", "boden"].includes(slot) && NACH_ID[id]?.slot === slot).map(([, id]) => id === "goldbaum" ? MOEBEL.kratzbaum(true) : MOEBEL[id]?.() || "").join("");
-  const deko = (r.deko || []).filter(id => DEKO[id]).slice(0, DEKO_MAX).map((id, i) => an(DEKO_PLATZ[i][0], DEKO_PLATZ[i][1], DEKO[id]())).join("");
+  const deko = dekoPlaetze((r.deko || []).filter(id => DEKO[id]).slice(0, DEKO_MAX)).map(([id, [x, z]]) => an(x, z, DEKO[id]())).join("");
   return flaeche("kr-boden", RB, RT, "rotateX(90deg)", tex(RB, RT, bodenM, 11))
     + flaeche("kr-wand hinten", RB, RH, `translate3d(0,${-RH / 2}px,${ZH}px)`, tex(RB, RH, wandM, 12))
     + flaeche("kr-wand links", RT, RH, `translate3d(${XL}px,${-RH / 2}px,0) rotateY(90deg)`, tex(RT, RH, wandM, 13))
     + vbox("", 0, -10, ZH + 6, RB, 20, 12, B("#f4efe6", "#e8e1d4")) + vbox("", XL + 6, -10, 0, 12, 20, RT, B("#f4efe6", "#e8e1d4"))
-    + fensterHTML() + posterHTML() + vitrineHTML() + moebel + deko + katzeHTML()
+    + fensterHTML() + posterHTML() + vitrineHTML() + moebel + deko + katzeHTML() + leckerliHaufen()
     + `<i class="kr-schatten" style="transform:translate3d(0,-1px,60px) rotateX(90deg)"></i>`;
+}
+function leckerliHaufen() {
+  if (besuch) return "";
+  const heute = new Date().toLocaleDateString("de-DE"), r = lsGet("raumGaeste", {});
+  const n = Math.min(6, r.tag === heute ? (r.gaeste || []).reduce((a, x) => a + (x.leckerli || 0), 0) : 0);
+  return n ? an(85, 200, vbox("", 0, -4, 0, 100, 8, 70, B("#ffffff", "#f0f0f0")) + Array.from({length: n}, (_, i) => `<div class="kf-vp" style="transform:translate3d(${(i % 3) * 26 - 26}px,${-10 - Math.floor(i / 3) * 14}px,${(i % 2) * 18 - 9}px) rotateY(${i * 55}deg)">${leckerliVoxel()}</div>`).join("")) : "";
 }
 function kameraSetzen() {
   if (!welt) return;
@@ -285,6 +374,17 @@ function storeZeigen() {
     }).join("");
     return;
   }
+  if (storeTab === "angel") {
+    const voll = r.deko.length >= DEKO_MAX;
+    box.innerHTML = `<p class="kr-tipp">Deko aus dem Angeln – du schaltest sie mit deinen Fängen frei. Platz: ${r.deko.length}/${DEKO_MAX}.</p>
+      <button type="button" class="kr-angeln-knopf" data-kr-angeln>🎣 Angeln gehen</button>` + KATALOG.filter(x => x.kat === "angel").map(x => {
+      const frei = istFrei(x), aktiv = r.deko.includes(x.id), wert = freiWert(x);
+      const knopf = frei ? `<button type="button" class="${aktiv ? "grau" : ""}" data-kr-deko="${x.id}" ${!aktiv && voll ? 'disabled title="Alle Plätze belegt"' : ""}>${aktiv ? "Entfernen" : "Aufstellen"}</button>` : `<span class="kr-schloss" title="${esc(x.frei[2])}">🔒</span>`;
+      const info = frei ? `<small>🏅 Freigeschaltet${aktiv ? " · steht im Zimmer" : ""}</small>` : `<small class="kr-frei">${esc(x.frei[2])} · ${Math.min(wert, x.frei[1])}/${x.frei[1]}</small><span class="kr-balken"><i style="width:${Math.min(100, wert / x.frei[1] * 100)}%"></i></span>`;
+      return `<div class="kr-item${aktiv ? " aktiv" : ""}${frei ? "" : " gesperrt"}"><span class="kr-item-bild">${x.icon}</span><div><b>${esc(x.name)}</b>${info}</div><div class="kr-item-k">${knopf}</div></div>`;
+    }).join("");
+    return;
+  }
   const liste = KATALOG.filter(x => x.kat === storeTab);
   const slotName = {kopf: "Kopf", augen: "Augen", hals: "Hals", wand: "Tapete", boden: "Boden"};
   box.innerHTML = liste.map(x => {
@@ -318,7 +418,7 @@ function umschalten(id) {
 }
 
 function dekoUmschalten(id) {
-  const s = st(), r = raumStand(s), x = NACH_ID[id]; if (!x || !r.gekauft[id]) return;
+  const s = st(), r = raumStand(s), x = NACH_ID[id]; if (!x || !hat(x)) return;
   if (r.deko.includes(id)) r.deko = r.deko.filter(d => d !== id);
   else if (r.deko.length >= DEKO_MAX) return meldung(`Es passen höchstens ${DEKO_MAX} Deko-Stücke ins Zimmer.`, {icon: "⭐"});
   else r.deko.push(id);
@@ -370,29 +470,64 @@ function idle() {
 
 // ---------- Öffnen / Schließen ----------
 // Fremde Zimmerdaten prüfen (kommen von Freunden oder aus öffentlichen Profilen)
-function besuchPruefen(name, raum, vitrine) {
+function besuchPruefen(name, raum, vitrine, id) {
   const r = raum && typeof raum === "object" ? raum : {}, aktiv = {};
   for (const [slot, id] of Object.entries(r.a || {}).slice(0, 30)) if (typeof id === "string" && NACH_ID[id] && NACH_ID[id].slot === slot) aktiv[slot] = id;
   if (!aktiv.wand) aktiv.wand = "w-tapete"; if (!aktiv.boden) aktiv.boden = "b-holz";
-  return {name: String(name || "?").slice(0, 20), aktiv,
+  return {name: String(name || "?").slice(0, 20), id: typeof id === "string" && /^[A-Z0-9]{8}$/.test(id) ? id : null, aktiv,
     poster: (Array.isArray(r.p) ? r.p : []).slice(0, 3).map(id => typeof id === "string" && g.nachId[id] ? id : null),
     deko: (Array.isArray(r.d) ? r.d : []).filter(id => typeof id === "string" && DEKO[id]).slice(0, DEKO_MAX),
     vitrine: (Array.isArray(vitrine) ? vitrine : []).filter(e => e && typeof e.id === "string" && g.nachId[e.id]).slice(0, 6)};
 }
+// ---------- Besuche: Leckerli dalassen (1× pro Freund und Tag) und Gäste im eigenen Zimmer ----------
+const BESUCH_LOHN = 15, BESUCH_MAX = 5;
+function leckerliStand() { const heute = new Date().toLocaleDateString("de-DE"), l = lsGet("raumLeckerli", {}); return l.tag === heute ? {ids: [], lohn: 0, ...l} : {tag: heute, ids: [], lohn: 0}; }
+function leckerliKnopf() {
+  const schon = leckerliStand().ids.includes(besuch.id);
+  return `<button type="button" class="kr-leckerli" data-kr-leckerli ${schon ? "disabled" : ""} title="${schon ? "Heute schon ein Leckerli dagelassen" : "Deine Katze freut sich – und ihr bekommt beide Sternenstaub"}">${schon ? "✓ Leckerli dagelassen" : "🐟 Leckerli dalassen"}</button>`;
+}
+function leckerliGeben() {
+  if (!besuch?.id) return;
+  const l = leckerliStand(); if (l.ids.includes(besuch.id)) return;
+  if (typeof fOnline === "function" && !fOnline(besuch.id) || typeof fSenden !== "function" || !fSenden(besuch.id, {t: "raum-leckerli"}))
+    return meldung(`${besuch.name} ist gerade nicht online – das Leckerli käme nicht an. Versuch es später nochmal.`, {icon: "🐟"});
+  l.ids.push(besuch.id);
+  let lohn = 0; if (l.lohn < BESUCH_MAX) { l.lohn++; lohn = BESUCH_LOHN; const s = st(); s.staub += lohn; gSpeichern(s); try { gLeisteZeigen(); } catch {} }
+  lsSet("raumLeckerli", l);
+  const k = el?.querySelector("[data-kr-leckerli]"); if (k) k.outerHTML = leckerliKnopf();
+  katzeFreut(); leckerliWerfen();
+  meldung(`Die Katze von ${besuch.name} freut sich!${lohn ? ` +${lohn} ✨ für dich` : ""}`, {icon: "🐟", titel: "Leckerli dagelassen"});
+}
+function leckerliWerfen() {
+  if (!welt) return;
+  const box = document.createElement("div"); box.className = "kf-vp kr-leckerli-fall"; box.style.transform = "translate3d(110px,0,190px)";
+  box.innerHTML = Array.from({length: 4}, (_, i) => `<div class="kf-vp" style="transform:translate3d(${(i % 2) * 30 - 15}px,${-i * 10}px,${(i >> 1) * 24 - 12}px) rotateY(${i * 40}deg)">${leckerliVoxel()}</div>`).join("");
+  welt.appendChild(box);
+}
+const leckerliVoxel = () => vbox("", 0, -8, 0, 34, 14, 12, B("#ff9a6a", "#ffb08a")) + vbox("", -22, -8, 0, 10, 14, 6, B("#ff9a6a"));
+function gaesteZeigen() {
+  const e = el?.querySelector("#krGaeste"); if (!e) return;
+  const heute = new Date().toLocaleDateString("de-DE"), r = lsGet("raumGaeste", {});
+  const gaeste = r.tag === heute ? (r.gaeste || []) : [], leckerli = gaeste.reduce((a, x) => a + (x.leckerli || 0), 0);
+  e.innerHTML = gaeste.length ? `👥 Heute zu Besuch: <b>${gaeste.slice(-4).map(x => esc(x.name)).join(", ")}${gaeste.length > 4 ? ` +${gaeste.length - 4}` : ""}</b>${leckerli ? ` · 🐟 ${leckerli}` : ""}` : "";
+  e.hidden = !gaeste.length;
+}
+window.katzenraumGaesteNeu = () => { if (el && !besuch) { gaesteZeigen(); raumNeu(); } };
 function oeffnen(gast) {
   if (el) schliessenSofort();
-  besuch = gast ? besuchPruefen(gast.name, gast.raum, gast.vitrine) : null;
+  besuch = gast ? besuchPruefen(gast.name, gast.raum, gast.vitrine, gast.id) : null;
+  if (besuch?.id && typeof fSenden === "function") fSenden(besuch.id, {t: "raum-besuch"});
   raumStand();
   el = document.createElement("div"); el.className = "kr"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Katzenraum");
   el.innerHTML = `<div class="kr-szene"><div class="kf-welt kr-welt"></div></div><div class="kr-ui"></div>
-    <div class="kr-kopf"><b>🐱 ${besuch ? `Zimmer von ${esc(besuch.name)}` : "Katzenzimmer"}</b>${besuch ? '<span class="kr-besuch">👀 Zu Besuch</span>' : ""}<span class="kr-hinweis">Ziehen zum Drehen · Mausrad zum Zoomen · Katze antippen</span><button type="button" class="kr-zu" aria-label="Schließen">×</button></div>
+    <div class="kr-kopf"><b>🐱 ${besuch ? `Zimmer von ${esc(besuch.name)}` : "Katzenzimmer"}</b>${besuch ? '<span class="kr-besuch">👀 Zu Besuch</span>' : ""}${besuch?.id ? leckerliKnopf() : ""}${besuch ? "" : '<span class="kr-gaeste" id="krGaeste"></span><button type="button" class="kr-angeln-kopf" data-kr-angeln title="Angeln mit der Katze">🎣 Angeln</button>'}<span class="kr-hinweis">Ziehen zum Drehen · Mausrad zum Zoomen · Katze antippen</span><button type="button" class="kr-zu" aria-label="Schließen">×</button></div>
     ${besuch ? "" : `<aside class="kr-store${storeOffen ? " offen" : ""}"><button type="button" class="kr-store-griff" aria-label="Store ein- oder ausklappen">🛒<span>Store</span></button>
       <div class="kr-store-box"><div class="kr-store-kopf"><b>Katzen-Store</b><span>✨ <b id="krStaub">0</b></span></div>
-        <div class="kr-tabs" role="tablist">${[["katze", "🐱 Katze"], ["moebel", "🛋 Möbel"], ["orig", "⭐ Originale"], ["wand", "🧱 Wand & Boden"], ["poster", "🖼 Poster"]].map(([k, n]) => `<button type="button" role="tab" data-kr-tab="${k}" aria-selected="${k === storeTab}">${n}</button>`).join("")}</div>
+        <div class="kr-tabs" role="tablist">${[["katze", "🐱 Katze"], ["moebel", "🛋 Möbel"], ["orig", "⭐ Originale"], ["angel", "🎣 Fänge"], ["wand", "🧱 Wand & Boden"], ["poster", "🖼 Poster"]].map(([k, n]) => `<button type="button" role="tab" data-kr-tab="${k}" aria-selected="${k === storeTab}">${n}</button>`).join("")}</div>
         <div class="kr-store-inhalt"></div></div></aside>`}`;
   document.body.appendChild(el); document.body.style.overflow = "hidden";
   welt = el.querySelector(".kr-welt");
-  raumNeu(); if (!besuch) storeZeigen(); idle();
+  raumNeu(); if (!besuch) { storeZeigen(); gaesteZeigen(); } idle();
   requestAnimationFrame(() => el.classList.add("da"));
   // Kamera ziehen
   const szene = el.querySelector(".kr-szene");
@@ -432,6 +567,8 @@ function oeffnen(gast) {
     const anb = t.closest("[data-kr-an]"); if (anb) return umschalten(anb.dataset.krAn);
     const dk = t.closest("[data-kr-deko]"); if (dk) return dekoUmschalten(dk.dataset.krDeko);
     const pw = t.closest("[data-kr-poster]"); if (pw) return posterWahl(+pw.dataset.krPoster);
+    if (t.closest("[data-kr-leckerli]")) return leckerliGeben();
+    if (t.closest("[data-kr-angeln]")) { schliessen(); kspielLaden().then(() => window.kspielOeffnen?.("angeln")).catch(() => {}); return; }
     const pweg = t.closest("[data-kr-poster-weg]"); if (pweg) { const s2 = st(); raumStand(s2).poster[+pweg.dataset.krPosterWeg] = null; gSpeichern(s2); raumNeu(); storeZeigen(); }
   });
   document.addEventListener("keydown", taste);

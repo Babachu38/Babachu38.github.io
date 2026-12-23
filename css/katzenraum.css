@@ -132,3 +132,35 @@ img.katze{cursor:pointer}
 @keyframes krArm{from{transform:rotateZ(-20deg)}to{transform:rotateZ(150deg)}}
 .kr-arm.l{animation-name:krArmL}
 @keyframes krArmL{from{transform:rotateZ(20deg)}to{transform:rotateZ(-150deg)}}
+/* ----- Neue Deko ----- */
+.kr-tropfen{animation:krTropfen .9s linear infinite}
+@keyframes krTropfen{0%{translate:0 0;opacity:0}15%{opacity:1}100%{translate:0 230px;opacity:0}}
+.kr-lid{opacity:0;animation:krBlinzeln 4s infinite}
+@keyframes krBlinzeln{0%,90%,100%{opacity:0}93%,96%{opacity:1}}
+.kr-hammer{animation:krHammer 1.6s ease-in infinite}
+@keyframes krHammer{0%,60%,100%{rotate:0deg}75%{rotate:-35deg}85%{rotate:4deg}}
+.kr-kriechen{animation:krKriechen 7s ease-in-out infinite alternate}
+@keyframes krKriechen{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+.kr-flamme{animation:krFlamme .35s ease-in-out infinite alternate;filter:drop-shadow(0 0 10px var(--c))}
+@keyframes krFlamme{from{scale:1 1}to{scale:.85 1.2}}
+.kr .kr-blase{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,rgba(255,255,255,.3));animation:krBlase 1.6s ease-out infinite}
+@keyframes krBlase{0%{translate:0 10px;opacity:0}30%{opacity:1}100%{translate:0 -40px;opacity:0}}
+.kr-pongball{animation:krPong 1.4s linear infinite}
+@keyframes krPong{0%{translate:-34px -20px}25%{translate:0 20px}50%{translate:34px -6px}75%{translate:0 -24px}100%{translate:-34px -20px}}
+.kr .kr-zzz{position:absolute;left:0;top:0;font:900 26px system-ui;color:#cfe2ff;font-style:normal;text-shadow:0 0 6px rgba(0,0,0,.4);animation:krZzz 2.4s ease-out infinite}
+@keyframes krZzz{0%{translate:0 0;opacity:0;scale:.6}30%{opacity:1}100%{translate:20px -60px;opacity:0;scale:1.3}}
+.kr-kreisen{animation:krKreisen 6s linear infinite}
+@keyframes krKreisen{to{rotate:y 360deg}}
+.kr-leckerli-fall{animation:krFall .8s cubic-bezier(.4,0,.6,1.4) both}
+@keyframes krFall{from{translate:0 -320px;opacity:0}to{translate:0 0;opacity:1}}
+/* ----- Besuche & Kopfleiste ----- */
+.kr-leckerli,.kr-angeln-kopf{pointer-events:auto;min-height:34px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,214,93,.6);background:rgba(40,30,10,.8);color:#ffe9a8;font:800 13px system-ui;cursor:pointer;white-space:nowrap}
+.kr-leckerli:not(:disabled){animation:krPuls 1.8s ease-in-out infinite}
+.kr-leckerli:disabled{opacity:.6;cursor:default;animation:none}
+@keyframes krPuls{50%{box-shadow:0 0 0 6px rgba(255,214,93,.15)}}
+.kr-angeln-kopf{border-color:rgba(95,212,255,.6);background:rgba(10,30,50,.8);color:#cfefff}
+.kr-leckerli:hover:not(:disabled),.kr-angeln-kopf:hover{filter:brightness(1.2)}
+.kr-gaeste{pointer-events:none;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.45);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.kr-gaeste[hidden]{display:none}
+.kr-angeln-knopf{width:100%;min-height:38px;margin:0 0 8px;border-radius:10px;border:1px solid rgba(95,212,255,.5);background:rgba(95,212,255,.12);color:#cfefff;font:800 13.5px system-ui;cursor:pointer}
+@media(max-width:700px){.kr-gaeste{display:none}.kr-kopf{flex-wrap:wrap;right:64px}}

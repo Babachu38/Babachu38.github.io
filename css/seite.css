@@ -217,9 +217,11 @@ body.wackeln{animation:wackeln2 .35s}
 .gk-klein{display:block;width:90px;height:136px;flex:none;position:relative}
 .gk-klein .gk{transform:scale(.6);transform-origin:top left;position:absolute;top:0;left:0;pointer-events:none}
 .kopf-reihe{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;width:100%;max-width:1000px}
-.haupt-vitrine{padding:12px 14px;border-radius:14px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);max-width:min(100%,520px)}
+.haupt-vitrine{padding:12px 14px;border-radius:14px;background:rgba(20,22,40,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);max-width:min(100%,660px)}
 .haupt-vitrine h2{margin:0 0 8px;font-size:15px}
-.haupt-vitrine .reihe{display:flex;gap:8px;flex-wrap:wrap}
+.haupt-vitrine .reihe{display:flex;gap:7px;flex-wrap:nowrap}
+.haupt-vitrine .gk-klein{width:84px;height:127px}.haupt-vitrine .gk-klein .gk{transform:scale(.56)}
+@media(max-width:680px){.haupt-vitrine .reihe{overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}}
 .haupt-vitrine button.gk-klein{padding:0;border:0;background:none;cursor:pointer;border-radius:8px}
 .haupt-vitrine button.gk-klein:hover{transform:translateY(-3px)}
 .haupt-vitrine button.gk-klein:focus-visible{outline:2px solid #8fa0ff;outline-offset:3px}
@@ -2377,3 +2379,13 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 .sa-knoepfe button.grau{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
 .sa-leer{margin:10px 4px;color:#aab;font-size:14px;line-height:1.5}.sa-leer small{font-size:12.5px;color:#889}
 .sa-link{width:100%;min-height:36px;margin-top:4px;border-radius:10px;border:1px dashed rgba(255,214,93,.5);background:rgba(255,214,93,.08);color:#ffd65d;font:700 13px system-ui;cursor:pointer}
+.sa-einst{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.sa-einst button{flex:1 1 auto;min-height:34px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#aab;font:700 12.5px system-ui;cursor:pointer}
+.sa-einst button[aria-pressed=true]{color:#fff;border-color:rgba(47,191,113,.6);background:rgba(47,191,113,.15)}
+/* Tagesrad-Hinweis */
+.hg-rad{position:relative}
+.tr-punkt{position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 2px #0b0d1a;animation:trPunkt 1.4s ease-in-out infinite}
+.tr-punkt[hidden]{display:none}
+@keyframes trPunkt{50%{transform:scale(1.3)}}
+.hg-rad.tr-frei{border-color:rgba(255,214,93,.6)!important;box-shadow:0 0 14px rgba(255,214,93,.25)}
+.tr-kachel.tr-frei small{color:#ffd65d}
