@@ -1,5 +1,5 @@
 // Grundlagen, Socials, Feeds (MAL, Letterboxd, ggapp, stats.fm), Top 4, Glücksrad, Match-Test, Projekte
-const ANZAHL = 5;
+const ANZAHL = 3;   // Einträge pro "Zuletzt …"-Liste auf der Startseite
 const STATUS = {"Watching":"Schaut gerade","Completed":"Abgeschlossen","On-Hold":"Pausiert",
   "Dropped":"Abgebrochen","Plan to Watch":"Geplant"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -164,17 +164,6 @@ fetch(`https://api.stats.fm/api/v1/users/${STATSFM_USER}/streams/recent?limit=30
   .catch(() => fetch("data/statsfm.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.json(); }).then(musikZeigen))
   .catch(() => { document.getElementById("musik").innerHTML = '<p class="info">Noch keine Daten.</p>'; });
 
-// Nintendo
-const spielzeit = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
-fetch("data/nintendo.json?t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.json(); }).then(liste => {
-  const items = liste.slice(0, ANZAHL);
-  if (!items.length) throw 0;
-  document.getElementById("ns").innerHTML = items.map(e => `<div class="eintrag">
-      ${bild(e.imageUrl)}
-      <span><b>${esc(e.titleName)}</b><small>Gesamt ${esc(spielzeit(e.totalPlayedMinutes || 0))}<br>Zuletzt gespielt am ${esc(datum(e.lastPlayedAt))}</small></span></div>`).join("");
-}).catch(() => {
-  document.getElementById("ns").innerHTML = '<p class="info">Noch keine Daten.</p>';
-});
 
 // Meine Top 4 (selbst ausgesucht in top.json)
 const TOP = {fertig: null, listen: {}};   // aufgelöste Einträge, auch für Glücksrad + Match-Test
@@ -432,3 +421,10 @@ fetch("projekte.json?t=" + Date.now()).then(r => r.ok ? r.json() : []).then(list
   }).join("");
   document.getElementById("projekte").hidden = false;
 }).catch(() => {});
+
+// "Zuletzt …" ein- und ausklappbar (Zustand merken, gleiches Format wie lsGet/lsSet)
+{
+  const k = document.getElementById("feedsKlapp"), lesen = () => { try { return JSON.parse(localStorage.getItem("seiteKlapp")) || {}; } catch { return {}; } };
+  if (k) { const x = lesen(); if ("feeds" in x) k.open = !!x.feeds;
+    k.addEventListener("toggle", () => { try { localStorage.setItem("seiteKlapp", JSON.stringify({...lesen(), feeds: k.open})); } catch {} }); }
+}

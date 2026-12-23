@@ -1370,6 +1370,15 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .bs-aa{background:linear-gradient(145deg,#5a3216,#2b170a);box-shadow:0 0 0 3px #d9b04a,0 8px 24px rgba(0,0,0,.5)}
 .bs-aa .sc-feld{--hell:#ecd09a;--dunkel:#8b5a2b}
 .bs-aa .sc-feld.dunkel{background:repeating-linear-gradient(100deg,rgba(0,0,0,.08) 0 3px,transparent 3px 9px),var(--dunkel)}
+.bs-bc{background:linear-gradient(145deg,#1c2418,#070907);box-shadow:0 0 0 2px #d6b660,0 0 22px rgba(95,207,122,.35)}
+.bs-bc .sc-feld{--hell:#c9c9a8;--dunkel:#24432a}
+.bs-bc .sc-feld.dunkel{background:radial-gradient(circle at 50% 50%,rgba(194,37,43,.28),transparent 45%),var(--dunkel)}
+.bs-dr{background:#111;box-shadow:0 0 0 3px #ff2d8a,5px 5px 0 3px #fff}
+.bs-dr .sc-feld{--hell:#f4f4f4;--dunkel:#1a1a1f}
+.bs-dr .sc-feld.dunkel{background:radial-gradient(circle at 1px 1px,rgba(255,45,138,.6) 1px,transparent 1.6px) 0 0/6px 6px,var(--dunkel)}
+.bs-sh2{background:linear-gradient(145deg,#4a4b47,#1b1c1a);box-shadow:0 0 0 1px #6e2019,0 0 30px rgba(220,220,210,.25)}
+.bs-sh2 .sc-feld{--hell:#b9b8b0;--dunkel:#4f4a44}
+.bs-sh2 .sc-feld.dunkel{background:radial-gradient(circle at 30% 70%,rgba(110,32,25,.45),transparent 40%),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 4px),var(--dunkel)}
 .bs-katze{background:linear-gradient(145deg,#e07aa0,#a8456c)}
 .bs-katze .sc-feld{--hell:#ffe6ee;--dunkel:#f2a7c1}
 .bs-katze .sc-feld.dunkel{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='%23ffffff' fill-opacity='.35'%3E%3Cellipse cx='20' cy='25' rx='7' ry='6'/%3E%3Ccircle cx='11' cy='16' r='3'/%3E%3Ccircle cx='17' cy='11' r='3'/%3E%3Ccircle cx='24' cy='11' r='3'/%3E%3Ccircle cx='30' cy='16' r='3'/%3E%3C/g%3E%3C/svg%3E") center/70% no-repeat,var(--dunkel)}
@@ -2111,3 +2120,98 @@ body:not([data-design=weltall]) .al-chips button{border-radius:var(--knopf-r)}
 .hb-trupp:not(.zurueck) .hb-sucher{animation:haldeGraben .9s ease-in-out var(--d) infinite alternate}
 .hb-trupp.zurueck .hb-sucher{animation:haldeHuepf .6s ease-in-out var(--d) infinite alternate}
 @media (prefers-reduced-motion:reduce){.hb-sucher{animation:none!important}}
+/* "Zuletzt bei Babachu": zuklappbar, 4 Listen in einer Zeile */
+.feeds-klapp{width:100%;max-width:1000px}
+.feeds-klapp>summary{margin-bottom:4px}
+.feeds-klapp>summary h2{font-size:18px}
+.feeds-klapp .spalten{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:10px}
+.feeds-klapp .spalten section h2{font-size:15px}
+@media(max-width:1000px){.feeds-klapp .spalten{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.feeds-klapp .spalten{grid-template-columns:1fr}}
+
+/* ===== Neue Designs: Black Clover, Danganronpa, Silent Hill 2 ===== */
+body[data-design=bc]{background:#050805;color:#e9eadf;--box-bg:linear-gradient(160deg,rgba(26,32,22,.9),rgba(8,10,7,.92));--box-rand:rgba(214,182,96,.6);--box-randb:1px;--box-r:8px;--knopf-r:5px;--box-schatten:0 6px 18px rgba(0,0,0,.6),inset 0 0 0 1px rgba(214,182,96,.15)}
+body[data-design=bc] .nebel{background:radial-gradient(ellipse 70% 50% at 20% 110%,rgba(40,110,55,.35),transparent 60%),radial-gradient(ellipse 60% 45% at 85% -5%,rgba(120,20,25,.28),transparent 60%),radial-gradient(ellipse at 50% 50%,#0c140d,#030503 70%)}
+body[data-design=bc] :is(h2,h3,.dle-kopf div){font-family:Cinzel,serif;text-shadow:0 0 12px rgba(95,207,122,.35);letter-spacing:.04em}
+body[data-design=bc] h2 a,body[data-design=bc] .spiel-kopf h2{color:#e8d28a}
+body[data-design=bc] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(160deg,rgba(28,34,24,.92),rgba(10,12,9,.92));border:1px solid rgba(214,182,96,.55);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.6),inset 0 0 0 1px rgba(214,182,96,.15)}
+body[data-design=bc] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:linear-gradient(160deg,rgba(40,60,34,.95),rgba(14,20,12,.95));border-color:#5fcf7a}
+body[data-design=bc] :is(.liste small,.m-kachel small,.player .titel small){color:#bfc6a8}
+body[data-design=bc] .menu{background:#050805f2}
+body[data-design=bc] .menu button.aktiv{border-color:#5fcf7a;box-shadow:0 0 14px #5fcf7a66}
+body[data-design=bc] .katze{border-radius:6px;box-shadow:0 0 0 2px rgba(214,182,96,.55),0 0 40px #5fcf7a55}
+body[data-design=bc] .socials a,body[data-design=bc] .socials button{border-radius:6px}
+body[data-design=bc] .spiel{background:#050805f0}
+body[data-design=bc] .vs,body[data-design=bc] .karte .w{color:#5fcf7a}
+body[data-design=bc] :is(.weiter,.dle-knoepfe button:not(.grau),.hg-knoepfe .hg-haupt,.sr-los){background:linear-gradient(180deg,#2f7a3e,#163f20);border:1px solid #d6b660;border-radius:5px;color:#fff}
+body[data-design=bc] .karte.richtig{border-color:#5fcf7a;box-shadow:0 0 18px #5fcf7a88}
+body[data-design=bc] .karte.falsch{border-color:#ff4d4d}
+body[data-design=bc] .haupt-gacha{background:var(--box-bg)}
+body[data-design=dr]{background:#0b0b0f;color:#f5f2f6;--box-bg:linear-gradient(135deg,#121217 0 70%,#1d0b14);--box-rand:#ff2d8a;--box-randb:2px;--box-r:0;--knopf-r:0;--box-schatten:4px 4px 0 #ff2d8a}
+body[data-design=dr] .nebel{background:radial-gradient(circle at 1px 1px,rgba(255,45,138,.22) 1px,transparent 1.6px) 0 0/9px 9px,linear-gradient(115deg,#0b0b0f 0 52%,#1a1a20 52% 100%)}
+body[data-design=dr] :is(h2,h3,.dle-kopf div){font-family:"Saira Condensed",system-ui,sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-shadow:3px 3px 0 #000}
+body[data-design=dr] h2 a,body[data-design=dr] .spiel-kopf h2{color:#ff2d8a}
+body[data-design=dr] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:#111116;border:1px solid #ff2d8a;border-radius:0;box-shadow:4px 4px 0 #ff2d8a}
+body[data-design=dr] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:#1c1c24;border-color:#ff2d8a}
+body[data-design=dr] :is(.liste small,.m-kachel small,.player .titel small){color:#d9b8c9}
+body[data-design=dr] .menu{background:#0b0b0ff2}
+body[data-design=dr] .menu button.aktiv{border-color:#ff2d8a;box-shadow:0 0 14px #ff2d8a66}
+body[data-design=dr] .katze{border-radius:0;box-shadow:0 0 0 2px #ff2d8a,0 0 40px #ff2d8a55}
+body[data-design=dr] .socials a,body[data-design=dr] .socials button{border-radius:0}
+body[data-design=dr] .spiel{background:#0b0b0ff0}
+body[data-design=dr] .vs,body[data-design=dr] .karte .w{color:#ff2d8a}
+body[data-design=dr] :is(.weiter,.dle-knoepfe button:not(.grau),.hg-knoepfe .hg-haupt,.sr-los){background:#ff2d8a;border:1px solid #ffffff;border-radius:0;color:#fff}
+body[data-design=dr] .karte.richtig{border-color:#ff2d8a;box-shadow:0 0 18px #ff2d8a88}
+body[data-design=dr] .karte.falsch{border-color:#ff4d4d}
+body[data-design=dr] .haupt-gacha{background:var(--box-bg)}
+body[data-design=sh2]{background:#1a1b1a;color:#dcd9d2;--box-bg:linear-gradient(180deg,rgba(38,36,33,.88),rgba(18,17,15,.92));--box-rand:rgba(140,70,52,.55);--box-randb:1px;--box-r:2px;--knopf-r:2px;--box-schatten:0 8px 22px rgba(0,0,0,.55)}
+body[data-design=sh2] .nebel{background:radial-gradient(ellipse 120% 70% at 50% 40%,rgba(185,187,180,.35),rgba(70,72,70,.15) 55%,transparent 80%),linear-gradient(180deg,#5a5c58,#2a2b29 60%,#121311)}
+body[data-design=sh2] :is(h2,h3,.dle-kopf div){font-family:Georgia,"Times New Roman",serif;letter-spacing:.12em;font-weight:400;text-shadow:0 0 8px rgba(255,255,255,.18)}
+body[data-design=sh2] h2 a,body[data-design=sh2] .spiel-kopf h2{color:#ece8df}
+body[data-design=sh2] :is(.liste a,.liste .eintrag,.karte,.dle-ende,.projekte li a,.top-extra button,.player,.burger,.dle-suche input,.dle-vorschlaege,.menu .m-kachel,.menu .m-gacha,.menu .m-gacha-knoepfe button,.menu .m-design button,.top-reihe a,.top-reihe div,.u-karte,.rang-liste li,.fb-liste button){background:linear-gradient(180deg,rgba(40,38,35,.88),rgba(22,21,19,.9));border:1px solid rgba(120,60,45,.6);border-radius:2px;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+body[data-design=sh2] :is(.liste a:hover,.projekte li a:hover,.karte:hover:not(:disabled),.top-extra button:hover,.menu .m-kachel:hover){background:linear-gradient(180deg,rgba(60,48,42,.9),rgba(30,24,21,.92));border-color:#9d2a22}
+body[data-design=sh2] :is(.liste small,.m-kachel small,.player .titel small){color:#a9a49a}
+body[data-design=sh2] .menu{background:#1a1b1af2}
+body[data-design=sh2] .menu button.aktiv{border-color:#9d2a22;box-shadow:0 0 14px #9d2a2266}
+body[data-design=sh2] .katze{border-radius:2px;box-shadow:0 0 0 2px rgba(120,60,45,.6),0 0 40px #9d2a2255}
+body[data-design=sh2] .socials a,body[data-design=sh2] .socials button{border-radius:2px}
+body[data-design=sh2] .spiel{background:#1a1b1af0}
+body[data-design=sh2] .vs,body[data-design=sh2] .karte .w{color:#9d2a22}
+body[data-design=sh2] :is(.weiter,.dle-knoepfe button:not(.grau),.hg-knoepfe .hg-haupt,.sr-los){background:linear-gradient(180deg,#6e2019,#3a0f0b);border:1px solid #8c7a6a;border-radius:2px;color:#fff}
+body[data-design=sh2] .karte.richtig{border-color:#9d2a22;box-shadow:0 0 18px #9d2a2288}
+body[data-design=sh2] .karte.falsch{border-color:#ff4d4d}
+body[data-design=sh2] .haupt-gacha{background:var(--box-bg)}
+body[data-design=dr] :is(.liste a,.liste .eintrag,.projekte li a,.top-extra button,.menu .m-kachel,.sr-karte,.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.spiel-kopf){clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+body[data-design=dr] :is(.liste a,.liste .eintrag,.top-extra button){box-shadow:none;border-width:2px}
+body[data-design=dr] .katze{box-shadow:6px 6px 0 #ff2d8a,0 0 0 3px #fff}
+body[data-design=dr] h2::after{content:"";display:inline-block;width:.5em;height:.5em;margin-left:.4em;background:#ff2d8a;transform:rotate(45deg);vertical-align:middle}
+body[data-design=dr] .spiel-kopf h2::after,body[data-design=dr] .seite-klapp>summary h2::after{display:none}
+body[data-design=bc] :is(.liste a,.liste .eintrag,.sr-karte,.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft){background-image:linear-gradient(160deg,rgba(28,34,24,.92),rgba(10,12,9,.92)),repeating-linear-gradient(0deg,rgba(214,182,96,.04) 0 1px,transparent 1px 4px)}
+body[data-design=bc] .katze{box-shadow:0 0 0 2px #d6b660,0 0 0 6px #0b0e0a,0 0 0 8px rgba(214,182,96,.5),0 0 50px rgba(95,207,122,.35)}
+body[data-design=sh2] .nebel::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;mix-blend-mode:overlay;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:sh2Korn .4s steps(4) infinite}
+@keyframes sh2Korn{25%{background-position:-40px 20px}50%{background-position:30px -50px}75%{background-position:-20px -30px}}
+body[data-design=sh2] .katze{filter:grayscale(.55) contrast(1.05) sepia(.15);box-shadow:0 0 0 1px rgba(140,70,52,.7),0 0 60px rgba(220,220,210,.25)}
+body[data-design=sh2] :is(h2,h3){font-variant:small-caps}
+body[data-design=sh2] .liste img,body[data-design=sh2] .top-reihe img{filter:grayscale(.35) sepia(.1)}
+@media (prefers-reduced-motion:reduce){body[data-design=sh2] .nebel::after{animation:none}}
+/* Gacha-Stile (Packs + Kartenrücken) */
+.g-pack.stil-bc{background:radial-gradient(circle at 50% 42%,rgba(95,207,122,.25),transparent 45%),linear-gradient(160deg,#1c2418,#070907);box-shadow:inset 0 0 0 4px #0b0e0a,inset 0 0 0 6px #d6b660,0 10px 40px rgba(0,0,0,.6)}
+.g-pack.stil-bc::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%231b2a1a' stroke='%23d6b660' stroke-width='2'%3E%3Cpath id='b' d='M0 0C-14-10-16-30 0-34C16-30 14-10 0 0Z'/%3E%3Cuse href='%23b' transform='rotate(72)'/%3E%3Cuse href='%23b' transform='rotate(144)'/%3E%3Cuse href='%23b' transform='rotate(216)'/%3E%3Cuse href='%23b' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='4' fill='%23c2252b'/%3E%3C/svg%3E") 50% 40%/60% no-repeat;animation:stilPuls 4s ease-in-out infinite}
+.g-pack.stil-bc span{font-family:Cinzel,serif;color:#e8d28a;text-shadow:0 2px 6px #000;align-self:end;margin-bottom:12%}
+.g-rueck.stil-bc{background:linear-gradient(160deg,#1c2418,#070907);border-color:#d6b660;color:#e8d28a;text-shadow:0 0 10px rgba(95,207,122,.6)}
+.g-rueck.stil-bc::before{background:repeating-linear-gradient(45deg,rgba(214,182,96,.12) 0 2px,transparent 2px 10px)}
+.g-rueck.stil-bc::after{background:radial-gradient(circle,rgba(95,207,122,.35),transparent 55%);animation:stilPuls 3s ease-in-out infinite}
+.g-pack.stil-dr{background:linear-gradient(115deg,#111 0 50%,#f4f4f4 50% 100%);box-shadow:inset 0 0 0 4px #ff2d8a,6px 6px 0 #ff2d8a}
+.g-pack.stil-dr::after{background:radial-gradient(circle at 1px 1px,rgba(255,45,138,.55) 1.2px,transparent 1.8px) 0 0/8px 8px;-webkit-mask:linear-gradient(115deg,transparent 50%,#000 50%);mask:linear-gradient(115deg,transparent 50%,#000 50%)}
+.g-pack.stil-dr span{font-family:"Saira Condensed",system-ui;font-style:italic;font-weight:800;color:#ff2d8a;text-shadow:3px 3px 0 #000,-1px -1px 0 #fff}
+.g-rueck.stil-dr{background:linear-gradient(115deg,#111 0 50%,#f4f4f4 50% 100%);border-color:#ff2d8a;border-radius:0;color:#ff2d8a;text-shadow:2px 2px 0 #000}
+.g-rueck.stil-dr::before{background:radial-gradient(ellipse 18% 26% at 50% 0,#ff2d8a 95%,transparent),radial-gradient(ellipse 8% 30% at 30% 0,#ff2d8a 95%,transparent),radial-gradient(ellipse 6% 22% at 68% 0,#ff2d8a 95%,transparent)}
+.g-rueck.stil-dr::after{background:radial-gradient(circle at 1px 1px,rgba(255,45,138,.4) 1px,transparent 1.6px) 0 0/7px 7px}
+.g-pack.stil-sh2{background:radial-gradient(ellipse at 50% 35%,rgba(220,220,210,.55),transparent 60%),linear-gradient(180deg,#6b6c67,#2a2b28 70%,#3a1712);box-shadow:inset 0 0 0 3px #3a1712,0 10px 40px rgba(0,0,0,.6)}
+.g-pack.stil-sh2::after{background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px),radial-gradient(circle at 70% 75%,rgba(120,40,25,.7),transparent 30%);animation:stilRauschen 1.2s steps(3) infinite}
+.g-pack.stil-sh2 span{font-family:Georgia,serif;letter-spacing:.14em;font-variant:small-caps;color:#ece8df;text-shadow:0 0 10px rgba(255,255,255,.35)}
+.g-rueck.stil-sh2{background:radial-gradient(ellipse at 50% 30%,rgba(220,220,210,.4),transparent 65%),linear-gradient(180deg,#5a5b57,#1e1f1c);border-color:#6e2019;color:#9d2a22;text-shadow:0 0 8px rgba(0,0,0,.8)}
+.g-rueck.stil-sh2::before{background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 3px)}
+.g-rueck.stil-sh2::after{background:radial-gradient(circle at 30% 80%,rgba(110,32,25,.55),transparent 35%),radial-gradient(circle at 75% 20%,rgba(80,60,40,.45),transparent 30%)}
+@keyframes stilRauschen{33%{background-position:0 1px,0 0}66%{background-position:0 2px,0 0}}

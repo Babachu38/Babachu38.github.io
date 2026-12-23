@@ -548,10 +548,13 @@ const STILE = [
   {id: "smt", name: "SMT III Nocturne", preis: 300},
   {id: "p3", name: "Persona 3", preis: 300},
   {id: "aa", name: "Ace Attorney", preis: 300},
+  {id: "bc", name: "Black Clover", preis: 300},
+  {id: "dr", name: "Danganronpa", preis: 300},
+  {id: "sh2", name: "Silent Hill 2", preis: 300},
   {id: "katze", name: "Katzenpfoten", preis: 500},
   {id: "gold", name: "Gold", preis: 1000},
 ];
-const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", katze: "🐾", gold: "★"};
+const STIL_ZEICHEN = {standard: "?", weltall: "✦", ff7: "", smt: "", p3: "", aa: "⚖", bc: "☘", dr: "✚", sh2: "◬", katze: "🐾", gold: "★"};
 // Kartenrücken: Grund-Look kommt vom Kartenstil, Rahmen/Muster/Sterne von der Seltenheit
 const RUECK_STERNE = {muell: 0, gewoehnlich: 1, ungewoehnlich: 2, selten: 3, episch: 4, legendaer: 5, mythisch: 5};
 function rueckHTML(r, stil) {

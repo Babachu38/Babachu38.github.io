@@ -7,11 +7,14 @@ const MUSIK = {
   ff7:     [ {spotify: "https://open.spotify.com/playlist/2NcC3QhbmsY6ISVila9uwp?si=953e2887e9034902"}],
   smt:     [ {spotify: "https://open.spotify.com/playlist/2Tvb4stfHjmDYf6IjNk2sI?si=245910ca44d34c98"}],
   p3:      [], // hier z. B. {spotify: "Link zu deiner Persona-3-Playlist"} eintragen
-  aa:      [ {spotify: "https://open.spotify.com/playlist/0lHluJny1Q5Rq5IIG0benK?si=e1f06ef4844f420d"}]
+  aa:      [ {spotify: "https://open.spotify.com/playlist/0lHluJny1Q5Rq5IIG0benK?si=e1f06ef4844f420d"}],
+  bc:      [], // hier z. B. {spotify: "Link zu deiner Black-Clover-Playlist"} eintragen
+  dr:      [], // Danganronpa
+  sh2:     []  // Silent Hill 2
 };
 
 // ===== Design =====
-const DESIGNS = ["weltall", "ff7", "smt", "p3", "aa"];
+const DESIGNS = ["weltall", "ff7", "smt", "p3", "aa", "bc", "dr", "sh2"];
 let design = lsGet("design", "weltall");
 if (!DESIGNS.includes(design)) design = "weltall";
 function designSetzen(d) {

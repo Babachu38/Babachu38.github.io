@@ -50,9 +50,26 @@ function schleife(t) {
   hgPause = false; hgZuletzt = t; zeichne();
   if (!HG_RUHIG.matches) setTimeout(() => requestAnimationFrame(schleife), 24);   // ~30 Bilder/s, ohne jedes Bild aufzuwachen
 }
+// Fünfblättriges Kleeblatt (Black Clover)
+function kleeblatt(px, py, gr, dreh, alpha) {
+  x.save(); x.translate(px, py); x.rotate(dreh); x.globalAlpha = alpha; x.fillStyle = "#2f7a3e"; x.strokeStyle = "rgba(214,182,96,.6)"; x.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { x.rotate(Math.PI * 2 / 5); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-gr * .55, -gr * .35, -gr * .5, -gr, 0, -gr * 1.05); x.bezierCurveTo(gr * .5, -gr, gr * .55, -gr * .35, 0, 0); x.fill(); x.stroke(); }
+  x.restore();
+}
+// Silent Hill 2: große, langsam ziehende Nebelschwaden
+const nebelSchwaden = Array.from({length: 7}, () => ({x: Math.random(), y: .2 + Math.random() * .8, r: .35 + Math.random() * .35, v: (Math.random() - .5) * .0006, a: .08 + Math.random() * .1}));
+function nebelZeichnen() {
+  for (const n of nebelSchwaden) {
+    n.x += n.v * 2; if (n.x < -.4) n.x = 1.4; if (n.x > 1.4) n.x = -.4;
+    const cx = n.x * w, cy = n.y * h, r = n.r * Math.max(w, h);
+    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, `rgba(205,207,200,${n.a})`); gr.addColorStop(1, "rgba(205,207,200,0)");
+    x.globalAlpha = 1; x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+}
 function zeichne() {
-  const F = 2;   // 30 statt 60 Bilder pro Sekunde -> doppelte Schritte, gleiche Geschwindigkeit
-  x.clearRect(0, 0, w, h);
+  const F = 2;
+  x.clearRect(0, 0, w, h);   // (F: 30 statt 60 Bilder pro Sekunde -> doppelte Schritte, gleiche Geschwindigkeit)
+  if (document.body.dataset.design === "sh2") nebelZeichnen();
   const d = document.body.dataset.design;
   if (d === "smt") for (const k of bloecke) {
     k.t += k.s * F; k.x += k.v * k.z * F;
@@ -77,6 +94,23 @@ function zeichne() {
       x.globalAlpha = .12 + .3 * Math.abs(Math.sin(s.t)) * Math.min(1, (s.y / h) * 1.6);
       x.strokeStyle = "#bff3ff"; x.lineWidth = .8;
       x.beginPath(); x.arc(s.x, s.y, s.r * 2.2, 0, 6.28); x.stroke();
+    } else if (d === "bc") {    // Black Clover: fünfblättrige Kleeblätter segeln herab, dazwischen glimmende Anti-Magie-Funken
+      s.t += s.s * F; s.y += s.v * 1.3 * F; s.x += Math.sin(s.t) * .6 * F;
+      if (s.y > h + 30) { s.y = -30; s.x = Math.random() * w; }
+      if (s.r > 1.15) { kleeblatt(s.x, s.y, s.r * 4.2, s.t * 1.4, .18 + .25 * Math.abs(Math.sin(s.t))); }
+      else { x.globalAlpha = .25 + .55 * Math.abs(Math.sin(s.t * 2)); x.fillStyle = s.r > .7 ? "#c2252b" : "#5fcf7a"; x.fillRect(s.x, s.y, s.r * 1.6, s.r * 1.6); }
+    } else if (d === "dr") {    // Danganronpa: pinke Tropfen fallen, ab und zu ein Splitter
+      s.t += s.s * F; s.y += s.v * 5 * F;
+      if (s.y > h + 10) { s.y = -10; s.x = Math.random() * w; }
+      x.globalAlpha = .35 + .4 * Math.abs(Math.sin(s.t));
+      x.fillStyle = s.r > 1.3 ? "#ffffff" : "#ff2d8a";
+      if (s.r > 1.3) { x.save(); x.translate(s.x, s.y); x.rotate(s.t); x.fillRect(-s.r * 2, -s.r * .6, s.r * 4, s.r * 1.2); x.restore(); }
+      else { x.beginPath(); x.ellipse(s.x, s.y, s.r * 1.2, s.r * 2.4, 0, 0, 6.28); x.fill(); }
+    } else if (d === "sh2") {   // Silent Hill 2: Asche treibt langsam durch den Nebel
+      s.t += s.s * F; s.y += s.v * .9 * F; s.x += (Math.sin(s.t) * .5 + .15) * F;
+      if (s.y > h + 10 || s.x > w + 10) { s.y = -10; s.x = Math.random() * w; }
+      x.globalAlpha = .25 + .35 * Math.abs(Math.sin(s.t));
+      x.fillStyle = s.r > 1 ? "#d8d6d0" : "#8f8c86"; x.fillRect(s.x, s.y, s.r * 1.4, s.r * 1.1);
     } else {                    // Weltall: Sterne
       s.t += s.s * F; s.y += s.v * F; if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
       x.globalAlpha = .4 + .6 * Math.abs(Math.sin(s.t));
