@@ -1088,63 +1088,63 @@
     },
     {
       "id": "robertpattinson",
-      "titel": "Robert Pattinson",
+      "titel": "Das Patting",
       "bild": "gacha/robertpattinson.webp",
       "seltenheit": "selten",
       "text": "Hot vampire daddy"
     },
     {
       "id": "ludwigvanbeethoven",
-      "titel": "Ludwig van Beethoven",
+      "titel": "Der Beethof",
       "bild": "gacha/ludwigvanbeethoven.webp",
       "seltenheit": "gewoehnlich",
       "text": ""
     },
     {
       "id": "kanyewest",
-      "titel": "Kanye West",
+      "titel": "Der Westen",
       "bild": "gacha/kanyewest.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
     },
     {
       "id": "ladygaga",
-      "titel": "Lady Gaga",
+      "titel": "Die Königin der Popkunst",
       "bild": "gacha/ladygaga.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
     },
     {
       "id": "franksinatra",
-      "titel": "Frank Sinatra",
+      "titel": "Der Frank",
       "bild": "gacha/franksinatra.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
     },
     {
       "id": "leftoversband",
-      "titel": "Leftovers (band)",
+      "titel": "Das Nicht so  Schauen",
       "bild": "gacha/leftoversband.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
     },
     {
       "id": "mahatmagandhi",
-      "titel": "Mahatma Gandhi",
+      "titel": "Der Inder",
       "bild": "gacha/mahatmagandhi.webp",
       "seltenheit": "gewoehnlich",
       "text": ""
     },
     {
       "id": "kimkardashian",
-      "titel": "Kim Kardashian",
+      "titel": "Die Kartusche",
       "bild": "gacha/kimkardashian.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
     },
     {
       "id": "krisjenner",
-      "titel": "Kris Jenner",
+      "titel": "Die Business Mutter",
       "bild": "gacha/krisjenner.webp",
       "seltenheit": "ungewoehnlich",
       "text": ""
@@ -1154,6 +1154,34 @@
       "titel": "Die Suki",
       "bild": "gacha/diesuki.webp",
       "seltenheit": "mythisch",
+      "text": ""
+    },
+    {
+      "id": "derbruder",
+      "titel": "Der Bruder",
+      "bild": "gacha/derbruder.webp",
+      "seltenheit": "episch",
+      "text": ""
+    },
+    {
+      "id": "diemutter",
+      "titel": "Die Mutter",
+      "bild": "gacha/diemutter.webp",
+      "seltenheit": "selten",
+      "text": ""
+    },
+    {
+      "id": "diekindheitsfreundin",
+      "titel": "Die Kindheits Freundin",
+      "bild": "gacha/diekindheitsfreundin.webp",
+      "seltenheit": "ungewoehnlich",
+      "text": ""
+    },
+    {
+      "id": "dervater",
+      "titel": "Der Vater",
+      "bild": "gacha/dervater.webp",
+      "seltenheit": "ungewoehnlich",
       "text": ""
     }
   ]
