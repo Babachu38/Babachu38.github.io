@@ -118,7 +118,7 @@ function mythischBezahlen(st, anzahl, letzteErlaubt) {
   if (liste.length < anzahl && letzteErlaubt) for (const {k} of mythischeVorrat(st)) if (liste.length < anzahl && !liste.includes(k.id)) liste.push(k.id);
   return liste.length >= anzahl ? liste : null;
 }
-function gSkillsZeigen(meldung) {
+function gSkillsZeigen(hinweisText) {
   const st = gStand(), vorrat = mythischeVorrat(st), mythGesamt = vorrat.reduce((a, x) => a + x.n, 0), mythDoppelt = vorrat.reduce((a, x) => a + x.n - 1, 0);
   const knotenHTML = (b, k) => {
     const stufe = skillStufe(st, k.id), voll = stufe >= k.max, kosten = voll ? null : k.kosten[stufe];
@@ -142,7 +142,7 @@ function gSkillsZeigen(meldung) {
   g.inhalt.innerHTML = `<div class="sk">
     <div class="sk-kopf"><h3>🌳 Skilltree</h3><p>Gib Sternenstaub und mythische Karten aus, um dauerhafte Boni freizuschalten. Mythische Karten werden dabei geopfert – zuerst Doppelte.</p>
       <div class="sk-vorrat"><span>✨ <b>${st.staub}</b> Sternenstaub</span><span style="--c:${R.mythisch.c}">◆ <b>${mythGesamt}</b> mythische Karten (${mythDoppelt} doppelt)</span><span>🌳 <b>${gelernt}/${gesamt}</b> Stufen</span></div>
-      ${meldung ? `<div class="sk-meldung" role="status">${meldung}</div>` : ""}</div>
+      ${hinweisText ? `<div class="sk-meldung" role="status">${hinweisText}</div>` : ""}</div>
     <div class="sk-baeume">${SKILL_BAEUME.map(b => `<section class="sk-baum" style="--c:${b.c}"><h3><span>${b.i}</span> ${esc(b.n)}<small>${esc(b.text)}</small></h3>
       <div class="sk-pfad">${b.knoten.map(k => knotenHTML(b, k)).join("")}</div></section>`).join("")}</div></div>`;
   g.inhalt.querySelectorAll("[data-lernen]").forEach(btn => btn.addEventListener("click", () => {
@@ -157,7 +157,8 @@ function gSkillsZeigen(meldung) {
     s2.staub -= kosten.s;
     for (const kid of opfer) { s2.karten[kid]--; if (s2.karten[kid] <= 0) delete s2.karten[kid]; }
     s2.skills = {...(s2.skills || {}), [id]: stufe + 1}; gSpeichern(s2); gLeisteZeigen();
-    gSkillsZeigen(`<b>${esc(k.n)}</b> ${stufe ? `auf Stufe ${stufe + 1} verbessert` : "gelernt"}! ${esc(k.text(k.wert[stufe + 1]))}.${opfer.length ? ` Geopfert: ${opfer.map(x => esc(g.nachId[x]?.titel || x)).join(", ")}.` : ""}`);
+    meldung(`${k.n} ${stufe ? `auf Stufe ${stufe + 1}` : "gelernt"}!`, {icon: k.i, farbe: k.baum.c});
+    gSkillsZeigen();
     const neu = g.inhalt.querySelector(`[data-skill="${id}"]`); neu?.classList.add("frisch"); neu?.scrollIntoView({block: "nearest", behavior: "smooth"});
   }));
 }
@@ -204,7 +205,7 @@ function haldeAbholen() {
 }
 const haldeFertig = st => st.halde && Date.now() >= st.halde.start + st.halde.dauer * 3600e3;
 function haldePunktZeigen() { const p = document.getElementById("haldePunkt"); if (p) { const st = gStand(); p.hidden = !haldeFertig(st); } }
-function gHaldeZeigen(meldung) {
+function gHaldeZeigen(hinweisText) {
   const st = gStand(), h = st.halde;
   clearInterval(g.haldeUhr);
   const kopf = `<div class="halde-szene" aria-hidden="true"><i class="hs-mond"></i><i class="hs-berg b1"></i><i class="hs-berg b2"></i><i class="hs-berg b3"></i>
@@ -216,7 +217,7 @@ function gHaldeZeigen(meldung) {
       ${fertig ? `<p class="halde-text">Dein Trupp ist zurück und riecht verdächtig nach Abenteuer!</p><div class="g-knoepfe"><button type="button" id="haldeAbholen">🎒 Beute ansehen</button></div>`
         : `<p class="halde-text">Dein Trupp durchwühlt die Müllhalde (${h.dauer} Stunden).</p><div class="halde-fort"><i id="haldeBalken"></i></div><p class="halde-uhr" id="haldeUhr"></p>
           <p class="info-text">Die Müll-Rares im Trupp sind so lange unterwegs: Du kannst sie in der Zeit nicht verfüttern, opfern oder tauschen.</p>`}
-      ${meldung || ""}</div>`;
+      ${hinweisText || ""}</div>`;
     if (!fertig) {
       const tick = () => { const rest = Math.max(0, ende - Date.now()), b = document.getElementById("haldeBalken");
         if (!b) return clearInterval(g.haldeUhr);
@@ -226,7 +227,7 @@ function gHaldeZeigen(meldung) {
       tick(); g.haldeUhr = setInterval(tick, 1000);
     } else document.getElementById("haldeAbholen").addEventListener("click", () => {
       const b = haldeAbholen(); if (!b) return;
-      gLeisteZeigen();
+      gLeisteZeigen(); meldung(`Beute: +${b.staub} ✨${b.karten.length ? ` · ${b.karten.length} ${b.karten.length === 1 ? "Karte" : "Karten"}` : ""}${b.pack ? " · +1 Booster-Pack" : ""}`, {icon: "🦝", farbe: "#d8c27a"});
       gHaldeZeigen(`<div class="halde-beute" role="status"><h4>🎒 Die Beute</h4><ul>${b.log.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
         <div class="halde-funde"><span class="halde-staub">+${b.staub} ✨</span>${b.pack ? `<span class="halde-pack">+1 Booster-Pack 🎁</span>` : ""}</div>
         ${b.karten.length ? `<div class="halde-karten">${b.karten.map(id => g.nachId[id] ? karteHTML(g.nachId[id]) : "").join("")}</div>` : ""}</div>`);
@@ -241,7 +242,7 @@ function gHaldeZeigen(meldung) {
   const n = g.haldeWahl.length, mult = HALDE_TEAM[n] * (1 + skillWert(st, "nasen"));
   const dauerKnopf = d => { const x = HALDE_DAUER[d], lo = Math.round(x.staub * (n ? mult : HALDE_TEAM[1]) * .85), hi = Math.round(x.staub * (n ? mult : HALDE_TEAM[1]) * 1.15);
     return `<button type="button" class="halde-dauer${g.haldeDauer === d ? " an" : ""}" data-dauer="${d}"><b>${d} Std.</b><small>${lo}–${hi} ✨</small><small>${fpct(Math.min(.9, x.karte * skillWert(st, "schatz")))} Karte</small>${x.pack[skillStufe(st, "fund")] ? `<small>${fpct(x.pack[skillStufe(st, "fund")])} Pack</small>` : ""}</button>`; };
-  g.inhalt.innerHTML = `<div class="halde">${kopf}<h3>🗑 Die Müllhalde</h3>${meldung || ""}
+  g.inhalt.innerHTML = `<div class="halde">${kopf}<h3>🗑 Die Müllhalde</h3>${hinweisText || ""}
     <p class="halde-text">Schick bis zu ${max} Müll-Rares los, um die Müllhalde zu durchwühlen. Sie kommen zurück – mit Sternenstaub, manchmal mit Karten oder sogar einem Booster-Pack. Je größer der Trupp und je länger die Suche, desto mehr Beute.</p>
     <div class="halde-wahl">${Array.from({length: max}, (_, i) => g.haldeWahl[i] ? `<button type="button" class="halde-platz voll" data-raus="${esc(g.haldeWahl[i])}" aria-label="${esc(g.nachId[g.haldeWahl[i]].titel)} aus dem Trupp nehmen"><span class="gk-klein">${karteHTML(g.nachId[g.haldeWahl[i]])}</span></button>` : `<span class="halde-platz"></span>`).join("")}</div>
     <div class="halde-dauern">${[4, 8, 12].map(dauerKnopf).join("")}</div>

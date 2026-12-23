@@ -307,11 +307,14 @@ function gAlbumZeigen() {
   const duellBereit = typeof duell !== "undefined" && duell.genres;
   if (!duellBereit && typeof dDatenLaden === "function") dDatenLaden().then(() => { if (g.tab === "album" && g.el.classList.contains("offen")) gAlbumZeigen(); });
   const duellAn = duellBereit && (f.typ || f.attr || f.fx || f.sort);
-  g.inhalt.innerHTML = `<div class="g-filter">
-      <select id="gfR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${f.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
-      <select id="gfQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${f.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${f.q === "GG" ? " selected" : ""}>Nur Games</option>${g.karten.some(k => k.quelle === "ORIG") ? `<option value="ORIG"${f.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName)}</option>` : ""}</select>
-      <select id="gfN" aria-label="Anzeige"><option value="">Alle Karten</option><option value="ja"${f.nur === "ja" ? " selected" : ""}>Nur gesammelte</option><option value="nein"${f.nur === "nein" ? " selected" : ""}>Nur fehlende</option><option value="shiny"${f.nur === "shiny" ? " selected" : ""}>Nur Shiny ✦</option></select>
-    </div>
+  // Fortschrittsringe pro Seltenheit (Klick = nach dieser Seltenheit filtern) + Filter als Chips
+  const ringe = SELTENHEIT.map(([k, n, c]) => { const alle = g.karten.filter(x => x.r === k); if (!alle.length) return "";
+    const hat = alle.filter(x => s.karten[x.id]).length, fr = hat / alle.length;
+    return `<button type="button" class="al-ring${f.r === k ? " an" : ""}${fr >= 1 ? " voll" : ""}" data-al="r" data-v="${f.r === k ? "" : k}" style="--c:${c};--f:${fr.toFixed(3)}" title="${n}: ${hat} von ${alle.length}"><span><b>${Math.floor(fr * 100)}%</b></span>${n}</button>`; }).join("");
+  const chip = (feld, wert, text) => `<button type="button" data-al="${feld}" data-v="${wert}" class="${f[feld] === wert ? "an" : ""}">${text}</button>`;
+  g.inhalt.innerHTML = `<div class="al-ringe">${ringe}</div>
+    <div class="al-chips" role="group" aria-label="Filter">${chip("q", "", "Alle")}${chip("q", "MAL", "📺 Anime")}${chip("q", "GG", "🎮 Games")}${g.karten.some(k => k.quelle === "ORIG") ? chip("q", "ORIG", "★ " + esc(g.setName || "Originals")) : ""}
+      <span class="al-trenner"></span>${chip("nur", "", "Alle Karten")}${chip("nur", "ja", "✓ Gesammelt")}${chip("nur", "nein", "? Fehlend")}${chip("nur", "shiny", "✦ Shiny")}</div>
     ${duellBereit ? `<div class="g-filter g-filter-duell"><span>⚔ Duell:</span>${dFilterHTML(f, "gf")}</div>` : ""}
     <div class="g-album${duellAn ? " mit-duell" : ""}">${(() => {
       let liste = g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
@@ -321,10 +324,13 @@ function gAlbumZeigen() {
         if (!duellAn) return h; const d = dDef(k.id);
         return `<div class="g-album-zelle">${h}<span class="g-duell-werte" title="${esc(`${D_TYPEN[d.typ].n} · ${D_ATTR[d.attr].n}${d.fxName ? " · " + d.fxName : ""}`)}">${D_ATTR[d.attr].s} Lv${d.lvl} · ⚔${d.atk} · ♥${d.leben}${d.fxName ? " · ✦" : ""}</span></div>`; }).join("") || '<p class="info">Keine Karten für diesen Filter.</p>';
     })()}</div>`;
-  const lies = () => { g.filter = {r: document.getElementById("gfR").value, q: document.getElementById("gfQ").value, nur: document.getElementById("gfN").value,
-    ...(duellBereit ? dFilterLesen("gf") : {})}; gAlbumZeigen(); };
+  const lies = () => { g.filter = {...f, ...(duellBereit ? dFilterLesen("gf") : {})}; gAlbumZeigen(); };
   g.inhalt.querySelectorAll(".g-filter select").forEach(x => x.addEventListener("change", lies));
+  g.inhalt.querySelectorAll("[data-al]").forEach(b => b.addEventListener("click", () => { g.filter = {...f, [b.dataset.al]: b.dataset.v}; gAlbumZeigen(); }));
+  const zahl = g.inhalt.querySelectorAll(".g-album .gk").length;
+  g.inhalt.querySelector(".al-chips").insertAdjacentHTML("afterend", `<p class="al-zahl">${zahl} ${zahl === 1 ? "Karte" : "Karten"} · Karte antippen zum Ansehen</p>`);
 }
+
 
 // Tauschcode: BG-<Karte>-<Zufall>-<Prüfziffer>
 // Karten-Code (BG-…) einlösen – auch für Geschenke von Freunden. Weltweit nur einmal einlösbar.
@@ -470,7 +476,7 @@ function gSetsZeigen() {
     const set = liste[+b.dataset.set].set, st = gStand();
     if (st.sets[set.name] || set.karten.some(k => !st.karten[k.id])) return;
     st.sets[set.name] = true; st.staub += set.belohnung; gSpeichern(st);
-    gSetsZeigen(); gLeisteZeigen();
+    gSetsZeigen(); gLeisteZeigen(); meldung(`„${set.name}“ vervollständigt: +${set.belohnung} ✨`, {icon: "📚", farbe: "#ffe27a"});
   }));
 }
 
@@ -1125,6 +1131,7 @@ function opferWahlZeigen(neu) {
     const k = g.nachId[b.dataset.nimm], warNeu = !s2.karten[k.id];
     s2.karten[k.id] = (s2.karten[k.id] || 0) + 1; delete s2.opferAngebot; gSpeichern(s2); gLeisteZeigen();
     g.inhalt.querySelectorAll("[data-nimm]").forEach(x => x.classList.add(x === b ? "genommen" : "verglueht"));
+    meldung(warNeu ? `„${k.titel}“ ist neu in deinem Album!` : `„${k.titel}“ erhalten (jetzt ${s2.karten[k.id]}×)`, {icon: warNeu ? "✦" : "🃏", farbe: R[k.r].c});
     setTimeout(() => {
       gOpferZeigen(`<div class="g-opfer-ergebnis${warNeu ? " brandneu" : ""}" role="status"><div class="g-opfer-titel">${warNeu ? "✦ NEU IN DEINEM ALBUM ✦" : "Erhalten:"}</div>
         <div class="g-opfer-karte">${karteHTML(k)}</div><p>„${esc(k.titel)}“${warNeu ? " ist jetzt in deinem Album!" : ` – jetzt ${s2.karten[k.id]}× in deinem Album.`}</p></div>`);

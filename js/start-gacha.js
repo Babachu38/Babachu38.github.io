@@ -18,13 +18,15 @@ function startGachaZeigen() {
     inhalt = `<p>${h.team.length} ${h.team.length === 1 ? "Müll-Rare durchwühlt" : "Müll-Rares durchwühlen"} die Müllhalde (${h.dauer} Std.).</p>
       <div class="hb-fort"><i id="hgHaldeBalken" style="width:${(f * 100).toFixed(1)}%"></i></div><p class="hb-uhr">Zurück in <b id="hgHaldeUhr">${haldeRestText(st)}</b></p>
       <button type="button" class="hb-knopf leise" data-hb="halde">Zur Müllhalde</button>`; }
+  const trupp = h && g.karten ? `<div class="hb-trupp${haldeFertig(st) ? " zurueck" : ""}" aria-label="Unterwegs">${h.team.map((id, i) => g.nachId[id] ? `<span class="gk-klein hb-sucher" style="--d:${i * .3}s" title="${esc(g.nachId[id].titel)}">${karteHTML(g.nachId[id])}</span>` : "").join("")}</div>` : "";
   hb.innerHTML = `<div class="hb-szene" aria-hidden="true"><span class="hs-zeug z1">🥫</span><span class="hs-zeug z2">🍕</span><span class="hs-zeug z3">📺</span><span class="hs-zeug z6">🦝</span></div>
-    <h2 id="hbTitel">🗑 Müllhalde</h2>${inhalt}
+    <h2 id="hbTitel">🗑 Müllhalde</h2>${trupp}${inhalt}
     ${lb ? `<div class="hg-beute" role="status"><b>+${lb.b.staub} ✨</b>${lb.b.pack ? " · +1 Booster-Pack 🎁" : ""}${lb.namen.length ? ` · ${lb.namen.map(esc).join(", ")}` : ""}<small>${esc(lb.b.log[0] || "")}</small></div>` : ""}`;
   document.getElementById("hgHaldeHolen")?.addEventListener("click", () => {
     const b = haldeAbholen(); if (!b) return;
     startGachaZeigen.beute = {b, zeit: Date.now(), namen: b.karten.map(id => g.karten ? g.nachId[id]?.titel : null).filter(Boolean)};
     startGachaZeigen();
+    meldung(`Beute: +${b.staub} ✨${b.karten.length ? ` · ${b.karten.length} ${b.karten.length === 1 ? "Karte" : "Karten"}` : ""}${b.pack ? " · +1 Booster-Pack" : ""}`, {icon: "🦝", farbe: "#d8c27a"});
   });
 }
 const haldeRestText = st => { const s = Math.max(0, Math.ceil((st.halde.start + st.halde.dauer * 3600e3 - Date.now()) / 1000));
@@ -101,7 +103,7 @@ document.getElementById("gemeinschaft")?.addEventListener("click", async e => {
     if (wochen?.length) {
       const st = gStand(); st.bonusPacks = (st.bonusPacks || 0) + wochen.length; gSpeichern(st);
       if (typeof hauptGachaZeigenExtern === "function") hauptGachaZeigenExtern();
-      toast.textContent = `🎁 ${wochen.length === 1 ? "Ein Bonus-Pack" : wochen.length + " Bonus-Packs"} vom Gemeinschafts-Futter!`; toast.classList.add("an"); setTimeout(() => toast.classList.remove("an"), 3500);
+      meldung(`${wochen.length === 1 ? "Ein Bonus-Pack" : wochen.length + " Bonus-Packs"} vom Gemeinschafts-Futter!`, {icon: "🎁", farbe: "#3fdc6a"});
     }
   } catch {}
   gmLaden();
@@ -123,4 +125,17 @@ document.getElementById("gacha") && new MutationObserver(() => { if (!document.g
   };
   box?.addEventListener("pointermove", e => { const k = e.target.closest(".hv-karte"); if (k && e.pointerType !== "touch") { k.classList.add("kippt"); kippen(k, e.clientX, e.clientY); } });
   box?.addEventListener("pointerout", e => { const k = e.target.closest(".hv-karte"); if (k && !k.contains(e.relatedTarget)) { k.classList.remove("kippt"); ["--rx", "--ry"].forEach(v => k.style.removeProperty(v)); } });
+}
+
+// ---------- Abschnitte beim Scrollen sanft einblenden (nur was unterhalb des sichtbaren Bereichs liegt) ----------
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("sichtbar"); io.unobserve(e.target); } }), {rootMargin: "0px 0px -6% 0px"});
+  const anmelden = () => document.querySelectorAll(".haupt-gacha,.spiele-reihe,.aufgaben-box,.haupt-zeile>section,.spalten>section,.top>section,.freunde-box,.projekte").forEach(el => {
+    if (el.dataset.ein) return; el.dataset.ein = "1";
+    const r = el.getBoundingClientRect(); if (!r.height || r.top < innerHeight * .9) return;
+    const geschwister = [...el.parentElement.children].indexOf(el);
+    el.style.transitionDelay = (geschwister % 4) * 70 + "ms";
+    el.classList.add("einblenden"); io.observe(el);
+  });
+  addEventListener("load", () => setTimeout(anmelden, 50));
 }

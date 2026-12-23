@@ -2043,3 +2043,71 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .gemeinschaft .gm-schale{width:96px;height:72px}
 @media(max-width:640px){.halde-box p,.hb-fort{max-width:100%}.hb-szene{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.hb-szene .hs-zeug,.hb-knopf.hb-holen{animation:none!important}}
+/* ===== Einheitliche Kästen (Startseite) + Designs angleichen ===== */
+:root{--box-bg:rgba(20,22,40,.8);--box-rand:rgba(255,255,255,.1);--box-randb:1px;--box-r:18px;--box-schatten:0 10px 30px rgba(0,0,0,.35);--knopf-r:10px}
+body[data-design=ff7]{--box-bg:linear-gradient(180deg,rgba(35,72,184,.72),rgba(5,15,60,.88));--box-rand:#dfe6ff;--box-randb:2px;--box-r:10px;--knopf-r:6px}
+body[data-design=smt]{--box-bg:rgba(6,7,9,.84);--box-rand:rgba(240,244,246,.55);--box-r:2px;--knopf-r:2px}
+body[data-design=p3]{--box-bg:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.8));--box-rand:rgba(127,230,255,.38);--box-r:4px 22px 4px 22px;--knopf-r:4px 12px 4px 12px}
+body[data-design=aa]{--box-bg:rgba(10,18,56,.92);--box-rand:#f4f1ea;--box-randb:3px;--box-r:4px;--box-schatten:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5);--knopf-r:3px}
+:is(.haupt-gacha,.sr-karte,.aufgaben-box,.halde-box,.gemeinschaft,.haupt-vitrine){border-radius:var(--box-r);border:var(--box-randb) solid var(--box-rand);box-shadow:var(--box-schatten);box-sizing:border-box}
+:is(.haupt-gacha,.aufgaben-box,.halde-box,.gemeinschaft){padding:16px 20px}
+:is(.aufgaben-box,.halde-box,.gemeinschaft,.hg-rechts) h2{font-size:18px;letter-spacing:.01em}
+/* in den Themen-Designs sehen alle Kästen gleich aus */
+body:not([data-design=weltall]) :is(.haupt-gacha,.sr-karte,.aufgaben-box,.halde-box,.gemeinschaft,.haupt-vitrine,.sk-baum,.sk-knoten,.halde-beute,.halde-dauer,.halde-szene,.pity){background:var(--box-bg)}
+body:not([data-design=weltall]) :is(.haupt-gacha,.sr-karte,.aufgaben-box,.halde-box,.gemeinschaft,.sk-baum,.halde-beute,.halde-dauer){border:var(--box-randb) solid var(--box-rand);border-radius:var(--box-r)}
+body:not([data-design=weltall]) .sk-knoten{border-radius:var(--box-r)}
+body:not([data-design=weltall]) :is(.hb-knopf,.gm-knopf,.gm-abholen,.sk-kauf button,.halde-dauer,.hg-knoepfe button,.sr-knoepfe button){border-radius:var(--knopf-r)}
+body[data-design=smt] :is(.halde-box h2,.gemeinschaft h2,.aufgaben-box h2,.sk-baum>h3,.sk-kopf h3,.halde h3){font-family:"Marcellus SC",serif;letter-spacing:.06em}
+body[data-design=ff7] :is(.halde-box h2,.gemeinschaft h2,.aufgaben-box h2,.sk-baum>h3,.sk-kopf h3,.halde h3){text-shadow:2px 2px 0 #000}
+body[data-design=p3] :is(.halde-box h2,.gemeinschaft h2,.aufgaben-box h2,.sk-baum>h3,.sk-kopf h3,.halde h3){font-family:"Saira Condensed",system-ui;font-style:italic;font-weight:800;letter-spacing:.03em}
+body[data-design=aa] :is(.halde-box h2,.gemeinschaft h2,.aufgaben-box h2,.sk-baum>h3,.sk-kopf h3,.halde h3){font-family:"Pixelify Sans",system-ui;letter-spacing:.02em}
+body[data-design=aa] :is(.hb-knopf,.gm-knopf,.gm-abholen,.sk-kauf button){box-shadow:3px 3px 0 #000}
+body[data-design=smt] .hb-knopf:not(.leise),body[data-design=smt] .sk-kauf button:not(:disabled){background:#e9eef2;color:#0b0c0e}
+body[data-design=p3] .hb-knopf:not(.leise),body[data-design=p3] .sk-kauf button:not(:disabled){background:#7fe6ff;color:#06204a}
+
+/* ===== Gemeinsamer Spiel-Rahmen: alle Fenster-Kopfzeilen gleich ===== */
+.spiel-kopf{padding:10px 12px 10px 18px;border-radius:var(--box-r);background:var(--box-bg);border:var(--box-randb) solid var(--box-rand);box-shadow:var(--box-schatten);box-sizing:border-box;gap:10px}
+.spiel-kopf h2{font-size:19px;line-height:1.2}
+.spiel-kopf .zu{flex:none;border-radius:var(--knopf-r);transition:background .15s,transform .15s}
+.spiel-kopf .zu:hover{background:rgba(255,90,90,.25);transform:rotate(90deg)}
+.spiel-kopf .zu:focus-visible{outline:2px solid #8fa0ff;outline-offset:2px}
+
+/* ===== Meldungen (Toasts) unten in der Mitte ===== */
+.meldungen{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:400;display:flex;flex-direction:column-reverse;gap:8px;align-items:center;pointer-events:none;width:min(440px,92vw)}
+.meldung{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border-radius:12px;background:rgba(18,20,38,.96);border:1px solid var(--c,rgba(255,255,255,.18));
+  box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 18px color-mix(in srgb,var(--c,#8fa0ff) 25%,transparent);color:#eef;font-size:14px;pointer-events:auto;animation:meldungRein .35s cubic-bezier(.3,1.4,.5,1)}
+.meldung i{font-style:normal;font-size:22px;flex:none}
+.meldung b{color:var(--c,#fff)}
+.meldung.weg{animation:meldungRaus .3s ease forwards}
+@keyframes meldungRein{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes meldungRaus{to{opacity:0;transform:translateY(10px)}}
+body[data-design=aa] .meldung{border-radius:3px;border-width:2px;font-family:"Pixelify Sans",system-ui}
+
+/* ===== Abschnitte beim Scrollen einblenden ===== */
+.einblenden{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.3,1)}
+.einblenden.sichtbar{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.einblenden{opacity:1;transform:none;transition:none}}
+
+/* ===== Album: Fortschrittsringe + Filter-Chips ===== */
+.al-ringe{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:12px}
+.al-ring{display:grid;justify-items:center;gap:4px;padding:6px;border:0;background:none;color:#ccd;font:600 11.5px system-ui;cursor:pointer;border-radius:12px}
+.al-ring:hover,.al-ring.an{background:rgba(255,255,255,.06)}
+.al-ring.an{box-shadow:inset 0 0 0 2px var(--c)}
+.al-ring span{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(var(--c) calc(var(--f) * 1turn),rgba(255,255,255,.1) 0);font:800 12px system-ui;color:#fff}
+.al-ring span::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#14162c}
+.al-ring span b{position:relative}
+.al-ring.voll span{box-shadow:0 0 14px var(--c)}
+.al-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.al-chips button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#dde;font:600 13px system-ui;cursor:pointer}
+.al-chips button.an{background:#5865F2;border-color:#5865F2;color:#fff}
+.al-chips .al-trenner{width:1px;background:rgba(255,255,255,.15);margin:4px 4px}
+.al-zahl{margin:0 0 10px;color:#99a;font-size:13px}
+body:not([data-design=weltall]) .al-chips button{border-radius:var(--knopf-r)}
+/* Müllhalden-Kasten: verschickte Karten */
+.hb-trupp{position:relative;display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}
+.hb-sucher{width:63px;height:95px}
+.hb-sucher .gk{transform:scale(.42)}
+.hb-trupp:not(.zurueck) .hb-sucher{animation:haldeGraben .9s ease-in-out var(--d) infinite alternate}
+.hb-trupp.zurueck .hb-sucher{animation:haldeHuepf .6s ease-in-out var(--d) infinite alternate}
+@media (prefers-reduced-motion:reduce){.hb-sucher{animation:none!important}}

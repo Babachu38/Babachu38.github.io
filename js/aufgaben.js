@@ -73,6 +73,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-aufg
 
 // ----- Kleine Meldung oben rechts -----
 function meldungZeigen(titel, text) {
+  if (typeof meldung === "function") return meldung(text, {titel, icon: "🏆", farbe: "#ffe27a", dauer: 5000});
   let box = document.getElementById("meldungen");
   if (!box) { box = document.createElement("div"); box.id = "meldungen"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
   const m = document.createElement("div"); m.className = "meldung-toast";

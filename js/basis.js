@@ -55,13 +55,24 @@ document.getElementById("socials").innerHTML = SOCIALS.map((s, i) => {
     : `<button type="button" data-i="${i}" ${attr}>${inhalt}</button>`;
 }).join("");
 const toast = document.getElementById("toast");
+// ----- Einheitliche Meldungen (Toasts) unten in der Mitte -----
+// meldung("Text", {icon: "🎁", farbe: "#ffe27a", titel: "Fett davor", dauer: 3500})
+function meldung(text, {icon = "", farbe = "", titel = "", dauer = 3500} = {}) {
+  let box = document.getElementById("meldungsBox");
+  if (!box) { box = document.createElement("div"); box.id = "meldungsBox"; box.className = "meldungen"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
+  const m = document.createElement("div"); m.className = "meldung"; if (farbe) m.style.setProperty("--c", farbe);
+  m.innerHTML = `${icon ? `<i aria-hidden="true">${esc(icon)}</i>` : ""}<span>${titel ? `<b>${esc(titel)}</b> ` : ""}${esc(text)}</span>`;
+  box.appendChild(m);
+  while (box.children.length > 4) box.firstElementChild.remove();
+  m.addEventListener("click", () => m.remove());
+  setTimeout(() => { m.classList.add("weg"); setTimeout(() => m.remove(), 320); }, dauer);
+}
 document.getElementById("socials").addEventListener("click", async e => {
   const b = e.target.closest("button[data-i]");
   if (!b) return;
   const s = SOCIALS[b.dataset.i];
-  try { await navigator.clipboard.writeText(s.kopieren); toast.textContent = `${s.name}: ${s.kopieren} kopiert`; }
-  catch { toast.textContent = `${s.name}: ${s.kopieren}`; }
-  toast.classList.add("an"); clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove("an"), 2500);
+  try { await navigator.clipboard.writeText(s.kopieren); meldung(`${s.kopieren} kopiert`, {icon: "📋", titel: s.name + ":"}); }
+  catch { meldung(s.kopieren, {icon: "📋", titel: s.name + ":"}); }
 });
 
 const bild = src => src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<span class="leer"></span>`;
