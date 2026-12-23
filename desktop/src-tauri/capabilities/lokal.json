@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "lokal",
+  "description": "Startseite der App (offline-Prüfung)",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

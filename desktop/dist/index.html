@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babachu</title>
+<style>
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#2a2160,#0b0d1a 70%);color:#fff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;box-sizing:border-box}
+  img{width:128px;height:128px;image-rendering:pixelated;animation:schweben 2.4s ease-in-out infinite;filter:drop-shadow(0 14px 24px rgba(0,0,0,.5))}
+  @keyframes schweben{50%{transform:translateY(-10px)}}
+  h1{margin:0;font-size:28px;letter-spacing:.02em}
+  p{margin:0;opacity:.8;max-width:420px}
+  .lade{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:#ffd65d;animation:dreh 1s linear infinite}
+  @keyframes dreh{to{transform:rotate(360deg)}}
+  button{min-height:44px;padding:0 22px;border:0;border-radius:12px;background:linear-gradient(180deg,#7b6cff,#5865f2);color:#fff;font:700 15px system-ui;cursor:pointer}
+  button:hover{filter:brightness(1.15)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1>Babachu</h1>
+  <div class="lade" id="lade"></div>
+  <p id="text">Verbinde …</p>
+  <button type="button" id="nochmal" hidden>Nochmal versuchen</button>
+</main>
+<script>
+// Die App lädt immer die aktuelle Seite – Updates kommen so automatisch.
+const ZIEL = "https://babachu38.github.io/";
+const text = document.getElementById("text"), lade = document.getElementById("lade"), knopf = document.getElementById("nochmal");
+let timer = null;
+async function verbinden() {
+  clearTimeout(timer); lade.hidden = false; knopf.hidden = true; text.textContent = "Verbinde …";
+  try {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 8000);
+    await fetch(ZIEL + "top.json?app=" + Date.now(), {mode: "no-cors", cache: "no-store", signal: ctrl.signal});
+    clearTimeout(t);
+    location.replace(ZIEL);
+  } catch {
+    lade.hidden = true; knopf.hidden = false;
+    text.textContent = "Keine Verbindung zu babachu38.github.io. Prüf dein Internet – ich versuche es gleich automatisch nochmal.";
+    timer = setTimeout(verbinden, 10000);
+  }
+}
+knopf.addEventListener("click", verbinden);
+addEventListener("online", verbinden);
+verbinden();
+</script>
+</body>
+</html>

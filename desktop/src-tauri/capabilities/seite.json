@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "seite",
+  "description": "babachu38.github.io darf Benachrichtigungen zeigen, Links im Browser öffnen und das Fenster nach vorne holen",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://babachu38.github.io/*", "https://babachu38.github.io"]
+  },
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-request-user-attention",
+    "core:window:allow-is-visible",
+    "core:window:allow-is-focused",
+    "core:window:allow-is-minimized",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "notification:default",
+    "opener:default"
+  ]
+}

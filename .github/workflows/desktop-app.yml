@@ -1,0 +1,70 @@
+# Baut die Babachu-Desktop-App (Tauri) für Windows, macOS und Linux und lädt sie als GitHub-Release hoch.
+# Starten: Reiter „Actions“ → „Desktop-App bauen“ → „Run workflow“.
+# Die Versionsnummer steht in desktop/src-tauri/tauri.conf.json – für ein neues Release dort hochzählen.
+name: Desktop-App bauen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plattform: windows-latest
+            args: ""
+          - plattform: macos-latest
+            args: "--target universal-apple-darwin"
+          - plattform: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.plattform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Rust installieren
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.plattform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust-Zwischenstände merken
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Linux-Pakete installieren
+        if: matrix.plattform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Tauri-CLI installieren
+        working-directory: desktop
+        run: npm ci
+
+      - name: App bauen und Release erstellen
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: desktop-v__VERSION__
+          releaseName: "Babachu Desktop v__VERSION__"
+          releaseBody: |
+            🐱 Babachu für den PC – alle Spiele, dein Katzenzimmer und Freunde in einem eigenen Fenster.
+
+            **Windows:** `Babachu_..._x64-setup.exe` herunterladen und starten. Windows warnt beim ersten Mal („Der Computer wurde durch Windows geschützt“), weil die App nicht signiert ist → „Weitere Informationen“ → „Trotzdem ausführen“.
+            **macOS:** `.dmg` öffnen und Babachu in „Programme“ ziehen. Beim ersten Start: Rechtsklick auf die App → „Öffnen“.
+            **Linux:** `.AppImage` herunterladen, ausführbar machen und starten (oder `.deb` installieren).
+
+            Tipp: Melde dich in der App mit Discord an, dann ist dein Spielstand derselbe wie im Browser.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

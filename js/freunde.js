@@ -327,6 +327,8 @@ function fSABenachrichtigen(a) {
   const e = fSAEinst();
   if (e.ton) fSATon();
   fSATitelBlinken();
+  // In der Desktop-App immer über das System melden (auch wenn das Fenster in der Taskleiste ist)
+  if (typeof IN_APP !== "undefined" && IN_APP) { appBenachrichtigen("🔔 Spieleanfrage", String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : "")); return; }
   if (e.push && document.hidden && "Notification" in window && Notification.permission === "granted") {
     try {
       const n = new Notification("🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
@@ -367,7 +369,7 @@ function fSAZeigen(neu) {
       return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)} · ${fOnline(a.von) ? "online" : "offline"} · läuft in ${rest} Min. ab</small></div>
         <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ablehnen</button></div></div>`; }).join("")
       : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory, Poker oder Blackjack einladen, landen die Einladungen hier.</small></p>'}
-    <div class="sa-einst">${(() => { const e = fSAEinst(); return `<button type="button" data-sa-einst="ton" aria-pressed="${e.ton}">${e.ton ? "🔊" : "🔇"} Ton</button><button type="button" data-sa-einst="push" aria-pressed="${e.push}" title="Meldung vom Browser, auch wenn die Seite im Hintergrund ist">${e.push ? "🔔" : "🔕"} Browser-Benachrichtigung</button>`; })()}</div>
+    <div class="sa-einst">${(() => { const e = fSAEinst(); return `<button type="button" data-sa-einst="ton" aria-pressed="${e.ton}">${e.ton ? "🔊" : "🔇"} Ton</button>${typeof IN_APP !== "undefined" && IN_APP ? '<span class="sa-app">💻 In der App kommen Meldungen automatisch.</span>' : `<button type="button" data-sa-einst="push" aria-pressed="${e.push}" title="Meldung vom Browser, auch wenn die Seite im Hintergrund ist">${e.push ? "🔔" : "🔕"} Browser-Benachrichtigung</button>`}`; })()}</div>
     ${me.anfragen.length ? `<button type="button" class="sa-link" data-sa-freunde>👥 ${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen →</button>` : ""}`;
 }
 function fSAPanel(auf) {

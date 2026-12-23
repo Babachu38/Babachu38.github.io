@@ -73,6 +73,34 @@ document.addEventListener("click", async e => {
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
   window.kspielOeffnen?.(b.dataset.kspiel);
 }, true);
+// ---------- Desktop-App (Tauri): externe Links im Browser öffnen, Benachrichtigungen über das System ----------
+const IN_APP = !!(window.__TAURI__ && window.__TAURI__.core);
+if (IN_APP) {
+  document.documentElement.classList.add("in-app");
+  document.addEventListener("click", e => {
+    const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented) return;
+    let url; try { url = new URL(a.getAttribute("href"), location.href); } catch { return; }
+    if (!["http:", "https:", "mailto:"].includes(url.protocol)) return;
+    if (url.origin === location.origin && a.target !== "_blank") return;   // Links innerhalb der Seite bleiben in der App
+    e.preventDefault();
+    window.__TAURI__.opener?.openUrl(url.href).catch(() => {});
+  }, true);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-app-download]")) window.open("https://github.com/Babachu38/Babachu38.github.io/releases/latest", "_blank", "noopener"); });
+// Meldung vom Betriebssystem – nur wenn die App gerade nicht im Vordergrund ist
+async function appBenachrichtigen(titel, text) {
+  if (!IN_APP) return false;
+  try {
+    const T = window.__TAURI__, fenster = T.window?.getCurrentWindow?.();
+    const vorne = fenster ? (await fenster.isVisible()) && (await fenster.isFocused()) && !(await fenster.isMinimized()) : document.hasFocus();
+    if (vorne) return false;
+    const n = T.notification; if (!n) return false;
+    let ok = await n.isPermissionGranted(); if (!ok) ok = (await n.requestPermission()) === "granted";
+    if (ok) n.sendNotification({title: titel, body: text});
+    fenster?.requestUserAttention?.(2).catch(() => {});   // Taskleisten-Symbol blinkt
+    return ok;
+  } catch { return false; }
+}
 // Tagesrad: Punkt auf der Startseite und im Menü, solange heute noch nicht gedreht wurde
 function tagesradPunkt() {
   let da = false; try { da = lsGet("tagesrad", {}).tag !== berlinJetzt().tag; } catch {}
