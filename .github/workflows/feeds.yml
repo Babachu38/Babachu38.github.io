@@ -466,6 +466,23 @@ jobs:
                   time.sleep(0.3)
               return None
 
+          # ---------- DLC erkennen ----------
+          # Hier kannst du selbst nachhelfen: Titel genau so, wie sie auf ggapp heißen
+          DLC_JA = set()     # sind DLCs, auch wenn Wikidata das nicht weiß
+          DLC_NEIN = set()   # sind KEINE DLCs, auch wenn Wikidata das meint
+          DLC_TITEL = re.compile(r"\b(DLC|Season Pass|Expansion Pass|Add-?On|Soundtrack|Upgrade Pack|Costume Pack|Skin Pack|Character Pack)\b", re.I)
+          DLC_WORTE = ("expansion", "downloadable content", "dlc", "add-on", "add on", "season pass")
+          einfach = lambda t: re.sub(r"[^a-z0-9]", "", re.sub(r"[™®©]", "", t).lower())
+          def ist_dlc(titel):
+              """Wikidata-Beschreibung des passenden Eintrags, z. B. '2015 expansion pack for The Witcher 3'."""
+              sauber = re.sub(r"[™®©]", "", titel).strip()
+              for t in hole({"action": "wbsearchentities", "search": sauber, "language": "en", "type": "item", "limit": 7}).get("search", []):
+                  if einfach(t.get("label") or t.get("match", {}).get("text", "")) != einfach(sauber): continue
+                  b = (t.get("description") or "").lower()
+                  if "game" in b or any(w in b for w in DLC_WORTE):
+                      return any(w in b for w in DLC_WORTE)
+              return False
+
           def wikidata_info(qid):
               ent = hole({"action": "wbgetentities", "ids": qid, "props": "claims"})["entities"][qid]["claims"]
               def ids(p):
@@ -505,6 +522,20 @@ jobs:
                       if not info[feld] and w.get(feld):
                           info[feld] = w[feld]
                   sp.update({k: info[k] for k in ("jahr", "plattformen", "genres", "entwickler")})
+              # DLCs und Erweiterungen markieren (Babachudle und Higher or Lower lassen sie weg, das Gacha nicht)
+              dlc_datei = "data/dle-gg-dlc.json"
+              dlc = json.load(open(dlc_datei)) if os.path.exists(dlc_datei) else {}
+              neu_dlc = 0
+              for sp in spiele:
+                  if sp["id"] not in dlc and neu_dlc < 400:
+                      try:
+                          dlc[sp["id"]] = ist_dlc(sp["titel"]); neu_dlc += 1
+                      except Exception as e:
+                          print("DLC-Prüfung fehlgeschlagen:", sp["titel"], e)
+                      time.sleep(0.3)
+                  sp["dlc"] = (bool(dlc.get(sp["id"])) or bool(DLC_TITEL.search(sp["titel"])) or sp["titel"] in DLC_JA) and sp["titel"] not in DLC_NEIN
+              json.dump(dlc, open(dlc_datei, "w"), ensure_ascii=False)
+              print("DLCs:", [s["titel"] for s in spiele if s.get("dlc")])
               json.dump(wd, open(wd_datei, "w"), ensure_ascii=False)
               json.dump(spiele, open("data/dle-gg.json", "w"), ensure_ascii=False)
               leer = {f: sum(1 for s in spiele if not s[f]) for f in ("jahr", "plattformen", "genres", "entwickler")}
@@ -947,7 +978,8 @@ jobs:
               pfad = f"data/dle-{kat}.json"
               if not os.path.exists(pfad):
                   continue
-              ids = [a["id"] for a in json.load(open(pfad)) if a.get("wertung")]   # Ziel nur aus bewerteten Titeln
+              ids = [a["id"] for a in json.load(open(pfad)) if a.get("wertung") and not a.get("dlc")
+                     and a.get("typ") not in ("Special", "TV Special", "CM", "Music")]   # Ziel nur aus bewerteten Titeln, ohne Specials und DLCs
               # Einmal pro Tag festlegen und dann nicht mehr ändern
               if ids and stand.get(kat) not in ids:
                   stand[kat] = random.Random(f"babachu-{kat}-{heute}").choice(ids)

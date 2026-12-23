@@ -1763,43 +1763,96 @@ h4 small{color:#99a;font-weight:400;font-size:12px;margin-left:6px}
 .op-rituale{display:flex;gap:6px;justify-content:center;margin:4px 0 10px}
 .op-rituale button{min-height:38px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e8dcff;font:700 14px system-ui;cursor:pointer}
 .op-rituale button.an{background:linear-gradient(180deg,#8a1d2a,#4a0c14);border-color:#ff7a5a}
-.op-film{position:fixed;inset:0;z-index:300;background:radial-gradient(ellipse at 50% 60%,#1a0d12 0%,#05030a 70%);overflow:hidden;animation:opEin .4s ease}
+/* Opfer-Film: Ruine, Kerzen, brennende Karten, Magiekreis (CSS-3D, Kamera per JS) */
+.op-film{position:fixed;inset:0;z-index:300;background:#040308;overflow:hidden;animation:opEin .5s ease;
+  --stein:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .op-film.weg{animation:opAus .4s ease forwards}
-.op-kamera{position:absolute;inset:0;perspective:900px;perspective-origin:50% 40%}
-.op-welt{position:absolute;left:50%;top:55%;width:0;height:0;transform-style:preserve-3d;animation:opFahrt 5s cubic-bezier(.45,.05,.3,1) forwards}
-.op-boden{position:absolute;left:-600px;top:-600px;width:1200px;height:1200px;border-radius:50%;background:radial-gradient(circle,#2a1a22 0%,#140b10 45%,transparent 70%);transform:translateZ(-60px)}
-.op-kreis{position:absolute;left:-330px;top:-330px;width:660px;height:660px;border-radius:50%;border:2px solid color-mix(in srgb,var(--rc) 55%,transparent);box-shadow:0 0 40px color-mix(in srgb,var(--rc) 40%,transparent),inset 0 0 40px color-mix(in srgb,var(--rc) 30%,transparent);transform:translateZ(-59px);animation:opKreis 5s linear forwards}
-.op-altar{position:absolute;transform-style:preserve-3d}
-.op-sockel{position:absolute;left:-200px;top:-200px;width:400px;height:400px;border-radius:24px;background:linear-gradient(135deg,#3a3036,#1d171b);transform:translateZ(-58px);box-shadow:0 0 0 6px #2a2226,0 30px 80px rgba(0,0,0,.8)}
-.op-platte{position:absolute;left:-190px;top:-190px;width:380px;height:380px;border-radius:20px;transform-style:preserve-3d;background:repeating-linear-gradient(45deg,#4a3f45 0 14px,#433840 14px 28px);box-shadow:inset 0 0 50px rgba(0,0,0,.7);transform:translateZ(0)}
-.op-rune{position:absolute;inset:60px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--rc) 70%,#fff 10%);opacity:.6;animation:opDreh 8s linear infinite}
-.op-karte{position:absolute;left:50%;top:50%;width:62px;height:92px;margin:-46px 0 0 -31px;border-radius:7px;overflow:hidden;background:#222;border:2px solid var(--rc);box-shadow:0 0 14px var(--rc);
-  transform:rotateZ(var(--a)) translateY(calc(var(--r) * -1)) translateZ(2px);animation:opKarte 5s ease-in var(--d) forwards}
-.op-karte img{width:100%;height:100%;object-fit:cover}.op-karte b{display:grid;place-items:center;height:100%;font-size:9px;padding:4px;text-align:center}
-.op-kerze{position:absolute;width:0;height:0;transform-style:preserve-3d;transform:rotateZ(var(--a)) translateY(-250px)}
-.op-kerze::before{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#efe6d6;box-shadow:0 0 0 3px #cfc3ad}
-.op-kerze i{position:absolute;left:-7px;top:-34px;width:14px;height:26px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff 0 20%,#ffd36b 40%,#ff7a1a 70%,transparent 72%);
-  transform-origin:50% 100%;transform:rotateX(-90deg) translateZ(8px);filter:drop-shadow(0 0 10px #ff9a3a);animation:opFlamme .25s ease-in-out infinite alternate}
-.op-funken{position:absolute;transform-style:preserve-3d}
-.op-funken i{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ff8a3a;opacity:0;transform:translate3d(var(--x),var(--y),0);animation:opFunke 1.6s ease-out var(--d) forwards}
-.op-saeule{position:absolute;left:-90px;top:0;width:180px;height:700px;transform-origin:50% 0;transform:rotateX(-90deg);background:linear-gradient(0deg,transparent,color-mix(in srgb,var(--rc) 70%,#fff 30%) 20%,#fff 60%,transparent);filter:blur(12px);opacity:0;animation:opSaeule 5s ease-in forwards}
-.op-blitz{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,color-mix(in srgb,var(--rc) 60%,#fff) 40%,transparent 75%);opacity:0;animation:opBlitz 5s ease-in forwards;pointer-events:none}
+.op-kamera{position:absolute;inset:0;perspective:800px;overflow:hidden}
+.op-welt{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
+.op-welt i,.op-welt b{display:block}
+.op-g,.op-kz,.op-kk,.op-k{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.op-f{position:absolute;left:0;top:0;backface-visibility:hidden;background-color:#3b3438;background-image:var(--stein),linear-gradient(to top,rgba(0,0,0,.5),transparent 55%)}
+.op-f.f-v{background-color:#3a3236}.op-f.f-s{background-color:#2a2427}.op-f.f-h{background-color:#1f1a1d}.op-f.f-o{background-color:#4e4549;background-image:var(--stein)}
+.saeule .op-f.f-v,.saeule .op-f.f-s{background-image:var(--stein),radial-gradient(ellipse at 30% 100%,rgba(70,95,45,.35),transparent 40%),linear-gradient(to top,rgba(0,0,0,.55),transparent 50%),repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,rgba(255,255,255,.03) 3px 5px,transparent 5px 14px)}
+.saeule.vorn .op-f{background-color:#151215}
+.sockel .op-f.f-v{background-color:#352e32}.stein .op-f{background-color:#2f292c}
+.altar .op-f.f-v{background-color:#3e3539;background-image:var(--stein),linear-gradient(to top,rgba(0,0,0,.55),transparent 70%);box-shadow:inset 0 0 0 9px rgba(0,0,0,.22),inset 0 0 0 11px rgba(255,220,180,.05),inset 0 0 40px rgba(0,0,0,.5)}
+.altar.platte .op-f.f-o{background-color:#554a4f;background-image:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 30%,rgba(0,0,0,.45)),var(--stein)}
+/* Große Flächen in halber Auflösung, doppelt skaliert: spart viel Grafikspeicher und Rechenzeit */
+.op-boden{position:absolute;left:0;top:0;width:1800px;height:1000px;margin:-500px 0 0 -900px;transform:translate3d(0,0,-420px) rotateX(90deg) scale(2);
+  background-color:#29232a;background-image:radial-gradient(ellipse 55% 50% at 50% 72%,transparent 0,rgba(4,3,8,.35) 45%,rgba(4,3,8,.97) 100%),var(--stein),repeating-linear-gradient(0deg,rgba(0,0,0,.5) 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 2px,transparent 2px 60px);background-size:auto,90px 90px,auto,auto}
+.op-boden .op-licht{animation:none}
+.op-wand{position:absolute;left:0;top:0;width:1800px;height:500px;margin:-500px 0 0 -900px;transform-origin:50% 100%;transform:translate3d(0,0,-720px) scale(2);
+  background-color:#1d1a24;background-image:linear-gradient(to top,rgba(3,2,6,.75),transparent 45%,rgba(3,2,6,.5)),var(--stein),repeating-linear-gradient(0deg,rgba(0,0,0,.4) 0 1px,transparent 1px 29px),repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0 1px,transparent 1px 58px);background-size:auto,90px 90px,auto,auto}
+.op-fenster{position:absolute;top:95px;width:70px;height:145px;border-radius:35px 35px 0 0;background:linear-gradient(#0a1230,#141c3f 70%,#0b0f22);box-shadow:inset 0 0 0 3px #120f16,inset 0 0 15px rgba(0,0,0,.6),0 0 20px rgba(90,110,200,.15)}
+.op-fenster.mond{background:radial-gradient(circle at 62% 32%,#eef2ff 0 7px,rgba(180,195,255,.5) 8.5px,rgba(120,140,230,.15) 22px,transparent 40px),linear-gradient(#0c1536,#17204a 70%,#0b0f22)}
+.op-strahl{position:absolute;left:0;top:0;width:85px;height:450px;margin-left:-42.5px;transform-origin:50% 0;background:linear-gradient(rgba(150,170,255,.17),rgba(150,170,255,.05) 60%,transparent);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent)}
+.op-nebel{position:absolute;left:0;top:0;width:900px;height:425px;margin:-212.5px 0 0 -450px;transform:translate3d(0,-38px,-380px) rotateX(90deg) scale(4);pointer-events:none;
+  background:radial-gradient(ellipse 18% 12% at 20% 40%,rgba(130,140,180,.09),transparent),radial-gradient(ellipse 22% 14% at 65% 55%,rgba(130,140,180,.08),transparent),radial-gradient(ellipse 16% 10% at 85% 35%,rgba(130,140,180,.08),transparent),radial-gradient(ellipse 20% 12% at 40% 70%,rgba(130,140,180,.07),transparent);
+}
+/* Kerzen: runder Körper (dreht sich zur Kamera), echte Oberseite, Flamme mit Lichtschein, Lichtfleck darunter */
+.op-kz{width:70px;margin-left:-35px;transform-style:flat;transform-origin:50% 100%}
+.op-kz-k{position:absolute;bottom:0;border-radius:45% 45% 2px 2px/3px 3px 2px 2px;
+  background:radial-gradient(ellipse 50% 3px at 50% 2px,#fff2d2 60%,transparent 70%),linear-gradient(rgba(255,190,110,.55),transparent 35%),linear-gradient(90deg,#5e5045,#d9ccb2 30%,#fff5df 48%,#cbbca0 70%,#4c4138)}
+.op-kz-fl{position:absolute;left:0;width:70px;height:80px;
+  background:radial-gradient(circle at 50% 66%,rgba(255,175,80,.34),rgba(255,120,40,.1) 26%,transparent 48%)}
+.op-kz-fl b{position:absolute!important;left:29px;bottom:0;width:12px!important;height:26px!important}
+.op-kz-fl b,.op-zunge b{position:relative;width:100%;height:100%;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;transform-origin:50% 100%;
+  background:radial-gradient(ellipse at 50% 78%,#fff 0 13%,#ffe08a 27%,#ff9a2a 52%,rgba(255,70,0,0) 72%);filter:drop-shadow(0 0 5px rgba(255,140,40,.9));animation:opFlacker .17s ease-in-out var(--d) infinite alternate}
+.op-licht{position:absolute;left:0;top:0;width:var(--w);height:var(--w);margin:calc(var(--w) / -2) 0 0 calc(var(--w) / -2);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,150,60,.3),rgba(255,110,40,.1) 40%,transparent 70%);animation:opHalo 1.9s ease-in-out var(--d) infinite alternate}
+@keyframes opFlacker{from{transform:scale(.9,.86) skewX(-4deg)}to{transform:scale(1.06,1.12) skewX(4deg)}}
+@keyframes opHalo{from{opacity:.72}to{opacity:1}}
+/* Schwebende Karten, die von unten nach oben verbrennen */
+.op-k{transform-style:flat;width:240px;height:300px;margin:-150px 0 0 -120px;animation:opSchweb 3.1s ease-in-out var(--d) infinite alternate}
+@keyframes opSchweb{from{transform:translateY(-8px) rotateY(-6deg) rotateZ(-1.5deg)}to{transform:translateY(8px) rotateY(6deg) rotateZ(1.5deg)}}
+.op-kbild{position:absolute;left:78px;top:88px;width:84px;height:124px;border-radius:7px;overflow:hidden;background:#1c1620;border:2px solid var(--rc);box-sizing:border-box;
+  -webkit-mask-image:var(--bm);mask-image:var(--bm);-webkit-mask-size:100% 300%;mask-size:100% 300%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:0 -52px;mask-position:0 -52px}
+.op-kbild img{display:block;width:100%;height:100%;object-fit:cover}
+.op-kbild b{display:grid;place-items:center;height:100%;padding:6px;font:700 10px system-ui;color:#eee;text-align:center}
+.op-kohle{position:absolute;left:0;top:0;right:0;height:46px;opacity:0;background:linear-gradient(transparent,rgba(40,12,0,.75) 55%,rgba(20,4,0,.95) 82%,#ff8a2a 100%)}
+.op-kk.brennt .op-kohle{opacity:1}
+/* Brandkante: eine Zone mit Glut und Flammen, die per transform an der Kante entlangläuft */
+.op-zone{position:absolute;left:70px;top:88px;width:100px;height:0;opacity:0}
+.op-brand{position:absolute;left:0;top:-11px;width:100px;height:22px;border-radius:50%;filter:blur(2px);background:radial-gradient(ellipse,#fff2b0,#ffa733 30%,rgba(255,80,0,.55) 58%,transparent 72%)}
+.op-zunge{position:absolute;bottom:-5px}
+/* Lichtschein hinter der Karte: Hintergrund des Kartenbehälters (--ga erbt nicht, damit Änderungen billig bleiben) */
+@property --ga{syntax:"<number>";inherits:false;initial-value:0}
+.op-k{--gc:var(--rc);background:radial-gradient(closest-side,color-mix(in srgb,var(--gc) calc(var(--ga) * 100%),transparent),transparent)}
+.op-kk.brennt .op-k{--gc:#ff8a2a}
+.op-klicht{position:absolute;top:0;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;opacity:0;transition:opacity .4s;
+  background:radial-gradient(circle,rgba(255,140,50,.45),rgba(255,100,30,.12) 45%,transparent 70%)}
+.op-klicht.an{opacity:1}
+.op-glut{position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ffd27a;box-shadow:0 0 6px 2px rgba(255,120,30,.85);opacity:0;
+  animation:opGlut var(--t) cubic-bezier(.25,.6,.4,1) var(--w) forwards}
+.op-glut.mg{background:#fff;box-shadow:0 0 8px 3px var(--rc);animation-timing-function:cubic-bezier(.5,0,.8,.6)}
+@keyframes opGlut{0%{opacity:0;transform:translate3d(var(--x),var(--y),var(--z))}12%{opacity:1}80%{opacity:.9}
+  100%{opacity:0;transform:translate3d(calc(var(--x) + var(--dx)),calc(var(--y) + var(--dy)),calc(var(--z) + var(--dz)))}}
+/* Magiekreis auf dem Altar, Lichtsäule und die neuen Karten */
+.op-flaeche{position:absolute;width:0;height:0}
+.op-mk{position:absolute;left:0;top:0;width:250px;height:250px;margin:-125px 0 0 -125px}
+.op-mk svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 2px var(--rc)) drop-shadow(0 0 8px var(--rc))}
+.op-mk path{fill:none;stroke:color-mix(in srgb,var(--rc) 55%,#fff);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.op-mk .op-z{stroke-dasharray:1 1;stroke-dashoffset:1}
+.op-mk .op-rn{stroke-width:1.1;opacity:0;transition:opacity .35s}.op-mk .op-rn.an{opacity:1}
+.op-mk.voll svg{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 10px var(--rc)) drop-shadow(0 0 26px var(--rc))}
+.op-mk.voll .op-mk-a{animation:opDreh 10s linear infinite}.op-mk.voll .op-mk-b{animation:opDreh 14s linear infinite reverse}
+.op-mk-licht{position:absolute;left:0;top:0;width:270px;height:270px;margin:-135px 0 0 -135px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,color-mix(in srgb,var(--rc) 55%,transparent),color-mix(in srgb,var(--rc) 18%,transparent) 45%,transparent 70%)}
+.op-saeule{position:absolute;left:0;top:0;width:200px;height:950px;margin:-950px 0 0 -100px;opacity:0;display:none;transform-origin:50% 100%;transform:translateY(-134px);
+  background:linear-gradient(to top,transparent,#fff 3%,color-mix(in srgb,var(--rc) 75%,#fff) 8%,color-mix(in srgb,var(--rc) 35%,transparent) 40%,transparent 92%);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(90deg,transparent,#000 32%,#000 68%,transparent)}
+.op-nk{position:absolute;left:0;top:0;width:72px;height:106px;margin:-53px 0 0 -36px;border-radius:8px;border:2px solid var(--rc);box-sizing:border-box;opacity:0;
+  background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--rc) 60%,transparent) 0 9px,transparent 10px),repeating-linear-gradient(45deg,#3a1018 0 8px,#2a0a12 8px 16px);box-shadow:0 0 24px var(--rc),inset 0 0 14px rgba(0,0,0,.6)}
+.op-staub,.op-vign,.op-blitz{position:absolute;inset:0;pointer-events:none}
+.op-staub i{position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(205,212,255,.55);box-shadow:0 0 4px rgba(205,212,255,.4);animation:opStaub var(--t) linear var(--d) infinite}
+@keyframes opStaub{0%{transform:translate(0,0);opacity:0}20%{opacity:.8}80%{opacity:.6}100%{transform:translate(60px,-120px);opacity:0}}
+.op-vign{background:radial-gradient(ellipse at 50% 52%,transparent 38%,rgba(2,1,5,.7) 80%,#020105 100%)}
+.op-blitz{background:radial-gradient(circle at 50% 50%,#fff,color-mix(in srgb,var(--rc) 60%,#fff) 40%,color-mix(in srgb,var(--rc) 40%,#000) 85%);opacity:0}
 .op-weiter{position:absolute;right:18px;bottom:18px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.4);color:#fff;font:600 14px system-ui;cursor:pointer}
 @keyframes opEin{from{opacity:0}}@keyframes opAus{to{opacity:0}}@keyframes opDreh{to{transform:rotate(360deg)}}
-@keyframes opFahrt{
-  0%{transform:translateZ(-700px) rotateX(78deg) rotateZ(-70deg)}
-  30%{transform:translateZ(-260px) rotateX(70deg) rotateZ(-10deg)}
-  55%{transform:translateZ(-120px) rotateX(58deg) rotateZ(60deg)}
-  78%{transform:translateZ(40px) rotateX(22deg) rotateZ(140deg)}
-  100%{transform:translateZ(120px) rotateX(0deg) rotateZ(180deg)}}
-@keyframes opKreis{0%,40%{opacity:.2}70%,100%{opacity:1}}
-@keyframes opKarte{0%,52%{filter:none;opacity:1}62%{filter:brightness(1.8) saturate(1.6);box-shadow:0 0 30px 8px var(--rc)}
-  76%{filter:brightness(3) sepia(1) hue-rotate(-20deg);opacity:.9;transform:rotateZ(var(--a)) translateY(calc(var(--r) * -.6)) translateZ(40px) scale(.8)}
-  88%,100%{opacity:0;transform:rotateZ(var(--a)) translateY(0) translateZ(160px) scale(.2)}}
-@keyframes opFlamme{from{transform:rotateX(-90deg) translateZ(8px) scaleY(.9)}to{transform:rotateX(-90deg) translateZ(8px) scaleY(1.12) skewX(4deg)}}
-@keyframes opFunke{0%{opacity:0;transform:translate3d(var(--x),var(--y),0)}15%{opacity:1}100%{opacity:0;transform:translate3d(calc(var(--x) * .3),calc(var(--y) * .3),260px)}}
-@keyframes opSaeule{0%,68%{opacity:0}82%{opacity:.95}100%{opacity:.6}}
-@keyframes opBlitz{0%,84%{opacity:0}94%{opacity:1}100%{opacity:.9}}
 .op-wahl{text-align:center;padding:10px 0 20px;animation:auftauchen .5s}
 .op-wahl h3{margin:0 0 4px;font-family:"Marcellus SC",serif;font-size:24px;letter-spacing:.06em;color:#f0e6ff;text-shadow:0 0 18px var(--rc)}
 .op-wahl-karten{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;margin-top:18px;perspective:1000px}

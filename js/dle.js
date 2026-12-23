@@ -6,6 +6,9 @@ const mengeVgl = (a, b) => {
   const gleich = a.filter(x => b.includes(x)).length;
   return [gleich === a.length && gleich === b.length ? "gruen" : gleich ? "gelb" : "rot", a.join(", "), ""];
 };
+// Ohne Anime-Specials (auch Werbespots und Musikvideos) und ohne Spiele-DLCs – die markiert die GitHub Action
+const SPECIAL_TYPEN = ["Special", "TV Special", "CM", "Music"];
+const spielRaus = a => SPECIAL_TYPEN.includes(a.typ) || !!a.dlc;
 const KATEGORIEN = {
   mal: { name: "Anime", datei: "data/dle-mal.json", platzhalter: "Anime aus meiner Liste eingeben …", spalten: [
     ["Typ", (t, z) => [t.typ === z.typ ? "gruen" : "rot", t.typ, ""]],
@@ -48,7 +51,7 @@ async function dleStarten(kat, modus = "taeglich") {
   dle.el.classList.add("offen"); document.body.style.overflow = "hidden";
   if (!dle.daten[kat]) {
     dle.info.textContent = "Lädt …"; dle.zeilen.innerHTML = ""; dle.ende.innerHTML = ""; dle.hinweis.innerHTML = "";
-    try { const r = await fetch(K().datei + "?t=" + Date.now()); if (!r.ok) throw 0; dle.daten[kat] = (await r.json()).filter(a => a.titel); }
+    try { const r = await fetch(K().datei + "?t=" + Date.now()); if (!r.ok) throw 0; dle.daten[kat] = (await r.json()).filter(a => a.titel && !spielRaus(a)); }
     catch { dle.daten[kat] = []; }
   }
   if (dleListe().filter(a => a.wertung).length < 2) {

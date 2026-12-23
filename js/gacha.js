@@ -888,23 +888,179 @@ function opfern(ritual, typ) {
   opferFilm(geopfert, typ, () => opferWahlZeigen(true));
 }
 
-// ----- 3D-Kamerafahrt über den Altar mit den geopferten Karten -----
+// ----- Opfer-Film: verlassene Ruine bei Kerzenlicht. Die Karten schweben senkrecht über dem Altar und verbrennen
+// einzeln, während die Kamera seitlich an ihnen vorbeifährt. Ihre Glut zeichnet einen Magiekreis auf den Altar,
+// aus dem am Ende die neuen Karten aufsteigen. Alles echtes CSS-3D, die Kamera wird pro Bild gesetzt. -----
 function opferFilm(ids, typ, fertig) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return fertig();
-  const n = ids.length, karten = ids.map((id, i) => { const k = g.nachId[id], a = i / n * 360, r = n > 6 ? 150 : 120;
-    return `<div class="op-karte" style="--a:${a}deg;--r:${r}px;--d:${(i * .09).toFixed(2)}s;--rc:${R[k.r].c}">${k.bild ? `<img src="${esc(k.bild)}" alt="">` : `<b>${esc(k.titel)}</b>`}</div>`; }).join("");
-  const kerzen = Array.from({length: 8}, (_, i) => `<div class="op-kerze" style="--a:${i * 45 + 22.5}deg"><i></i></div>`).join("");
-  const funken = Array.from({length: 26}, (_, i) => `<i style="--x:${(Math.random() * 300 - 150).toFixed(0)}px;--y:${(Math.random() * 300 - 150).toFixed(0)}px;--d:${(2.6 + Math.random() * 1.2).toFixed(2)}s"></i>`).join("");
+  const n = ids.length, S = 112, L = (n - 1) * S, kx = i => i * S - L / 2;
+  const zuf = (a, b) => a + Math.random() * (b - a), r1 = v => Math.round(v * 10) / 10;
+  const T0 = 1.6, DT = .36, BD = 1.05, TB = T0 + (n - 1) * DT + BD, ENDE = TB + 3.1;
+  const KARTE_Y = -262, ALTAR_O = -125;                          // Höhe der Karten / Oberkante Altar (y zeigt nach unten)
+
+  // ---- Bausteine ----
+  const fl = (w, h, tr, c, innen = "") => `<i class="op-f ${c}" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform:${tr}">${innen}</i>`;
+  // Quader aus einzelnen Flächen. Die Kamera bleibt immer vor der Szene, daher meist ohne Rückseite (weniger Ebenen = flüssiger)
+  const box = (x, y, z, w, h, d, c = "", rot = "", seiten = "vso", oben = "") =>
+    `<div class="op-g ${c}" style="transform:translate3d(${r1(x)}px,${r1(y)}px,${r1(z)}px) ${rot}">`
+    + (seiten.includes("v") ? fl(w, h, `translateZ(${d / 2}px)`, "f-v") : "") + (seiten.includes("h") ? fl(w, h, `translateZ(${-d / 2}px) rotateY(180deg)`, "f-h") : "")
+    + (seiten.includes("s") ? fl(d, h, `translateX(${w / 2}px) rotateY(90deg)`, "f-s") + fl(d, h, `translateX(${-w / 2}px) rotateY(-90deg)`, "f-s") : "")
+    + (seiten.includes("o") ? fl(w, d, `translateY(${-h / 2}px) rotateX(90deg)`, "f-o", oben) : "") + `</div>`;
+  const bodenFl = [], altarFl = [];
+  const licht = (x, y, z, w) => { const b = y === 0 ? 2 : 1;   // der Boden ist in halber Auflösung gezeichnet (und doppelt skaliert)
+    (b === 2 ? bodenFl : altarFl).push(`<i class="op-licht" style="--w:${w / b}px;--d:${zuf(-2, 0).toFixed(2)}s;left:${r1(x / b)}px;top:${r1(z / b)}px"></i>`); return ""; };
+  // Kerze = eine Fläche, die sich zur Kamera dreht (runder Körper durch Schattierung, Flamme mit Schein darüber)
+  const kerze = (x, y, z, h) => { const w = r1(zuf(9, 15));
+    return `<div class="op-kz" style="height:${h + 78}px;margin-top:${-h - 78}px;transform:translate3d(${r1(x)}px,${y}px,${r1(z)}px);--d:${zuf(-1, 0).toFixed(2)}s">`
+      + `<i class="op-kz-k" style="width:${w}px;height:${h}px;left:${35 - w / 2}px"></i><i class="op-kz-fl" style="bottom:${h - 3}px"><b></b></i></div>`; };
+  const gruppe = (x, y, z, anz, hMin, hMax, streu) => Array.from({length: anz}, () => kerze(x + zuf(-streu, streu), y, z + zuf(-streu * .6, streu * .6), Math.round(zuf(hMin, hMax)))).join("") + licht(x, y, z, 260 + anz * 30);
+
+  // ---- Ruine: Boden, Rückwand mit Bogenfenstern und Mondlicht, Säulen (teils zerbrochen), Trümmer, Nebel ----
+  const zacken = Array.from({length: 37}, (_, i) => `${(i / 36 * 100).toFixed(1)}% ${(i % 2 ? zuf(4, 26) : zuf(0, 12)).toFixed(1)}%`).join(",");
+  const fenster = [-1260, -840, -420, 0, 420, 840, 1260].map((x, i) => `<span class="op-fenster${i === 5 ? " mond" : ""}" style="left:${(1800 + x - 70) / 2}px"></span>`).join("");
+  const strahlen = [-1260, -840, 840, 1260].map(x => `<i class="op-strahl" style="transform:translate3d(${x}px,-560px,-710px) rotateX(56deg) scale(2)"></i>`).join("");
+  const AB = Math.max(560, L + 220);                              // Länge des Altars
+  let saeulen = "", truemmer = "", kerzen = "";
+  for (let x = -1500, i = 0; x <= 1500; x += 375, i++) {
+    const z = -470 + (i % 2) * 40, ganz = i % 3 === 1, h = ganz ? 640 : Math.round(zuf(170, 430));
+    saeulen += box(x, -12, z, 100, 24, 100, "sockel") + box(x, -24 - h / 2, z, 70, h, 70, "saeule", "", ganz ? "vs" : "vso");
+    if (ganz) saeulen += box(x, -24 - h - 16, z, 104, 32, 104, "sockel", "", "vs");
+    else {
+      saeulen += box(x + zuf(-6, 6), -24 - h - 14, z, 62, 26, 62, "saeule", `rotateZ(${zuf(-25, 25).toFixed(0)}deg) rotateX(${zuf(-20, 20).toFixed(0)}deg)`);
+      truemmer += box(x + zuf(60, 140) * (Math.random() < .5 ? -1 : 1), -35, z + zuf(70, 160), 70, zuf(110, 190), 70, "saeule", `rotateZ(90deg) rotateX(${zuf(0, 180).toFixed(0)}deg)`, "vsh");
+    }
+    if (i % 2 === 0) kerzen += gruppe(x + 60, 0, z + 90, 3, 22, 58, 26);
+  }
+  for (let i = 0, x, z; i < 9; i++) {
+    do { x = zuf(-1500, 1500); z = zuf(-380, 200); } while (Math.abs(x) < AB / 2 + 140 && z > -230);   // nicht im/am Altar
+    const s = zuf(14, 42); truemmer += box(x, -s / 2, z, s * zuf(1, 1.8), s, s * zuf(.8, 1.4), "stein", `rotateY(${zuf(0, 90).toFixed(0)}deg) rotateZ(${zuf(-12, 12).toFixed(0)}deg)`); }
+  for (const x of [-1350, -760, 760, 1350]) kerzen += gruppe(x, 0, 120 + zuf(-40, 40), 3, 18, 64, 34);
+
+  // ---- Altar: langer Steinblock, Kerzen an den Rändern, Magiekreis in der Mitte ----
+  for (let x = -AB / 2 + 34; x <= AB / 2 - 30; x += zuf(90, 140)) {
+    if (Math.abs(x) < 150) continue;
+    kerzen += kerze(x, ALTAR_O, 112 + zuf(-6, 6), Math.round(zuf(18, 46))) + (Math.random() < .45 ? kerze(x + zuf(-14, 14), ALTAR_O, -110 + zuf(-6, 6), Math.round(zuf(24, 60))) : "");
+    kerzen += licht(x, ALTAR_O, 0, 200);
+  }
+  for (const s of [-1, 1]) kerzen += gruppe(s * (AB / 2 + 70), 0, 150, 4, 30, 90, 30);
+
+  // Magiekreis als SVG: jede Linie wird nach und nach "gezeichnet"
+  const kreisPfad = r => `M0 ${-r}A${r} ${r} 0 1 1 0 ${r}A${r} ${r} 0 1 1 0 ${-r}`;
+  const vieleck = (r, k, start) => "M" + Array.from({length: k}, (_, i) => { const a = start + i / k * Math.PI * 2; return `${r1(Math.sin(a) * r)} ${r1(-Math.cos(a) * r)}`; }).join("L") + "Z";
+  const linien = [[kreisPfad(97), 0], [kreisPfad(80), .07], [vieleck(78, 3, 0), .24], [vieleck(78, 3, Math.PI), .34], [kreisPfad(46), .46], [vieleck(46, 6, Math.PI / 6), .55], [kreisPfad(20), .66], [vieleck(20, 4, 0), .74], [kreisPfad(6), .82]];
+  const rune = () => { const p = [`M0 -5V5`]; for (let j = 0, m = 1 + (Math.random() * 2 | 0); j < m; j++) { const y = r1(zuf(-5, 3)), s = Math.random() < .5 ? -1 : 1; p.push(Math.random() < .5 ? `M0 ${y}L${s * 3.5} ${r1(y + zuf(1.5, 3.5))}` : `M${s * 3.5} ${y}L0 ${r1(y + 3)}L${-s * 3.5} ${r1(y + 6)}`); } return p.join(""); };
+  const runen = Array.from({length: 18}, (_, j) => `<path class="op-rn" data-s="${(.1 + j / 18 * .62).toFixed(3)}" d="${rune()}" transform="rotate(${j * 20}) translate(0 -88.5)"/>`).join("");
+  const kreis = `<div class="op-mk"><svg viewBox="-100 -100 200 200"><g class="op-mk-a">${linien.slice(0, 2).map(([d, s]) => `<path class="op-z" pathLength="1" data-s="${s}" d="${d}"/>`).join("")}${runen}</g>`
+    + `<g class="op-mk-b">${linien.slice(2).map(([d, s]) => `<path class="op-z" pathLength="1" data-s="${s}" d="${d}"/>`).join("")}</g></svg></div>`
+    + `<i class="op-mk-licht"></i>` + ids.map((_, i) => `<i class="op-klicht" style="left:${kx(i)}px"></i>`).join("");
+  // Oberseite des Altars: Magiekreis, Kerzenlicht und Feuerschein liegen direkt in der Steinplatte
+  const altar = box(0, -55, 0, AB, 110, 230, "altar", "", "vs")
+    + box(0, ALTAR_O + 10, 0, AB + 34, 20, 270, "altar platte", "", "vso", `<span class="op-flaeche" style="left:${(AB + 34) / 2}px;top:135px">${altarFl.join("")}${kreis}</span>`)
+    + box(-AB / 2 + 30, -8, 0, 90, 16, 290, "sockel", "", "vs") + box(AB / 2 - 30, -8, 0, 90, 16, 290, "sockel", "", "vs")
+    + `<i class="op-saeule"></i>` + [0, 1, 2].map(() => `<i class="op-nk"></i>`).join("");
+
+  // ---- Die geopferten Karten ----
+  const karten = ids.map((id, i) => { const k = g.nachId[id] || {};
+    return `<div class="op-kk" style="transform:translate3d(${kx(i)}px,${KARTE_Y}px,${i % 2 ? -30 : 0}px);--rc:${(R[k.r] || R[typ]).c}">`
+      + `<div class="op-k" style="--d:${(-i * .73).toFixed(2)}s"><div class="op-kbild">${k.bild ? `<img src="${esc(k.bild)}" alt="" decoding="async">` : `<b>${esc(k.titel || "")}</b>`}<i class="op-kohle"></i></div>`
+      + `<div class="op-zone"><i class="op-brand"></i>${Array.from({length: 7}, (_, j) => { const w = Math.round(zuf(9, 17)), h = Math.round(zuf(16, 34));
+          return `<i class="op-zunge" style="left:${Math.round(16 + j * 12 + zuf(-4, 4) - w / 2)}px;width:${w}px;height:${h}px;--d:${zuf(-.3, 0).toFixed(2)}s"><b></b></i>`; }).join("")}</div></div></div>`; }).join("");
+  // Brandkante: unregelmäßige Welle als Maske, damit die Karte nicht mit gerader Linie verbrennt
+  let welle = "M0 0H100V150";
+  for (let x = 100; x >= 0; x -= 4) welle += `L${x} ${(150 + zuf(-7, 7)).toFixed(1)}`;
+  const maske = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300" preserveAspectRatio="none"><filter id="b"><feGaussianBlur stdDeviation="1.4"/></filter><path filter="url(#b)" d="${welle}Z"/></svg>`)}")`;
+  const staub = Array.from({length: 30}, () => `<i style="left:${zuf(0, 100).toFixed(1)}%;top:${zuf(0, 100).toFixed(1)}%;--t:${zuf(9, 18).toFixed(1)}s;--d:${zuf(-18, 0).toFixed(1)}s"></i>`).join("");
+
   const el = document.createElement("div");
-  el.className = "op-film"; el.style.setProperty("--rc", R[typ].c);
-  el.innerHTML = `<div class="op-kamera"><div class="op-welt"><div class="op-boden"></div><div class="op-kreis"></div>${kerzen}
-      <div class="op-altar"><div class="op-sockel"></div><div class="op-platte"><div class="op-rune"></div>${karten}</div></div>
-      <div class="op-funken">${funken}</div><div class="op-saeule"></div></div></div>
-    <div class="op-blitz"></div><button type="button" class="op-weiter">Überspringen ›</button>`;
+  el.className = "op-film"; el.style.setProperty("--rc", R[typ].c); el.style.setProperty("--bm", maske);
+  el.innerHTML = `<div class="op-kamera"><div class="op-welt"><i class="op-boden"><span class="op-flaeche" style="left:900px;top:710px">${bodenFl.join("")}</span></i><div class="op-wand" style="clip-path:polygon(${zacken},100% 100%,0 100%)">${fenster}</div>${strahlen}
+      ${saeulen}${truemmer}${altar}${kerzen}${karten}<i class="op-nebel"></i></div></div>
+    <div class="op-staub">${staub}</div><div class="op-vign"></div><div class="op-blitz"></div><button type="button" class="op-weiter">Überspringen ›</button>`;
   document.body.append(el);
-  let zu = false; const ende = () => { if (zu) return; zu = true; el.classList.add("weg"); setTimeout(() => el.remove(), 400); fertig(); };
+  const welt = el.querySelector(".op-welt"), blitz = el.querySelector(".op-blitz"), mk = el.querySelector(".op-mk"), mkLicht = el.querySelector(".op-mk-licht"), saeule = el.querySelector(".op-saeule");
+  const kk = [...el.querySelectorAll(".op-kk")], kteile = kk.map(k => ({k: k.querySelector(".op-k"), bild: k.querySelector(".op-kbild"), kohle: k.querySelector(".op-kohle"), zone: k.querySelector(".op-zone")})), kl2 = [...el.querySelectorAll(".op-klicht")], striche = [...el.querySelectorAll(".op-z")].map(p => [p, +p.dataset.s]), rn = [...el.querySelectorAll(".op-rn")].map(p => [p, +p.dataset.s]);
+  const neue = [...el.querySelectorAll(".op-nk")], zustand = kk.map(() => 0);
+  // Stil nur setzen, wenn sich der Wert ändert (spart Neuberechnungen)
+  const alt = new Map(), setze = (e, k, v) => { const m = alt.get(e) || (alt.set(e, {}), alt.get(e)); if (m[k] === v) return; m[k] = v; k.startsWith("--") ? e.style.setProperty(k, v) : e.style[k] = v; };
+  const zurKamera = [...el.querySelectorAll(".op-kz, .op-saeule")].map(e => [e, e.style.transform || "translateY(-134px)"]);
+
+  // Glut: steigt auf, ein Teil fliegt in den Kreis und "füttert" ihn
+  const glut = i => {
+    let h = ""; const x = kx(i);
+    for (let j = 0; j < 8; j++) {
+      const inKreis = j < 3, sx = x + zuf(-38, 38), sy = KARTE_Y + zuf(-50, 60), sz = zuf(-6, 6);
+      const [dx, dy, dz] = inKreis ? [-sx + zuf(-60, 60), ALTAR_O - 2 - sy, zuf(-60, 60) - sz] : [zuf(-50, 50), -zuf(140, 320), zuf(-40, 60)];
+      h += `<i class="op-glut${inKreis ? " mg" : ""}" style="--x:${r1(sx)}px;--y:${r1(sy)}px;--z:${r1(sz)}px;--dx:${r1(dx)}px;--dy:${r1(dy)}px;--dz:${r1(dz)}px;--t:${zuf(inKreis ? 1 : 1.4, inKreis ? 1.5 : 2.6).toFixed(2)}s;--w:${zuf(0, .4).toFixed(2)}s"></i>`;
+    }
+    welt.insertAdjacentHTML("beforeend", h);
+    const neu = [...welt.querySelectorAll(".op-glut:not(.da)")]; neu.forEach(e => e.classList.add("da"));
+    setTimeout(() => neu.forEach(e => e.remove()), 3200);
+  };
+
+  // ---- Kamera ----
+  const P = Math.round(Math.min(800, Math.max(380, innerWidth * .9))), lerp = (a, b, f) => a + (b - a) * f, kl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const nah = innerWidth < 700 ? .8 : 1;                         // auf dem Handy etwas näher ran
+  const ziel = t => {
+    if (t < T0 - .8) return [[kx(0) - 330, -320, 600], [kx(0) - 40, -235, 0]];
+    if (t < TB - .25) {
+      const x = kl((t - T0) / DT + .55, -1.2, n - 1 + .3) * S - L / 2;
+      return [[x - 120 * nah, -238, 455 * nah], [x + 55, -228, 0]];
+    }
+    return [[0, -600, 345], [0, t > TB + .95 ? -250 : -128, 0]];
+  };
+  let cam = [kx(0) - 860, -430, 620], blick = [kx(0) - 380, -200, 0], start = null, vorher = 0, raf = 0, zu = false;
+  const bild = jetzt => {
+    if (zu) return;
+    if (start === null) start = vorher = jetzt;
+    const t = (jetzt - start) / 1000, dt = Math.min(.05, (jetzt - vorher) / 1000); vorher = jetzt;
+    const [zp, zb] = ziel(t), fp = 1 - Math.exp(-dt * (t > TB - .25 ? 1.7 : 2.6)), fb = 1 - Math.exp(-dt * 3.2);
+    cam = cam.map((v, i) => lerp(v, zp[i], fp)); blick = blick.map((v, i) => lerp(v, zb[i], fb));
+    const wx = Math.sin(t * 1.3) * 4, wy = Math.sin(t * 1.9 + 1) * 3;           // leichtes Schwanken wie aus der Hand
+    const dx = blick[0] - cam[0], dy = blick[1] - cam[1], dz = blick[2] - cam[2];
+    const yaw = Math.atan2(dx, -dz), pitch = Math.atan2(-dy, Math.hypot(dx, dz));
+    welt.style.transform = `translateZ(${P}px) rotateX(${pitch.toFixed(4)}rad) rotateY(${yaw.toFixed(4)}rad) translate3d(${(-cam[0] - wx).toFixed(1)}px,${(-cam[1] - wy).toFixed(1)}px,${(-cam[2]).toFixed(1)}px)`;
+    // Kerzen und Lichtsäule zur Kamera drehen (direkt pro Element: eine geerbte Variable würde jedes Bild alle Elemente neu berechnen)
+    const dreh = ` rotateY(${(-yaw).toFixed(3)}rad)`;
+    for (const [e, basis] of zurKamera) setze(e, "transform", basis + dreh);
+    // Karten: erst aufglühen, dann von unten nach oben verbrennen
+    let summe = 0;
+    kk.forEach((k, i) => {
+      const ts = T0 + i * DT, p = kl((t - ts) / BD), v = kl((t - ts + .55) / .55);
+      summe += p;
+      const tl = kteile[i], y = (124 * (1 - (p * 1.16 - .08))).toFixed(1);   // Höhe der Brandkante in der Karte
+      if (p > 0 && p < 1) {
+        setze(tl.bild, "webkitMaskPosition", `0 ${(y - 186).toFixed(1)}px`); setze(tl.bild, "maskPosition", `0 ${(y - 186).toFixed(1)}px`);
+        setze(tl.kohle, "transform", `translateY(${(y - 44).toFixed(1)}px)`); setze(tl.zone, "transform", `translateY(${y}px)`);
+      }
+      setze(tl.zone, "opacity", p > 0 && p < 1 ? kl((1 - p) * 9).toFixed(2) : "0");
+      setze(tl.k, "--ga", (p >= 1 ? 0 : p > 0 ? .55 : v * .45).toFixed(2));
+      if (p >= 1) setze(tl.bild, "visibility", "hidden");
+      if (p > 0 && zustand[i] === 0) { zustand[i] = 1; k.classList.add("brennt"); kl2[i].classList.add("an"); glut(i); }
+      if (p >= 1 && zustand[i] === 1) { zustand[i] = 2; k.classList.replace("brennt", "asche"); kl2[i].classList.remove("an"); }
+    });
+    // Magiekreis wächst mit jeder verbrannten Karte, danach läuft er voll
+    const fort = Math.max(summe / n, kl((t - TB + .2) / .8) ) * 1.15;
+    for (const [p, s] of striche) setze(p, "strokeDashoffset", (1 - kl((fort - s) / .3)).toFixed(3));
+    for (const [p, s] of rn) if (fort > s && !p.classList.contains("an")) p.classList.add("an");
+    setze(mkLicht, "opacity", kl(fort * .7 + kl((t - TB) / .6) * .5, 0, 1).toFixed(2));
+    if (t > TB + .1) mk.classList.add("voll");
+    setze(saeule, "display", t > TB + .45 ? "block" : "none");
+    setze(saeule, "opacity", (kl((t - TB - .5) / .7) * (1 - .4 * kl((t - TB - 1.8) / 1))).toFixed(2));
+    // Drei neue (verdeckte) Karten steigen aus dem Kreis
+    neue.forEach((nk, i) => {
+      const f = kl((t - TB - .9 - i * .12) / 1.2), e = 1 - (1 - f) ** 3;
+      if (f <= 0) return;
+      setze(nk, "opacity", kl(f * 3).toFixed(2));
+      setze(nk, "transform", `translate3d(${((i - 1) * 105 * e).toFixed(1)}px,${(ALTAR_O - 30 - 190 * e).toFixed(1)}px,${(20 * e).toFixed(1)}px) rotateY(${((1 - e) * 540 + (i - 1) * -12 * e).toFixed(1)}deg) scale(${(.4 + .6 * e).toFixed(3)})`);
+    });
+    setze(blitz, "opacity", kl((t - TB - 2.45) / .45).toFixed(2));
+    if (t >= ENDE) return ende();
+    raf = requestAnimationFrame(bild);
+  };
+  const ende = () => { if (zu) return; zu = true; cancelAnimationFrame(raf); el.classList.add("weg"); setTimeout(() => el.remove(), 400); fertig(); };
   el.querySelector(".op-weiter").addEventListener("click", ende);
-  setTimeout(ende, 5200);
+  el.querySelector(".op-kamera").style.perspective = P + "px";
+  raf = requestAnimationFrame(bild);
 }
 // Auswahl: 3 verdeckte Karten drehen sich um, eine darf man nehmen
 function opferWahlZeigen(neu) {

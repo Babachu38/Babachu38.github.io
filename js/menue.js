@@ -31,7 +31,10 @@ async function spielStarten(m) {
     try {
       const r = await fetch(`data/hl-${m}.json?t=${Date.now()}`);
       if (!r.ok) throw 0;
-      daten[m] = (await r.json()).filter(x => x.titel && x.wert);
+      // Specials und DLCs weglassen: die Markierung steht in den Babachudle-Daten (gleiche Links)
+      const raus = await fetch(`data/dle-${m === "mal" ? "mal" : "gg"}.json?t=${Date.now()}`).then(r => r.ok ? r.json() : []).catch(() => [])
+        .then(l => new Set(l.filter(a => ["Special", "TV Special", "CM", "Music"].includes(a.typ) || a.dlc).map(a => a.url)));
+      daten[m] = (await r.json()).filter(x => x.titel && x.wert && !raus.has(x.url));
     } catch { daten[m] = []; }
   }
   if (new Set(daten[m].map(x => x.wert)).size < 2) {
