@@ -96,7 +96,7 @@ function fNachricht(c, d) {
     case "memory": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "memory", "🧠", `${wer} fordert dich zu Memory heraus!`, String(d.stufe || "").slice(0, 40), () => fMemoryAnnehmen(d.code), () => fSenden(id, {t: "memory-nein"})); break;
     case "poker": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "poker", "🂡", `${wer} lädt dich zu einer Runde Poker ein!`, String(d.info || "").slice(0, 40), () => fPokerAnnehmen(d.code), () => fSenden(id, {t: "poker-nein"})); break;
     case "poker-nein": fHinweis(`${wer} hat die Poker-Einladung abgelehnt.`); break;
-    case "blackjack": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "blackjack", "🃏", `${wer} lädt dich an den Blackjack-Tisch ein!`, String(d.info || "").slice(0, 40), () => fBjAnnehmen(d.code), () => fSenden(id, {t: "blackjack-nein"})); break;
+    case "blackjack": if (/^[A-Z0-9]{5}$/.test(d.code || "")) fSpielAnfrage(id, "blackjack", "🃏", `${wer} lädt dich zu einem Blackjack-Turnier ein!`, String(d.info || "").slice(0, 40), () => fBjAnnehmen(d.code), () => fSenden(id, {t: "blackjack-nein"})); break;
     case "blackjack-nein": fHinweis(`${wer} hat die Blackjack-Einladung abgelehnt.`); break;
     case "raum-besuch": fRaumGast(f.name, false); fHinweis(`👀 ${wer} schaut sich gerade dein Katzenzimmer an.`); break;
     case "raum-leckerli": { const lohn = fRaumGast(f.name, true); fHinweis(`🐟 ${wer} hat deiner Katze ein Leckerli dagelassen!${lohn ? ` <b>+${lohn} ✨</b>` : ""}`); break; }

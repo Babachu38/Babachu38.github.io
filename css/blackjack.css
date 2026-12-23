@@ -153,3 +153,44 @@
   .bj-chip-knopf{width:58px;height:58px}
   .bj-einladen{position:static;align-self:flex-start}
 }
+/* ===== Turnier ===== */
+.bj-aufgeben{height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,40,.85);color:#ccd;font-size:13px!important;font-weight:700!important;flex:none}
+.bj-aufgeben:hover{color:#fff;border-color:#ff8a8a}
+.bj-staub small{opacity:.7;margin-left:4px;font-size:12px}
+.bj-runden{display:flex;gap:5px;justify-content:center;margin:2px 0 4px}
+.bj-runden i{width:26px;height:7px;border-radius:99px;background:rgba(255,255,255,.12)}
+.bj-runden i.fertig{background:#c9a24a}
+.bj-runden i.jetzt{background:#ffd65d;box-shadow:0 0 10px #ffd65d;animation:bjRunde 1.2s ease-in-out infinite alternate}
+@keyframes bjRunde{to{opacity:.55}}
+.bj-credits{display:block;font-size:12.5px;font-weight:800;color:#ffd65d}
+.bj-person{position:relative}
+.bj-platz{position:absolute;top:-10px;right:-8px;min-width:22px;height:22px;padding:0 5px;border-radius:99px;background:#3a3f5a;color:#fff;font:900 11.5px/22px system-ui;font-style:normal;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.bj-platz.p1{background:linear-gradient(180deg,#ffe27a,#e0a81a);color:#2a1400;font-size:13px}
+.bj-sitz.sieger .bj-person{border-color:#ffd65d;box-shadow:0 0 24px rgba(255,214,93,.6)}
+.bj-ava.ki{display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#3a3f6e,#1f2340);font-size:22px}
+.bj-chip-knopf.c25{--f:#2b6fd1}.bj-chip-knopf.c50{--f:#2fa060}.bj-chip-knopf.c100{--f:#d0342c}.bj-chip-knopf.c250{--f:#1a1a1f}
+.bj-chip-knopf.call{--f:linear-gradient(135deg,#ffb020,#c2185b);font-size:12px!important;line-height:1.05}
+.bj-chip-knopf.call span{font-size:12px}
+.bj-ende{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 24px;border-radius:16px;background:rgba(14,10,20,.96);border:1px solid rgba(255,214,93,.5);text-align:center;width:min(520px,100%);animation:bjAuf .35s ease-out}
+.bj-ende h3{margin:0;font-size:22px}.bj-ende p{margin:0}
+.bj-lohn{color:#ffd65d;font-weight:800}
+.bj-rang{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;width:100%}
+.bj-rang li{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.bj-rang li.ich{background:rgba(255,214,93,.12)}
+.bj-rang li>span{width:26px;font-size:18px;text-align:center}
+.bj-rang em{margin-left:auto;font-style:normal;font-weight:800;color:#ffd65d}
+.bj-code-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:10px 16px;border-radius:14px;background:rgba(0,0,0,.3);border:1px dashed rgba(255,214,93,.45)}
+.bj-code-box span{font-size:13px;opacity:.7}
+.bj-code-gross{font:800 28px ui-monospace,monospace;letter-spacing:.18em;color:#ffd65d}
+.bj-code-box button,.bj-freunde button{min-height:40px;padding:0 14px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-weight:700}
+.bj-freunde{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.bj-freunde button:disabled{opacity:.5}
+.bj-plaetze-lobby{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.bj-lplatz{min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;border:2px dashed rgba(255,255,255,.15);color:#889;padding:8px}
+.bj-lplatz.voll{border-style:solid;border-color:rgba(224,64,95,.55);background:rgba(224,64,95,.08);color:#fff;animation:bjAuf .3s ease-out}
+.bj-lplatz.ki{border-color:rgba(143,160,255,.5);background:rgba(143,160,255,.08)}
+.bj-lplatz b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bj-lplatz small{font-size:11.5px;opacity:.7}
+.bj-lobby h4{margin:4px 0 -4px}
+.bj-knoepfe button:disabled{opacity:.45;cursor:default}
+@media(max-width:700px){.bj-plaetze-lobby{grid-template-columns:repeat(2,1fr)}.bj-runden i{width:18px}.bj-chip-knopf{width:52px;height:52px}}

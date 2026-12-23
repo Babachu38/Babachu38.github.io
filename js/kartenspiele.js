@@ -12,7 +12,7 @@
   const inhalt = fenster.querySelector("#kspInhalt"), titel = fenster.querySelector("#kspTitel");
 
   // ---------- Allgemeines ----------
-  const TAGES_LOHN = {memory: 3, solitaer: 2};   // so oft pro Tag gibt es Sternenstaub
+  const TAGES_LOHN = {memory: 3, solitaer: 1};   // so oft pro Tag gibt es Sternenstaub
   function lohnGeben(art, betrag) {
     const heute = new Date().toLocaleDateString("de-DE"), t = lsGet("kspTag", {});
     if (t.tag !== heute) { t.tag = heute; t.memory = 0; t.solitaer = 0; }
@@ -362,7 +362,7 @@
     return {eigen, fremd};
   }
 
-  const SP_LOHN = {1: 40, 2: 80, 4: 150};
+  const SP_LOHN = {1: 40, 2: 60, 4: 75};   // höchstens 75 ✨, einmal am Tag
   function solStart() {
     uhrStopp();
     const {eigen} = solEigene(), nEigen = SOL_EL.reduce((a, e) => a + Math.min(13, eigen[e].length), 0);
@@ -380,7 +380,7 @@
         <label class="ksp-option"><input type="checkbox" id="solDrei" ${drei ? "checked" : ""}> Drei Karten ziehen (schwerer)</label>`}
       <p class="info">Der Rang hängt von der Duell-Power ab (Ass = schwächste, König = stärkste Karte), jede Partie mischt neu. ${nEigen >= 52 ? "Alle Karten kommen aus deiner Sammlung." : `${nEigen} von 52 Karten kommen aus deiner Sammlung, der Rest wird aufgefüllt.`}</p>
       <div class="ksp-knoepfe"><button type="button" class="ksp-knopf haupt" data-sol-neu>Spiel starten</button>${sol && !sol.fertig && (sol.art || "klondike") === art ? '<button type="button" class="ksp-knopf" data-sol-weiter>Weiterspielen</button>' : ""}</div>
-      <p class="info">${rek ? `🏆 Bestzeit ${zeit(rek.sek)} · ${rek.zuege} Züge · ` : ""}${rest ? `Heute gibt es noch ${rest}× Sternenstaub für einen Sieg.` : "Für heute gab es schon genug Sternenstaub."}</p></div>`;
+      <p class="info">${rek ? `🏆 Bestzeit ${zeit(rek.sek)} · ${rek.zuege} Züge · ` : ""}${rest ? `Für deinen ersten Sieg heute gibt es Sternenstaub (${art === "spider" ? `${SP_LOHN[spF]}` : "60"} ✨, einmal am Tag).` : "Heute gab es schon Sternenstaub – morgen wieder! Rekorde zählen trotzdem."}</p></div>`;
   }
 
   function solNeu() {
@@ -696,7 +696,7 @@
     f.forEach((w, i) => w.forEach((x, r) => { if (x === "S") scat.push([i, r]); }));
     return {linien, scat};
   }
-  const slSt = {einsatz: 10, dreht: false, fs: null, turbo: false, info: false};
+  const slSt = {einsatz: 10, dreht: false, fs: null, turbo: false, info: false, auto: 0, zyklus: null};
   const slStat = () => lsGet("slotStat", {gesetzt: 0, gewonnen: 0, drehs: 0, bester: 0, boni: 0});
 
   function slotStart() {
@@ -712,6 +712,7 @@
       </div>
       <div class="slot-fs" id="slFs" hidden></div>
       <div class="slot-maschine">
+        <div class="slot-lichter" aria-hidden="true">${slLichter()}</div>
         <div class="slot-walzen">${f.map((w, i) => `<div class="slot-walze"><div class="slot-band" id="slBand${i}">${w.map(slZelle).join("")}</div></div>`).join("")}</div>
         <svg class="slot-linien" id="slLinien" viewBox="0 0 500 300" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="slot-gross" id="slGross" hidden></div>
@@ -720,14 +721,44 @@
       <div class="slot-knoepfe">
         <button type="button" class="ksp-knopf" data-sl-info>📜 Gewinne</button>
         <button type="button" class="slot-dreh" id="slDreh" data-sl-dreh>DREHEN</button>
+        <div class="slot-auto"><button type="button" class="ksp-knopf" data-sl-auto id="slAuto" title="Automatisch drehen – stoppt bei Bonus, großem Gewinn oder wenn der Sternenstaub knapp wird">🔁 Auto</button>
+          <div class="slot-auto-wahl" id="slAutoWahl" hidden>${[10, 25, 50, 100].map(n => `<button type="button" data-sl-auto-n="${n}">${n}×</button>`).join("")}</div></div>
         <label class="ksp-option"><input type="checkbox" id="slTurbo" ${slSt.turbo ? "checked" : ""}> ⚡ Turbo</label>
         <button type="button" class="ksp-knopf" data-sl-ton aria-label="Ton an/aus">${slTonAn() ? "🔊" : "🔇"}</button>
       </div>
+      <div class="slot-verlauf" id="slVerlauf" aria-label="Letzte Drehs"></div>
       <div class="slot-info" id="slInfo" hidden></div>
       <p class="info" id="slBilanz"></p>
     </div>`;
-    slBilanz(); slFsZeigen();
+    slBilanz(); slFsZeigen(); slVerlaufZeigen(); slAutoZeigen();
     if (slSt.fs) setTimeout(() => slDrehen(), 700);
+  }
+  function slLichter() {
+    const pos = []; const oben = 16, seite = 9; let i = 0;
+    for (let k = 0; k < oben; k++) pos.push([k / (oben - 1) * 100, 0]);
+    for (let k = 1; k < seite; k++) pos.push([100, k / seite * 100]);
+    for (let k = oben - 1; k >= 0; k--) pos.push([k / (oben - 1) * 100, 100]);
+    for (let k = seite - 1; k >= 1; k--) pos.push([0, k / seite * 100]);
+    return pos.map(([x, y]) => `<i style="left:${x}%;top:${y}%;--i:${i++}"></i>`).join("");
+  }
+  // Verlauf der letzten Drehs (nur Anzeige)
+  function slVerlaufZeigen(neu) {
+    const el = document.getElementById("slVerlauf"); if (!el) return;
+    let v = lsGet("slotVerlauf", []); if (neu) { v = [neu, ...v].slice(0, 14); lsSet("slotVerlauf", v); }
+    el.innerHTML = v.length ? `<span class="sv-titel">Letzte Drehs</span>${v.map((x, i) => `<i class="${x.b ? "bonus" : x.g >= x.e * 10 ? "gross" : x.g > 0 ? "plus" : "nix"}${i === 0 && neu ? " neu" : ""}" title="${x.g ? `+${x.g} ✨` : "nichts"}">${x.b ? "🎴" : x.g ? `+${x.g}` : "–"}</i>`).join("")}` : "";
+  }
+  // Auto-Dreh: stoppt bei Bonus, großem Gewinn (ab 10× Einsatz), zu wenig Sternenstaub oder auf Klick
+  function slAutoZeigen() {
+    const k = document.getElementById("slAuto"); if (!k) return;
+    k.textContent = slSt.auto ? `⏹ Stopp (${slSt.auto})` : "🔁 Auto"; k.classList.toggle("an", !!slSt.auto);
+  }
+  function slAutoStopp(grund) { if (!slSt.auto) return; slSt.auto = 0; slAutoZeigen(); if (grund) setTimeout(() => slMeldung(grund, "gewinn"), 50); }
+  function slAutoWeiter() {
+    if (!slSt.auto || slSt.fs || ksp.art !== "slots" || !fenster.classList.contains("offen")) return;
+    if (gStand().staub < slSt.einsatz) return slAutoStopp("Auto-Dreh gestoppt – zu wenig Sternenstaub.");
+    slSt.auto--; slAutoZeigen();
+    setTimeout(() => { if (!slSt.dreht && ksp.art === "slots") slDrehen(true); }, slSt.turbo ? 350 : 650);
+    if (!slSt.auto) slAutoZeigen();
   }
   const slZelle = k => `<div class="slot-zelle sym-${k}" ${SL_SYM[k].c ? `style="--c:${SL_SYM[k].c}"` : ""}><span>${SL_SYM[k].z}</span>${k === "W" ? "<em>WILD</em>" : k === "S" ? "<em>BONUS</em>" : ""}</div>`;
   function slBilanz() {
@@ -752,8 +783,10 @@
       <p>Es gibt 10 Gewinnlinien. Die Maschine zahlt im Schnitt etwa 88 % zurück – große Gewinne sind selten, und auf Dauer verliert man mehr, als man gewinnt.</p>`;
   }
   // Ergebnis wird sofort gebucht (auch beim Neuladen geht nichts verloren), angezeigt wird nach dem Drehen
-  async function slDrehen() {
+  async function slDrehen(vonAuto) {
     if (slSt.dreht || ksp.art !== "slots" || !fenster.classList.contains("offen")) return;
+    if (!vonAuto && slSt.auto) { slAutoStopp(); return; }
+    clearInterval(slSt.zyklus); slSt.zyklus = null;
     const fsAktiv = !!slSt.fs, einsatz = fsAktiv ? slSt.fs.einsatz : slSt.einsatz, st = gStand();
     if (!fsAktiv && st.staub < einsatz) { slMeldung(`Nicht genug Sternenstaub – du brauchst ${einsatz} ✨.`, "fehler"); return; }
     slSt.dreht = true;
@@ -775,13 +808,17 @@
     document.getElementById("slGross").hidden = true;
     document.getElementById("slGewinn").textContent = "0";
     inhalt.querySelector(".slot-maschine")?.classList.remove("jubel", "jubel-gross");
-    slMeldung(fsAktiv ? "Freispiel …" : "Dreht …");
+    slMeldung(fsAktiv ? "Freispiel …" : slSt.auto ? `Auto-Dreh … noch ${slSt.auto}` : "Dreht …");
+    const masch = inhalt.querySelector(".slot-maschine"); masch?.classList.add("dreht"); masch?.classList.remove("gewonnen");
     await slAnimieren(f);
+    masch?.classList.remove("dreht");
     if (!document.getElementById("slStaub")) { slSt.dreht = false; return; }   // Fenster inzwischen gewechselt
     await slGewinneZeigen(f, linien, scat, nSc, gewinn, einsatz, bonus, fsAktiv);
     if (!document.getElementById("slStaub")) { slSt.dreht = false; return; }
-    document.getElementById("slStaub").textContent = gStand().staub;
-    slBilanz();
+    if (!gewinn) document.getElementById("slStaub").textContent = gStand().staub;
+    slBilanz(); slVerlaufZeigen({g: gewinn, e: einsatz, b: !!bonus});
+    if (bonus) slAutoStopp("🎴 Bonus! Auto-Dreh pausiert.");
+    else if (gewinn >= einsatz * 10) slAutoStopp("💰 Großer Gewinn! Auto-Dreh gestoppt.");
     if (slSt.fs && slSt.fs.n <= 0) {
       const summe = slSt.fs.gewinn; slSt.fs = null; lsSet("slotFS", null); slFsZeigen();
       await slWarte(500);
@@ -793,6 +830,7 @@
     slSt.dreht = false;
     if (slSt.fs && slSt.fs.n > 0) setTimeout(slDrehen, slSt.turbo ? 500 : 900);
     if (slSt.fs) slSt.fs.start = false;
+    if (!slSt.fs) slAutoWeiter();
   }
   function slAnimieren(f) {
     // Spannung: Liegen auf den ersten Walzen schon 2 Bonus-Symbole, drehen die restlichen länger und glühen
@@ -844,9 +882,17 @@
       zellen.forEach(z => { if (!z) return; z.classList.add("gewinn"); slFunken(z, r >= 3 ? 14 : 8, ["#ffd65d", "#fff", z.style.getPropertyValue("--c") || "#ffd65d"]); });
     }
     if (!gewinn) {
+      if (nSc === 2) { slMeldung("😱 <b>So knapp!</b> Nur noch ein Bonus-Symbol gefehlt …", "knapp"); maschine?.classList.add("knapp"); setTimeout(() => maschine?.classList.remove("knapp"), 900); slTon("spannung"); return; }
       slMeldung(fsAktiv ? "Leider nichts – weiter geht's!" : ["Leider nichts.", "Knapp daneben …", "Nichts dabei.", "Nochmal?"][Math.floor(Math.random() * 4)]);
       return;
     }
+    maschine?.classList.add("gewonnen");
+    if (r < 10 && !bonus) slPopup(maschine, `+${gewinn} ✨`, r);
+    // Münzen fliegen zum Sternenstaub, der Zähler läuft mit
+    const staubZiel = document.getElementById("slStaub"), staubVor = gStand().staub - gewinn, nFlug = Math.min(30, 4 + Math.round(Math.sqrt(r) * 5));
+    if (staubZiel) slFliegen(document.getElementById("slGewinn"), staubZiel, nFlug, i => { staubZiel.textContent = Math.round(staubVor + gewinn * Math.min(1, (i + 1) / nFlug)); });
+    setTimeout(() => { if (staubZiel?.isConnected && !slSt.dreht) staubZiel.textContent = gStand().staub; }, 2600);
+    if (linien.length > 1 || linien.length && bonus) slZyklusStarten(linien, zelle, fsAktiv ? 2 : 1, einsatz / 10);
     maschine?.classList.add("jubel");
     const g = document.getElementById("slGewinn");
     if (bonus) {
@@ -866,9 +912,29 @@
   }
   function slZaehlen(el, ziel, dauer, beiSchritt) {
     if (!el) return;
-    const t0 = performance.now();
-    const tick = () => { const x = Math.min(1, (performance.now() - t0) / dauer), w = Math.round(ziel * (1 - Math.pow(1 - x, 3))); el.textContent = w; beiSchritt?.(w); if (x < 1 && el.isConnected) requestAnimationFrame(tick); };
+    const t0 = performance.now(); el.classList.add("zaehlt");
+    const tick = () => { const x = Math.min(1, (performance.now() - t0) / dauer), w = Math.round(ziel * (1 - Math.pow(1 - x, 3))); el.textContent = w; beiSchritt?.(w); if (x < 1 && el.isConnected) requestAnimationFrame(tick); else el.classList.remove("zaehlt"); };
     tick();
+  }
+  // „+20 ✨“ steigt aus der Maschine auf
+  function slPopup(ziel, text, r) {
+    if (!ziel) return;
+    const el = document.createElement("div"); el.className = "slot-popup" + (r >= 10 ? " gross" : r >= 3 ? " mittel" : ""); el.textContent = text;
+    ziel.appendChild(el); setTimeout(() => el.remove(), 1600);
+  }
+  // Mehrere Gewinnlinien: nacheinander einzeln zeigen (wie am echten Automaten), bis zum nächsten Dreh
+  function slZyklusStarten(linien, zelle, mult, lb) {
+    let k = 0;
+    const svg = document.getElementById("slLinien");
+    const schritt = () => {
+      if (!svg?.isConnected) { clearInterval(slSt.zyklus); return; }
+      const l = linien[k % linien.length]; k++;
+      svg.querySelectorAll("polyline").forEach((p, i) => p.classList.toggle("aus", i !== linien.indexOf(l)));
+      inhalt.querySelectorAll(".slot-zelle.fokus").forEach(z => z.classList.remove("fokus"));
+      SL_LINIEN[l.li].slice(0, l.n).forEach((rr, i) => zelle(i, rr)?.classList.add("fokus"));
+      slMeldung(`Linie ${l.li + 1}: ${l.n}× <span class="sl-sym">${SL_SYM[l.sym].z}</span> = <b>+${Math.round(l.wert * lb * mult)} ✨</b>`, "gewinn");
+    };
+    setTimeout(() => { if (slSt.dreht) return; schritt(); slSt.zyklus = setInterval(schritt, 1100); }, 1600);
   }
   // Kurzes Banner über den Walzen
   function slBanner(html, art, feuer) {
@@ -927,12 +993,14 @@
   // ---------- Partikel (nur ein Canvas, läuft nur solange etwas fliegt) ----------
   const slPart = {cv: null, cx: null, liste: [], laeuft: false};
   function slCanvas() {
+    // Eigenes Canvas direkt in <body>: Im Spielfenster (backdrop-filter, Wackel-Animation) wurde es nicht sauber neu gezeichnet und zog Schlieren
     if (!slPart.cv) {
-      slPart.cv = document.createElement("canvas"); slPart.cv.className = "slot-partikel"; fenster.appendChild(slPart.cv);
+      slPart.cv = document.createElement("canvas"); slPart.cv.className = "slot-partikel"; slPart.cv.setAttribute("aria-hidden", "true"); document.body.appendChild(slPart.cv);
       slPart.cx = slPart.cv.getContext("2d");
     }
-    const d = Math.min(1.5, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
-    if (slPart.cv.width !== Math.round(w * d)) { slPart.cv.width = Math.round(w * d); slPart.cv.height = Math.round(h * d); slPart.cx.setTransform(d, 0, 0, d, 0, 0); }
+    const d = Math.min(1.5, devicePixelRatio || 1), w = innerWidth, h = innerHeight, key = `${w}x${h}@${d}`;
+    if (slPart.key !== key) { slPart.key = key; slPart.cv.width = Math.round(w * d); slPart.cv.height = Math.round(h * d); }
+    slPart.cx.setTransform(d, 0, 0, d, 0, 0);
     return slPart.cx;
   }
   function slStarteLoop() {
@@ -940,9 +1008,11 @@
     let vorher = performance.now();
     const loop = jetzt => {
       const cx = slCanvas(), dt = Math.min(2.5, (jetzt - vorher) / 16.7); vorher = jetzt;
-      cx.clearRect(0, 0, innerWidth, innerHeight);
+      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, slPart.cv.width, slPart.cv.height); cx.restore();
+      slPart.cv.style.display = "block";
       slPart.liste = slPart.liste.filter(p => (p.leben -= dt) > 0 && p.y < innerHeight + 40);
       for (const p of slPart.liste) {
+        if (p.art === "flug" && p.t < 0) { p.t += dt / p.dauer; continue; }
         p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.dreh += p.vd * dt;
         cx.globalAlpha = Math.min(1, p.leben / 25);
         if (p.art === "muenze") {
@@ -950,6 +1020,14 @@
           cx.fillStyle = "#b8860b"; cx.beginPath(); cx.ellipse(p.x, p.y, sx + 1.2, p.r + 1.2, 0, 0, 6.28); cx.fill();
           cx.fillStyle = "#ffd65d"; cx.beginPath(); cx.ellipse(p.x, p.y, sx, p.r, 0, 0, 6.28); cx.fill();
           if (sx > p.r * .4) { cx.fillStyle = "#fff5c0"; cx.beginPath(); cx.ellipse(p.x - sx * .3, p.y - p.r * .35, sx * .25, p.r * .2, 0, 0, 6.28); cx.fill(); }
+        } else if (p.art === "flug") {
+          p.t += dt / p.dauer; const x = Math.min(1, p.t), e = x * x * (3 - 2 * x);
+          p.x = p.x0 + (p.x1 - p.x0) * e + Math.sin(x * Math.PI) * p.bogen; p.y = p.y0 + (p.y1 - p.y0) * e - Math.sin(x * Math.PI) * 60;
+          p.vx = p.vy = p.g = 0; p.leben = x >= 1 ? 0 : 99;
+          if (x >= 1 && !p.da) { p.da = true; p.ziel?.(); }
+          const sx = Math.abs(Math.cos(p.dreh)) * p.r;
+          cx.fillStyle = "#b8860b"; cx.beginPath(); cx.ellipse(p.x, p.y, sx + 1, p.r + 1, 0, 0, 6.28); cx.fill();
+          cx.fillStyle = "#ffd65d"; cx.beginPath(); cx.ellipse(p.x, p.y, sx, p.r, 0, 0, 6.28); cx.fill();
         } else if (p.art === "konfetti") {
           cx.save(); cx.translate(p.x, p.y); cx.rotate(p.dreh); cx.scale(1, Math.cos(p.dreh * 1.7)); cx.fillStyle = p.c; cx.fillRect(-p.r, -p.r * .45, p.r * 2, p.r * .9); cx.restore();
         } else {   // Funke
@@ -958,7 +1036,7 @@
       }
       cx.globalAlpha = 1;
       if (slPart.liste.length && fenster.classList.contains("offen")) requestAnimationFrame(loop);
-      else { slPart.laeuft = false; slPart.liste = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+      else { slPart.laeuft = false; slPart.liste = []; cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, slPart.cv.width, slPart.cv.height); cx.restore(); slPart.cv.style.display = "none"; }
     };
     requestAnimationFrame(loop);
   }
@@ -974,6 +1052,15 @@
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - .5) * (fontaene ? 1.9 : 2.6), v = (fontaene ? 9 : 6) + Math.random() * 6;
       slDazu({art: "muenze", x: x + (Math.random() - .5) * 30, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .32, r: 6 + Math.random() * 5, leben: 120, dreh: Math.random() * 6, vd: .15 + Math.random() * .2});
+    }
+  }
+  // Münzen fliegen vom Gewinn zum Sternenstaub-Zähler, der bei jeder Ankunft kurz aufleuchtet
+  function slFliegen(von, nach, n, beiAnkunft) {
+    if (!von || !nach) return;
+    const [x0, y0] = slMitte(von), [x1, y1] = slMitte(nach);
+    for (let i = 0; i < n; i++) {
+      slDazu({art: "flug", x: x0, y: y0, x0: x0 + (Math.random() - .5) * 80, y0: y0 + (Math.random() - .5) * 40, x1, y1, t: -i * .05, dauer: 40 + Math.random() * 12, bogen: (Math.random() - .5) * 120,
+        r: 7, leben: 99, dreh: Math.random() * 6, vd: .3, vx: 0, vy: 0, g: 0, ziel: () => { nach.classList.remove("pling"); void nach.offsetWidth; nach.classList.add("pling"); if (i % 3 === 0) slTon("tick"); beiAnkunft?.(i); }});
     }
   }
   function slKonfetti(n = 60) {
@@ -1020,6 +1107,8 @@
   inhalt.addEventListener("click", e => {
     const t = e.target;
     if (t.closest("[data-sl-dreh]")) { if (!slSt.fs) slDrehen(); return; }
+    if (t.closest("[data-sl-auto]")) { if (slSt.auto) return slAutoStopp("Auto-Dreh gestoppt."); const w = document.getElementById("slAutoWahl"); if (w) w.hidden = !w.hidden; return; }
+    const an_ = t.closest("[data-sl-auto-n]"); if (an_) { document.getElementById("slAutoWahl").hidden = true; if (slSt.fs) return; slSt.auto = +an_.dataset.slAutoN; slAutoZeigen(); if (!slSt.dreht) slAutoWeiter(); return; }
     const se = t.closest("[data-sl-einsatz]"); if (se) { if (slSt.dreht || slSt.fs) return; slSt.einsatz = +se.dataset.slEinsatz; lsSet("slotEinsatz", slSt.einsatz); inhalt.querySelectorAll("[data-sl-einsatz]").forEach(b => b.setAttribute("aria-pressed", b === se)); if (slSt.info) { slSt.info = false; slInfoZeigen(); } return; }
     if (t.closest("[data-sl-info]")) return slInfoZeigen();
     const tk = t.closest("[data-sl-ton]"); if (tk) { lsSet("slotTon", !slTonAn()); tk.textContent = slTonAn() ? "🔊" : "🔇"; if (slTonAn()) slTon("klein"); return; }

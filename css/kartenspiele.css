@@ -314,3 +314,46 @@
 .an-deko li.ok{background:rgba(143,227,136,.1)}
 .an-deko small{opacity:.7}
 @media(max-width:600px){.an-haupt{min-width:0;width:100%}.an-eimer li{flex-wrap:wrap}.an-eimer li>div{flex-basis:50%}}
+/* ===== Slots: mehr Show ===== */
+.slot-partikel{display:none;z-index:9999}
+.slot-maschine{margin:10px 10px 6px}
+.slot-lichter{position:absolute;inset:-9px;pointer-events:none;z-index:2}
+.slot-lichter i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#5a3a10;box-shadow:inset 0 -1px 2px rgba(0,0,0,.5);animation:slBirneLauf 1.6s steps(1) infinite;animation-delay:calc(var(--i) * -40ms)}
+@keyframes slBirneLauf{0%,12%{background:#fff3c0;box-shadow:0 0 8px #ffd65d,0 0 2px #fff}13%,100%{background:#5a3a10;box-shadow:inset 0 -1px 2px rgba(0,0,0,.5)}}
+.slot-maschine.dreht .slot-lichter i{animation-duration:.5s}
+.slot-maschine.gewonnen .slot-lichter i{animation:slBirneBunt .5s steps(1) infinite;animation-delay:calc(var(--i) * -60ms)}
+@keyframes slBirneBunt{0%{background:#ffd65d;box-shadow:0 0 10px #ffd65d}25%{background:#ff5fa2;box-shadow:0 0 10px #ff5fa2}50%{background:#5fd4ff;box-shadow:0 0 10px #5fd4ff}75%{background:#8fe388;box-shadow:0 0 10px #8fe388}}
+.slot-maschine.knapp{animation:slKnapp .45s ease-in-out 2}
+@keyframes slKnapp{25%{transform:translateX(-6px) rotate(-.6deg)}75%{transform:translateX(6px) rotate(.6deg)}}
+.slot-meldung.knapp{color:#ff9fcb;font-weight:700}
+.slot-meldung .sl-sym{display:inline-block;transform:translateY(2px);font-size:1.2em}
+.slot-wert b{transition:transform .15s}
+.slot-wert b.zaehlt{animation:slZaehlt .3s ease-in-out infinite alternate;text-shadow:0 0 14px rgba(255,214,93,.8)}
+@keyframes slZaehlt{to{transform:scale(1.18)}}
+.slot-wert b.pling{animation:slPling .25s ease-out}
+@keyframes slPling{40%{transform:scale(1.25);color:#fff;text-shadow:0 0 16px #ffd65d}}
+.slot-popup{position:absolute;left:50%;top:44%;z-index:6;transform:translate(-50%,-50%);font:900 30px system-ui;color:#ffd65d;white-space:nowrap;pointer-events:none;text-shadow:0 3px 0 #7a3c00,0 0 18px rgba(255,214,93,.9);animation:slPopup 1.5s cubic-bezier(.2,.9,.3,1) both}
+.slot-popup.mittel{font-size:40px}.slot-popup.gross{font-size:54px}
+@keyframes slPopup{0%{transform:translate(-50%,-30%) scale(.4);opacity:0}18%{transform:translate(-50%,-50%) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-140%) scale(1);opacity:0}}
+.slot-linien polyline{transition:opacity .25s}
+.slot-linien polyline.aus{opacity:.12}
+.slot-zelle.fokus::before{border-color:#fff!important;box-shadow:0 0 20px #fff,inset 0 0 14px rgba(255,255,255,.4)!important}
+.slot-zelle.fokus span{animation-duration:.3s!important}
+.slot-auto{position:relative}
+.slot-auto .ksp-knopf.an{background:linear-gradient(180deg,#ff5f5f,#c92a2a);border-color:#ff8a8a;color:#fff;font-weight:800;animation:slAutoPuls 1s ease-in-out infinite alternate}
+@keyframes slAutoPuls{to{box-shadow:0 0 14px rgba(255,95,95,.6)}}
+.slot-auto-wahl{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:12px;background:rgba(12,10,24,.97);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 24px rgba(0,0,0,.5);z-index:7}
+.slot-auto-wahl[hidden]{display:none}
+.slot-auto-wahl button{min-width:48px;min-height:36px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:#fff;font:800 13px system-ui;cursor:pointer}
+.slot-auto-wahl button:hover{background:rgba(255,214,93,.2)}
+.slot-verlauf{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;min-height:26px}
+.slot-verlauf .sv-titel{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.55;margin-right:4px}
+.slot-verlauf i{min-width:30px;padding:2px 6px;border-radius:99px;font:800 11.5px system-ui;font-style:normal;text-align:center;background:rgba(255,255,255,.06);color:#889}
+.slot-verlauf i.plus{background:rgba(255,214,93,.18);color:#ffd65d}
+.slot-verlauf i.gross{background:linear-gradient(90deg,#ffd65d,#ff8a3d);color:#2a1400}
+.slot-verlauf i.bonus{background:rgba(255,95,162,.3);color:#fff}
+.slot-verlauf i.neu{animation:slVerlaufNeu .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes slVerlaufNeu{from{transform:scale(0);opacity:0}}
+.slot-dreh:not(:disabled){animation:slDrehPuls 2.2s ease-in-out infinite}
+@keyframes slDrehPuls{50%{box-shadow:0 6px 0 #8a4a00,0 10px 30px rgba(255,170,40,.65)}}
+@media(prefers-reduced-motion:reduce){.slot-lichter i,.slot-dreh{animation:none!important}}

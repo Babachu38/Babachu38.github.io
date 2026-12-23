@@ -14,7 +14,7 @@ const HAND_INFO = ["Keine Kombination – die höchste Karte zählt.", "Zwei Kar
   "Eine Straße, komplett in einem Element.", "10-J-Q-K-A, komplett in einem Element."];
 const PHASE_TXT = {preflop: "Vor dem Flop", flop: "Flop", turn: "Turn", river: "River", showdown: "Showdown", ende: "Spielende"};
 const KI_NAMEN = [["Mochi", "🐱"], ["Professor Pfote", "🎩"], ["Luna", "🌙"], ["Tiger", "🐯"], ["Krümel", "🍪"], ["Nebel", "🌫"]];
-const LOHN = {ki: 40, online: 100}, LOHN_TAG = 2, ZUG_ZEIT = 45000, WEG_ZEIT = 45000;
+const LOHN = {ki: 40, online: 100}, LOHN_TAG = 1, ZUG_ZEIT = 45000, WEG_ZEIT = 45000;
 const kk = c => c ? c.k + "|" + c.e + "|" + c.r : "";
 
 // ---------- Fenster ----------
@@ -490,7 +490,7 @@ function startZeigen(hinweis) {
         <div class="pk-knoepfe"><button type="button" class="pk-haupt" data-pk-host>Tisch erstellen</button></div>
         <div class="pk-beitreten"><input id="pkCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Tisch-Code"><button type="button" data-pk-beitreten>Beitreten</button></div></section>
     </div>
-    <p class="pk-klein">Gewinnst du ein Spiel, gibt es Sternenstaub (gegen KI ${LOHN.ki}–${LOHN.ki + 40} ✨, online ${LOHN.online} ✨, höchstens ${LOHN_TAG}× am Tag). Bilanz: ${st.siege} Siege aus ${st.spiele} Spielen${st.beste >= 0 ? ` · beste Hand: ${HAND_NAME[st.beste]}` : ""}</p></div>`;
+    <p class="pk-klein">Gewinnst du ein Spiel, gibt es Sternenstaub (gegen KI ${LOHN.ki}–${LOHN.ki + 40} ✨, online ${LOHN.online} ✨, einmal am Tag). Bilanz: ${st.siege} Siege aus ${st.spiele} Spielen${st.beste >= 0 ? ` · beste Hand: ${HAND_NAME[st.beste]}` : ""}</p></div>`;
   const c = document.getElementById("pkCode");
   c.addEventListener("input", () => c.value = c.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
   c.addEventListener("keydown", e => { if (e.key === "Enter") inhalt.querySelector("[data-pk-beitreten]").click(); });
