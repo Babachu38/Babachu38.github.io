@@ -792,23 +792,24 @@ function gFutterZeigen(nachricht) {
 }
 
 // ===== Opferaltar =====
-// Erneuerung: 5 Karten einer Seltenheit -> du wählst 1 von 3 Karten dieser Seltenheit, die du noch NICHT hast.
-// Aufstieg:   mehrere Karten einer Seltenheit -> du wählst 1 von 3 Karten der nächsthöheren Seltenheit (neue zuerst).
+// Erneuerung: 5 Karten einer Seltenheit -> du wählst 1 von 3 zufälligen Karten dieser Seltenheit (nicht die geopferten).
+// Aufstieg:   mehrere Karten einer Seltenheit -> du wählst 1 von 3 zufälligen Karten der nächsthöheren Seltenheit.
+// Es können auch Karten dabei sein, die man schon hat (sie sind dann in der Auswahl als "hast du" markiert).
 // Das Angebot wird vor der Animation gespeichert – neu laden würfelt nicht neu und verliert nichts.
 const OPFER_RITUALE = {
-  erneuerung: {n: "Erneuerung", i: "🔁", text: r => `Opfere 5 ${R[r].n}-Karten – wähle 1 von 3 ${R[r].n}-Karten, die du noch nicht hast.`},
-  aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${OPFER_KOSTEN[r]} ${R[r].n}-Karten – wähle 1 von 3 ${R[OPFER_AUF[r]].n}-Karten (neue zuerst).` : "Mythische Karten können nicht weiter aufsteigen."}
+  erneuerung: {n: "Erneuerung", i: "🔁", text: r => `Opfere 5 ${R[r].n}-Karten – wähle 1 von 3 anderen ${R[r].n}-Karten.`},
+  aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${OPFER_KOSTEN[r]} ${R[r].n}-Karten – wähle 1 von 3 ${R[OPFER_AUF[r]].n}-Karten.` : "Mythische Karten können nicht weiter aufsteigen."}
 };
 const OPFER_AUF = {muell: "ungewoehnlich", gewoehnlich: "ungewoehnlich", ungewoehnlich: "selten", selten: "episch", episch: "legendaer", legendaer: "mythisch"};
 const OPFER_KOSTEN = {muell: 5, gewoehnlich: 5, ungewoehnlich: 6, selten: 8, episch: 10, legendaer: 12};
 const opferErlaubt = k => k.id !== "ORIG:katze";
 const opferAnzahl = (ritual, r) => ritual === "aufstieg" ? OPFER_KOSTEN[r] || 0 : 5;
 const opferZiel = (ritual, r) => ritual === "aufstieg" ? OPFER_AUF[r] : r;
-function opferAngebot(ritual, r, st) {
+function opferAngebot(ritual, r, geopfert = []) {
   const ziel = opferZiel(ritual, r), mix = l => l.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const alle = g.karten.filter(k => opferErlaubt(k) && k.r === ziel);
-  const neu = mix(alle.filter(k => !st.karten[k.id])), alt = mix(alle.filter(k => st.karten[k.id]));
-  return [...neu, ...alt].slice(0, 3).map(k => k.id);
+  const alle = mix(g.karten.filter(k => opferErlaubt(k) && k.r === ziel));
+  const weg = new Set(geopfert), andere = alle.filter(k => !weg.has(k.id));   // bei der Erneuerung nicht die gerade geopferten Karten
+  return [...andere, ...alle.filter(k => weg.has(k.id))].slice(0, 3).map(k => k.id);
 }
 function gOpferZeigen(ergebnis) {
   const s = gStand();
@@ -821,7 +822,7 @@ function gOpferZeigen(ergebnis) {
   const anzahl = typ ? opferAnzahl(ritual, typ) : (ritual === "aufstieg" ? 0 : 5);
   const ziel = typ ? opferZiel(ritual, typ) : "";
   const neuUebrig = ziel ? g.karten.filter(k => opferErlaubt(k) && k.r === ziel && !s.karten[k.id]).length : 0;
-  const moeglich = typ && anzahl && (ritual === "aufstieg" || neuUebrig > 0);
+  const moeglich = typ && anzahl && g.karten.some(k => opferErlaubt(k) && k.r === ziel);
   const bereit = moeglich && wahl.length === anzahl;
   const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (ritual !== "aufstieg" || OPFER_AUF[k.r]) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
     .sort((a, b) => R[a.r].i - R[b.r].i || normal(s, b.id) - normal(s, a.id) || a.titel.localeCompare(b.titel));
@@ -833,10 +834,9 @@ function gOpferZeigen(ergebnis) {
     <section class="g-altar${bereit ? " bereit" : ""}" ${typ ? `style="--rc:${R[typ].c}"` : ""}>
       <h3>Opferaltar</h3>
       <div class="op-rituale" role="radiogroup" aria-label="Ritual">${Object.entries(OPFER_RITUALE).map(([k, v]) => `<button type="button" role="radio" aria-checked="${k === ritual}" data-ritual="${k}" class="${k === ritual ? "an" : ""}">${v.i} ${v.n}</button>`).join("")}</div>
-      <p class="g-opfer-text">${typ ? OPFER_RITUALE[ritual].text(typ) : ritual === "aufstieg" ? "Opfere mehrere Karten einer Seltenheit und wähle 1 von 3 Karten der nächsthöheren Seltenheit." : "Opfere 5 Karten einer Seltenheit und wähle 1 von 3 Karten dieser Seltenheit, die du noch nicht hast."}</p>
+      <p class="g-opfer-text">${typ ? OPFER_RITUALE[ritual].text(typ) : ritual === "aufstieg" ? "Opfere mehrere Karten einer Seltenheit und wähle 1 von 3 Karten der nächsthöheren Seltenheit." : "Opfere 5 Karten einer Seltenheit und wähle 1 von 3 anderen Karten dieser Seltenheit."}</p>
       <div class="g-opfer-plaetze">${plaetze}</div>
       <div class="g-opfer-info">${typ ? `<b style="color:${R[typ].c}">${R[typ].n}</b> · ${wahl.length}/${anzahl || "–"}${ziel ? ` · ${neuUebrig ? `noch ${neuUebrig} neue ${R[ziel].n}-Karten` : `alle ${R[ziel].n}-Karten gesammelt`}` : ""}` : "Wähle Karten aus deiner Sammlung."}
-        ${typ && ritual === "erneuerung" && !neuUebrig ? `<br>Du hast schon alle ${R[typ].n}-Karten – probier den <b>Aufstieg</b>.` : ""}
         ${letzte.length ? `<br>⚠ Deine letzte: ${letzte.map(esc).join(", ")} – fehlt danach im Album.` : ""}</div>
       <div class="g-knoepfe"><button type="button" id="goOpfern" class="g-opfer-knopf"${bereit ? "" : " disabled"}>🕯 Opfern</button>
         <button type="button" class="grau" id="goAuto"${typ && wahl.length < anzahl ? "" : " disabled"} title="Füllt den Altar mit deinen Doppelten">Mit Doppelten füllen</button>
@@ -880,7 +880,7 @@ function opfern(ritual, typ) {
   if (!n || wahl.reduce((a, [, x]) => a + x, 0) !== n || wahl.some(([id, x]) => g.nachId[id]?.r !== typ || normal(st, id) < x)) return;
   const geopfert = wahl.flatMap(([id, x]) => Array(x).fill(id));
   for (const [id, x] of wahl) { st.karten[id] -= x; if (st.karten[id] <= 0) delete st.karten[id]; }
-  const ids = opferAngebot(ritual, typ, st);
+  const ids = opferAngebot(ritual, typ, geopfert);
   if (!ids.length) return;
   st.opferAngebot = {ids, ritual, von: typ, zeit: Date.now()}; st.geopfert = (st.geopfert || 0) + n;
   gSpeichern(st); g.opferWahl = {}; gLeisteZeigen();
