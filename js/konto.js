@@ -313,7 +313,8 @@ async function kontoSpielerZeigen() {
     <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(d.top) ? mtHTML(d.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
     ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(d.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(d.erfolge || [], false)}` : ""}
     <p class="info-text">Dabei seit ${new Date(p.seit).toLocaleDateString("de-DE")} · Elo zählt nur Live-Partien, die beide Spieler bestätigt haben. Karten und Erfolge meldet der Spieler selbst.</p>
-    <div class="g-knoepfe">${knopf}<button type="button" class="grau" id="ksLink">Link kopieren</button></div><p class="info-text" id="ksAus"></p></div>`;
+    <div class="g-knoepfe">${knopf}<button type="button" id="ksZimmer">🏠 Zimmer besuchen</button><button type="button" class="grau" id="ksLink">Link kopieren</button></div><p class="info-text" id="ksAus"></p></div>`;
+  document.getElementById("ksZimmer").addEventListener("click", () => { if (typeof katzenraumBesuchen === "function") katzenraumBesuchen({name: p.name, raum: d.raum, vitrine: d.vitrine}); });
   document.getElementById("ksLink").addEventListener("click", async e => { try { await navigator.clipboard.writeText(kontoLink(p.name)); e.target.textContent = "Kopiert ✓"; } catch {} });
   document.getElementById("ksFreund")?.addEventListener("click", () => {
     const msg = typeof fHinzufuegen === "function" ? fHinzufuegen(p.freundcode, p.name) : "";

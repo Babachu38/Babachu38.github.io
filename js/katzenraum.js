@@ -87,8 +87,23 @@ const KATALOG = [
   {id: "b-holz", kat: "wand", slot: "boden", name: "Holzdielen", icon: "🟫", preis: 0, std: true},
   {id: "b-fliesen", kat: "wand", slot: "boden", name: "Fliesen", icon: "⬜", preis: 200},
   {id: "b-teppich", kat: "wand", slot: "boden", name: "Teppichboden", icon: "🟪", preis: 250},
-  {id: "b-marmor", kat: "wand", slot: "boden", name: "Marmor", icon: "🤍", preis: 0, frei: ["shiny", 3, "Besitze 3 Shiny-Karten"]}
+  {id: "b-marmor", kat: "wand", slot: "boden", name: "Marmor", icon: "🤍", preis: 0, frei: ["shiny", 3, "Besitze 3 Shiny-Karten"]},
+  // Deko zu Babachu-Originalen: erst kaufbar, wenn man die Karte(n) besitzt
+  {id: "o-big2", kat: "orig", slot: "deko", name: "Die Big 2 (Plüsch)", preis: 400, karten: ["tomate", "gurke"]},
+  {id: "o-burger", kat: "orig", slot: "deko", name: "Salamburger-Statue", preis: 600, karten: ["salamburger"]},
+  {id: "o-dango", kat: "orig", slot: "deko", name: "Dango-Teller", preis: 250, karten: ["dango"]},
+  {id: "o-ufo", kat: "orig", slot: "deko", name: "Schwebendes UFO", preis: 500, karten: ["ufo"]},
+  {id: "o-loaf", kat: "orig", slot: "deko", name: "Katzenbrot-Kissen", preis: 350, karten: ["katzeloaf"]},
+  {id: "o-himmel", kat: "orig", slot: "deko", name: "Himmel & Hölle", preis: 700, karten: ["heavencat", "hellcat"]},
+  {id: "o-gitarre", kat: "orig", slot: "deko", name: "Gitarre auf Ständer", preis: 450, karten: ["matgitarre"]},
+  {id: "o-becher", kat: "orig", slot: "deko", name: "Riesen-Kaffeebecher", preis: 200, karten: ["derkaffeebecher"]},
+  {id: "o-tzaziki", kat: "orig", slot: "deko", name: "Tzaziki-Schrein", preis: 800, karten: ["tzaziki"]},
+  {id: "o-treppe", kat: "orig", slot: "deko", name: "Die Wendeltreppe", preis: 900, karten: ["diewendeltreppe"]},
+  {id: "o-skelett", kat: "orig", slot: "deko", name: "Tanzendes Skelett", preis: 600, karten: ["Skelett"]},
+  {id: "o-baer", kat: "orig", slot: "deko", name: "Klebebär-Plüsch", preis: 300, karten: ["klebebär"]}
 ];
+const DEKO_MAX = 8;
+const kartenDa = x => (x.karten || []).every(id => (st().karten["ORIG:" + id] || 0) > 0);
 const NACH_ID = Object.fromEntries(KATALOG.map(x => [x.id, x]));
 const WAND_M = {"w-tapete": maler.tapete, "w-streifen": maler.streifen, "w-ziegel": maler.ziegel, "w-pink": maler.pink, "w-sterne": maler.sterne};
 const BODEN_M = {"b-holz": maler.holz, "b-fliesen": maler.fliesen, "b-teppich": maler.teppichboden, "b-marmor": maler.marmor};
@@ -97,11 +112,12 @@ function raumStand(s = st()) {   // Achtung: gStand() liefert jedes Mal ein neue
   s.raum ||= {};
   const r = s.raum; r.gekauft ||= {}; r.aktiv ||= {}; r.poster ||= [null, null, null];
   if (!r.aktiv.wand) r.aktiv.wand = "w-tapete"; if (!r.aktiv.boden) r.aktiv.boden = "b-holz";
+  if (!Array.isArray(r.deko)) r.deko = [];
   return r;
 }
 const freiWert = x => x.frei ? B_WERT[x.frei[0]]() : 0;
-const istFrei = x => !x.frei || freiWert(x) >= x.frei[1];
-const hat = x => x.std || !!raumStand().gekauft[x.id] || (x.frei && istFrei(x));
+const istFrei = x => x.karten ? kartenDa(x) : !x.frei || freiWert(x) >= x.frei[1];
+const hat = x => x.std || !!raumStand().gekauft[x.id] || (!x.karten && x.frei && istFrei(x));
 
 // ---------- Möbel (Voxel) ----------
 const MOEBEL = {
@@ -132,6 +148,38 @@ const MOEBEL = {
     + vbox("", 0, -160, 70, 120, 16, 60, B("#1b1240")) + vbox("", -26, -172, 80, 10, 18, 10, B("#ff4d6d")) + vbox("", 20, -170, 84, 14, 8, 14, B("#ffd65d")) + vbox("", 0, -320, 60, 130, 30, 6, B("#ff5fa2")), -90),
   disco: () => `<div class="kf-vp" style="transform:translate3d(0,${-RH + 40}px,40px)"><i class="kr-schnur"></i><div class="kf-vp kr-disco" style="transform:translate3d(0,140px,0)">${vbox("", 0, 0, 0, 90, 90, 90, {alle: maler.disco})}</div></div>`
 };
+// Deko zu den Originalen. Sie stehen auf 8 freien Plätzen, die der Reihe nach belegt werden.
+const DEKO_PLATZ = [[-190, 380], [180, 410], [-460, -290], [-90, -330], [585, -230], [-230, 70], [240, 110], [20, 440]];
+const sockel = (h = 40) => vbox("", 0, -h / 2, 0, 110, h, 110, {o: M("#efe9df", "#f6f1e8"), alle: M("#d8cfc2", "#e2dacd")});
+const DEKO = {
+  "o-big2": () => vbox("", -40, -34, 0, 66, 60, 60, B("#e4352c", "#d42d25", "#ef4a40")) + vbox("", -40, -70, 0, 30, 12, 30, B("#2f8f46")) + vbox("", -40, -26, 31, 28, 6, 4, B("#ffffff"))
+    + vbox("", 42, -50, 0, 34, 100, 34, B("#4f9a3a", "#5aa842", "#3e8a2e")) + vbox("", 42, -104, 0, 22, 10, 22, B("#a5d46a")) + vbox("", 42, -60, 18, 22, 6, 4, B("#ffffff")),
+  "o-burger": () => sockel(50) + [["#d99a4e", 104, 22], ["#6b3a1f", 112, 20], ["#c0392b", 108, 8], ["#f4c430", 116, 6], ["#58b947", 118, 8], ["#e5a35b", 104, 40]]
+    .map(([c, b, h], k, a) => { const y = -50 - a.slice(0, k).reduce((x, e) => x + e[2], 0) - h / 2; return vbox("", 0, y, 0, b, h, b, B(c, tonenHell(c))); }).join("") + vbox("", 0, -160, 0, 70, 10, 70, B("#e5a35b", "#fff3d6")),
+  "o-dango": () => vbox("", 0, -6, 0, 130, 12, 90, B("#ffffff", "#f2f2f2")) + `<div class="kf-vp" style="transform:translate3d(0,-40px,0) rotateZ(-35deg)">${vbox("", 0, 0, 0, 160, 6, 6, B("#d9b27a")) + [["#ff9fc0", -40], ["#fffaf0", 0], ["#8fd06a", 40]].map(([c, x]) => vbox("", x, 0, 0, 36, 36, 36, B(c, tonenHell(c)))).join("")}</div>`,
+  "o-ufo": () => `<div class="kf-vp kr-schwebe" style="transform:translate3d(0,-200px,0)">${vbox("", 0, 0, 0, 150, 20, 150, B("#9aa6b8", "#b4bfcf")) + vbox("", 0, -24, 0, 70, 34, 70, B("#7fd8ff", "#a6e6ff")) + [0, 1, 2, 3].map(i => vbox("kr-ufolicht", Math.round(Math.cos(i * 1.57) * 64), 12, Math.round(Math.sin(i * 1.57) * 64), 14, 8, 14, B("#ffd65d"))).join("")}<i class="kr-strahl"></i></div>`,
+  "o-loaf": () => vbox("", 0, -32, 0, 140, 64, 90, {o: M("#c8894a", "#d4965a"), v: M("#e7b77a"), alle: M("#c8894a", "#bb7d40")}) + vbox("", -38, -74, -10, 24, 20, 20, B("#c8894a")) + vbox("", 38, -74, -10, 24, 20, 20, B("#c8894a"))
+    + vbox("", -24, -40, 46, 10, 10, 4, B("#2b1a10")) + vbox("", 24, -40, 46, 10, 10, 4, B("#2b1a10")) + vbox("", 0, -30, 46, 8, 6, 4, B("#e5808f")),
+  "o-himmel": () => sockel(30) + [[-30, "#f7f3ea", "#ffd84a", true], [30, "#2b1a24", "#c0141c", false]].map(([x, fell, akz, engel]) =>
+    vbox("", x, -60, 0, 44, 60, 40, B(fell, tonenHell(fell))) + vbox("", x, -108, 0, 48, 40, 42, B(fell, tonenHell(fell))) + vbox("", x - 14, -132, 0, 12, 12, 10, B(fell)) + vbox("", x + 14, -132, 0, 12, 12, 10, B(fell))
+    + (engel ? vbox("kr-schwebe", x, -150, 0, 50, 6, 50, B(akz, "#fff3a0")) : vbox("", x - 16, -142, 0, 8, 22, 8, B(akz)) + vbox("", x + 16, -142, 0, 8, 22, 8, B(akz)))
+    + vbox("", x - 9, -110, 22, 8, 8, 2, B(engel ? "#3b7ad9" : "#ff3030")) + vbox("", x + 9, -110, 22, 8, 8, 2, B(engel ? "#3b7ad9" : "#ff3030"))).join(""),
+  "o-gitarre": () => vbox("", 0, -10, 0, 70, 8, 50, B("#222222")) + vbox("", 0, -40, -18, 8, 70, 8, B("#222222"))
+    + `<div class="kf-vp" style="transform:translate3d(0,-60px,0) rotateX(-12deg)">${vbox("", 0, -10, 0, 90, 80, 22, B("#c0392b", "#d0493b")) + vbox("", 0, -64, 0, 70, 50, 22, B("#c0392b", "#d0493b")) + vbox("", 0, -26, 12, 24, 24, 2, B("#2b1a10")) + vbox("", 0, -150, 0, 14, 130, 10, B("#6b3f1f")) + vbox("", 0, -222, 0, 22, 26, 10, B("#2b1a10"))}</div>`,
+  "o-becher": () => vbox("", 0, -60, 0, 100, 120, 100, {o: M("#4a2a14", "#5a341a"), alle: M("#ffffff", "#f1f1f1")}) + vbox("", 62, -66, 0, 22, 60, 16, B("#f1f1f1")) + vbox("", 0, -72, 51, 60, 30, 2, B("#ff5fa2"))
+    + `<i class="kr-dampf" style="transform:translate3d(-10px,-150px,0)"></i><i class="kr-dampf" style="transform:translate3d(16px,-160px,0);animation-delay:-1s"></i>`,
+  "o-tzaziki": () => vbox("", 0, -40, 0, 120, 80, 100, B("#ffd84a", "#f2c230", "#ffe680")) + vbox("", 0, -96, 0, 90, 30, 90, B("#ffffff", "#f6f6f6")) + vbox("", 0, -112, 0, 76, 6, 76, B("#eef6e8", "#cfe8c2", "#7fbf6a"))
+    + vbox("", -45, -170, -40, 10, 120, 10, B("#ffd84a")) + vbox("", 45, -170, -40, 10, 120, 10, B("#ffd84a")) + vbox("", 0, -232, -40, 110, 14, 14, B("#ffd84a")) + `<i class="kr-heilig" style="transform:translate3d(0,-150px,0)"></i>`,
+  "o-treppe": () => vbox("", 0, -330, 0, 16, 660, 16, B("#5a5f6e")) + Array.from({length: 16}, (_, i) => `<div class="kf-vp" style="transform:translate3d(0,${-30 - i * 40}px,0) rotateY(${i * 40}deg)">${vbox("", 46, 0, 0, 84, 10, 40, B("#8a5d36", "#9a6a3f"))}${vbox("", 86, -40, 0, 4, 80, 4, B("#2b2b2b"))}</div>`).join(""),
+  "o-skelett": () => `<div class="kf-vp kr-tanz">${vbox("", 0, -150, 0, 50, 48, 44, B("#f3efe4", "#e6e1d2")) + vbox("", -10, -152, 23, 10, 10, 2, B("#111111")) + vbox("", 10, -152, 23, 10, 10, 2, B("#111111"))
+    + vbox("", 0, -100, 0, 12, 60, 12, B("#efe9dc")) + [0, 1, 2].map(i => vbox("", 0, -116 + i * 16, 0, 46, 6, 26, B("#efe9dc"))).join("") + vbox("", 0, -66, 0, 40, 12, 20, B("#efe9dc"))
+    + `<div class="kf-vp" style="transform:translate3d(-26px,-120px,0)"><div class="kf-vp kr-arm l">${vbox("", -8, 22, 0, 8, 50, 8, B("#efe9dc"))}</div></div><div class="kf-vp" style="transform:translate3d(26px,-120px,0)"><div class="kf-vp kr-arm r">${vbox("", 8, 22, 0, 8, 50, 8, B("#efe9dc"))}</div></div>`
+    + vbox("", -12, -30, 0, 8, 60, 8, B("#efe9dc")) + vbox("", 12, -30, 0, 8, 60, 8, B("#efe9dc"))}</div>`,
+  "o-baer": () => vbox("", 0, -40, 0, 70, 70, 56, B("#a0683a", "#94603a")) + vbox("", 0, -100, 0, 60, 54, 50, B("#a0683a", "#94603a")) + vbox("", -26, -132, 0, 18, 18, 14, B("#7a4a26")) + vbox("", 26, -132, 0, 18, 18, 14, B("#7a4a26"))
+    + vbox("", 0, -92, 28, 26, 18, 6, B("#e2c49a")) + vbox("", 0, -96, 32, 8, 6, 2, B("#2b1a10")) + vbox("", -12, -110, 26, 6, 6, 2, B("#111111")) + vbox("", 12, -110, 26, 6, 6, 2, B("#111111"))
+    + vbox("", -42, -48, 10, 18, 40, 18, B("#a0683a")) + vbox("", 42, -48, 10, 18, 40, 18, B("#a0683a")) + vbox("", 0, -48, 29, 30, 22, 2, B("#ff5f8a"))
+};
+
 // Accessoires an der Katze (Koordinaten im Kopf- bzw. Körpergelenk)
 const ZUBEHOER = {
   partyhut: () => [[90, 26, "#ff5fa2"], [66, 26, "#ffd65d"], [44, 26, "#5fd4ff"], [24, 24, "#8fe388"]].map(([b, h, c], i) => vbox("", 0, -165 - i * 26, 0, b, h, b, B(c))).join("") + vbox("", 0, -270, 0, 22, 22, 22, B("#ffffff")),
@@ -144,10 +192,14 @@ const ZUBEHOER = {
   halsband: () => vbox("", 0, -172, 0, 138, 16, 128, B("#d01e3c")) + vbox("kr-gloeckchen", 0, -150, 66, 22, 22, 22, B("#ffd84a", "#f2c230"))
 };
 
+// ---------- Was gerade gezeigt wird: dein Zimmer oder (beim Besuch) das eines anderen ----------
+let besuch = null;   // {name, aktiv, poster, deko, vitrine}
+const daten = () => besuch || (() => { const r = raumStand(); return {aktiv: r.aktiv, poster: r.poster, deko: r.deko, vitrine: st().vitrine || []}; })();
+
 // ---------- Vitrine und Poster ----------
 const kartenBild = id => { const k = g.nachId?.[id]; return k?.bild ? `url('${k.bild.replace(/'/g, "%27").replace(/"/g, "%22")}')` : ""; };
 function vitrineHTML() {
-  const v = (st().vitrine || []).filter(e => g.nachId[e.id]).slice(0, 6);
+  const v = (daten().vitrine || []).filter(e => g.nachId[e.id]).slice(0, 6);
   const holz = B("#5e3d22", "#66432a");
   let h = vbox("", 0, -10, 0, 90, 20, 320, holz) + vbox("", 0, -410, 0, 90, 20, 320, holz) + vbox("", -40, -210, 0, 10, 400, 320, holz)
     + vbox("", 0, -210, -155, 90, 400, 10, holz) + vbox("", 0, -210, 155, 90, 400, 10, holz);
@@ -157,15 +209,15 @@ function vitrineHTML() {
     h += flaeche(`kr-vkarte${e.shiny ? " shiny" : ""}`, 82, 114, `translate3d(4px,${y - 57}px,${z}px) rotateY(90deg)`, kartenBild(e.id));
   });
   h += flaeche("kr-glas vorne", 320, 400, "translate3d(46px,-210px,0) rotateY(90deg)", "");
-  return an(XL + 130, 170, `<div class="kf-vp kr-vitrine">${h}${v.length ? "" : `<i class="kr-schild" style="transform:translate3d(50px,-210px,0) rotateY(90deg)">Vitrine leer – im Gacha bestücken</i>`}</div>`, -45);
+  return an(XL + 130, 170, `<div class="kf-vp kr-vitrine">${h}${v.length || besuch ? "" : `<i class="kr-schild" style="transform:translate3d(50px,-210px,0) rotateY(90deg)">Vitrine leer – im Gacha bestücken</i>`}</div>`, -45);
 }
 const POSTER_X = [-470, -250, -30];
 function posterHTML() {
-  const r = raumStand();
+  const r = daten();
   return POSTER_X.map((x, i) => {
-    const id = r.poster[i], bild = id && kartenBild(id);
+    const id = r.poster?.[i], bild = id && kartenBild(id);
     return `<div class="kf-vp" style="transform:translate3d(${x}px,-520px,${ZH + 8}px)">${vbox("", 0, 0, -4, 166, 226, 8, B("#2a2018", "#33281e"))}
-      ${flaeche(`kr-poster${bild ? "" : " leer"}`, 146, 206, "translateZ(1px)", bild, bild ? "" : "<b>+</b><small>Poster</small>")}<button type="button" class="kr-poster-knopf" data-kr-poster="${i}" aria-label="Poster ${i + 1} wählen"></button></div>`;
+      ${flaeche(`kr-poster${bild ? "" : " leer"}`, 146, 206, "translateZ(1px)", bild, bild ? "" : "<b>+</b><small>Poster</small>")}${besuch ? "" : `<button type="button" class="kr-poster-knopf" data-kr-poster="${i}" aria-label="Poster ${i + 1} wählen"></button>`}</div>`;
   }).join("");
 }
 function fensterHTML() {
@@ -181,17 +233,18 @@ function fensterHTML() {
 // ---------- Zusammenbauen ----------
 let el = null, welt = null, kam = {th: 24, ph: 16, zoom: 1}, idleT = null, kopfT = null;
 function katzeHTML() {
-  const r = raumStand(), kopf = [r.aktiv.kopf, r.aktiv.augen].filter(Boolean).map(id => ZUBEHOER[id]?.() || "").join(""), hals = r.aktiv.hals ? ZUBEHOER[r.aktiv.hals]?.() || "" : "";
+  const r = daten(), kopf = [r.aktiv.kopf, r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
   return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze().replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
 }
 function weltHTML() {
-  const r = raumStand(), wandM = WAND_M[r.aktiv.wand] || maler.tapete, bodenM = BODEN_M[r.aktiv.boden] || maler.holz;
-  const moebel = Object.entries(r.aktiv).filter(([slot]) => !["kopf", "augen", "hals", "wand", "boden"].includes(slot)).map(([, id]) => id === "goldbaum" ? MOEBEL.kratzbaum(true) : MOEBEL[id]?.() || "").join("");
+  const r = daten(), wandM = WAND_M[r.aktiv.wand] || maler.tapete, bodenM = BODEN_M[r.aktiv.boden] || maler.holz;
+  const moebel = Object.entries(r.aktiv).filter(([slot, id]) => !["kopf", "augen", "hals", "wand", "boden"].includes(slot) && NACH_ID[id]?.slot === slot).map(([, id]) => id === "goldbaum" ? MOEBEL.kratzbaum(true) : MOEBEL[id]?.() || "").join("");
+  const deko = (r.deko || []).filter(id => DEKO[id]).slice(0, DEKO_MAX).map((id, i) => an(DEKO_PLATZ[i][0], DEKO_PLATZ[i][1], DEKO[id]())).join("");
   return flaeche("kr-boden", RB, RT, "rotateX(90deg)", tex(RB, RT, bodenM, 11))
     + flaeche("kr-wand hinten", RB, RH, `translate3d(0,${-RH / 2}px,${ZH}px)`, tex(RB, RH, wandM, 12))
     + flaeche("kr-wand links", RT, RH, `translate3d(${XL}px,${-RH / 2}px,0) rotateY(90deg)`, tex(RT, RH, wandM, 13))
     + vbox("", 0, -10, ZH + 6, RB, 20, 12, B("#f4efe6", "#e8e1d4")) + vbox("", XL + 6, -10, 0, 12, 20, RT, B("#f4efe6", "#e8e1d4"))
-    + fensterHTML() + posterHTML() + vitrineHTML() + moebel + katzeHTML()
+    + fensterHTML() + posterHTML() + vitrineHTML() + moebel + deko + katzeHTML()
     + `<i class="kr-schatten" style="transform:translate3d(0,-1px,60px) rotateX(90deg)"></i>`;
 }
 function kameraSetzen() {
@@ -220,6 +273,18 @@ function storeZeigen() {
       <p class="kr-tipp">Du kannst auch direkt auf ein Poster im Raum klicken.</p>`;
     return;
   }
+  if (storeTab === "orig") {
+    const voll = r.deko.length >= DEKO_MAX;
+    box.innerHTML = `<p class="kr-tipp">Deko zu Babachu-Originalen. Kaufen kannst du sie, sobald du die passende Karte besitzt. Bis zu ${DEKO_MAX} Stück stehen gleichzeitig im Zimmer (${r.deko.length}/${DEKO_MAX}).</p>` + KATALOG.filter(x => x.kat === "orig").map(x => {
+      const besitz = hat(x), aktiv = r.deko.includes(x.id), da = kartenDa(x), karten = x.karten.map(id => g.nachId["ORIG:" + id]).filter(Boolean);
+      const bild = karten[0]?.bild ? `<img src="${esc(karten[0].bild)}" alt="">` : "⭐";
+      const knopf = besitz ? `<button type="button" class="${aktiv ? "grau" : ""}" data-kr-deko="${x.id}" ${!aktiv && voll ? 'disabled title="Alle Plätze belegt"' : ""}>${aktiv ? "Entfernen" : "Aufstellen"}</button>`
+        : da ? `<button type="button" class="kaufen" data-kr-kauf="${x.id}" ${s.staub < x.preis ? "disabled" : ""}>${x.preis} ✨</button>` : `<span class="kr-schloss">🔒</span>`;
+      const info = besitz ? `<small>Gekauft${aktiv ? " · steht im Zimmer" : ""}</small>` : `<small class="${da ? "" : "kr-frei"}">${da ? "Karte vorhanden – kaufbar" : `Besitze ${karten.map(k => `„${esc(k.titel)}“`).join(" + ") || "die Karte"}`}</small>`;
+      return `<div class="kr-item${aktiv ? " aktiv" : ""}${!da && !besitz ? " gesperrt" : ""}"><span class="kr-item-bild">${bild}</span><div><b>${esc(x.name)}</b>${info}</div><div class="kr-item-k">${knopf}</div></div>`;
+    }).join("");
+    return;
+  }
   const liste = KATALOG.filter(x => x.kat === storeTab);
   const slotName = {kopf: "Kopf", augen: "Augen", hals: "Hals", wand: "Tapete", boden: "Boden"};
   box.innerHTML = liste.map(x => {
@@ -236,10 +301,12 @@ function storeZeigen() {
 }
 function kaufen(id) {
   const x = NACH_ID[id], s = st(), r = raumStand(s); if (!x || hat(x)) return;
-  if (x.frei && !istFrei(x)) return;
+  if ((x.frei || x.karten) && !istFrei(x)) return;
   if (s.staub < x.preis) return meldung("Nicht genug Sternenstaub.", {icon: "✨"});
-  s.staub -= x.preis; r.gekauft[x.id] = 1; r.aktiv[x.slot] = x.id; gSpeichern(s);
-  meldung(`${x.icon} ${x.name} ${x.kat === "katze" ? "angezogen" : "aufgestellt"}!`, {icon: "🛒", titel: "Gekauft"});
+  s.staub -= x.preis; r.gekauft[x.id] = 1;
+  if (x.slot === "deko") { if (r.deko.length < DEKO_MAX) r.deko.push(x.id); } else r.aktiv[x.slot] = x.id;
+  gSpeichern(s);
+  meldung(`${x.icon || "⭐"} ${x.name} ${x.kat === "katze" ? "angezogen" : "aufgestellt"}!`, {icon: "🛒", titel: "Gekauft"});
   raumNeu(); storeZeigen(); katzeFreut();
 }
 function umschalten(id) {
@@ -248,6 +315,14 @@ function umschalten(id) {
   else if (r.aktiv[x.slot] === x.id) delete r.aktiv[x.slot]; else r.aktiv[x.slot] = x.id;
   gSpeichern(s); raumNeu(); storeZeigen();
   if (x.kat === "katze" && r.aktiv[x.slot] === x.id) katzeFreut();
+}
+
+function dekoUmschalten(id) {
+  const s = st(), r = raumStand(s), x = NACH_ID[id]; if (!x || !r.gekauft[id]) return;
+  if (r.deko.includes(id)) r.deko = r.deko.filter(d => d !== id);
+  else if (r.deko.length >= DEKO_MAX) return meldung(`Es passen höchstens ${DEKO_MAX} Deko-Stücke ins Zimmer.`, {icon: "⭐"});
+  else r.deko.push(id);
+  gSpeichern(s); raumNeu(); storeZeigen();
 }
 
 // ---------- Poster-Auswahl ----------
@@ -294,19 +369,30 @@ function idle() {
 }
 
 // ---------- Öffnen / Schließen ----------
-function oeffnen() {
-  if (el) return;
+// Fremde Zimmerdaten prüfen (kommen von Freunden oder aus öffentlichen Profilen)
+function besuchPruefen(name, raum, vitrine) {
+  const r = raum && typeof raum === "object" ? raum : {}, aktiv = {};
+  for (const [slot, id] of Object.entries(r.a || {}).slice(0, 30)) if (typeof id === "string" && NACH_ID[id] && NACH_ID[id].slot === slot) aktiv[slot] = id;
+  if (!aktiv.wand) aktiv.wand = "w-tapete"; if (!aktiv.boden) aktiv.boden = "b-holz";
+  return {name: String(name || "?").slice(0, 20), aktiv,
+    poster: (Array.isArray(r.p) ? r.p : []).slice(0, 3).map(id => typeof id === "string" && g.nachId[id] ? id : null),
+    deko: (Array.isArray(r.d) ? r.d : []).filter(id => typeof id === "string" && DEKO[id]).slice(0, DEKO_MAX),
+    vitrine: (Array.isArray(vitrine) ? vitrine : []).filter(e => e && typeof e.id === "string" && g.nachId[e.id]).slice(0, 6)};
+}
+function oeffnen(gast) {
+  if (el) schliessenSofort();
+  besuch = gast ? besuchPruefen(gast.name, gast.raum, gast.vitrine) : null;
   raumStand();
   el = document.createElement("div"); el.className = "kr"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Katzenraum");
   el.innerHTML = `<div class="kr-szene"><div class="kf-welt kr-welt"></div></div><div class="kr-ui"></div>
-    <div class="kr-kopf"><b>🐱 Katzenzimmer</b><span class="kr-hinweis">Ziehen zum Drehen · Mausrad zum Zoomen · Katze antippen</span><button type="button" class="kr-zu" aria-label="Schließen">×</button></div>
-    <aside class="kr-store${storeOffen ? " offen" : ""}"><button type="button" class="kr-store-griff" aria-label="Store ein- oder ausklappen">🛒<span>Store</span></button>
+    <div class="kr-kopf"><b>🐱 ${besuch ? `Zimmer von ${esc(besuch.name)}` : "Katzenzimmer"}</b>${besuch ? '<span class="kr-besuch">👀 Zu Besuch</span>' : ""}<span class="kr-hinweis">Ziehen zum Drehen · Mausrad zum Zoomen · Katze antippen</span><button type="button" class="kr-zu" aria-label="Schließen">×</button></div>
+    ${besuch ? "" : `<aside class="kr-store${storeOffen ? " offen" : ""}"><button type="button" class="kr-store-griff" aria-label="Store ein- oder ausklappen">🛒<span>Store</span></button>
       <div class="kr-store-box"><div class="kr-store-kopf"><b>Katzen-Store</b><span>✨ <b id="krStaub">0</b></span></div>
-        <div class="kr-tabs" role="tablist">${[["katze", "🐱 Katze"], ["moebel", "🛋 Möbel"], ["wand", "🧱 Wand & Boden"], ["poster", "🖼 Poster"]].map(([k, n]) => `<button type="button" role="tab" data-kr-tab="${k}" aria-selected="${k === storeTab}">${n}</button>`).join("")}</div>
-        <div class="kr-store-inhalt"></div></div></aside>`;
+        <div class="kr-tabs" role="tablist">${[["katze", "🐱 Katze"], ["moebel", "🛋 Möbel"], ["orig", "⭐ Originale"], ["wand", "🧱 Wand & Boden"], ["poster", "🖼 Poster"]].map(([k, n]) => `<button type="button" role="tab" data-kr-tab="${k}" aria-selected="${k === storeTab}">${n}</button>`).join("")}</div>
+        <div class="kr-store-inhalt"></div></div></aside>`}`;
   document.body.appendChild(el); document.body.style.overflow = "hidden";
   welt = el.querySelector(".kr-welt");
-  raumNeu(); storeZeigen(); idle();
+  raumNeu(); if (!besuch) storeZeigen(); idle();
   requestAnimationFrame(() => el.classList.add("da"));
   // Kamera ziehen
   const szene = el.querySelector(".kr-szene");
@@ -332,7 +418,7 @@ function oeffnen() {
   });
   const ende = e => {
     if (!zug) return; const z = zug; zug = null; welt.classList.remove("zieht");
-    if (!z.bewegt) { const ziel = document.elementsFromPoint(e.clientX, e.clientY); if (ziel.some(x => x.closest?.(".kr-katze"))) katzeFreut(); else { const p = ziel.find(x => x.dataset?.krPoster); if (p) posterWahl(+p.dataset.krPoster); } }
+    if (!z.bewegt) { const ziel = document.elementsFromPoint(e.clientX, e.clientY); if (ziel.some(x => x.closest?.(".kr-katze"))) katzeFreut(); else if (!besuch) { const p = ziel.find(x => x.dataset?.krPoster); if (p) posterWahl(+p.dataset.krPoster); } }
   };
   szene.addEventListener("pointerup", ende); szene.addEventListener("pointercancel", () => { zug = null; welt.classList.remove("zieht"); });
   szene.addEventListener("wheel", e => { e.preventDefault(); kam.zoom = Math.max(.7, Math.min(1.6, kam.zoom * (e.deltaY < 0 ? 1.08 : .93))); kameraSetzen(); }, {passive: false});
@@ -344,12 +430,14 @@ function oeffnen() {
     const tab = t.closest("[data-kr-tab]"); if (tab) { storeTab = tab.dataset.krTab; el.querySelectorAll("[data-kr-tab]").forEach(b => b.setAttribute("aria-selected", b === tab)); return storeZeigen(); }
     const kauf = t.closest("[data-kr-kauf]"); if (kauf) return kaufen(kauf.dataset.krKauf);
     const anb = t.closest("[data-kr-an]"); if (anb) return umschalten(anb.dataset.krAn);
+    const dk = t.closest("[data-kr-deko]"); if (dk) return dekoUmschalten(dk.dataset.krDeko);
     const pw = t.closest("[data-kr-poster]"); if (pw) return posterWahl(+pw.dataset.krPoster);
     const pweg = t.closest("[data-kr-poster-weg]"); if (pweg) { const s2 = st(); raumStand(s2).poster[+pweg.dataset.krPosterWeg] = null; gSpeichern(s2); raumNeu(); storeZeigen(); }
   });
   document.addEventListener("keydown", taste);
 }
 const taste = e => { if (e.key === "Escape" && el && !el.querySelector(".kr-dialog")) schliessen(); else if (e.key === "Escape") el?.querySelector(".kr-dialog")?.remove(); };
+function schliessenSofort() { if (!el) return; clearTimeout(idleT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen); el.remove(); el = null; welt = null; }
 function schliessen() {
   if (!el) return;
   clearTimeout(idleT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen);

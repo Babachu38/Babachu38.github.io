@@ -155,7 +155,15 @@ async function fVerbindungTesten() {
 function fMeinProfil() {
   const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
-    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length};
+    shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length,
+    raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 8)} : null};
+}
+// Katzenzimmer eines anderen: nur kurze Kennungen (die genaue Prüfung macht katzenraum.js beim Anzeigen)
+function fRaumPruefen(r) {
+  if (!r || typeof r !== "object") return null;
+  const kurz = x => typeof x === "string" && x.length <= 200 && !/[<>"'`\\]/.test(x);
+  const a = {}; for (const [k, v] of Object.entries(r.a && typeof r.a === "object" ? r.a : {}).slice(0, 30)) if (/^[a-z]{2,12}$/.test(k) && kurz(v)) a[k] = v;
+  return {a, p: (Array.isArray(r.p) ? r.p : []).slice(0, 3).map(x => kurz(x) ? x : null), d: (Array.isArray(r.d) ? r.d : []).filter(kurz).slice(0, 8)};
 }
 function fProfilPruefen(p) {
   if (!p || typeof p !== "object") return null;
@@ -164,7 +172,8 @@ function fProfilPruefen(p) {
     vitrine: (Array.isArray(p.vitrine) ? p.vitrine : []).slice(0, 6).filter(e => e && typeof e.id === "string").map(e => ({id: e.id, shiny: !!e.shiny})),
     top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null,
     spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null,
-    erfolge: (Array.isArray(p.erfolge) ? p.erfolge : []).filter(id => typeof ERFOLGE !== "undefined" && ERFOLGE.some(x => x.id === id)).slice(0, 100)};
+    erfolge: (Array.isArray(p.erfolge) ? p.erfolge : []).filter(id => typeof ERFOLGE !== "undefined" && ERFOLGE.some(x => x.id === id)).slice(0, 100),
+    raum: fRaumPruefen(p.raum)};
 }
 
 // ----- Live-Tausch -----
@@ -490,8 +499,9 @@ function gFreundeZeigen() {
         ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(p.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(p.erfolge, false)}` : ""}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
-      <div class="g-knoepfe"><button type="button" class="grau" id="fpZurueck">Zurück</button></div></div>`;
+      <div class="g-knoepfe">${p ? '<button type="button" id="fpZimmer">🏠 Zimmer besuchen</button>' : ""}<button type="button" class="grau" id="fpZurueck">Zurück</button></div></div>`;
     document.getElementById("fpZurueck").addEventListener("click", () => { fn.ansicht = null; gFreundeZeigen(); });
+    document.getElementById("fpZimmer")?.addEventListener("click", () => katzenraumBesuchen({name: f.name, raum: p.raum, vitrine: p.vitrine}));
     return;
   }
   // --- Geschenk zusammenstellen ---
@@ -699,7 +709,7 @@ function gProfilZeigen() {
         <button type="button" class="pb-link" id="pfBild2">${me.bild ? "Profilbild ändern" : "Profilbild aus einer Karte machen"}</button></div></div>
     <div class="f-werte"><div><b>${p.karten}</b><small>von ${g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
     <div class="pf-zeile"><div><h4>Freundescode</h4><div class="f-code klein">${fCode(me.id)}</div></div>
-      <div class="g-knoepfe"><button type="button" id="pfKopie">Code kopieren</button><button type="button" class="grau" id="pfFreunde">Freunde (${online} online)</button></div></div>
+      <div class="g-knoepfe"><button type="button" id="pfKopie">Code kopieren</button><button type="button" class="grau" id="pfFreunde">Freunde (${online} online)</button><button type="button" class="grau" id="pfZimmer">🏠 Mein Zimmer</button></div></div>
     <h4>Meine Vitrine</h4>${vit.length ? `<div class="reihe f-vitrine">${vit.map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
     <h4>Meine Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
@@ -715,6 +725,7 @@ function gProfilZeigen() {
   });
   document.getElementById("pfKopie").addEventListener("click", async e => { try { await navigator.clipboard.writeText(fCode(me.id)); e.target.textContent = "Kopiert ✓"; } catch { e.target.textContent = fCode(me.id); } });
   document.getElementById("pfFreunde").addEventListener("click", () => gTab("freunde"));
+  document.getElementById("pfZimmer").addEventListener("click", () => { gZu(); katzenraumStarten(); });
   document.getElementById("pfVitrine").addEventListener("click", () => gTab("vitrine"));
 }
 // Profilbild oben links (neben den drei Strichen)

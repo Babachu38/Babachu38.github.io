@@ -30,14 +30,16 @@ function katzenraumLaden() {
     new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/katzenraum.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); })
   ]).then(() => skriptLaden("katzenraum")).catch(e => { katzenraumLadung = null; throw e; });
 }
-async function katzenraumStarten() {
+async function katzenraumStarten(gast) {
   try { await gLaden(); await katzenraumLaden(); } catch { alert("Das Katzenzimmer konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  window.katzenraumOeffnen?.();
+  window.katzenraumOeffnen?.(gast);
 }
+// Zimmer eines Freundes oder eines Spielers mit öffentlichem Profil ansehen (nur anschauen)
+function katzenraumBesuchen(gast) { try { gZu(); } catch {} katzenraumStarten(gast || {}); }
 (() => {
   const k = document.querySelector("img.katze"); if (!k) return;
   k.setAttribute("role", "button"); k.tabIndex = 0; k.title = "Ins Katzenzimmer";
-  k.addEventListener("click", katzenraumStarten);
+  k.addEventListener("click", () => katzenraumStarten());
   k.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); katzenraumStarten(); } });
 })();
 // Poker (Skript + CSS erst beim ersten Öffnen)
