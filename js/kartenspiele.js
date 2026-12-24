@@ -1337,7 +1337,7 @@
           : `<div class="an-b leer"><span class="an-fisch">❔</span><b>???</b><small>${F_RAR[f.r].n}${f.nacht ? " · 🌙 nachts" : ""}</small></div>`).join("")}</div>
         <h4 class="an-h">🏠 Deko fürs Katzenzimmer</h4><ul class="an-deko">${AN_DEKO.map(([n, txt, ok]) => `<li class="${ok(a) ? "ok" : ""}">${ok(a) ? "✅" : "🔒"} <b>${n}</b> <small>${txt}</small></li>`).join("")}</ul>`;
     }
-    inhalt.innerHTML = `<div class="an">${anKopf()}${haupt}</div>`;
+    inhalt.innerHTML = `<div class="an-wurzel">${anKopf()}${haupt}</div>`;
     if (an.seite === "angeln") { an.cv = document.getElementById("anCv"); an.cx = an.cv.getContext("2d"); an.zustand = "bereit"; anLoop(); }
   }
   const AN_DEKO = [

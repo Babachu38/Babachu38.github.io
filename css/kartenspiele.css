@@ -256,7 +256,7 @@
 .tr-preise li{display:flex;justify-content:space-between}
 
 /* ===== Angeln ===== */
-.an{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}
+.an-wurzel{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}
 .an-kopf{display:flex;flex-direction:column;gap:8px}
 .an-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .an-tabs button{flex:1 1 auto;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit;font:700 13.5px system-ui;cursor:pointer}
@@ -365,7 +365,7 @@
 .widget-modus #kspFenster .spiel-kopf h2{font-size:15px}
 .widget-modus #kspFenster [data-ksp-zu]{display:none}
 .widget-modus .ksp-inhalt{max-width:none}
-.widget-modus .an{gap:7px;padding-bottom:4px}
+.widget-modus .an-wurzel{gap:7px;padding-bottom:4px}
 .widget-modus .an-tabs button{min-height:32px;font-size:12px;padding:0 8px}
 .widget-modus .an-werte{font-size:12px;gap:10px}
 .widget-modus .an-haupt{min-width:0;width:100%;min-height:46px;font-size:15px}

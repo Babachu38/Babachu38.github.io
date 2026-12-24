@@ -343,10 +343,25 @@ function weltBauen(szene) {
         if (i) { const a = basis + (i - 1) * 2; B.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }
     };
+    // runde Kappen an Enden und Knicken: so schließen Straßen an Kreuzungen sauber aneinander an
+    const scheibe = (x, z, r, hoeheOff, art, key, uvL) => {
+      const B = hol(key, art), basis = B.p.length / 3, n = 14, ym = gelaende(x, z);
+      B.p.push(x, ym + hoeheOff, z); B.uv.push(.5, z / uvL);
+      for (let i = 0; i <= n; i++) {
+        const w = i / n * Math.PI * 2, vx = x + Math.cos(w) * r, vz = z + Math.sin(w) * r;
+        B.p.push(vx, Math.max(gelaende(vx, vz), ym) + hoeheOff, vz); B.uv.push(.5 + Math.cos(w) * .5, (z + Math.sin(w) * r) / uvL);
+        if (i) B.i.push(basis, basis + i + 1, basis + i);
+      }
+    };
     for (const s of W.strassen) {
       const pts = abtasten(s.p, 3); if (pts.length < 2) continue;
-      const m = pts[pts.length >> 1], key = kachelKey(m[0], m[1]), alt = s.w < 6 || s.k === 4;
-      band(pts, s.w, .1 + (4 - s.k) * .012, alt ? "p" : "a", key, alt ? 2.5 : 6);
+      const m = pts[pts.length >> 1], key = kachelKey(m[0], m[1]), alt = s.w < 6 || s.k === 4, art = alt ? "p" : "a", uvL = alt ? 2.5 : 6, off = .1 + (4 - s.k) * .012;
+      band(pts, s.w, off, art, key, uvL);
+      for (let i = 0; i < s.p.length; i++) {
+        let knick = i === 0 || i === s.p.length - 1;
+        if (!knick) { const [ax, az] = s.p[i - 1], [bx, bz] = s.p[i], [cx, cz] = s.p[i + 1], w1 = Math.atan2(bz - az, bx - ax), w2 = Math.atan2(cz - bz, cx - bx); let d = Math.abs(w2 - w1); if (d > Math.PI) d = 2 * Math.PI - d; knick = d > .3; }
+        if (knick) scheibe(s.p[i][0], s.p[i][1], s.w / 2, off - .004, art, key, uvL);
+      }
       if (s.k <= 2 && s.w > 9 && laenge(s.p) > 30) {   // Mittelstreifen gestrichelt
         const d = abtasten(s.p, 1.5);
         for (let i = 2; i + 2 < d.length; i += 6) band(d.slice(i, i + 3), .22, .14, "s", key);
@@ -840,8 +855,10 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     }
     a.vy = 17; a.y += a.vy * dt; a.vx = a.vz = 0; a.om = 0; a.luft = 0;
     if (a.y >= w.top - .1) {
-      a.wand = null; a.y = w.top + .5; a.x -= w.nx * 2.4; a.z -= w.nz * 2.4; a.vx = -w.nx * 13; a.vz = -w.nz * 13; a.vy = 3;
-      a.boden = false; a.lp = .35; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 0; ereignis("wandoben", w.hoehe);
+      // oben angekommen: über die Kante hinaus in die Luft schießen, Nase noch oben, dann kippt der Volvo zurück aufs Dach
+      a.wand = null; a.y = w.top + .3; a.x -= w.nx * .9; a.z -= w.nz * .9; a.vx = -w.nx * 4.5; a.vz = -w.nz * 4.5; a.vy = 15;
+      a.boden = false; a.luft = 0; a.lp = Math.PI / 2; a.pv = -1.5; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse;
+      ereignis("wandoben", w.hoehe);
     }
     return;
   }
@@ -903,7 +920,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
         if (drehs) { const fx2 = -Math.sin(a.th), fz2 = -Math.cos(a.th), v = a.vx * fx2 + a.vz * fz2, sp = Math.hypot(a.vx, a.vz) * .9 * (v < 0 ? -1 : 1); a.vx = fx2 * sp; a.vz = fz2 * sp; }   // nach Drehungen in Fahrtrichtung weiter
         ereignis("landung", a.luft, -a.vy, {salti: Math.max(0, salti), drehs, saltoRichtung: Math.sign(a.saltoWeg || 0)});
       }
-      a.vy = 0; a.boden = true; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.om *= .3; a.sprungZahl = 0;
+      a.vy = 0; a.boden = true; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.om *= .3; a.sprungZahl = 0; a.seitLandung = 0;
     }
   }
   // Kollisionen: zwei Kreise (vorne/hinten) gegen Kästen und Kreise
@@ -918,7 +935,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
         if (typ === 0) {
           const b = KOLL.boxen[idx]; if (a.y + .6 < b.y0 || a.y > b.y1) continue;
           const dx = cx - b.x, dz = cz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
-          if (b.wand != null && a.y >= dachHoehe(b, lz) - .6) continue;   // auf dem Dach: keine Wand
+          if (b.wand != null && a.y >= dachHoehe(b, lz) - 2.2) continue;   // auf dem Dach (auch am Hang): keine Wand
           const qx = kl(lx, -b.hx, b.hx), qz = kl(lz, -b.hz, b.hz);
           if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) {
             const px = b.hx - Math.abs(lx), pz = b.hz - Math.abs(lz);
@@ -941,8 +958,9 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
           if (fx_.panzer) { a.vx -= 1.0 * vn * nx; a.vz -= 1.0 * vn * nz; }   // gleitet ab, ohne Tempo zu verlieren
           else if (typ === 0) {
             const b = KOLL.boxen[idx], rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI;
-            if (!a.boden && ein.gas && b.wand != null && a.y < b.wand - 1.2 && -(fx * nx + fz * nz) > .7 && rest > -.8 && rest < 2.4) {
-              a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top: b.wand, hoehe: b.wand - a.y}; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
+            const kurzGelandet = a.boden && (a.seitLandung || 9) < .45;   // gerade erst aufgekommen zählt noch als Sprung
+            if ((!a.boden || kurzGelandet) && ein.gas && b.wand != null && a.y < b.wand - .8 && -(fx * nx + fz * nz) > .45 && rest > -1.3 && rest < 2.9) {
+              a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top: b.wand, hoehe: b.wand - a.y}; a.boden = false; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
             }
             hx_ += nx; hz_ += nz; hit++; continue;
           }
@@ -968,7 +986,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
   }
   a.sicherT -= dt;
   if (a.boden && a.sicherT <= 0 && wasserBei(a.x, a.z) == null && naechsteStrasse(a.x, a.z).rand < 0) { a.sicher = {x: a.x, z: a.z, th: a.th}; a.sicherT = 1; }
-  a.boost = Math.max(0, a.boost - dt); a.boostCd = Math.max(0, a.boostCd - dt);
+  a.boost = Math.max(0, a.boost - dt); a.boostCd = Math.max(0, a.boostCd - dt); a.seitLandung = (a.seitLandung ?? 9) + dt;
 }
 
 // ---------- Fähigkeiten der legendären Karten ----------
