@@ -826,7 +826,7 @@ function katzeBauen(skinName, opt = {}) {
 
 // ---------- Arcade-Physik (Crazy-Taxi-Gefühl: viel Grip, lässiger Drift, große Sprünge) ----------
 const P = {MAX: 38, BOOST_MAX: 52, MOTOR: 23, BREMSE: 36, RUECK: 13, GRIP: 9, DRIFT_GRIP: 1.25, LENK: 2.6, G: 27, R: 1.02, ABST: 1.45};
-function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0, wand: null, gasSperre: false, bremsSperre: false, lp: 0, pv: 0}; }
+function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0, grind: null, dive: 0, wand: null, gasSperre: false, bremsSperre: false, lp: 0, pv: 0}; }
 // Dachhöhe an (x, z), wenn das Auto von oben kommt (Satteldach: First längs der Hausbreite)
 function dachHoehe(b, lz) { return b.wand + b.dach * (1 - Math.min(1, Math.abs(lz) / b.hz)); }
 function dachBei(x, z, yAuto) {
@@ -839,6 +839,16 @@ function dachBei(x, z, yAuto) {
   }
   return best;
 }
+function dachBoxBei(x, z, yAuto) {
+  let best = -1, bh = -Infinity;
+  for (const code of kollNahe(x, z)) {
+    if (code >= 1e6) continue; const b = KOLL.boxen[code]; if (b.wand == null) continue;
+    const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+    if (Math.abs(lx) > b.hx + .2 || Math.abs(lz) > b.hz + .2) continue;
+    const h = dachHoehe(b, lz); if (yAuto >= h - 1.3 && h > bh) { bh = h; best = code; }
+  }
+  return best;
+}
 function bodenFuer(a, x, z) {
   let H = bodenY(x, z);
   if (a.y > H + 2) { const d = dachBei(x, z, a.y); if (d > H) H = d; }
@@ -846,6 +856,19 @@ function bodenFuer(a, x, z) {
   return H;
 }
 function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
+  // Grinden auf dem Dachfirst
+  if (a.grind) {
+    const g = a.grind, b = KOLL.boxen[g.i];
+    if (ein.gas) g.v = Math.min(g.v + 12 * dt, 36);
+    g.s += g.dir * g.v * dt; g.t += dt;
+    a.x = b.x + b.ax * g.s; a.z = b.z + b.az * g.s; a.y = b.wand + b.dach + .05;
+    a.vx = b.ax * g.dir * g.v; a.vz = b.az * g.dir * g.v; a.vy = 0; a.om = 0; a.th = Math.atan2(-b.ax * g.dir, -b.az * g.dir); a.lp = a.pv = 0; a.luft = 0;
+    if (Math.abs(g.s) > b.hx + .2) {   // Ende vom First: Boost nach oben wie nach der Wandfahrt
+      a.grind = null; a.boden = false; a.vy = 20; a.vx *= .8; a.vz *= .8; a.lp = .5; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1;
+      a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; ereignis("grindEnde", g.t);
+    }
+    return;
+  }
   // Wandfahrt: mit gedrücktem W eine Hauswand hoch
   if (a.wand) {
     const w = a.wand;
@@ -856,7 +879,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     a.vy = 17; a.y += a.vy * dt; a.vx = a.vz = 0; a.om = 0; a.luft = 0;
     if (a.y >= w.top - .1) {
       // oben angekommen: über die Kante hinaus in die Luft schießen, Nase noch oben, dann kippt der Volvo zurück aufs Dach
-      a.wand = null; a.y = w.top + .3; a.x -= w.nx * .9; a.z -= w.nz * .9; a.vx = -w.nx * 4.5; a.vz = -w.nz * 4.5; a.vy = 15;
+      a.wand = null; a.y = w.top + .3; a.x -= w.nx * .9; a.z -= w.nz * .9; a.vx = -w.nx * 3.2; a.vz = -w.nz * 3.2; a.vy = 21;
       a.boden = false; a.luft = 0; a.lp = Math.PI / 2; a.pv = -1.5; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse;
       ereignis("wandoben", w.hoehe);
     }
@@ -915,12 +938,20 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     if (a.y <= H) {
       a.y = H; const rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI, gut = Math.abs(rest) < 1.15;
       const salti = Math.round(Math.abs(a.saltoWeg || 0) / (2 * Math.PI) - .2), drehs = Math.floor(Math.abs(a.spinWeg || 0) / (2 * Math.PI) + .12);
+      const dc = gut && a.y > bodenY(a.x, a.z) + 2.5 ? dachBoxBei(a.x, a.z, a.y + .5) : -1, db = dc >= 0 ? KOLL.boxen[dc] : null;
+      if (db && db.dach > 1.2) {   // auf einem spitzen Dach gelandet: auf den First springen und grinden
+        const dx = a.x - db.x, dz = a.z - db.z, lx = kl(dx * db.ax + dz * db.az, -db.hx + .3, db.hx - .3), vax = a.vx * db.ax + a.vz * db.az;
+        const fax = -Math.sin(a.th) * db.ax - Math.cos(a.th) * db.az, dir = Math.abs(vax) > 2 ? Math.sign(vax) : (Math.sign(fax) || 1);
+        a.grind = {i: dc, s: lx, dir, v: Math.max(Math.abs(vax), Math.hypot(a.vx, a.vz) * .7, 16), t: 0};
+        ereignis("grind", a.luft); a.vy = 0; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 0; a.dive = 0;
+        return;
+      }
       if (!gut) { a.vx *= .25; a.vz *= .25; ereignis("bruch", -a.vy); }
       else {
         if (drehs) { const fx2 = -Math.sin(a.th), fz2 = -Math.cos(a.th), v = a.vx * fx2 + a.vz * fz2, sp = Math.hypot(a.vx, a.vz) * .9 * (v < 0 ? -1 : 1); a.vx = fx2 * sp; a.vz = fz2 * sp; }   // nach Drehungen in Fahrtrichtung weiter
         ereignis("landung", a.luft, -a.vy, {salti: Math.max(0, salti), drehs, saltoRichtung: Math.sign(a.saltoWeg || 0)});
       }
-      a.vy = 0; a.boden = true; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.om *= .3; a.sprungZahl = 0; a.seitLandung = 0;
+      a.dive = 0; a.vy = 0; a.boden = true; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.om *= .3; a.sprungZahl = 0; a.seitLandung = 0;
     }
   }
   // Kollisionen: zwei Kreise (vorne/hinten) gegen Kästen und Kreise
@@ -958,8 +989,8 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
           if (fx_.panzer) { a.vx -= 1.0 * vn * nx; a.vz -= 1.0 * vn * nz; }   // gleitet ab, ohne Tempo zu verlieren
           else if (typ === 0) {
             const b = KOLL.boxen[idx], rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI;
-            const kurzGelandet = a.boden && (a.seitLandung || 9) < .45;   // gerade erst aufgekommen zählt noch als Sprung
-            if ((!a.boden || kurzGelandet) && ein.gas && b.wand != null && a.y < b.wand - .8 && -(fx * nx + fz * nz) > .45 && rest > -1.3 && rest < 2.9) {
+            const kurzGelandet = a.boden && (a.seitLandung ?? 9) < 1.0;   // gerade erst aufgekommen zählt noch als Sprung
+            if ((!a.boden || kurzGelandet) && ein.gas && b.wand != null && a.y < b.wand - .8 && -(fx * nx + fz * nz) > .02 && rest > -1.7 && rest < 3.0) {
               a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top: b.wand, hoehe: b.wand - a.y}; a.boden = false; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
             }
             hx_ += nx; hz_ += nz; hit++; continue;
@@ -1068,6 +1099,7 @@ function tonEffekt(art, staerke = 1) {
   else if (art === "flattern") rausch(.5, "bandpass", 2400, .12);
   else if (art === "miau") { piep(700, 0, .32, "triangle", .14, 1100); piep(1100, .3, .35, "triangle", .1, 600); }
   else if (art === "sprung") { piep(180 + staerke * 90, 0, .22, "square", .1, 520 + staerke * 160); rausch(.15, "highpass", 1500, .12); }
+  else if (art === "grind") { rausch(.7, "highpass", 3200, .3); piep(1900, 0, .5, "sawtooth", .05, 1400); }
   else if (art === "knack") { piep(160, 0, .3, "sawtooth", .18, 60); rausch(.35, "bandpass", 1200, .3); }
   else if (art === "boing") { piep(140, 0, .35, "sine", .4, 420); piep(90, .02, .25, "triangle", .2, 260); }
   else if (art === "kraft") { piep(220, 0, .5, "sawtooth", .12, 880); rausch(.4, "highpass", 2500, .15); }
@@ -1381,6 +1413,8 @@ function ereignis(art, x, y, extra) {
   else if (art === "wand") { tonEffekt("boost"); vr.wackeln = .4; tippZeigen("WANDFAHRT!", 0); }
   else if (art === "wandoben") { tonEffekt("landung"); trick("AUFS DACH!", 3 + Math.round((x || 0) / 4)); vr.statistik.daecher = (vr.statistik.daecher || 0) + 1; }
   else if (art === "wandab") {}
+  else if (art === "grind") { tonEffekt("grind"); tippZeigen("GRIND!", 0); }
+  else if (art === "grindEnde") { tonEffekt("boost"); trick(`FIRST-GRIND ${x.toFixed(1)} s`, 2 + Math.round(x * 3)); }
   else if (art === "baum") baumFaellen(x, y);
   else if (art === "bruch") { tonEffekt("crash", 30); vr.wackeln = 1; vr.combo.t = 0; tippZeigen("BRUCHLANDUNG", 0); }
   else if (art === "landung") {
@@ -1457,6 +1491,7 @@ function springen() {
   const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch) return;
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
   a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
+  if (a.grind) { a.grind = null; a.boden = false; a.vy = 15 * kraft; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.luft = 0; tonEffekt("sprung", 1); return; }
   if (a.wand) {   // Wandsprung: von der Hauswand abstoßen
     const w = a.wand; a.wand = null; a.x += w.nx * 1.6; a.z += w.nz * 1.6; a.vx = w.nx * 11; a.vz = w.nz * 11; a.vy = 12 * kraft;
     a.th = Math.atan2(-w.nx, -w.nz); a.lp = -1.2; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; tonEffekt("sprung", 2); effekt("sprung"); trick("WANDSPRUNG", 2); return;
@@ -1555,7 +1590,7 @@ function eingabeLesen() {
   const t = k => tasten.has(k);
   const links = t("ArrowLeft") || t("KeyA") || touch.has("links"), rechts = t("ArrowRight") || t("KeyD") || touch.has("rechts");
   vr.ein = {gas: t("ArrowUp") || t("KeyW") || touch.has("gas") ? 1 : 0, bremse: t("ArrowDown") || t("KeyS") || touch.has("bremse") ? 1 : 0,
-    lenk: (links ? 1 : 0) - (rechts ? 1 : 0), drift: t("Space") || touch.has("drift"), boost: t("ShiftLeft") || t("ShiftRight") || touch.has("boost")};
+    lenk: (links ? 1 : 0) - (rechts ? 1 : 0), drift: false, boost: t("ShiftLeft") || t("ShiftRight") || touch.has("boost")};
 }
 function tasteRunter(e) {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && vr.zustand === "spiel") e.preventDefault();
@@ -1567,7 +1602,7 @@ function tasteRunter(e) {
   if (e.code === "KeyR" && vr.zustand === "spiel") zuruecksetzen();
   if (e.code === "KeyC") vr.kamNah = !vr.kamNah;
   if (e.code === "KeyE" && !e.repeat) faehigkeitAusloesen();
-  if ((e.code === "KeyQ" || e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
+  if ((e.code === "Space" || e.code === "KeyQ" || e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
   if (e.code === "KeyT" && !e.repeat && vr.modus === "frei" && (vr.zustand === "spiel" || vr.zustand === "karte")) karteUmschalten();
   tasten.add(e.code);
 }
@@ -1591,7 +1626,13 @@ function schleife(jetzt) {
       vr.platsch -= echt; a.vx *= .9; a.vz *= .9; a.y -= echt * 2;
       if (vr.platsch <= 0) { vr.platsch = 0; zuruecksetzen(); }
     } else {
-      if (vr.ein.boost && a.boostCd <= 0 && a.boden) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); }
+      if (vr.ein.boost && a.boostCd <= 0 && a.boden && !a.grind) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); }
+      else if (vr.ein.boost && a.boostCd <= 0 && !a.boden && !a.wand && !a.grind) {   // Boost in der Luft: Dive nach vorne mit Drehung um die eigene Achse
+        const fx = -Math.sin(a.th), fz = -Math.cos(a.th), sp = Math.max(Math.hypot(a.vx, a.vz), 18) + 16;
+        a.vx = fx * sp; a.vz = fz * sp; a.vy = Math.min(a.vy, 2) - 5; a.dive = .75; a.boost = .9; a.boostCd = fx_.nitro ? 1.7 : 3;
+        tonEffekt("boost"); effekt("sprung"); trick("SPIRAL-DIVE", 2);
+      }
+      if (a.dive > 0) a.dive = Math.max(0, a.dive - dtAuto);
       const n = Math.ceil(dtAuto / (1 / 120));
       for (let i = 0; i < n; i++) physikSchritt(a, vr.ein, dtAuto / n, ereignis, fx_);
     }
@@ -1689,10 +1730,10 @@ function autoZeichnen(dt) {
   const hv = bodenFuer(a, a.x + fx * 1.6, a.z + fz * 1.6), hh = bodenFuer(a, a.x - fx * 1.6, a.z - fz * 1.6);
   const hl = bodenFuer(a, a.x - fz * .9, a.z + fx * .9), hr = bodenFuer(a, a.x + fz * .9, a.z - fx * .9);
   if (a.boden && Math.abs(m.pitch || 0) > Math.PI) m.pitch -= Math.round(m.pitch / (2 * Math.PI)) * 2 * Math.PI;
-  const pitchZiel = a.wand ? Math.PI / 2 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
+  const pitchZiel = a.grind ? 0 : a.wand ? Math.PI / 2 : a.dive > 0 ? (a.lp || 0) - .35 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
   const vR = a.vx * Math.cos(a.th) - a.vz * Math.sin(a.th);
   m.pitch = lerp(m.pitch || 0, pitchZiel, Math.min(1, (a.boden ? 12 : 22) * dt)); m.roll = lerp(m.roll || 0, rollZiel + kl(vR * .012, -.12, .12), Math.min(1, 8 * dt));
-  m.g.rotation.order = "YXZ"; m.g.rotation.set(m.pitch, a.th, -m.roll);
+  m.g.rotation.order = "YXZ"; m.g.rotation.set(m.pitch, a.th, -m.roll + (a.dive > 0 ? (1 - a.dive / .75) * Math.PI * 2 : 0));
   // um die Wagenmitte drehen (sonst kippt der Volvo bei Saltos um die Hinterräder)
   const mitte = (m.mitteV ??= new T.Vector3()).set(0, .85, 0).applyEuler(m.g.rotation);
   m.g.position.set(a.x - mitte.x, a.y + .85 - mitte.y + (vr.platsch ? -.6 : 0), a.z - mitte.z);
@@ -1787,7 +1828,7 @@ function menueZeigen(art, daten = {}) {
       <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
       <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
       <h3>Legendäre Karte</h3>${kartenHTML}
-      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Leertaste</kbd> Drift</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Q</kbd> oder <kbd>F</kbd> Springen – immer Doppelsprung</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> gerade gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
+      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> gerade gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
@@ -1799,7 +1840,7 @@ function menueZeigen(art, daten = {}) {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
       <div class="vr-ergebnis"><b>${s.geld} €</b><small>${s.frei ? `Freie Fahrt · ${Math.round(s.dauer / 60)} Min. unterwegs` : s.neuerRekord ? `🏆 Neuer Rekord (${esc(MODI[vr.modus].name)})!` : `Rekord ${esc(MODI[vr.modus].name)}: ${rekord} €`}</small></div>
-      <div class="vr-werte"><span><b>${s.fahrten}</b>Fahrten</span><span><b>${s.trinkgeld} €</b>Trinkgeld</span><span><b>${s.drifts}</b>Drifts</span><span><b>${s.sprung.toFixed(1)} s</b>längster Sprung</span><span><b>${s.umgefahren}</b>umgefahren</span><span><b>${s.baden}×</b>im Neckar</span></div>
+      <div class="vr-werte"><span><b>${s.fahrten}</b>Fahrten</span><span><b>${s.trinkgeld} €</b>Trinkgeld</span><span><b>${s.salti || 0}</b>Tricks</span><span><b>${s.sprung.toFixed(1)} s</b>längster Sprung</span><span><b>${s.umgefahren}</b>umgefahren</span><span><b>${s.baden}×</b>im Neckar</span></div>
       ${s.frei ? `<p class="vr-klein">In der Freien Fahrt gibt es keinen Sternenstaub – dafür einen der Schicht-Modi spielen.</p>` : s.lohn ? `<p class="vr-lohn">+${s.lohn} ✨ Sternenstaub</p><p class="vr-klein">Wird gutgeschrieben, sobald du zur Seite zurückgehst.</p>` : `<p class="vr-klein">${s.schonHeute ? "Sternenstaub gibt es einmal am Tag – morgen wieder!" : "Für Sternenstaub brauchst du ein paar Euro mehr."}</p>`}
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Nochmal</button><button type="button" class="vr-grau" data-vr="menue">Menü</button><a class="vr-grau" href="index.html">Zur Seite</a></div></div>`;
   }
@@ -1822,9 +1863,9 @@ function spielStarten() {
   for (const f of vr.fahrgaeste || []) vr.szene.remove(f.g);
   vr.fahrgaeste = []; fahrtEnde();
   tasten.clear(); touch.clear();
-  vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.body.classList.toggle("frei", vr.modus === "frei");
+  vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.activeElement?.blur?.(); document.body.classList.toggle("frei", vr.modus === "frei");
   musikSpielen(true);
-  const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" : " · <b>Q</b> springt (2×)";
+  const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" :  " · <b>Leertaste</b> springt (2×)";
   meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
   tonEffekt("miau");
 }
@@ -1849,7 +1890,7 @@ function spielEnde() {
 }
 function pause(an) {
   if (an && vr.zustand === "spiel") { vr.zustand = "pause"; menueZeigen("pause"); ton.ctx?.suspend?.(); musik.el?.pause(); }
-  else if (!an && (vr.zustand === "pause" || vr.zustand === "karte")) { vr.zustand = "spiel"; $("#vrMenue").hidden = true; tasten.clear(); touch.clear(); ton.ctx?.resume?.(); musikSpielen(true); vr.letzt = 0; }
+  else if (!an && (vr.zustand === "pause" || vr.zustand === "karte")) { vr.zustand = "spiel"; document.activeElement?.blur?.(); $("#vrMenue").hidden = true; tasten.clear(); touch.clear(); ton.ctx?.resume?.(); musikSpielen(true); vr.letzt = 0; }
 }
 function groesse() {
   if (!vr.renderer) return;
