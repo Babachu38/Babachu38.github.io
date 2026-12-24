@@ -23,6 +23,20 @@ const heuteTag = () => new Intl.DateTimeFormat("de-DE", {timeZone: "Europe/Berli
 // ---------- Weltdaten ----------
 const W = {};   // wird aus taxi/welt.json gefüllt
 let HG = null, G = null;   // Höhengitter (Float32Array) + Kopf
+// Straßenlinien leicht glätten (Chaikin), damit Zickzack aus der Kartenerkennung zu sauberen Kurven wird
+function glaetten(p, runden = 2) {
+  for (let r = 0; r < runden && p.length > 2; r++) {
+    const q = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1];
+      if (Math.hypot(bx - ax, bz - az) < 1.5) { if (i) q.push(p[i]); continue; }
+      if (i > 0) q.push([ax * .75 + bx * .25, az * .75 + bz * .25]);
+      if (i < p.length - 2) q.push([ax * .25 + bx * .75, az * .25 + bz * .75]);
+    }
+    q.push(p[p.length - 1]); p = q;
+  }
+  return p;
+}
 function weltLesen(j) {
   Object.assign(W, j);
   G = j.gitter;
@@ -32,7 +46,7 @@ function weltLesen(j) {
   G.x1 = G.x0 + (G.nx - 1) * G.d; G.z1 = G.z0 + (G.nz - 1) * G.d;
   // Polylinien als [[x,z],…]
   const paare = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
-  for (const s of W.strassen) s.p = paare(s.p);
+  for (const s of W.strassen) s.p = glaetten(paare(s.p));
   for (const f of W.fluesse) f.p = paare(f.p);
   for (const b of W.bahnen) b.p = paare(b.p);
   segmenteBauen();
@@ -328,7 +342,8 @@ function weltBauen(szene) {
     const asphaltTex = canvasTex(64, 64, (g, b, h) => { g.fillStyle = "#4a4d55"; g.fillRect(0, 0, b, h); for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < .5 ? "#41444b" : "#555861"; g.fillRect(Math.random() * b, Math.random() * h, 2, 2); } });
     const pflasterTex = canvasTex(64, 64, (g, b, h) => { g.fillStyle = "#8f8478"; g.fillRect(0, 0, b, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 150 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v - 12},${v - 24})`; g.fillRect(x * 8 + (y % 2) * 4 + 1, y * 8 + 1, 6, 6); } });
     const mats = {a: toon("#ffffff", {map: asphaltTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide}), p: toon("#ffffff", {map: pflasterTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide}),
-      s: toon("#f5f1e6", {polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: T.DoubleSide})};
+      s: toon("#f5f1e6", {polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: T.DoubleSide}),
+      g: toon("#ffffff", {map: canvasTex(32, 32, (g, b, h) => { g.fillStyle = "#b3aca0"; g.fillRect(0, 0, b, h); g.fillStyle = "#c4bdb1"; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 8 + 1, y * 8 + 1, 6.5, 6.5); }), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: T.DoubleSide})};
     const puffer = new Map();   // key -> {a:{p,n,uv,i}, p:…, s:…}
     const hol = (key, art) => { let b = puffer.get(key); if (!b) puffer.set(key, b = {}); return b[art] ??= {p: [], uv: [], i: []}; };
     const band = (pts, breite, hoeheOff, art, key, uvL = 6) => {
@@ -357,10 +372,12 @@ function weltBauen(szene) {
       const pts = abtasten(s.p, 3); if (pts.length < 2) continue;
       const m = pts[pts.length >> 1], key = kachelKey(m[0], m[1]), alt = s.w < 6 || s.k === 4, art = alt ? "p" : "a", uvL = alt ? 2.5 : 6, off = .1 + (4 - s.k) * .012;
       band(pts, s.w, off, art, key, uvL);
+      const geh = !alt && s.k <= 3;   // Gehwege neben Fahrstraßen
+      if (geh) band(pts, s.w + 3.2, off - .05, "g", key, 3);
       for (let i = 0; i < s.p.length; i++) {
         let knick = i === 0 || i === s.p.length - 1;
-        if (!knick) { const [ax, az] = s.p[i - 1], [bx, bz] = s.p[i], [cx, cz] = s.p[i + 1], w1 = Math.atan2(bz - az, bx - ax), w2 = Math.atan2(cz - bz, cx - bx); let d = Math.abs(w2 - w1); if (d > Math.PI) d = 2 * Math.PI - d; knick = d > .3; }
-        if (knick) scheibe(s.p[i][0], s.p[i][1], s.w / 2, off - .004, art, key, uvL);
+        if (!knick) { const [ax, az] = s.p[i - 1], [bx, bz] = s.p[i], [cx, cz] = s.p[i + 1], w1 = Math.atan2(bz - az, bx - ax), w2 = Math.atan2(cz - bz, cx - bx); let d = Math.abs(w2 - w1); if (d > Math.PI) d = 2 * Math.PI - d; knick = d > .45; }
+        if (knick) { scheibe(s.p[i][0], s.p[i][1], s.w / 2, off - .004, art, key, uvL); if (geh) scheibe(s.p[i][0], s.p[i][1], s.w / 2 + 1.6, off - .054, "g", key, 3); }
       }
       if (s.k <= 2 && s.w > 9 && laenge(s.p) > 30) {   // Mittelstreifen gestrichelt
         const d = abtasten(s.p, 1.5);
@@ -526,11 +543,12 @@ function weltBauen(szene) {
         vLok = position * sc; vGr = sc; vNo = normal; vTyp = aTyp; vSaat = aSaat; vBoden = aBoden;`);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
         varying vec3 vLok; varying vec3 vGr; varying vec3 vNo; varying float vTyp; varying float vSaat; varying float vBoden;
-        float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + vSaat * 17.0) * 43758.5453); }`)
+        float hsh(vec2 p) { float sa = floor(vSaat * 512. + .5); return fract(sin(dot(p, vec2(127.1, 311.7)) + sa * .0332) * 43758.5453); }`)
         .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 lichtAn = vec3(0.);
         if (vNo.y > .5) diffuseColor.rgb = vec3(.47, .49, .53);
         else if (vNo.y > -.5) {
+          vec3 wand = diffuseColor.rgb, farbe = wand;
           bool seiteX = abs(vNo.x) > .5;
           float u = seiteX ? vLok.z : vLok.x, br = seiteX ? vGr.z : vGr.x, y = vLok.y - vBoden, oben = vGr.y - vBoden;
           int t = int(vTyp + .5);
@@ -540,21 +558,46 @@ function weltBauen(szene) {
           else if (t == 3) { stock = 2.9; abst = 1.7; fb = 1.25; fh = 1.5; }
           else if (t == 6) { stock = 4.2; abst = 3.2; fb = 1.2; fh = 2.3; unten = 1.2; }
           else if (t == 7) { stock = 3.0; abst = 3.0; fb = 1.7; fh = 1.9; }
-          float fu = mod(u + br * .5 - abst * .5, abst) - abst * .5, fy = mod(y - unten, stock);
-          bool fenster = abs(fu) < fb * .5 && fy < fh && y > unten - .1 && y < oben - .8 && abs(u) < br * .5 - .7;
-          if (t == 4 || t == 5) fenster = mod(y, 3.6) > 1.1 && mod(y, 3.6) < 2.6 && y > .9 && y < oben - .9 && abs(u) < br * .5 - .5 && abs(fu) > .12;
-          if (t == 8) fenster = y > oben - 2.2 && y < oben - 1.2 && abs(fu) < 1.1 && abs(u) < br * .5 - 1.;
-          if (t == 2 && y < 3.2 && y > .3 && abs(u) < br * .5 - .8 && abs(fu) < 1.15) fenster = true;   // Schaufenster
-          if (t == 3 && fy > stock - .45 && y > 2.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .42, .18) * (.7 + .3 * fract(vSaat * 7.)), .9);
+          // ganze Fenster: Spalten mittig auf der Fassade, Etagen nur so viele, wie vollständig hineinpassen
+          float nW = floor((br - 1.3 - fb) / abst) + 1.;
+          float s0 = -(nW - 1.) * abst * .5, ki = floor((u - s0) / abst + .5), fu = u - (s0 + ki * abst);
+          float nE = floor((oben - unten - .75 - fh) / stock) + 1., kf = floor((y - unten) / stock), fy = y - unten - kf * stock;
+          bool zelle = nW >= 1. && ki >= 0. && ki < nW && nE >= 1. && kf >= 0. && kf < nE;
+          bool fenster = zelle && abs(fu) < fb * .5 && fy < fh;
+          bool rahmen = zelle && !fenster && abs(fu) < fb * .5 + .13 && fy > -.13 && fy < fh + .13;
+          bool bank = zelle && abs(fu) < fb * .5 + .26 && fy > -.3 && fy < -.13;
+          bool kreuz = fenster && (abs(fu) < .05 || abs(fy - fh * .62) < .05);
+          if (t == 3 || t == 4 || t == 5) {   // Bänder bei Hochhäusern/Campus/Klinik
+            float by = mod(y, 3.6), ok = step(.9, y) * step(y, oben - .9) * step(abs(u), br * .5 - .5);
+            fenster = ok > .5 && by > 1.1 && by < 2.6 && abs(fu) > .12; rahmen = ok > .5 && (abs(by - 1.05) < .06 || abs(by - 2.65) < .06); bank = false; kreuz = fenster && abs(fu) < .17;
+          }
+          if (t == 8) { fenster = y > oben - 2.2 && y < oben - 1.2 && abs(fu) < 1.1 && ki >= 0. && ki < nW; rahmen = false; bank = false; kreuz = false; }
+          if (t == 2 && kf < .5 && y > .3 && y < 3.2 && ki >= 0. && ki < nW && abs(fu) < 1.15) { fenster = true; rahmen = false; kreuz = abs(fu) < .05; }   // Schaufenster
+          if (t == 3 && fy > stock - .45 && y > 2.) farbe = mix(farbe, vec3(.92, .42, .18) * (.7 + .3 * fract(floor(vSaat * 512. + .5) / 512. * 7.)), .9);
           if (t == 0) {   // Fachwerk: Balken
             float by = mod(y + .1, 2.8);
-            if (by < .22 || abs(fu) > fb * .5 + .05 && abs(fu) < fb * .5 + .24 || abs(abs(u) - br * .5) < .3) diffuseColor.rgb = vec3(.36, .23, .16);
+            if (by < .22 || abs(fu) > fb * .5 + .14 && abs(fu) < fb * .5 + .32 || abs(abs(u) - br * .5) < .3) farbe = vec3(.36, .23, .16);
           }
+          // Fensterläden bei vielen Wohnhäusern
+          float saatQ = floor(vSaat * 512. + .5) / 512.;
+          bool laden = (t == 1 || t == 7) && fract(saatQ * 13.7) > .45 && zelle && fy < fh && abs(fu) > fb * .5 + .14 && abs(fu) < fb * .5 + .14 + fb * .42;
+          // Haustür: Mitte der Vorderseite, im Erdgeschoss statt des Fensters
+          bool tuer = (t == 0 || t == 1 || t == 7) && !seiteX && vNo.z > .5 && abs(u - s0 - floor(nW * .5) * abst) < .6 && y > -.1 && y < 2.2;
+          if (tuer) { fenster = false; rahmen = false; bank = false; laden = false; }
+          vec3 rahmenF = mix(vec3(.95, .93, .88), wand * 1.15, .25);
+          if (rahmen || bank) farbe = rahmenF;
+          if (laden) farbe = vec3(.22, .42, .3) * (.6 + .6 * fract(saatQ * 31.)) + vec3(.1, .05, 0.) * step(.5, fract(saatQ * 5.));
+          if (tuer) farbe = abs(u - s0 - floor(nW * .5) * abst) > .5 || y > 2.1 ? rahmenF : vec3(.34, .22, .14);
           if (fenster) {
-            float h = hsh(floor(vec2(u / abst, y / stock)) + (seiteX ? 7. : 0.));
-            diffuseColor.rgb = h > .82 ? vec3(1., .86, .5) : vec3(.15, .24, .36) + h * .08;
+            float h = hsh(vec2(ki, kf) + (seiteX ? 7. : 0.) + (vNo.x + vNo.z > 0. ? 3. : 0.));
+            farbe = h > .82 ? vec3(1., .86, .5) : vec3(.15, .24, .36) + h * .08 + (fy / fh) * .06;
             if (h > .82) lichtAn = vec3(.55, .42, .2);
+            if (kreuz) farbe = rahmenF;
           }
+          // in der Ferne: Details weich ausblenden statt flimmern
+          float px = fwidth(u) + fwidth(y), fern = smoothstep(.18, .45, px);
+          diffuseColor.rgb = mix(farbe, mix(wand, vec3(.2, .27, .36), (t == 3 || t == 4 || t == 5) ? .4 : .22), fern);
+          lichtAn *= 1. - fern * .6;
         }`)
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += lichtAn;");
     };
@@ -566,11 +609,14 @@ function weltBauen(szene) {
       kollBox(x, z, b / 2, t / 2, -a, y0 - 5, wand + dh, {wand, dach: dh});
     }
     const o = new T.Object3D(), c = new T.Color();
+    const schB = new Bau(); schB.box(.75, 2.4, .75, "#8a3b2c", 0, 1.2, 0).box(.95, .22, .95, "#5b2a20", 0, 2.4, 0);
+    const schGeo = schB.geometrie ? schB.geometrie() : null, schMat = toon("#ffffff", {vertexColors: true});
     for (const [key, l] of proKachel) {
       const m = new T.InstancedMesh(geo, hausMat, l.length), km = new T.InstancedMesh(kgeo, konturMat(.06), l.length);
       const aTyp = new Float32Array(l.length), aSaat = new Float32Array(l.length), aBoden = new Float32Array(l.length);
       const mitDach = l.filter(hs => FARBEN.dachForm[hs.typ] > 0 && !(hs.typ === 2 && hs.x * 7 % 10 > 6));
       const dm = new T.InstancedMesh(dachGeo, toon("#fffffe"), Math.max(1, mitDach.length)), dk = new T.InstancedMesh(kdach, konturMat(.06), Math.max(1, mitDach.length)); dm.count = dk.count = mitDach.length;
+      const sch = new T.InstancedMesh(schGeo, schMat, Math.max(1, mitDach.length)); sch.count = 0;
       let di = 0;
       l.forEach((hs, i) => {
         const hoch = hs.h + hs.hang + .6;
@@ -582,13 +628,17 @@ function weltBauen(szene) {
           const dh = hs.t * FARBEN.dachForm[hs.typ], dp = FARBEN.dach[hs.typ];
           o.position.set(hs.x, hs.y0 + hoch, hs.z); o.scale.set(hs.b + .5, dh, hs.t + .7); o.updateMatrix(); dm.setMatrixAt(di, o.matrix); dk.setMatrixAt(di, o.matrix);
           dm.setColorAt(di, c.set(dp[Math.floor(s * 97) % dp.length])); di++;
+          if (s > .3 && hs.b > 5) {   // Schornstein auf der Dachschräge
+            const lz = hs.t * .16 * (s > .65 ? 1 : -1), lx = hs.b * (s - .5) * .6, ry = hs.y0 + hoch + dh * (1 - Math.abs(lz) / (hs.t / 2));
+            o.position.set(hs.x, ry - .5, hs.z); o.rotation.set(0, -hs.a, 0); o.scale.set(1, 1, 1); o.translateX(lx); o.translateZ(lz); o.updateMatrix(); sch.setMatrixAt(sch.count++, o.matrix);
+          }
         }
       });
       km.instanceMatrix = m.instanceMatrix;
       const mg = geo.clone(); mg.setAttribute("aTyp", new T.InstancedBufferAttribute(aTyp, 1)); mg.setAttribute("aSaat", new T.InstancedBufferAttribute(aSaat, 1)); mg.setAttribute("aBoden", new T.InstancedBufferAttribute(aBoden, 1));
       m.geometry = mg;
       for (const mesh of [m, km, dm, dk]) { mesh.computeBoundingSphere(); }
-      kachel(key).add(m, km); if (mitDach.length) kachel(key).add(dm, dk);
+      kachel(key).add(m, km); if (mitDach.length) kachel(key).add(dm, dk); if (sch.count) { sch.computeBoundingSphere(); kachel(key).add(sch); }
     }
   }
 
@@ -658,23 +708,68 @@ function wahrzeichenBauen(szene, welt, kachel) {
     return kollBox(x, z, hx, hz, ry, gelaende(x, z) - 5, top + .3, {hf, nu, nv, wand: tief, dach: 0, wahrzeichen: true});
   };
   const kreis = (x, z, r) => kollKreis(x, z, r, -50, oberkante([[x, z], [x + r * .7, z], [x - r * .7, z], [x, z + r * .7], [x, z - r * .7]], gelaende(x, z) + 12));
-  const SAND = "#dcc59a", SCHIEFER = "#4f5868", ZIEGEL = "#a8442f";
+  const SAND = "#dcc59a", SCHIEFER = "#4f5868", ZIEGEL = "#a8442f", GLAS = "#26384d";
+  // Fensterreihen auf einen Quader setzen: immer ganze Fenster, mittig verteilt, mit Rahmen, Fensterbank und optional Läden
+  const fenster = (b, o) => {
+    const {x = 0, z = 0, y0 = 0, w, t, h, stock = 3.4, abst = 3, fb = 1.2, fh = 1.8, unten = 1.1, oben = .9, rand = .9, rahmen = "#f2ead8", glas = GLAS, laden = null, seiten = [0, 1, 2, 3], bogen = false, nur = null} = o;
+    const etagen = Math.max(0, Math.floor((h - unten - oben - fh) / stock) + 1);
+    for (const sd of seiten) {
+      const entlangX = sd < 2, len = entlangX ? w : t, n = Math.floor((len - 2 * rand - fb) / abst) + 1; if (n < 1) continue;
+      const vz = sd === 0 || sd === 2 ? 1 : -1, flaeche = (entlangX ? t : w) / 2, start = -(n - 1) * abst / 2;
+      for (let k = 0; k < etagen; k++) {
+        if (nur && !nur.includes(k)) continue;
+        const y = y0 + unten + k * stock + fh / 2;
+        for (let i = 0; i < n; i++) {
+          const u = start + i * abst, d = (dd) => entlangX ? [x + u, z + vz * (flaeche + dd)] : [x + vz * (flaeche + dd), z + u];
+          const box = (bw, bh, tiefe, farbe, dd, dy = 0, du = 0) => { const [px, pz] = entlangX ? [x + u + du, z + vz * (flaeche + dd)] : [x + vz * (flaeche + dd), z + u + du]; entlangX ? b.box(bw, bh, tiefe, farbe, px, y + dy, pz, 0, false) : b.box(tiefe, bh, bw, farbe, px, y + dy, pz, 0, false); };
+          box(fb + .34, fh + .34, .14, rahmen, .05);
+          box(fb, fh, .12, glas, .09);
+          box(.09, fh, .14, rahmen, .1); box(fb, .09, .14, rahmen, .1, fh * .15);   // Fensterkreuz
+          box(fb + .5, .16, .36, rahmen, .17, -fh / 2 - .2);   // Fensterbank
+          if (bogen) box(fb * .72, fb * .36, .12, glas, .09, fh / 2 + fb * .18);
+          if (laden) for (const sl of [-1, 1]) box(fb * .5, fh, .08, laden, .14, 0, sl * (fb * .75 + .12));
+        }
+      }
+    }
+  };
+  // lokale Koordinaten eines gedrehten Wahrzeichens in Weltkoordinaten
+  const lokal = (x, z, ry, dx, dz) => [x + dx * Math.cos(ry) + dz * Math.sin(ry), z - dx * Math.sin(ry) + dz * Math.cos(ry)];
   // Stiftskirche (Turm im Westen)
   { const [x, z] = O["Stiftskirche"], b = new Bau();
     b.box(28, 14, 13, SAND, 2, 7, 0).dach(28.6, 13.6, 10, SCHIEFER, 2, 14, 0);
     b.zyl(6.4, 6.4, 13, 8, SAND, 17, 6.5, 0).teil(new T.ConeGeometry(7, 7, 8), SCHIEFER, 17, 16.5, 0);
     b.box(8.5, 30, 8.5, "#d3bb8e", -15, 15, 0).zyl(3.8, 4.1, 7, 8, "#d3bb8e", -15, 33.5, 0).teil(new T.ConeGeometry(4.3, 9, 8), SCHIEFER, -15, 41.5, 0);
     for (const s of [-1, 1]) b.box(.2, 2.2, 2.2, "#f7f2e4", -15 + s * 4.3, 26, 0, 0, false).box(2.2, 2.2, .2, "#f7f2e4", -15, 26, s * 4.3, 0, false);
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) b.box(1.6, 6, .2, "#3c5a7a", -6 + i * 5, 8, s * 6.55, 0, false);
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+      const wx = -6 + i * 5;
+      b.box(2.2, 7.4, .16, "#cdb68a", wx, 8.1, s * 6.53, 0, false).box(1.6, 6.6, .2, "#3c5a7a", wx, 7.9, s * 6.56, 0, false);
+      b.teil(new T.ConeGeometry(1.15, 1.3, 4).rotateY(Math.PI / 4).scale(1, 1, .14), "#3c5a7a", wx, 11.8, s * 6.56, 0, 0, 0, false);
+      b.box(.12, 6.6, .24, "#cdb68a", wx, 7.9, s * 6.58, 0, false);
+      b.box(1.1, 11, 1.6, "#cbb487", wx + 2.5, 5.5, s * 7.2).box(1.1, 1.6, 1.2, "#cbb487", wx + 2.5, 11.6, s * 6.9);   // Strebepfeiler
+    }
+    // Turm: Uhren auf allen Seiten, Schallöffnungen, Galerie, Portal
+    for (const [ux, uz, r] of [[-10.7, 0, Math.PI / 2], [-19.3, 0, -Math.PI / 2], [-15, 4.3, 0], [-15, -4.3, Math.PI]]) {
+      const nx = Math.sin(r), nz = Math.cos(r);
+      b.teil(new T.CylinderGeometry(1.5, 1.5, .2, 18).rotateX(Math.PI / 2).rotateY(r), "#1d2a3a", ux + nx * .05, 22, uz + nz * .05, 0, 0, 0, false);
+      b.teil(new T.CylinderGeometry(1.25, 1.25, .22, 18).rotateX(Math.PI / 2).rotateY(r), "#e8c34a", ux + nx * .1, 22, uz + nz * .1, 0, 0, 0, false);
+      b.box(.14, 1, .1, "#1d2a3a", ux + nx * .2, 22.35, uz + nz * .2, r, false).box(.7, .14, .1, "#1d2a3a", ux + nx * .2 + Math.cos(r) * .3, 22, uz + nz * .2 - Math.sin(r) * .3, r, false);
+      for (const sl of [-1.2, 1.2]) b.box(1, 3.2, .2, "#1d2328", ux + nx * .05 + Math.cos(r) * sl, 27.4, uz + nz * .05 - Math.sin(r) * sl, r, false);
+    }
+    b.box(10, .8, 10, "#c6ad80", -15, 30.4, 0).box(5, 6, .6, "#8a6a48", -19.6, 3, 0, Math.PI / 2, false).teil(new T.CylinderGeometry(2.5, 2.5, .62, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), "#8a6a48", -19.6, 6, 0, 0, 0, 0, false);
     setzen(b, x, z); box(x + 2, z, 15, 7, 0, 30); box(x - 15, z, 4.4, 4.4, 0, 50); box(x + 17, z, 6, 6, 0, 20);
   }
   // Rathaus + Marktplatz mit Neptunbrunnen
   { const [x, z] = O["Marktplatz"], b = new Bau(), r = new Bau();
     r.box(19, 15, 11, "#d98d5a", 0, 7.5, 0);
-    for (let y = 0; y < 3; y++) for (let i = 0; i < 5; i++) r.box(1.4, 2, .2, "#22324a", -7 + i * 3.5, 3.5 + y * 4, -5.6, 0, false);
+    fenster(r, {w: 19, t: 11, h: 15, unten: 4.6, stock: 3.6, abst: 3.4, fb: 1.3, fh: 2, seiten: [1], rahmen: "#f3e3b8"});
+    fenster(r, {w: 19, t: 11, h: 15, unten: 4.6, stock: 3.6, abst: 3.4, fb: 1.2, fh: 1.9, seiten: [0, 2, 3], rahmen: "#f3e3b8"});
+    for (let i = -1; i <= 1; i++) r.box(3.6, 3.4, .3, "#3b2a22", i * 5.2, 1.7, -5.55, 0, false).teil(new T.CylinderGeometry(1.8, 1.8, .32, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), "#3b2a22", i * 5.2, 3.4, -5.55, 0, 0, 0, false);
+    for (let i = 0; i < 6; i++) r.box(2.4, 1.6, .16, ["#3f6a8f", "#c94f3d", "#e0b54a", "#4f8a5a"][i % 4], -7.5 + i * 3, 13.6, -5.58, 0, false);   // Wandbilder
+    r.box(8, .35, 1.4, "#7a2e2e", 0, 8.4, -6.1).box(8, .9, .1, "#5a2020", 0, 8.95, -6.8, 0, false);   // Balkon
+    r.zyl(1.2, 1.2, .22, 18, "#1f3a63", -6.5, 6.2, -5.6, false).zyl(.9, .9, .24, 18, "#e8c34a", -6.5, 6.2, -5.62, false);   // astronomische Uhr
     r.box(19.2, .5, .3, "#7a2e2e", 0, 6, -5.6, 0, false).box(19.2, .5, .3, "#2e5c8a", 0, 10, -5.6, 0, false).box(19.2, .5, .3, "#7a2e2e", 0, 14, -5.6, 0, false);
     r.dach(19.6, 11.6, 9, "#8e3a2a", 0, 15, 0).box(3, 4, 3, "#e6c27a", 0, 22, -2).teil(new T.ConeGeometry(2.3, 4, 6), "#3f6a6f", 0, 26, -2);
-    r.zyl(1.6, 1.6, .25, 16, "#e8c34a", 0, 18.5, -4.4, false);
+    r.teil(new T.CylinderGeometry(1.6, 1.6, .25, 16).rotateX(Math.PI / 2), "#e8c34a", 0, 18.5, -4.4, 0, 0, 0, false);
     setzen(r, x, z + 15, 0); box(x, z + 15, 9.7, 5.7, 0, 25);
     b.zyl(14, 14, .3, 28, "#a99a86", 0, .32, 0, false);
     b.zyl(3.2, 3.4, .9, 8, "#9a9186", 0, .7, 0).zyl(2.7, 2.7, .3, 8, "#3f8fd0", 0, 1.1, 0, false).zyl(.5, .6, 3.4, 8, "#7f8a7c", 0, 2.6, 0).kugel(.7, "#4f7a66", 0, 4.6, 0, .8, 1.4, .8);
@@ -686,24 +781,44 @@ function wahrzeichenBauen(szene, welt, kachel) {
     b.dach(54.6, 10.6, 7, "#9c4a35", 0, 15, -17).dach(54.6, 10.6, 7, "#9c4a35", 0, 15, 17).dach(24, 10.6, 7, "#9c4a35", -22, 15, 0, Math.PI / 2).dach(24, 10.6, 7, "#9c4a35", 22, 15, 0, Math.PI / 2);
     for (const [tx, tz] of [[27, -21], [27, 21]]) b.zyl(5.5, 5.5, 22, 12, W2, tx, 11, tz).teil(new T.ConeGeometry(6.2, 8, 12), "#9c4a35", tx, 26, tz);
     b.box(.6, 7, 6, "#5a4a3a", 27.3, 3.5, 0, 0, false);
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) b.box(1.3, 1.8, .2, "#2b3b4f", -21 + i * 6, 9, s * 22.1, 0, false);
+    for (const zz of [-17, 17]) fenster(b, {z: zz, w: 54, t: 10, h: 15, abst: 3.6, stock: 3.6, fb: 1.2, fh: 1.8, unten: 1.6, seiten: [0, 1], rand: 6, rahmen: "#d8cfbc"});
+    for (const xx of [-22, 22]) fenster(b, {x: xx, w: 10, t: 24, h: 15, abst: 3.6, stock: 3.6, fb: 1.2, fh: 1.8, unten: 1.6, seiten: [2, 3], rand: 2, rahmen: "#d8cfbc"});
+    for (const zz of [-17, 17]) for (let i = 0; i < 6; i++) b.box(2, 2.2, 2.2, W2, -20 + i * 8, 17.4, zz + (zz < 0 ? -3.2 : 3.2)).dach(2.4, 2.6, 1.3, "#9c4a35", -20 + i * 8, 18.5, zz + (zz < 0 ? -3.2 : 3.2));   // Gauben
+    b.box(1.4, 9, 8, "#d8cfbc", 27.6, 4.5, 0).teil(new T.CylinderGeometry(2.6, 2.6, 1.5, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), "#3a2f26", 27.7, 6, 0, 0, 0, 0, false);
     setzen(b, x, z); box(x, z - 17, 27, 5, 0, 24); box(x, z + 17, 27, 5, 0, 24); box(x - 22, z, 5, 12, 0, 24); box(x + 27, z - 21, 5.5, 5.5, 0, 30); box(x + 27, z + 21, 5.5, 5.5, 0, 30);
   }
   // Hölderlinturm
   { const [x, z] = O["Hölderlinturm"], b = new Bau();
     b.zyl(3.4, 3.4, 10, 14, "#ebc05a", 0, 5, 0).teil(new T.ConeGeometry(4, 6, 14), "#b84a32", 0, 13, 0);
     b.box(8, 9, 7, "#f2dc8c", -5.5, 4.5, -1).dach(8.4, 7.4, 4, "#b84a32", -5.5, 9, -1);
-    for (let i = 0; i < 4; i++) { const w = i / 4 * Math.PI * 2 + .4; b.box(1, 1.4, .2, "#2b3b4f", Math.cos(w) * 3.45, 6.5, Math.sin(w) * 3.45, -w + Math.PI / 2, false); }
+    for (let i = 0; i < 5; i++) for (const y of [3.4, 7]) { const w = i / 5 * Math.PI * 2 + .4; b.box(1.3, 1.7, .16, "#f6efd8", Math.cos(w) * 3.42, y, Math.sin(w) * 3.42, -w + Math.PI / 2, false).box(.95, 1.35, .2, GLAS, Math.cos(w) * 3.46, y, Math.sin(w) * 3.46, -w + Math.PI / 2, false); }
+    fenster(b, {x: -5.5, z: -1, w: 8, t: 7, h: 9, abst: 2.4, stock: 3, fb: 1, fh: 1.4, unten: 1, rand: .6, laden: "#3f7a4f", seiten: [0, 1, 3]});
+    for (let i = 0; i < 9; i++) b.box(.12, .9, .12, "#6b4a32", -9 + i * 1.6, .45, 5.2, 0, false); b.box(13, .1, .1, "#6b4a32", -2.6, .8, 5.2, 0, false);
     setzen(b, x, z); kreis(x, z, 3.5); box(x - 5.5, z - 1, 4, 3.5, 0, 14);
   }
-  // Neue Aula (Säulenportal nach Westen)
-  { const [x, z] = O["Neue Aula"], b = new Bau();
-    b.box(16, 15, 44, "#e2cfa2", 0, 7.5, 0).box(16.6, 1.2, 44.6, "#cdb98c", 0, 15.4, 0);
-    b.box(4, 1.2, 16, "#cdb98c", -10, .6, 0);
-    for (let i = 0; i < 6; i++) b.zyl(.65, .7, 11, 10, "#efe3c4", -11, 6.7, -6.5 + i * 2.6);
-    b.box(4.6, 1.4, 16.6, "#e2cfa2", -10.6, 12.8, 0).teil(satteldach(16.6, 4.6, 3).rotateY(Math.PI / 2), "#e2cfa2", -10.6, 13.5, 0);
-    for (let i = 0; i < 9; i++) for (const y of [5, 10]) b.box(.2, 2.6, 1.4, "#2b3b4f", -8.05, y, -19 + i * 4.7, 0, false);
-    setzen(b, x, z); box(x, z, 8, 22, 0, 18); box(x - 10.5, z, 2.5, 8.5, 0, 16);
+  // Neue Aula: klassizistischer Bau an der Wilhelmstraße (lokal -x = Straßenseite), Säulenportikus mit Dreiecksgiebel, Vorplatz mit Brunnen
+  { const [x, z] = O["Neue Aula"], ry = W.ausrichtung?.["Neue Aula"] ?? 0, b = new Bau(), GELB = "#e6d3a3", HELL = "#f1e6c8";
+    b.box(18, 16, 58, GELB, 0, 8, 0).box(18.8, 1.1, 58.8, HELL, 0, 16.4, 0).box(17, 1.6, 57, "#b9a57c", 0, 17.6, 0);   // Hauptbau, Gesims, flaches Dach
+    b.box(18.6, 1.2, 58.6, "#cfbd90", 0, .6, 0);   // Sockel
+    for (const sz of [-1, 1]) b.box(16, 15, 12, GELB, 15, 7.5, sz * 23).box(16.6, 1, 12.6, HELL, 15, 15.4, sz * 23);   // Seitenflügel nach hinten
+    fenster(b, {w: 18, t: 58, h: 16, abst: 3.4, stock: 4.6, fb: 1.5, fh: 2.6, unten: 1.8, oben: 1.6, rand: 2, seiten: [2, 3], rahmen: HELL, bogen: true});
+    fenster(b, {w: 18, t: 58, h: 16, abst: 3.2, stock: 4.6, fb: 1.4, fh: 2.4, unten: 1.8, oben: 1.6, rand: 1.6, seiten: [0, 1], rahmen: HELL});
+    for (const sz of [-1, 1]) fenster(b, {x: 15, z: sz * 23, w: 16, t: 12, h: 15, abst: 3.2, stock: 4.4, fb: 1.4, fh: 2.4, unten: 1.8, rand: 1.4, seiten: [2, sz > 0 ? 0 : 1], rahmen: HELL});
+    // Portikus
+    b.box(6, 1.1, 22, HELL, -12, .55, 0).box(6.4, .5, 22.4, HELL, -12, 1.2, 0);
+    for (let i = 0; i < 6; i++) b.zyl(.7, .78, 12.4, 12, "#f4ecd6", -13.4, 7.6, -8.5 + i * 3.4).box(1.7, .5, 1.7, HELL, -13.4, 13.9, -8.5 + i * 3.4, 0, false).box(1.7, .5, 1.7, HELL, -13.4, 1.5, -8.5 + i * 3.4, 0, false);
+    b.box(6.6, 1.6, 22.6, HELL, -12, 14.9, 0).box(6.8, .4, 23, "#d9c99d", -12, 15.9, 0);
+    b.teil(satteldach(23, 6.6, 4.2).rotateY(Math.PI / 2), GELB, -12, 16.1, 0).teil(new T.ConeGeometry(4, 2.6, 3).rotateZ(Math.PI / 2).rotateY(Math.PI).scale(.06, .9, 2.2), "#cdb98c", -15.3, 17.4, 0, 0, 0, 0, false);   // Giebel + Relief
+    b.box(.3, 6, 3.4, "#5a4632", -9.1, 4.2, 0, 0, false).box(.3, 5, 2.6, "#5a4632", -9.1, 3.8, -5.6, 0, false).box(.3, 5, 2.6, "#5a4632", -9.1, 3.8, 5.6, 0, false);   // Türen
+    b.box(1, 1, 30, "#2b2b2b", -9.2, 16.8, 0, 0, false);   // Inschriftband
+    // Vorplatz (Geschwister-Scholl-Platz) mit rundem Brunnen und Bänken
+    b.box(16, .25, 50, "#cbbf9f", -23, .13, 0, 0, false);
+    b.zyl(4, 4.3, .8, 20, "#b2a68d", -24, .5, 0).zyl(3.4, 3.4, .25, 20, "#4b9ad8", -24, .85, 0, false).zyl(.4, .5, 2.2, 8, "#b2a68d", -24, 1.6, 0).kugel(.6, "#b2a68d", -24, 2.9, 0);
+    for (const bz of [-16, -10, 10, 16]) b.box(1, .5, 3, "#7a5a3a", -25, .5, bz, 0, false);
+    setzen(b, x, z, ry);
+    const kb = (dx, dz, hx, hz) => { const [px, pz] = lokal(x, z, ry, dx, dz); box(px, pz, hx, hz, ry, 20); };
+    kb(0, 0, 9.2, 29.2); kb(15, -23, 8, 6); kb(15, 23, 8, 6); kb(-12.2, 0, 3.4, 11.5);
+    W.orte["Neue Aula"] = lokal(x, z, ry, -24, 9);   // Ziel-/Teleportpunkt auf dem Vorplatz
   }
   // Mensa Wilhelmstraße (Pavillon der 60er)
   { const [x, z] = O["Mensa Wilhelmstraße"], b = new Bau();
@@ -716,7 +831,9 @@ function wahrzeichenBauen(szene, welt, kachel) {
     b.box(58, 11, 13, "#e5d3b0", 0, 5.5, 0).dach(58.4, 13.4, 4, "#6a5850", 0, 11, 0);
     b.box(18, 16, 15, "#ead9b6", 0, 8, -.5).dach(18.4, 15.4, 5, "#6a5850", 0, 16, -.5).zyl(1.8, 1.8, .3, 18, "#f8f6ef", 0, 13, -8.2, false);
     b.box(.15, 1.4, .1, "#222", 0, 13.4, -8.4, 0, false).box(1, .15, .1, "#222", .4, 13, -8.4, 0, false);
-    for (let i = 0; i < 10; i++) b.box(1.6, 3, .2, "#2b3b4f", -26 + i * 5.8, 4, -6.6, 0, false);
+    fenster(b, {w: 58, t: 13, h: 11, abst: 3.4, stock: 4, fb: 1.6, fh: 2.6, unten: 1.4, rand: 10, seiten: [0, 1], rahmen: "#f3e9d3", bogen: true});
+    fenster(b, {z: -.5, w: 18, t: 15, h: 16, abst: 3.2, stock: 4.2, fb: 1.6, fh: 2.6, unten: 5, oben: 4, rand: 2, seiten: [1], rahmen: "#f3e9d3", bogen: true});
+    b.box(22, .5, 4, "#5a5f66", 0, 4.6, -8.8).box(.3, 4.6, .3, "#5a5f66", -10, 2.3, -10.5, 0, false).box(.3, 4.6, .3, "#5a5f66", 10, 2.3, -10.5, 0, false);   // Vordach
     setzen(b, x, z, 0); box(x, z, 29, 7, 0, 18);
   }
   // Neckarmüller mit Biergarten
@@ -733,7 +850,13 @@ function wahrzeichenBauen(szene, welt, kachel) {
   // Morgenstelle: Hörsaalzentrum + Türme
   { const [x, z] = O["Morgenstelle"], b = new Bau();
     b.box(30, 9, 22, "#b5b0a6", 0, 4.5, 0).box(26, 1.5, 18, "#8d877d", 0, 9.75, 0);
-    for (const [tx, tz, h] of [[-26, -10, 42], [24, -14, 36], [-22, 18, 30]]) { b.box(14, h, 14, "#c2bcb0", tx, h / 2, tz); for (let y = 4; y < h - 2; y += 3.6) b.box(14.1, 1.2, 14.1, "#3a5576", tx, y, tz, 0, false); }
+    for (const [tx, tz, h] of [[-26, -10, 42], [24, -14, 36], [-22, 18, 30]]) {
+      b.box(14, h, 14, "#c2bcb0", tx, h / 2, tz);
+      for (let y = 4; y < h - 2; y += 3.6) { b.box(14.1, 1.3, 14.1, "#3a5576", tx, y, tz, 0, false); for (let i = -3; i <= 3; i++) b.box(.18, 1.3, 14.2, "#d6d1c6", tx + i * 2, y, tz, 0, false).box(14.2, 1.3, .18, "#d6d1c6", tx, y, tz + i * 2, 0, false); }
+      b.box(6, 3, 5, "#a7a197", tx + 2, h + 1.5, tz - 2).box(2, 1.2, 2, "#8d877d", tx - 4, h + .6, tz + 3);   // Technik auf dem Dach
+    }
+    b.box(12, 6, .3, GLAS, 0, 3.4, -11.1, 0, false).box(14, .5, 3, "#8d877d", 0, 6.6, -12.4);
+    for (let i = 0; i < 4; i++) b.box(16, .3, 1, "#a8a195", 0, .15 + i * .3, -13 - i, 0, false);
     setzen(b, x, z); box(x, z, 15, 11, 0, 12); box(x - 26, z - 10, 7, 7, 0, 50); box(x + 24, z - 14, 7, 7, 0, 50); box(x - 22, z + 18, 7, 7, 0, 50);
   }
   // Klinikum mit Hubschrauberlandeplatz
@@ -783,9 +906,9 @@ function wahrzeichenBauen(szene, welt, kachel) {
     setzen(b, x, z); kreis(x, z, 1.5);
   }
   // Kunsthalle, Alte Burse, Clubhaus
-  { const [x, z] = O["Kunsthalle"], b = new Bau(); b.box(30, 9, 20, "#f6f6f2", 0, 4.5, 0).box(30.2, 1, 20.2, "#e2001a", 0, 8, 0, 0, false); setzen(b, x, z); box(x, z, 15, 10, 0, 12); }
-  { const [x, z] = O["Alte Burse"], b = new Bau(); b.box(36, 11, 11, "#f1e6cc", 0, 5.5, 0).dach(36.4, 11.4, 7, ZIEGEL, 0, 11, 0); for (let i = 0; i < 10; i++) for (const y of [3, 7]) b.box(1.2, 1.6, .2, "#2b3b4f", -16 + i * 3.6, y, -5.6, 0, false); setzen(b, x, z); box(x, z, 18, 5.5, 0, 16); }
-  { const [x, z] = O["Clubhaus"], b = new Bau(); b.box(16, 8, 12, "#dcd2bf", 0, 4, 0).box(16.2, 1.2, 12.2, "#7d3a2f", 0, 8.2, 0); setzen(b, x, z); box(x, z, 8, 6, 0, 10); }
+  { const [x, z] = O["Kunsthalle"], b = new Bau(); b.box(30, 9, 20, "#f6f6f2", 0, 4.5, 0).box(30.2, 1, 20.2, "#e2001a", 0, 8, 0, 0, false).box(12, 3.4, .3, GLAS, 0, 1.9, -10.1, 0, false).box(12.6, .3, 1.6, "#e2001a", 0, 3.8, -10.6, 0, false); for (let i = 0; i < 4; i++) b.box(3.2, 3, .14, ["#f4c430", "#3a7bd5", "#e85d9a", "#4fb06a"][i], -10.5 + i * 7, 5.4, 10.08, 0, false); setzen(b, x, z); box(x, z, 15, 10, 0, 12); }
+  { const [x, z] = O["Alte Burse"], b = new Bau(); b.box(36, 11, 11, "#f1e6cc", 0, 5.5, 0).dach(36.4, 11.4, 7, ZIEGEL, 0, 11, 0); fenster(b, {w: 36, t: 11, h: 11, abst: 3, stock: 3.4, fb: 1.1, fh: 1.6, unten: 1.2, rand: 1.2, laden: "#7a3b2a"}); for (let i = 0; i < 5; i++) b.box(1.6, 1.8, 1.8, "#f1e6cc", -14 + i * 7, 13.2, -3).dach(2, 2.2, 1.1, ZIEGEL, -14 + i * 7, 14.1, -3); setzen(b, x, z); box(x, z, 18, 5.5, 0, 16); }
+  { const [x, z] = O["Clubhaus"], b = new Bau(); b.box(16, 8, 12, "#dcd2bf", 0, 4, 0).box(16.2, 1.2, 12.2, "#7d3a2f", 0, 8.2, 0); fenster(b, {w: 16, t: 12, h: 8, abst: 2.8, stock: 3.4, fb: 1.2, fh: 1.8, unten: 1, rand: 1, rahmen: "#efe7d4"}); setzen(b, x, z); box(x, z, 8, 6, 0, 10); }
 }
 
 // ---------- Der Volvo 940 GL (ohne Markenlogo), Fahrerin schaut aus dem Schiebedach. Vorne = lokales -z ----------
@@ -1606,7 +1729,7 @@ function baumFaellen(k, v) {
 }
 
 // ----- Katzen in Tübingen: jede einmal begrüßen -----
-const KATZEN_ORTE = [["standard", "Marktplatz", "#d94a4a"], ["anton", "Hölderlinturm", "#3f7fd0"], ["mochi", "Stiftskirche", "#e9a23b"], ["mia", "Neckarinsel", "#e56fb0"],
+const KATZEN_ORTE = [["standard", "Neue Aula", "#d94a4a"], ["anton", "Hölderlinturm", "#3f7fd0"], ["mochi", "Morgenstelle", "#e9a23b"], ["mia", "Französisches Viertel", "#e56fb0"],
   ["rasiert", "Hauptbahnhof", "#5aa06a"], ["pissende", "Schloss Hohentübingen", "#8a6ad1"]];
 function katzenSetzen() {
   const w = vr.welt; w.katzen ??= [];
@@ -1618,9 +1741,9 @@ function katzenSetzen() {
     if (ort === "Neckarinsel") pos = [ox, oz];
     else {   // nah am Wahrzeichen, am Straßenrand, nicht in Häusern oder im Wasser
       let best = null, bd = 1e9;
-      for (let r = 8; r <= 40 && !best; r += 3) for (let i = 0; i < 24; i++) {
+      for (let r = 8; r <= 80 && !best; r += 3) for (let i = 0; i < 24; i++) {
         const w = i / 24 * Math.PI * 2, x = ox + Math.cos(w) * r, z = oz + Math.sin(w) * r, n = naechsteStrasse(x, z);
-        if (!n.s || n.rand < 1.2 || n.rand > 5 || imKasten(x, z) || wasserBei(x, z) != null || Math.abs(gelaende(x, z) - gelaende(ox, oz)) > 6) continue;
+        if (!n.s || n.rand < 1.2 || n.rand > 5 || imKasten(x, z) || wasserBei(x, z) != null || Math.abs(gelaende(x, z) - gelaende(ox, oz)) > (r > 40 ? 12 : 6)) continue;
         if (r < bd) { bd = r; best = [x, z]; }
       }
       pos = best;
@@ -2196,7 +2319,7 @@ async function taxiStarten() {
   vr.raf = requestAnimationFrame(schleife);
 }
 // nur für Tests
-window.__taxi = {vr, W, P, KOLL, SEG, GRIND, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, get T() { return T; }};
+window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, get T() { return T; }};
 taxiStarten();
 
 // ---------- Große Karte (Freie Fahrt): zu wichtigen Orten teleportieren ----------
