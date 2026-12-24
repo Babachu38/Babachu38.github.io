@@ -900,7 +900,14 @@ function faehigkeitFuer(karte) {
 }
 
 // ---------- Spiel ----------
-const START_ZEIT = 60;
+// Spielmodi: Schichtlänge in Sekunden (null = Freie Fahrt ohne Uhr)
+const MODI = {
+  arcade: {name: "Arcade", zeit: 60, icon: "⏱️", text: "Die klassische Schicht: 60 Sekunden, jede schnelle Fahrt bringt Extrazeit."},
+  lang: {name: "Lange Schicht", zeit: 180, icon: "🌆", text: "3 Minuten Startzeit – genug für die weiten Fahrten nach WHO oder zur Morgenstelle."},
+  marathon: {name: "Nachtschicht", zeit: 420, icon: "🌙", text: "7 Minuten Startzeit für richtig viele Fahrgäste am Stück."},
+  frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."}
+};
+const rekordKey = m => m === "arcade" ? "vrRekord" : "vrRekord_" + m;
 const vr = {zustand: "laden", raf: 0, uhr: 0, ein: {gas: 0, bremse: 0, lenk: 0}};
 const $ = s => document.querySelector(s);
 const UEBERGABE = lsGet("vrUebergabe", null);
@@ -1231,9 +1238,9 @@ function fahrtUpdate(dt) {
   if (d < (mag ? 16 : 9) && v < (mag ? 16 : 5.5) && a.boden) {
     const fahrgeld = Math.round(4 + f.weit * .03), anteil = f.rest / f.limit, extra = vr.fae?.id === "puenktlich" ? 1.6 : 1;
     const bonus = Math.round((anteil >= .5 ? 7 : anteil >= .2 ? 4 : 1) * extra), text = anteil >= .5 ? "Blitzschnell!" : anteil >= .2 ? "Gut gefahren!" : "Na endlich …";
-    vr.geld += fahrgeld; vr.zeit += bonus; vr.statistik.fahrten++;
+    vr.geld += fahrgeld; if (vr.modus !== "frei") vr.zeit += bonus; vr.statistik.fahrten++;
     tonEffekt("kasse");
-    meldungZeigen(`${text} <b>+${fahrgeld} €</b> · <b>+${bonus} s</b>`, anteil >= .5 ? "gruen" : "gelb");
+    meldungZeigen(`${text} <b>+${fahrgeld} €</b>${vr.modus === "frei" ? "" : ` · <b>+${bonus} s</b>`}`, anteil >= .5 ? "gruen" : "gelb");
     fahrtEnde();
   } else if (f.rest <= 0) { meldungZeigen("„Zu langsam – ich steig aus!“", "rot"); fahrtEnde(); }
 }
@@ -1313,7 +1320,7 @@ function karteZeichnen() {
 function hudUpdate() {
   const a = vr.auto, v = Math.hypot(a.vx, a.vz);
   $("#vrGeld").textContent = `${vr.geld} €`;
-  const z = Math.max(0, vr.zeit); $("#vrZeit").textContent = Math.ceil(z); $("#vrZeit").classList.toggle("knapp", z < 10);
+  const z = Math.max(0, vr.zeit), frei = vr.modus === "frei"; $("#vrZeit").textContent = frei ? "∞" : z >= 60 ? `${Math.floor(Math.ceil(z) / 60)}:${String(Math.ceil(z) % 60).padStart(2, "0")}` : Math.ceil(z); $("#vrZeit").classList.toggle("knapp", !frei && z < 10);
   $("#vrTacho").textContent = Math.round(v * 3.6);
   const bcd = vr.fae?.id === "nitro" ? 1.7 : 3;
   $("#vrBoost").style.width = (a.boostCd > 0 ? (1 - a.boostCd / bcd) * 100 : 100) + "%"; $("#vrBoost").classList.toggle("an", a.boost > 0);
@@ -1404,9 +1411,9 @@ function schleife(jetzt) {
     const z = vr.welt.zug; if (z && Math.hypot(a.x - z.x, a.z - z.z) < 22 && !(a.geist > 0)) {
       for (const [px, pz] of z.teile) { const d = Math.hypot(a.x - px, a.z - pz); if (d < 3.4 && Math.abs(a.y - z.y) < 4) { const nx = (a.x - px) / (d || 1), nz = (a.z - pz) / (d || 1); a.x += nx * (3.4 - d); a.z += nz * (3.4 - d); a.vx = nx * 18 + z.vx; a.vz = nz * 18 + z.vz; if (!z.getroffen) { tonEffekt("crash", 30); vr.wackeln = 1; trick("VOM ZUG ERWISCHT", 0); } z.getroffen = 2; } }
     }
-    vr.zeit -= dt;
+    if (vr.modus !== "frei") vr.zeit -= dt;
     fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt);
-    if (vr.zeit <= 0) spielEnde();
+    if (vr.modus !== "frei" && vr.zeit <= 0) spielEnde();
   }
   if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); }
   autoZeichnen(echt); kameraUpdate(echt);
@@ -1519,7 +1526,7 @@ function fahrerListe() { const s = new Set(["standard", ...(UEBERGABE?.skins || 
 
 // ----- Menüs -----
 function menueZeigen(art, daten = {}) {
-  const box = $("#vrMenue"), rekord = lsGet("vrRekord", 0), tag = lsGet("vrTag", {});
+  const box = $("#vrMenue"), modus = vr.modusWahl || "arcade", rekord = lsGet(rekordKey(art === "ende" ? vr.modus : modus), 0), tag = lsGet("vrTag", {});
   vr.menueArt = art; box.hidden = false; document.body.classList.toggle("im-menue", art !== "pause");
   if (art === "start") {
     const karten = legendaere(), wahl = gewaehlteKarte(), fahrer = fahrerListe();
@@ -1531,22 +1538,24 @@ function menueZeigen(art, daten = {}) {
     const fahrerHTML = fahrer.length > 1 ? `<div class="vr-fahrer">${fahrer.map(s => `<button type="button" data-fahrer="${s}" class="${vr.fahrerSkin === s ? "an" : ""}">${esc(SKIN_NAMEN[s] || s)}</button>`).join("")}</div>` : "";
     box.innerHTML = `<div class="vr-karte-box"><h2>VOLVO<span>TAXI</span><small>Tübingen</small></h2>
       <p>Schnapp dir Fahrgäste und bring sie quer durch Tübingen ans Ziel – von der Altstadt hoch zur Morgenstelle, nach WHO, zum Sternplatz oder ins Französische Viertel. Schnelle Fahrten geben Extrazeit, Drifts, Sprünge und knappe Manöver bringen Trinkgeld.</p>
+      <h3>Modus</h3><div class="vr-modi">${Object.entries(MODI).map(([k, m]) => `<button type="button" data-modus="${k}" class="${modus === k ? "an" : ""}"><b>${m.icon} ${esc(m.name)}</b><small>${m.zeit ? (m.zeit >= 120 ? m.zeit / 60 + " Min." : m.zeit + " s") : "ohne Uhr"}</small></button>`).join("")}</div>
+      <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
       <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
       <h3>Legendäre Karte</h3>${kartenHTML}
       <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Leertaste</kbd> Drift</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Q</kbd> Fähigkeit</li><li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
-      ${rekord ? `<p class="vr-rekord">🏆 Rekord: <b>${rekord} €</b></p>` : ""}
+      ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
       <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Schicht starten 🚕</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button><button type="button" class="vr-grau" data-vr="start">Neu starten</button><button type="button" class="vr-grau" data-vr="menue">Schicht beenden</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button><button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${vr.modus === "frei" ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
   } else if (art === "ende") {
     const s = daten;
-    box.innerHTML = `<div class="vr-karte-box"><h2>SCHICHT<span>VORBEI</span></h2>
-      <div class="vr-ergebnis"><b>${s.geld} €</b><small>${s.neuerRekord ? "🏆 Neuer Rekord!" : `Rekord: ${rekord} €`}</small></div>
+    box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
+      <div class="vr-ergebnis"><b>${s.geld} €</b><small>${s.frei ? `Freie Fahrt · ${Math.round(s.dauer / 60)} Min. unterwegs` : s.neuerRekord ? `🏆 Neuer Rekord (${esc(MODI[vr.modus].name)})!` : `Rekord ${esc(MODI[vr.modus].name)}: ${rekord} €`}</small></div>
       <div class="vr-werte"><span><b>${s.fahrten}</b>Fahrten</span><span><b>${s.trinkgeld} €</b>Trinkgeld</span><span><b>${s.drifts}</b>Drifts</span><span><b>${s.sprung.toFixed(1)} s</b>längster Sprung</span><span><b>${s.umgefahren}</b>umgefahren</span><span><b>${s.baden}×</b>im Neckar</span></div>
-      ${s.lohn ? `<p class="vr-lohn">+${s.lohn} ✨ Sternenstaub</p><p class="vr-klein">Wird gutgeschrieben, sobald du zur Seite zurückgehst.</p>` : `<p class="vr-klein">${s.schonHeute ? "Sternenstaub gibt es einmal am Tag – morgen wieder!" : "Für Sternenstaub brauchst du ein paar Euro mehr."}</p>`}
+      ${s.frei ? `<p class="vr-klein">In der Freien Fahrt gibt es keinen Sternenstaub – dafür einen der Schicht-Modi spielen.</p>` : s.lohn ? `<p class="vr-lohn">+${s.lohn} ✨ Sternenstaub</p><p class="vr-klein">Wird gutgeschrieben, sobald du zur Seite zurückgehst.</p>` : `<p class="vr-klein">${s.schonHeute ? "Sternenstaub gibt es einmal am Tag – morgen wieder!" : "Für Sternenstaub brauchst du ein paar Euro mehr."}</p>`}
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Nochmal</button><button type="button" class="vr-grau" data-vr="menue">Menü</button><a class="vr-grau" href="index.html">Zur Seite</a></div></div>`;
   }
 }
@@ -1562,20 +1571,23 @@ function spielStarten() {
   const start = vr.ziele.find(z => z.n === "Hauptbahnhof") || vr.ziele[0], n = naechsteStrasse(start.x, start.z);
   vr.auto = autoNeu(start.x, start.z, n.s ? Math.atan2(-n.s.dx, -n.s.dz) : 0);
   vr.kamTh = null; vr.kamPos = null; vr.verlauf = []; vr.zeitlupe = 0;
-  vr.geld = 0; vr.zeit = START_ZEIT; vr.fahrt = null; vr.combo = {n: 0, t: 0}; vr.driftZeit = 0; vr.platsch = 0; vr.wackeln = 0;
+  vr.modus = vr.modusWahl || "arcade"; vr.startUhr = performance.now();
+  vr.geld = 0; vr.zeit = MODI[vr.modus].zeit ?? 0; vr.fahrt = null; vr.combo = {n: 0, t: 0}; vr.driftZeit = 0; vr.platsch = 0; vr.wackeln = 0;
   vr.statistik = {fahrten: 0, trinkgeld: 0, drifts: 0, sprung: 0, umgefahren: 0, baden: 0};
   for (const f of vr.fahrgaeste || []) vr.szene.remove(f.g);
   vr.fahrgaeste = []; fahrtEnde();
   tasten.clear(); touch.clear();
   vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = "";
   musikSpielen(true);
-  meldungZeigen(vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!", "gruen");
+  meldungZeigen(vr.modus === "frei" ? "Freie Fahrt – Tübingen gehört dir! (Pause → Fahrt beenden)" : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!", "gruen");
   tonEffekt("miau");
 }
 function spielEnde() {
   vr.zustand = "ende"; fahrtEnde();
-  const geld = vr.geld, rekord = lsGet("vrRekord", 0), neuerRekord = geld > rekord;
-  if (neuerRekord) lsSet("vrRekord", geld);
+  const geld = vr.geld, frei = vr.modus === "frei", dauer = (performance.now() - vr.startUhr) / 1000;
+  if (frei) { musikSpielen(true); menueZeigen("ende", {...vr.statistik, geld, frei, dauer}); return; }
+  const rekord = lsGet(rekordKey(vr.modus), 0), neuerRekord = geld > rekord;
+  if (neuerRekord) lsSet(rekordKey(vr.modus), geld);
   const tag = lsGet("vrTag", {}), schonHeute = tag.tag === heuteTag();
   let lohn = 0;
   if (!schonHeute) {
@@ -1602,13 +1614,15 @@ function groesse() {
 // ----- Start der Seite -----
 async function taxiStarten() {
   vr.stumm = !!lsGet("vrStumm", false);
+  vr.modusWahl = MODI[lsGet("vrModus", "arcade")] ? lsGet("vrModus", "arcade") : "arcade";
   vr.grafik = lsGet("vrGrafik", matchMedia("(pointer: coarse)").matches ? "mittel" : "hoch");
   vr.fahrerSkin = UEBERGABE?.skin && SKINS[UEBERGABE.skin === "volvo" ? "standard" : UEBERGABE.skin] ? UEBERGABE.skin : "standard";
   const lade = $("#vrLaden");
   musikVorbereiten();
   // Bedienung
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-vr],[data-karte],[data-fahrer],[data-grafik],[data-musik]"); if (!b) return;
+    const b = e.target.closest("[data-vr],[data-karte],[data-fahrer],[data-grafik],[data-musik],[data-modus]"); if (!b) return;
+    if (b.dataset.modus) { vr.modusWahl = b.dataset.modus; lsSet("vrModus", vr.modusWahl); menueZeigen("start"); return; }
     if (b.dataset.karte != null) { lsSet("vrKarteWahl", b.dataset.karte); menueZeigen("start"); return; }
     if (b.dataset.fahrer) { vr.fahrerSkin = b.dataset.fahrer; fahrerSetzen(vr.fahrerSkin); tonStart(); tonEffekt("miau"); menueZeigen("start"); return; }
     if (b.dataset.grafik) { vr.grafik = b.dataset.grafik; lsSet("vrGrafik", vr.grafik); grafikAnwenden(); menueZeigen("start"); return; }
@@ -1617,6 +1631,7 @@ async function taxiStarten() {
     if (was === "start") spielStarten(); else if (was === "pause") pause(true); else if (was === "weiter") pause(false);
     else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); menueZeigen("start"); musikSpielen(true); }
     else if (was === "fae") faehigkeitAusloesen();
+    else if (was === "fertig") { vr.zustand = "spiel"; spielEnde(); }
   });
   document.querySelectorAll("[data-t]").forEach(b => {
     const an = e => { e.preventDefault(); touch.add(b.dataset.t); b.classList.add("an"); try { b.setPointerCapture(e.pointerId); } catch {} if (vr.zustand === "spiel") tonStart(); if (b.dataset.t === "fae") faehigkeitAusloesen(); };

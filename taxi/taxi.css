@@ -118,3 +118,9 @@ kbd{display:inline-block;min-width:20px;padding:2px 6px;margin-right:3px;border:
 @media (prefers-reduced-motion:reduce){.vr-tipp.an,.vr-zeit.knapp,.vr-karte-box,.vr-fae.bereit,.vr-balken i{animation:none}.vr-tipp.an{opacity:1;transform:translate(-50%,-50%) rotate(-6deg)}}
 .vr-quelle{margin:12px 0 0;font-size:11px;opacity:.6;text-align:center}
 body.touch .vr-fae small{font-size:10px}
+.vr-modi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vr-modi button{border:3px solid var(--tinte);background:#fff;color:var(--tinte);padding:8px 6px;cursor:pointer;box-shadow:3px 3px 0 var(--tinte);font:inherit;text-align:center}
+.vr-modi button.an{background:var(--gelb);box-shadow:3px 3px 0 var(--pink);transform:translateY(-2px)}
+.vr-modi b{display:block;font:italic 900 13px system-ui}
+.vr-modi small{display:block;font-weight:800;font-size:12px;margin-top:2px}
+@media (max-width:640px){.vr-modi{grid-template-columns:1fr 1fr}}
