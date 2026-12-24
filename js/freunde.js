@@ -160,7 +160,17 @@ function fMeinProfil() {
   const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
     shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length,
-    raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 12)} : null};
+    raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 12)} : null,
+    bilder: fProfilBilder(s)};
+}
+// Bilder der Karten, die im Zimmer hängen (Poster + Vitrine) – damit das Zimmer-Wallpaper ohne die Kartendaten auskommt
+function fProfilBilder(s) {
+  const b = {};
+  for (const id of [...(s.raum?.poster || []).slice(0, 3), ...(s.vitrine || []).slice(0, 6).map(e => e?.id)]) {
+    const k = id && g.nachId?.[id];
+    if (k?.bild && typeof k.bild === "string" && k.bild.length < 400) b[id] = k.bild;
+  }
+  return b;
 }
 // Katzenzimmer eines anderen: nur kurze Kennungen (die genaue Prüfung macht katzenraum.js beim Anzeigen)
 function fRaumPruefen(r) {
