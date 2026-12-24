@@ -673,6 +673,28 @@ function weltBauen(szene) {
     }
   }
 
+  // ----- Dachfirst-Stege: Häuser in einer Reihe sind über ihre Firste verbunden (für lange Grinds) -----
+  {
+    const stege = [], gesehen = new Set(), o = new T.Object3D();
+    KOLL.boxen.forEach((b, i) => {
+      if (!(b.dach > 1.2)) return;
+      for (const dir of [1, -1]) {
+        const n = firstNachbar(i, dir); if (!n) continue;
+        const key = Math.min(i, n.i) + "|" + Math.max(i, n.i); if (gesehen.has(key)) continue; gesehen.add(key);
+        const c = KOLL.boxen[n.i], x0 = b.x + b.ax * b.hx * dir, z0 = b.z + b.az * b.hx * dir, y0 = b.wand + b.dach;
+        const x1 = c.x + c.ax * n.s, z1 = c.z + c.az * n.s, y1 = c.wand + c.dach, L = Math.hypot(x1 - x0, z1 - z0, y1 - y0);
+        if (L > .6) stege.push([x0, y0, z0, x1, y1, z1, L]);
+      }
+    });
+    if (stege.length) {
+      const m = new T.InstancedMesh(new T.BoxGeometry(1, .22, .42), toon("#7a5232"), stege.length), mk = new T.InstancedMesh(glatteNormalen(new T.BoxGeometry(1, .22, .42)), konturMat(.04), stege.length);
+      stege.forEach(([x0, y0, z0, x1, y1, z1, L], i) => {
+        o.position.set((x0 + x1) / 2, (y0 + y1) / 2 + .08, (z0 + z1) / 2); o.rotation.set(0, Math.atan2(-(z1 - z0), x1 - x0), Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0)), "YZX"); o.scale.set(L + .3, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+      });
+      mk.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); mk.computeBoundingSphere(); szene.add(m, mk); welt.stege = stege.length;
+    }
+  }
+
   // ----- Grasbüschel und Wiesenblumen (Instanzen, pro Kachel) -----
   {
     const halm = new T.BufferGeometry(), pos = [], col = [], hell = new T.Color("#9fdc62"), dunkel = new T.Color("#4f9a3c");
@@ -1147,6 +1169,22 @@ function dachBoxBei(x, z, yAuto) {
   }
   return best;
 }
+// Nächster Dachfirst in Verlängerung (Häuserreihe): parallel, auf Linie, ähnlich hoch, höchstens ~10 m Lücke
+function firstNachbar(i, dir) {
+  const b = KOLL.boxen[i], h = b.wand + b.dach, ex = b.x + b.ax * b.hx * dir, ez = b.z + b.az * b.hx * dir;
+  for (let k = .5; k <= 10.5; k += 1) {
+    const px = ex + b.ax * dir * k, pz = ez + b.az * dir * k;
+    for (const code of kollNahe(px, pz)) {
+      if (code >= 1e6 || code === i) continue; const c = KOLL.boxen[code];
+      if (!(c.dach > 1.2) || Math.abs(c.ax * b.ax + c.az * b.az) < .88) continue;
+      const dx = px - c.x, dz = pz - c.z, lx = dx * c.ax + dz * c.az, lz = dx * c.bx + dz * c.bz;
+      if (Math.abs(lz) > 2.6 || Math.abs(lx) > c.hx + .6 || Math.abs(c.wand + c.dach - h) > 4.5) continue;
+      const dir2 = Math.sign(c.ax * b.ax * dir + c.az * b.az * dir) || 1;
+      return {i: code, s: kl(lx, -c.hx + .3, c.hx - .3), dir: dir2};
+    }
+  }
+  return null;
+}
 function bodenFuer(a, x, z) {
   let H = bodenY(x, z);
   if (a.y > H + 2) { const d = dachBei(x, z, a.y); if (d > H) H = d; }
@@ -1192,12 +1230,26 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
   if (a.grind) {
     const g = a.grind, b = KOLL.boxen[g.i];
     if (ein.gas) g.v = Math.min(g.v + 12 * dt, 36);
+    if (g.hop) {   // Sprung zum nächsten First in der Häuserreihe (kurzer Bogen)
+      const h = g.hop; h.t += dt; const f = Math.min(1, h.t / h.T);
+      a.x = lerp(h.x0, h.x1, f); a.z = lerp(h.z0, h.z1, f); a.y = lerp(h.y0, h.y1, f) + Math.sin(f * Math.PI) * h.bogen;
+      a.vx = (h.x1 - h.x0) / h.T; a.vz = (h.z1 - h.z0) / h.T; a.vy = 0; a.th = Math.atan2(-b.ax * g.dir, -b.az * g.dir); a.lp = a.pv = 0; a.luft = 0; g.t += dt;
+      if (f >= 1) g.hop = null;
+      return;
+    }
     g.s += g.dir * g.v * dt; g.t += dt;
     a.x = b.x + b.ax * g.s; a.z = b.z + b.az * g.s; a.y = b.wand + b.dach + .05;
     a.vx = b.ax * g.dir * g.v; a.vz = b.az * g.dir * g.v; a.vy = 0; a.om = 0; a.th = Math.atan2(-b.ax * g.dir, -b.az * g.dir); a.lp = a.pv = 0; a.luft = 0;
-    if (Math.abs(g.s) > b.hx + .2) {   // Ende vom First: Boost nach oben wie nach der Wandfahrt
+    if (Math.abs(g.s) > b.hx + .2) {
+      const n = firstNachbar(g.i, g.dir);
+      if (n) {   // Häuserreihe: auf den nächsten First weitergrinden
+        const b2 = KOLL.boxen[n.i], x1 = b2.x + b2.ax * n.s, z1 = b2.z + b2.az * n.s, y1 = b2.wand + b2.dach + .05, weg = Math.hypot(x1 - a.x, z1 - a.z);
+        a.grind = {i: n.i, s: n.s, dir: n.dir, v: g.v, t: g.t, kette: (g.kette || 1) + 1, hop: weg > .8 ? {x0: a.x, y0: a.y, z0: a.z, x1, y1, z1, t: 0, T: Math.max(.12, weg / g.v), bogen: Math.min(2.2, .4 + weg * .18)} : null};
+        ereignis("grindKette", a.grind.kette); return;
+      }
+      // Ende der Reihe: Boost nach oben wie nach der Wandfahrt
       a.grind = null; a.boden = false; a.vy = 20; a.vx *= .8; a.vz *= .8; a.lp = .5; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1;
-      a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; a.dives = 0; a.diveCd = 0; ereignis("grindEnde", g.t);
+      a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; a.dives = 0; a.diveCd = 0; ereignis("grindEnde", g.t, g.kette || 1);
     }
     return;
   }
@@ -1691,6 +1743,119 @@ function booteUpdate(dt) {
   }
 }
 
+// ----- Passanten: Szene-Typen, die auf den Gehwegen unterwegs sind und vor dem Taxi zur Seite springen -----
+const PASSANTEN = {
+  furry: {name: "Furry", gruppe: [1, 3], tempo: 1.4, saetze: ["UwU, fahr vorsichtig!", "Ich bin auf dem Weg zur Con!", "*wedelt mit dem Schwanz*", "Awoo!"]},
+  punk: {name: "Punk", gruppe: [2, 4], tempo: 1.3, saetze: ["Anarchie im Taxi!", "Haste mal 'ne Mark?", "Oi! Oi! Oi!", "Wir sind die Neckarpunks!"]},
+  emo: {name: "Emo", gruppe: [1, 2], tempo: 1.0, saetze: ["Niemand versteht mich …", "Mein Leben ist ein trauriges Lied.", "Es ist nicht nur eine Phase, Mama!", "*seufzt*"]},
+  metal: {name: "Metal-Fan", gruppe: [2, 3], tempo: 1.3, saetze: ["Hörner hoch! \\m/", "Lauter!", "Der Volvo ist voll metal!", "Headbang-Pause!"]},
+  glatze: {name: "Rechtsextremer", gruppe: [2, 3], tempo: 1.2, kein: true, saetze: ["Ey!", "Hä?", "…", "Wo is'n hier der Baumarkt?"]},
+  jura: {name: "Jura-Student", gruppe: [2, 3], tempo: 1.5, saetze: ["Das ist nach StVO nicht zulässig!", "Ich verklage Sie … nach dem Examen.", "Papa zahlt das schon.", "Einspruch, Euer Ehren!"]},
+  obdachlos: {name: "Obdachloser", gruppe: [1, 1], tempo: 0, sitzt: true, saetze: ["Frohe Weihnachten!", "Danke, schönen Abend noch!", "Pass auf dich auf!", "Gott segne dich."]},
+  pirat: {name: "Pirat", gruppe: [2, 4], tempo: 1.2, saetze: ["Arrr, zum Neckar, Landratte!", "Wo ist mein Stocherkahn?", "Yo-ho-ho!", "Ein Fass Rum für Kabine drei!"]},
+  lehramt: {name: "Lehramtsstudentin", gruppe: [2, 3], tempo: 1.4, klein: true, saetze: ["Ich muss noch Arbeitsblätter laminieren!", "Erstmal Kaffee.", "Das bespreche ich mit meiner Mentorin.", "Gruppenarbeit? Super!"]},
+};
+const PASSANT_GEWICHT = [["furry", 2], ["punk", 3], ["emo", 2], ["metal", 3], ["glatze", 1], ["jura", 3], ["obdachlos", 1], ["pirat", 2], ["lehramt", 4]];
+function passantBauen(typ) {
+  const b = new Bau(), haut = wahl(HAUT), r = Math.random;
+  const beine = (farbe, schuh = "#2f3542", y0 = 0) => { for (const s of [-1, 1]) b.box(.2, .62, .22, farbe, s * .13, y0 + .36, 0).box(.24, .14, .32, schuh, s * .13, y0 + .07, -.04); };
+  const arme = (farbe, hand = haut) => { for (const s of [-1, 1]) b.box(.15, .62, .16, farbe, s * .4, 1.2, 0).box(.14, .14, .14, hand, s * .4, .84, 0); };
+  if (typ === "furry") {
+    const fell = wahl(["#f08a24", "#4aa3df", "#9b6ad6", "#e85d9a", "#8bc34a"]), hell = "#fff3e0";
+    beine(fell, hell); b.box(.66, .7, .4, fell, 0, 1.1, 0).box(.4, .5, .05, hell, 0, 1.08, -.21); arme(fell, hell);
+    b.box(.62, .56, .56, fell, 0, 1.78, 0).box(.36, .24, .26, hell, 0, 1.66, -.36).box(.12, .09, .06, "#222", 0, 1.74, -.5);
+    for (const s of [-1, 1]) b.teil(new T.ConeGeometry(.13, .34, 4), fell, s * .2, 2.16, 0).box(.1, .1, .05, "#111", s * .14, 1.86, -.29, 0, false);
+    b.box(.16, .16, .62, fell, 0, .95, .44).box(.16, .16, .2, hell, 0, .95, .78);
+  } else if (typ === "punk") {
+    const kamm = wahl(["#3ddc64", "#ff3fa4", "#ff5a1f", "#2fb8ff"]);
+    beine("#3a4a6b", "#111"); b.box(.62, .68, .38, "#1b1b1f", 0, 1.08, 0); arme("#1b1b1f");
+    for (let i = 0; i < 6; i++) b.box(.06, .06, .06, "#d9d9d9", -.22 + i * .09, 1.3, -.2, 0, false);
+    b.box(.44, .46, .44, haut, 0, 1.68, 0); for (let i = 0; i < 5; i++) b.box(.08, .34, .1, kamm, 0, 2.02, -.18 + i * .09);
+    b.box(.06, .06, .06, "#d9d9d9", .12, 1.6, -.23, 0, false);
+  } else if (typ === "emo") {
+    beine("#1a1a1a", "#1a1a1a"); b.box(.56, .66, .34, "#141418", 0, 1.08, 0);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.box(.16, .08, .17, i % 2 ? "#e2184b" : "#141418", s * .4, .95 + i * .14, 0);
+    arme("#141418", "#f3e6e0"); b.box(.42, .46, .42, "#f3e6e0", 0, 1.68, 0).box(.48, .2, .48, "#0d0d10", 0, 1.96, 0).box(.32, .3, .08, "#0d0d10", -.1, 1.76, -.24);
+  } else if (typ === "metal") {
+    beine("#2b4a7a", "#1a1a1a"); b.box(.66, .7, .4, "#141414", 0, 1.1, 0).box(.7, .58, .42, "#4a6fa5", 0, 1.16, .02);
+    for (const [x, y, c] of [[-.18, 1.25, "#c0392b"], [.18, 1.05, "#f1c40f"], [.05, 1.35, "#ecf0f1"]]) b.box(.16, .14, .04, c, x, y, .24, 0, false);
+    arme("#141414"); b.box(.42, .46, .42, haut, 0, 1.7, 0).box(.5, .62, .2, "#3b2a1e", 0, 1.62, .2).box(.24, .2, .1, "#3b2a1e", 0, 1.5, -.22);
+  } else if (typ === "glatze") {
+    beine("#6d7f9c", "#141414"); b.box(.36, .2, .3, "#141414", -.13, .2, -.02).box(.36, .2, .3, "#141414", .13, .2, -.02);
+    b.box(.7, .66, .44, "#3f5232", 0, 1.08, 0); arme("#3f5232"); b.box(.44, .46, .44, haut, 0, 1.68, 0);
+  } else if (typ === "jura") {
+    beine("#c9b48a", "#6b4426"); b.box(.6, .66, .36, "#f4f6fb", 0, 1.08, 0).box(.64, .14, .4, wahl(["#2e5c8a", "#9b2335", "#2e7d4f"]), 0, 1.34, .02); arme("#f4f6fb");
+    b.box(.44, .46, .44, haut, 0, 1.68, 0).box(.46, .14, .46, "#6b4426", 0, 1.94, .02).box(.34, .4, .1, "#b03030", .44, 1.0, 0);   // Gesetzbuch
+  } else if (typ === "obdachlos") {
+    b.box(1.1, .3, .7, "#5d6b4a", 0, .15, 0).box(.62, .6, .44, "#6a5a42", 0, .7, 0); arme("#6a5a42"); b.box(.44, .44, .44, haut, 0, 1.22, 0).box(.46, .2, .46, "#a33a2a", 0, 1.48, 0).box(.32, .22, .12, "#8a8a8a", 0, 1.08, -.2);
+    b.zyl(.12, .1, .1, 8, "#c9a24a", -.5, .35, -.3);   // Becher
+    b.box(.5, .3, .25, "#c8a06a", .7, .25, .2).box(.2, .22, .22, "#c8a06a", .9, .45, .2);   // Hund
+  } else if (typ === "pirat") {
+    b.box(.2, .62, .22, "#2c2c34", -.13, .36, 0).zyl(.06, .06, .62, 6, "#8b5a2b", .13, .31, 0);
+    b.box(.62, .66, .38, "#f4f4f4", 0, 1.08, 0); for (let i = 0; i < 3; i++) b.box(.64, .07, .4, "#c0392b", 0, .9 + i * .18, 0, 0, false);
+    b.box(.66, .12, .42, "#c0392b", 0, .78, 0); arme("#f4f4f4"); b.box(.44, .46, .44, haut, 0, 1.68, 0).box(.12, .1, .05, "#111", -.1, 1.72, -.23, 0, false);
+    b.teil(new T.CylinderGeometry(.42, .46, .2, 3), "#1d1d1d", 0, 2.0, 0).box(.18, .18, .18, "#2ecc71", .36, 1.62, 0).box(.08, .08, .1, "#f1c40f", .36, 1.62, -.12);
+  } else if (typ === "lehramt") {
+    beine(wahl(["#2c3e50", "#7a5a8a", "#3b5b3b"]), "#f2f2f2"); b.box(.6, .66, .38, wahl(["#e8c4a0", "#b5d3c9", "#f2b8c6", "#d9c27a"]), 0, 1.08, 0);
+    b.box(.66, .16, .44, wahl(["#c0392b", "#e67e22", "#8e44ad"]), 0, 1.4, 0); arme("#e8c4a0"); b.box(.36, .46, .06, "#e6dcc2", .44, .95, .05);   // Jutebeutel
+    b.box(.42, .46, .42, haut, 0, 1.68, 0).box(.48, .5, .3, wahl(["#6b4426", "#2d1e14", "#d9b26a"]), 0, 1.66, .14).box(.48, .12, .48, wahl(["#6b4426", "#2d1e14", "#d9b26a"]), 0, 1.92, 0);
+    b.zyl(.07, .06, .18, 8, "#f5f5f5", -.4, .92, -.1);   // Kaffeebecher
+  }
+  const g = new T.Group(), m = b.mesh(.035); g.add(m); g.userData.koerper = m;
+  if (PASSANTEN[typ].klein) g.scale.setScalar(.8);
+  return g;
+}
+function passantenUpdate(dt) {
+  vr.passanten ??= [];
+  const a = vr.auto, v = Math.hypot(a.vx, a.vz);
+  // neue Gruppen in der Nähe auf Gehwegen
+  if (vr.passanten.length < 34 && Math.random() < dt * 3) {
+    for (let versuch = 0; versuch < 8; versuch++) {
+      const w = Math.random() * Math.PI * 2, r = 45 + Math.random() * 120, px = a.x + Math.cos(w) * r, pz = a.z + Math.sin(w) * r, n = naechsteStrasse(px, pz);
+      if (!n.s || n.s.k > 3 || n.rand > 6 || !imFeld(px, pz, 20)) continue;
+      const s = n.s, sx = s.dx, sz = s.dz, t = kl(((px - s.ax) * sx + (pz - s.az) * sz) / s.L, .1, .9), qx = s.ax + (s.bx - s.ax) * t, qz = s.az + (s.bz - s.az) * t;
+      const seite = ((px - qx) * -sz + (pz - qz) * sx) > 0 ? 1 : -1, off = s.w / 2 + 1.6, bx = qx - sz * off * seite, bz = qz + sx * off * seite;
+      if (wasserBei(bx, bz) != null) continue;
+      let typ = gewichtet(PASSANT_GEWICHT); if (typ === "pirat" && Math.random() < .5 && !SEG.fluss.some(f => Math.hypot(f.ax - bx, f.az - bz) < 120)) typ = "punk";
+      const def = PASSANTEN[typ], anz = def.gruppe[0] + Math.floor(Math.random() * (def.gruppe[1] - def.gruppe[0] + 1)), dir = Math.random() < .5 ? 1 : -1;
+      for (let i = 0; i < anz; i++) {
+        const g = passantBauen(typ), x = bx + sx * (i - anz / 2) * 1.1 + (Math.random() - .5) * .5, z = bz + sz * (i - anz / 2) * 1.1 + (Math.random() - .5) * .5;
+        g.position.set(x, bodenY(x, z), z); vr.szene.add(g);
+        vr.passanten.push({typ, g, x, z, vx: sx * dir * def.tempo, vz: sz * dir * def.tempo, phase: Math.random() * 6, sprung: 0, vy: 0, y: 0, rot: 0, ruf: 0});
+      }
+      break;
+    }
+  }
+  vr.passantRuf = Math.max(0, (vr.passantRuf || 0) - dt);
+  for (const p of vr.passanten) {
+    const def = PASSANTEN[p.typ], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
+    // Taxi kommt schnell näher: zur Seite hechten (Crazy-Taxi-Stil)
+    if (!p.sprung && d < 7.5 && v > 6 && Math.abs(a.y - bodenY(p.x, p.z)) < 3) {
+      const ux = -a.vz / v, uz = a.vx / v, s = (dx * ux + dz * uz) >= 0 ? 1 : -1;
+      p.sprung = 1.1; p.vy = 5.5; p.svx = ux * s * 6.5; p.svz = uz * s * 6.5; p.ruf = 1;
+      if (vr.passantRuf <= 0) { vr.passantRuf = 2.5; sprechblase(`${def.name}: „${wahl(["Hey!", "Woah!", "Pass doch auf!", "Uff!", "Spinnst du?!"])}“`); }
+      if (vr.zustand === "spiel") trick("KNAPP VORBEI", 1);
+    }
+    if (p.sprung > 0) {
+      p.sprung -= dt; p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); p.x += p.svx * dt; p.z += p.svz * dt; p.rot += dt * 9;
+      if (p.sprung <= 0) { p.y = 0; p.rot = 0; p.sprung = 0; }
+    } else if (!def.sitzt) {
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      const n = naechsteStrasse(p.x, p.z); if (!n.s || n.rand > 4 || n.rand < .2 || wasserBei(p.x, p.z) != null) { p.vx = -p.vx; p.vz = -p.vz; p.x += p.vx * dt * 3; p.z += p.vz * dt * 3; }
+    }
+    // langsam vorbeifahren: ein Satz (Obdachlose bekommen eine Spende)
+    if (d < 9 && v < 4 && vr.passantRuf <= 0 && vr.zustand === "spiel" && !p.gesagt) {
+      p.gesagt = true; vr.passantRuf = 6; sprechblase(`${def.name}: „${wahl(def.saetze)}“`);
+      if (p.typ === "obdachlos") { vr.geld = Math.max(0, vr.geld - 1); tippZeigen("SPENDE: −1 € · KARMA +1", 0); tonEffekt("kasse"); }
+    }
+    const boden = bodenY(p.x, p.z), wackel = def.sitzt ? 0 : Math.sin(vr.uhr * 7 + p.phase);
+    p.g.position.set(p.x, boden + p.y + Math.abs(wackel) * .06, p.z);
+    p.g.rotation.set(p.sprung ? p.rot * .4 : 0, def.sitzt ? p.phase : Math.atan2(-(p.sprung ? p.svx : p.vx), -(p.sprung ? p.svz : p.vz)), p.sprung ? -p.rot * .15 : wackel * .06);
+  }
+  for (const p of [...vr.passanten]) if (Math.hypot(p.x - a.x, p.z - a.z) > 230) { vr.szene.remove(p.g); vr.passanten.splice(vr.passanten.indexOf(p), 1); }
+}
+function gewichtet(liste) { const s = liste.reduce((t, [, w]) => t + w, 0); let r = Math.random() * s; for (const [k, w] of liste) { r -= w; if (r <= 0) return k; } return liste[0][0]; }
+
 // ----- Fahrgäste -----
 const HAUT = ["#f1c9a5", "#e0ac83", "#c68c5f", "#8d5a3b", "#f6d7bf"], KLEID = ["#e74c3c", "#3498db", "#9b59b6", "#f39c12", "#1abc9c", "#ecf0f1", "#2c3e50", "#e84393", "#00b894"];
 function figur() {
@@ -1709,12 +1874,14 @@ function fahrgastNeu() {
     const moeglich = vr.ziele.filter(z => { const e = Math.hypot(z.x - p.x, z.z - p.z); return e > 140 && e < 820; });
     if (!moeglich.length) continue;
     const ziel = wahl(moeglich), weit = Math.hypot(ziel.x - p.x, ziel.z - p.z);
-    const g = figur(); g.position.set(p.x, bodenY(p.x, p.z), p.z); g.rotation.y = Math.random() * 7;
+    let typ = gewichtet(PASSANT_GEWICHT.filter(([k]) => !PASSANTEN[k].kein && !PASSANTEN[k].sitzt));
+    const g = Math.random() < .55 ? passantBauen(typ) : (typ = null, figur()); g.position.set(p.x, bodenY(p.x, p.z), p.z); g.rotation.y = Math.random() * 7;
+    if (typ) { const arm = new T.Group(), ab = new Bau(); ab.box(.16, .7, .16, "#ffd23f", 0, .35, 0); arm.add(ab.mesh(.03)); arm.position.set(.4, 1.55, 0); arm.rotation.z = -2.6; g.add(arm); g.userData.arm = arm; }
     const farbe = weit > 480 ? "#3ddc64" : weit > 280 ? "#ffd23f" : "#ff5a4f";
     const ring = new T.Mesh(new T.RingGeometry(2.4, 3.2, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color: farbe, transparent: true, opacity: .9, depthWrite: false}));
     ring.position.y = .2; g.add(ring);
     vr.szene.add(g);
-    vr.fahrgaeste.push({x: p.x, z: p.z, g, ziel, weit, farbe});
+    vr.fahrgaeste.push({x: p.x, z: p.z, g, ziel, weit, farbe, typ});
     return;
   }
 }
@@ -1735,7 +1902,7 @@ function einsteigen(f) {
   vr.fahrt = {ziel: f.ziel, weit: f.weit, limit, rest: limit, trinkgeld: 0};
   vr.zielMarke.position.set(f.ziel.x, bodenY(f.ziel.x, f.ziel.z), f.ziel.z); vr.zielMarke.visible = true; vr.pfeil.visible = true;
   tonEffekt("einsteigen"); if (Math.random() < .5) setTimeout(() => tonEffekt("miau"), 300);
-  sprechblase(wahl(["Bitte", "Schnell", "Ab", "Fahr mich", "Einmal"]) + " " + ZIEL_ARTIKEL(f.ziel.n) + f.ziel.n + "!");
+  sprechblase((f.typ ? PASSANTEN[f.typ].name + ": " : "") + wahl(["Bitte", "Schnell", "Ab", "Fahr mich", "Einmal"]) + " " + ZIEL_ARTIKEL(f.ziel.n) + f.ziel.n + "!" + (f.typ ? " " + wahl(PASSANTEN[f.typ].saetze) : ""));
 }
 function fahrtUpdate(dt) {
   const f = vr.fahrt; if (!f) return;
@@ -1769,7 +1936,8 @@ function ereignis(art, x, y, extra) {
   else if (art === "wandoben") { tonEffekt("landung"); trick("AUFS DACH!", 3 + Math.round((x || 0) / 4)); vr.statistik.daecher = (vr.statistik.daecher || 0) + 1; }
   else if (art === "wandab") {}
   else if (art === "grind") { vr.grindName = y ? GRIND_NAMEN[y] : "FIRST"; tonEffekt("grind"); tippZeigen(`${vr.grindName}-GRIND!`, 0); }
-  else if (art === "grindEnde") { tonEffekt("boost"); if (x > .25) trick(`${vr.grindName || "FIRST"}-GRIND ${x.toFixed(1)} s`, 2 + Math.round(x * 3)); }
+  else if (art === "grindKette") { tonEffekt("grind"); tippZeigen(`DACH-KETTE ×${x}`, 0); vr.statistik.kette = Math.max(vr.statistik.kette || 0, x); }
+  else if (art === "grindEnde") { tonEffekt("boost"); if (y > 1) trick(`DACH-KETTE ×${y} · ${x.toFixed(1)} s`, 3 + y * 3 + Math.round(x * 3)); else if (x > .25) trick(`${vr.grindName || "FIRST"}-GRIND ${x.toFixed(1)} s`, 2 + Math.round(x * 3)); }
   else if (art === "wallrun") { tonEffekt("grind"); tippZeigen("WALLRUN!", 0); }
   else if (art === "wallrunEnde") { if (x > .4) trick(`WALLRUN ${x.toFixed(1)} s`, 2 + Math.round(x * 3)); }
   else if (art === "baum") baumFaellen(x, y);
@@ -2061,7 +2229,7 @@ function schleife(jetzt) {
       if (vr.platsch <= 0) { vr.platsch = 0; zuruecksetzen(); }
     } else {
       if (vr.ein.boost && a.boostCd <= 0 && a.boden && !a.grind) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); }
-      else if (vr.ein.boost && !vr.boostAlt && !a.boden && !a.wand && !a.grind && (a.diveCd || 0) <= 0 && (a.dives || 0) < 4) {   // Boost in der Luft: Dive nach vorne (leicht nach oben) mit Drehung um die eigene Achse
+      else if (vr.ein.boost && !vr.boostAlt && !a.boden && !a.wand && !a.grind && (a.diveCd || 0) <= 0 && (a.dives || 0) < 3) {   // Boost in der Luft: Dive nach vorne (leicht nach oben) mit Drehung um die eigene Achse
         const fx = -Math.sin(a.th), fz = -Math.cos(a.th), sp = Math.min(60, Math.max(Math.hypot(a.vx, a.vz), 18) + 12);
         a.vx = fx * sp; a.vz = fz * sp; a.vy = Math.max(a.vy, 0) + 6; a.dive = .75; a.boost = .9; a.diveCd = .45; a.dives = (a.dives || 0) + 1;
         tonEffekt("boost"); effekt("sprung"); trick("SPIRAL-DIVE", 2);
@@ -2093,7 +2261,7 @@ function schleife(jetzt) {
     }
     if (vr.modus !== "frei") vr.zeit -= dt;
     vr.fahrzeit = (vr.fahrzeit || 0) + echt;
-    fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt);
+    fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); passantenUpdate(dt);
     if (vr.modus !== "frei" && vr.zeit <= 0) spielEnde();
   }
   if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); }
@@ -2281,7 +2449,7 @@ function menueZeigen(art, daten = {}) {
       <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
       <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
       <h3>Legendäre Karte</h3>${kartenHTML}
-      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 4× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Schräg an eine Wand springen + <kbd>A</kbd>/<kbd>D</kbd> halten: Wallrun</li><li>Auf Schienen, Oberleitung, Brückengeländer und Neckarmauer landen: Grind</li><li>🐾 30 goldene Pfoten hoch über der Stadt</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
+      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 3× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Schräg an eine Wand springen + <kbd>A</kbd>/<kbd>D</kbd> halten: Wallrun</li><li>Auf Schienen, Oberleitung, Brückengeländer und Neckarmauer landen: Grind</li><li>🐾 30 goldene Pfoten hoch über der Stadt</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
@@ -2409,7 +2577,7 @@ async function taxiStarten() {
   vr.raf = requestAnimationFrame(schleife);
 }
 // nur für Tests
-window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, get T() { return T; }};
+window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, get T() { return T; }};
 taxiStarten();
 
 // ---------- Große Karte (Freie Fahrt): zu wichtigen Orten teleportieren ----------
