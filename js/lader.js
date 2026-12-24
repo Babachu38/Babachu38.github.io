@@ -228,20 +228,32 @@ async function bjStarten(art, code, einladen) {
   window.bjOeffnen?.(art, code, einladen);
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-blackjack]")) { e.preventDefault(); bjStarten(); } });
-// Volvo-Taxi: Tübingen (3D-Fahrspiel, lädt Three.js erst beim Öffnen)
-let vrLadung = null;
-function vrLaden() {
-  return vrLadung ??= Promise.all([
-    new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/volvo-rennen.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); }),
-    skriptLaden("volvo-rennen")
-  ]).catch(e => { vrLadung = null; throw e; });
-}
+// Volvo-Taxi: Tübingen – eigene Seite (taxi.html). Vorher gehen die legendären Karten und das Katzen-Fell mit.
+const VR_FELL_KARTE = {"ORIG:katze": "standard", ...Object.fromEntries(Object.values(KATZEN_FELLE).map(e => [e.karte, e.skin]))};
 async function vrStarten() {
   try { menuZu(); } catch {}
-  try { await vrLaden(); } catch { alert("Volvo-Taxi konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  window.vrOeffnen?.();
+  const daten = {zeit: Date.now(), skin: window.katzeSkin?.() || "standard", skins: [], karten: []};
+  try {
+    await gLaden();
+    const st = gStand();
+    daten.karten = g.karten.filter(k => k.r === "legendaer" && (st.karten[k.id] || 0) > 0).map(k => ({id: k.id, titel: k.titel, bild: k.bild || ""}));
+    daten.skins = Object.entries(VR_FELL_KARTE).filter(([id]) => (st.karten[id] || 0) > 0).map(([, skin]) => skin);
+  } catch {}
+  lsSet("vrUebergabe", daten);
+  location.href = "taxi.html" + (LADER_V ? "?v=" + LADER_V : "");
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-volvo]")) { e.preventDefault(); vrStarten(); } });
+// Sternenstaub aus dem Taxi gutschreiben (die Spielseite legt ihn als „Gutschrift“ ab)
+function vrGutschriftEinloesen() {
+  const gs = lsGet("vrGutschrift", null); if (!gs || !(gs.staub > 0) || typeof gStand !== "function") return;
+  const erledigt = lsGet("vrGutschriftErledigt", 0); if (erledigt === gs.id) { localStorage.removeItem("vrGutschrift"); return; }
+  const st = gStand(); st.staub += Math.round(gs.staub); gSpeichern(st);
+  lsSet("vrGutschriftErledigt", gs.id); localStorage.removeItem("vrGutschrift");
+  try { gLeisteZeigen(); } catch {}
+  try { meldung(`+${Math.round(gs.staub)} ✨ Sternenstaub aus deiner Taxi-Schicht`, {icon: "🚕"}); } catch {}
+}
+window.addEventListener("pageshow", () => setTimeout(vrGutschriftEinloesen, 400));
+window.addEventListener("storage", e => { if (e.key === "vrGutschrift") vrGutschriftEinloesen(); });
 // Fähigkeiten-Wiki (Skript + eigenes CSS erst beim ersten Öffnen)
 function wikiLaden() {
   if (!document.getElementById("wikiCss")) {

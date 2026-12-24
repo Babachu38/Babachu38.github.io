@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#141018">
+<link rel="icon" href="data:,">
+<title>Volvo-Taxi: Tübingen</title>
+<link rel="stylesheet" href="taxi/taxi.css?v=20261224-2100">
+</head>
+<body class="taxi im-menue">
+<canvas id="taxi3d" aria-label="Volvo-Taxi: Tübingen in 3D"></canvas>
+<canvas id="taxiLinien" aria-hidden="true"></canvas>
+<div id="taxiEffekt" class="taxi-effekt" aria-hidden="true"></div>
+<div class="vr-hud">
+  <div class="vr-oben"><div class="vr-geld" id="vrGeld">0 €</div><div class="vr-zeit" id="vrZeit">60</div><button type="button" class="vr-knopf-klein" data-vr="pause" aria-label="Pause">❚❚</button></div>
+  <div class="vr-fahrt" id="vrFahrt" hidden></div>
+  <div class="vr-tipp" id="vrTipp"></div><div class="vr-meldung" id="vrMeldung"></div><div class="vr-blase" id="vrBlase"></div>
+  <canvas class="vr-karte" id="vrKarte" width="220" height="220" aria-hidden="true"></canvas>
+  <div class="vr-tacho"><b id="vrTacho">0</b><small>km/h</small><i id="vrBoost"></i></div>
+  <button type="button" class="vr-fae" id="vrFae" data-vr="fae" hidden aria-label="Fähigkeit auslösen"></button>
+  <div class="vr-touch" id="vrTouch">
+    <div class="vr-touch-l"><button type="button" data-t="links" aria-label="Links">◀</button><button type="button" data-t="rechts" aria-label="Rechts">▶</button></div>
+    <div class="vr-touch-r"><button type="button" data-t="fae" class="klein" id="vrFaeTouch" aria-label="Fähigkeit" hidden>★</button><button type="button" data-t="boost" class="klein" aria-label="Boost">⚡</button><button type="button" data-t="drift" class="klein" aria-label="Drift">↯</button><button type="button" data-t="bremse" aria-label="Bremse">▼</button><button type="button" data-t="gas" class="gas" aria-label="Gas">▲</button></div>
+  </div>
+</div>
+<div class="vr-menue" id="vrMenue" hidden></div>
+<div class="vr-laden" id="vrLaden"><h2>VOLVO<span>TAXI</span></h2><p>Lädt Tübingen …</p><div class="vr-balken"><i></i></div></div>
+<a class="vr-zu" href="index.html" aria-label="Zurück zur Seite">✕</a>
+<script src="taxi/spiel.js?v=20261224-2100"></script>
+</body>
+</html>
