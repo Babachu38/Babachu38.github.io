@@ -235,3 +235,36 @@
 .pk-sitz.unten .pk-gewinn{top:-16px;left:calc(50% + 92px)}
 @media(max-width:700px){.pk-sitz.unten .pk-gewinn{left:calc(50% + 70px);top:-22px}}
 .pk-status.aus{background:rgba(120,30,30,.8);color:#ffd0d0}
+
+/* ===== An das Seiten-Design angebunden (gleiche Kästen, Knöpfe, Farben und Schrift wie Startseite & Gacha) ===== */
+.pk{background:var(--spiel-bg);backdrop-filter:blur(8px)}
+.pk-kopf{width:min(1000px,calc(100% - 24px));margin:12px auto 10px;align-self:center;top:8px;padding:10px 12px 10px 18px;box-sizing:border-box;background:var(--box-bg);border:var(--box-randb) solid var(--box-rand);border-radius:var(--box-r);box-shadow:var(--box-schatten)}
+.pk-kopf>b{font-family:var(--titel-font);font-style:var(--titel-stil);color:var(--titel-farbe);text-shadow:var(--titel-schatten);letter-spacing:.02em}
+.pk-zu,.pk-hilfe-knopf,.pk-aufgeben{border-radius:var(--knopf-r);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}
+.pk-zu{transition:background .15s,transform .15s}.pk-zu:hover{background:rgba(255,90,90,.25);transform:rotate(90deg);filter:none}
+.pk-hilfe-knopf{color:var(--akzent);border-color:var(--akzent-glanz)}
+.pk-start,.pk-hilfe-box,.pk-ende{background:var(--box-bg);border:var(--box-randb) solid var(--box-rand);border-radius:var(--box-r);box-shadow:var(--box-schatten)}
+.pk-hilfe-box{background-color:#10121f}
+.pk-modi section,.pk-code-box{border-radius:var(--box-r)}
+.pk-logo{font-family:var(--titel-font);font-style:var(--titel-stil);background:none;color:#fff;-webkit-text-fill-color:currentColor}
+.pk-logo span{background:linear-gradient(180deg,#fff,var(--akzent));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.pk-start h3,.pk-modi h3,.pk-ende h3,.pk-hilfe-box h3{font-family:var(--titel-font);font-style:var(--titel-stil);color:var(--titel-farbe);text-shadow:var(--titel-schatten)}
+.pk-hilfe-box h4,.pk-lohn,.pk-zuginfo>b,.pk-zuginfo span b{color:var(--akzent)}
+.pk-regeln{border-radius:var(--knopf-r);border-color:var(--akzent-glanz);color:var(--akzent)}
+.pk :is(.pk-knoepfe,.pk-beitreten,.pk-freunde,.pk-code-box,.pk-presets,.pk-regler,.pk-einladen) button,.pk-beitreten input{border-radius:var(--knopf-r)}
+.pk-knopfreihe button{border-radius:var(--knopf-r)}
+.pk-aktionen{border-radius:var(--box-r);background:var(--box-bg);background-color:rgba(10,12,24,.92);border:var(--box-randb) solid var(--akzent-glanz);box-shadow:var(--box-schatten),0 0 30px var(--akzent-glanz)}
+.pk-warte{border-radius:var(--box-r)}
+.pk-zeitbalken,.pk-uhr{background:linear-gradient(90deg,var(--akzent) calc(var(--anteil,1) * 100%),rgba(255,255,255,.12) 0)}
+.pk-zeitbalken.knapp,.pk-uhr.knapp{background:linear-gradient(90deg,#ff6b6b calc(var(--anteil,1) * 100%),rgba(255,255,255,.12) 0)}
+.pk-code,.pk-code-gross{color:var(--akzent)}
+.pk-lade{border-top-color:var(--akzent)}
+.pk-knoepfe .pk-haupt{background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand)}
+.pk-filz{background:var(--filz);box-shadow:var(--tisch-rand),0 30px 60px rgba(0,0,0,.6),inset 0 0 60px rgba(0,0,0,.5)}
+.pk-pot b,.pk-person span,.pk-einsatz{color:var(--akzent)}
+.pk-marke{background:var(--akzent)}
+.pk-sitz.dran .pk-person{border-color:var(--akzent);box-shadow:0 0 0 3px var(--akzent-glanz),0 0 26px var(--akzent-glanz);animation:none}
+.pk-person{border-radius:var(--knopf-r)}
+.pk-platz,.pk-platz-liste li{border-radius:var(--box-r)}
+.pk-presets button.an{background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand)}
+#pkRegler{accent-color:var(--akzent)}

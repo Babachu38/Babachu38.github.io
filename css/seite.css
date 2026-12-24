@@ -2060,6 +2060,29 @@ body[data-design=ff7]{--box-bg:linear-gradient(180deg,rgba(35,72,184,.72),rgba(5
 body[data-design=smt]{--box-bg:rgba(6,7,9,.84);--box-rand:rgba(240,244,246,.55);--box-r:2px;--knopf-r:2px}
 body[data-design=p3]{--box-bg:linear-gradient(160deg,rgba(18,70,170,.62),rgba(4,22,70,.8));--box-rand:rgba(127,230,255,.38);--box-r:4px 22px 4px 22px;--knopf-r:4px 12px 4px 12px}
 body[data-design=aa]{--box-bg:rgba(10,18,56,.92);--box-rand:#f4f1ea;--box-randb:3px;--box-r:4px;--box-schatten:0 0 0 3px #0a1238,6px 6px 0 3px rgba(0,0,0,.5);--knopf-r:3px}
+/* Spiel-Design: Farben für Blackjack, Poker & Co., passend zum gewählten Seiten-Design
+   --akzent: Hervorhebungen (Credits, Pot, wer dran ist) · --knopf-haupt: Hauptknöpfe · --filz/--tisch-rand: Spieltisch · --titel-*: Überschriften */
+:root{--akzent:#ffd65d;--akzent-glanz:rgba(255,214,93,.45);--knopf-haupt:linear-gradient(180deg,#6a76ff,#4752c4);--knopf-haupt-rand:#8fa0ff;--spiel-bg:rgba(5,6,15,.94);
+  --filz:radial-gradient(ellipse at 50% 15%,#3a40a8,#232882 50%,#12164a);--tisch-rand:0 0 0 12px #1d1f44,0 0 0 16px #0b0c22,0 0 0 17px rgba(143,160,255,.5);
+  --titel-font:system-ui,sans-serif;--titel-farbe:#fff;--titel-schatten:none;--titel-stil:normal}
+body[data-design=ff7]{--akzent:#7dff9e;--akzent-glanz:rgba(125,255,158,.45);--knopf-haupt:linear-gradient(180deg,#2f9e5a,#13603a);--knopf-haupt-rand:#dfe6ff;--spiel-bg:rgba(1,8,4,.93);
+  --filz:radial-gradient(ellipse at 50% 15%,#2f5ed6,#1a3fa6 50%,#071a5a);--tisch-rand:0 0 0 3px #dfe6ff,0 0 0 11px #0b1a52,0 0 0 13px #dfe6ff;--titel-font:Cinzel,serif;--titel-farbe:#e8f0ff}
+body[data-design=smt]{--akzent:#4dffa6;--akzent-glanz:rgba(77,255,166,.4);--knopf-haupt:linear-gradient(180deg,#c52632,#8e1720);--knopf-haupt-rand:#f0f4f6;--spiel-bg:rgba(8,9,11,.94);
+  --filz:radial-gradient(ellipse at 50% 15%,#2c3236,#171a1d 55%,#0b0d0f);--tisch-rand:0 0 0 2px #f0f4f6,0 0 0 10px #0b0d0f,0 0 46px rgba(77,255,166,.22);--titel-font:"Marcellus SC",serif;--titel-farbe:#f3f6f8}
+body[data-design=p3]{--akzent:#7fe6ff;--akzent-glanz:rgba(127,230,255,.45);--knopf-haupt:linear-gradient(180deg,#3aa0ff,#0a3a8a);--knopf-haupt-rand:#7fe6ff;--spiel-bg:rgba(2,12,40,.95);
+  --filz:radial-gradient(ellipse at 50% 15%,#1c5fd6,#0c3a8a 50%,#03143e);--tisch-rand:0 0 0 3px #7fe6ff,0 0 0 11px #031030,0 0 34px rgba(127,230,255,.35);--titel-font:"Saira Condensed",system-ui,sans-serif;--titel-farbe:#7fe6ff;--titel-stil:italic;--titel-schatten:0 0 12px rgba(63,208,255,.45)}
+body[data-design=aa]{--akzent:#ffd65d;--akzent-glanz:rgba(255,214,93,.45);--knopf-haupt:linear-gradient(180deg,#3a7bea,#1d48a8);--knopf-haupt-rand:#f4f1ea;--spiel-bg:rgba(26,14,6,.94);
+  --filz:radial-gradient(ellipse at 50% 15%,#2f7d4f,#1b5a36 55%,#0f3a22);--tisch-rand:0 0 0 12px #8a5a2e,0 0 0 16px #4a2a14,0 0 0 18px #f4f1ea;--titel-font:"Pixelify Sans",system-ui;--titel-schatten:2px 2px 0 #0a1238}
+body[data-design=bc]{--akzent:#d8b56a;--akzent-glanz:rgba(216,181,106,.45);--knopf-haupt:linear-gradient(180deg,#b0141c,#5a070b);--knopf-haupt-rand:#c9a25a;--spiel-bg:#050203f0;
+  --filz:radial-gradient(ellipse at 50% 15%,#5e0f17,#35070c 55%,#140204);--tisch-rand:0 0 0 10px #1a0a06,0 0 0 13px #c9a25a,0 0 30px rgba(150,0,10,.4);--titel-font:Cinzel,serif;--titel-farbe:#d8b56a;--titel-schatten:0 0 14px rgba(200,20,30,.55),0 2px 0 #000}
+body[data-design=dr]{--akzent:#ff2d8a;--akzent-glanz:rgba(255,45,138,.45);--knopf-haupt:linear-gradient(180deg,#ff2d8a,#c4146a);--knopf-haupt-rand:#f4f4f4;--spiel-bg:#0b0b0ff0;
+  --filz:radial-gradient(ellipse at 50% 15%,#2a2a33,#17171d 55%,#0b0b0f);--tisch-rand:0 0 0 4px #ff2d8a,0 0 0 12px #111,0 0 0 14px #f4f4f4;--titel-font:"Saira Condensed",system-ui,sans-serif;--titel-farbe:#ff2d8a;--titel-stil:italic;--titel-schatten:3px 3px 0 #000}
+body[data-design=sh2]{--akzent:#d9cfb8;--akzent-glanz:rgba(217,207,184,.35);--knopf-haupt:linear-gradient(180deg,#8c4634,#4a2218);--knopf-haupt-rand:rgba(217,207,184,.6);--spiel-bg:#1a1b1af0;
+  --filz:radial-gradient(ellipse at 50% 15%,#4c4e46,#2e302a 55%,#181916);--tisch-rand:0 0 0 10px #2a1c16,0 0 0 13px rgba(140,70,52,.75),0 0 30px rgba(0,0,0,.6);--titel-font:Georgia,"Times New Roman",serif;--titel-farbe:#ece8df;--titel-schatten:0 1px 3px rgba(0,0,0,.85)}
+body[data-design=zls]{--akzent:#ffd1e8;--akzent-glanz:rgba(255,95,162,.5);--knopf-haupt:linear-gradient(180deg,#ff5fa2,#b14ce0);--knopf-haupt-rand:#ffd1e8;--spiel-bg:rgba(26,8,32,.95);
+  --filz:radial-gradient(ellipse at 50% 15%,#7e2c8e,#4a1460 55%,#24082e);--tisch-rand:0 0 0 10px #ff7ab6,0 0 0 14px #3a0a40,0 0 30px rgba(255,95,162,.4);--titel-font:"Mochiy Pop One",system-ui,sans-serif;--titel-farbe:#ffd1e8;--titel-schatten:2px 2px 0 #b0236b}
+/* Kartenecken: ☀ notfalls als Textzeichen sichtbar machen (auf weißer Ecke) */
+:is(.bj-ecke,.pk-ecke,.sol-ecke) i,.pk-mini i{color:#e08a00;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif}
 :is(.haupt-gacha,.sr-karte,.aufgaben-box,.halde-box,.gemeinschaft,.haupt-vitrine){border-radius:var(--box-r);border:var(--box-randb) solid var(--box-rand);box-shadow:var(--box-schatten);box-sizing:border-box}
 :is(.haupt-gacha,.aufgaben-box,.halde-box,.gemeinschaft){padding:16px 20px}
 :is(.aufgaben-box,.halde-box,.gemeinschaft,.hg-rechts) h2{font-size:18px;letter-spacing:.01em}

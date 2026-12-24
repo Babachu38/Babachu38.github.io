@@ -194,3 +194,38 @@
 .bj-lobby h4{margin:4px 0 -4px}
 .bj-knoepfe button:disabled{opacity:.45;cursor:default}
 @media(max-width:700px){.bj-plaetze-lobby{grid-template-columns:repeat(2,1fr)}.bj-runden i{width:18px}.bj-chip-knopf{width:52px;height:52px}}
+
+/* ===== An das Seiten-Design angebunden (gleiche Kästen, Knöpfe, Farben und Schrift wie Startseite & Gacha) ===== */
+.bj{background:var(--spiel-bg);backdrop-filter:blur(8px)}
+.bj-kopf{width:min(1000px,calc(100% - 24px));margin:12px auto 10px;align-self:center;top:8px;padding:10px 12px 10px 18px;box-sizing:border-box;background:var(--box-bg);border:var(--box-randb) solid var(--box-rand);border-radius:var(--box-r);box-shadow:var(--box-schatten)}
+.bj-kopf>b{font-family:var(--titel-font);font-style:var(--titel-stil);color:var(--titel-farbe);text-shadow:var(--titel-schatten);letter-spacing:.02em}
+.bj-zu,.bj-hilfe-knopf,.bj-aufgeben{border-radius:var(--knopf-r);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}
+.bj-zu{transition:background .15s,transform .15s}.bj-zu:hover{background:rgba(255,90,90,.25);transform:rotate(90deg);filter:none}
+.bj-hilfe-knopf{color:var(--akzent);border-color:var(--akzent-glanz)}
+.bj-start,.bj-hilfe-box,.bj-ende{background:var(--box-bg);border:var(--box-randb) solid var(--box-rand);border-radius:var(--box-r);box-shadow:var(--box-schatten)}
+.bj-hilfe-box{background-color:#10121f}
+.bj-modi section,.bj-code-box{border-radius:var(--box-r)}
+.bj-logo{font-family:var(--titel-font);font-style:var(--titel-stil);background:none;color:#fff;-webkit-text-fill-color:currentColor}
+.bj-logo span{background:linear-gradient(180deg,#fff,var(--akzent));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.bj-start h3,.bj-modi h3,.bj-ende h3,.bj-hilfe-box h3{font-family:var(--titel-font);font-style:var(--titel-stil);color:var(--titel-farbe);text-shadow:var(--titel-schatten)}
+.bj-hilfe-box h4,.bj-lohn,.bj-zuginfo>b,.bj-zuginfo span b{color:var(--akzent)}
+.bj-regeln{border-radius:var(--knopf-r);border-color:var(--akzent-glanz);color:var(--akzent)}
+.bj :is(.bj-knoepfe,.bj-beitreten,.bj-freunde,.bj-code-box,.bj-presets,.bj-regler,.bj-einladen) button,.bj-beitreten input{border-radius:var(--knopf-r)}
+.bj-knopfreihe button{border-radius:var(--knopf-r)}
+.bj-aktionen{border-radius:var(--box-r);background:var(--box-bg);background-color:rgba(10,12,24,.92);border:var(--box-randb) solid var(--akzent-glanz);box-shadow:var(--box-schatten),0 0 30px var(--akzent-glanz)}
+.bj-warte{border-radius:var(--box-r)}
+.bj-zeitbalken,.bj-uhr{background:linear-gradient(90deg,var(--akzent) calc(var(--anteil,1) * 100%),rgba(255,255,255,.12) 0)}
+.bj-zeitbalken.knapp,.bj-uhr.knapp{background:linear-gradient(90deg,#ff6b6b calc(var(--anteil,1) * 100%),rgba(255,255,255,.12) 0)}
+.bj-code,.bj-code-gross{color:var(--akzent)}
+.bj-lade{border-top-color:var(--akzent)}
+.bj-haupt{background:var(--knopf-haupt)!important;border-color:var(--knopf-haupt-rand)!important}
+.bj-tisch{background:var(--filz);box-shadow:var(--tisch-rand),0 30px 60px rgba(0,0,0,.6),inset 0 0 70px rgba(0,0,0,.45)}
+.bj-staub{border-radius:var(--knopf-r);background:rgba(255,255,255,.06);border-color:var(--akzent-glanz)}
+.bj-staub b,.bj-code,.bj-zeit,.bj-einsatz,.bj-credits,.bj-rang em,.bj-warte b,.bj-regel{color:var(--akzent)}
+.bj-sitz.dran{background:rgba(255,255,255,.08);box-shadow:0 0 0 2px var(--akzent-glanz)}
+.bj-sitz.dran .bj-person,.bj-sitz.sieger .bj-person{border-color:var(--akzent)}
+.bj-hand.aktiv{box-shadow:0 0 18px var(--akzent-glanz)}
+.bj-runden i.jetzt{background:var(--akzent);box-shadow:0 0 10px var(--akzent)}
+.bj-chip-knopf.an{box-shadow:inset 0 0 0 5px var(--akzent),inset 0 0 0 9px var(--f),inset 0 0 0 11px var(--akzent-glanz),0 0 22px var(--akzent-glanz)}
+.bj-person{border-radius:var(--knopf-r)}
+.bj-lplatz,.bj-sitz,.bj-rang li{border-radius:var(--box-r)}

@@ -7,7 +7,7 @@ const D_SELT = ["selten", "episch", "legendaer", "mythisch"];
 const D_BASIS = {selten: {atk: 1000, lvl: 3, lp: 700, hp: 1200}, episch: {atk: 1500, lvl: 5, lp: 900, hp: 1700}, legendaer: {atk: 2000, lvl: 7, lp: 1100, hp: 2200}, mythisch: {atk: 2500, lvl: 9, lp: 1400, hp: 2700}};
 const D_ATTR = {
   feuer: {n: "Feuer", s: "🔥", c: "#ff6a3d"}, wind: {n: "Wind", s: "🌪", c: "#6fe0a0"}, erde: {n: "Erde", s: "⛰", c: "#c8924e"},
-  wasser: {n: "Wasser", s: "💧", c: "#45a8ff"}, licht: {n: "Licht", s: "☀", c: "#ffe27a"}, finsternis: {n: "Finsternis", s: "🌑", c: "#a774ff"}
+  wasser: {n: "Wasser", s: "💧", c: "#45a8ff"}, licht: {n: "Licht", s: "☀️", c: "#ffe27a"}, finsternis: {n: "Finsternis", s: "🌑", c: "#a774ff"}
 };
 const D_ZYKLUS = ["feuer", "wind", "erde", "wasser", "licht", "finsternis"];   // jedes schlägt das nächste
 const dSchlaegt = (a, b) => D_ZYKLUS[(D_ZYKLUS.indexOf(a) + 1) % 6] === b;
