@@ -17,6 +17,8 @@ const SCH_KNOPF_ICON = {bombe: "💥 ", lied: "♪ ", notop: "✚ ", kroenung: "
   anbau: "➕ ", druck: "💨 ", seelentausch: "👻 ", medusa: "🗿 ", schuss: "🎯 "};
 const SCH_LINIEN = "αβγabcdefghijk";   // Linien 0–13; a–h ist das Grundbrett (ab SO)
 const SCH_GLYPH = t => SCH_FIG[t].s + "\uFE0E";
+// Figur als Grafik (eigener SVG-Satz, siehe CSS .p-*); das Zeichen bleibt als unsichtbarer Rückfall drin
+const scFigur = (t, c, extra = "") => `<span class="sc-fig ${c ? "s" : "w"} p-${t}${extra ? " " + extra : ""}" aria-hidden="true">${SCH_GLYPH(t)}</span>`;
 
 // ===== Karten -> Figuren =====
 const schDefs = {};
@@ -86,7 +88,7 @@ const schBrettAktiv = () => { const s = gStand(); return schBrettHat().has(s.bre
 function schMiniBrett(stil) {
   const f = ["R", "N", "", "", "", "", "P", "Q"];
   return `<div class="sc-mini bs-${stil}"><div class="sc-brett">${Array.from({length: 16}, (_, i) => { const r = i >> 2, l = i & 3, hell = (r + l) % 2 === 0, t = f[i % 8];
-    return `<span class="sc-feld ${hell ? "hell" : "dunkel"}">${t ? `<span class="sc-fig ${i < 8 ? "s" : "w"}">${SCH_GLYPH(t)}</span>` : ""}</span>`; }).join("")}</div></div>`;
+    return `<span class="sc-feld ${hell ? "hell" : "dunkel"}">${t ? scFigur(t, i < 8 ? 1 : 0) : ""}</span>`; }).join("")}</div></div>`;
 }
 function schBrettShopHTML() {
   const s = gStand(), hat = schBrettHat(), aktiv = schBrettAktiv();
@@ -151,7 +153,7 @@ function scStartZeigen(nachricht) {
       <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="scWeiter">Partie fortsetzen</button><button type="button" class="dl-knopf grau" id="scVerwerfen">Verwerfen</button></div></section>` : ""}
     <section class="dl-box"><h3>Spielart</h3>
       <div class="sc-wahl" role="radiogroup" aria-label="Spielart">
-        <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${SCH_GLYPH("N")} Klassisch</b><small>Ganz normales Schach</small></button>
+        <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${scFigur("N", 0, "klein")} Klassisch</b><small>Ganz normales Schach</small></button>
         <button type="button" role="radio" aria-checked="${karten}" data-modus="karten" class="${karten ? "an" : ""}"><b>🃏 Karten-Schach</b><small>Deine Karten verändern deine Figuren</small></button></div>
       <h3 style="margin-top:12px">Bedenkzeit</h3>
       <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${SCH_ZEITEN.map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "kein Zeitlimit"}</small></button>`).join("")}</div>
@@ -209,9 +211,9 @@ function scStartZeigen(nachricht) {
 }
 function scSlotHTML(slot, id, farbe, extra = "") {
   const d = id && schDef(id), fig = schSlotFig(slot);
-  return `<span class="sc-slot ${extra}" data-slot="${slot}" title="${esc(SCH_FIG[fig].n + (d ? " – " + d.titel : ""))}">${d ? scKarteFigHTML(fig, farbe, d) : `<span class="sc-fig ${farbe ? "s" : "w"}">${SCH_GLYPH(fig)}</span>`}</span>`;
+  return `<span class="sc-slot ${extra}" data-slot="${slot}" title="${esc(SCH_FIG[fig].n + (d ? " – " + d.titel : ""))}">${d ? scKarteFigHTML(fig, farbe, d) : scFigur(fig, farbe)}</span>`;
 }
-const scKarteFigHTML = (t, c, d, abz = "") => `<span class="sc-karte ${c ? "s" : "w"} r-${d.r}" style="background-image:url('${esc(d.bild)}')"><span class="sc-fig ${c ? "s" : "w"}">${SCH_GLYPH(t)}</span>${abz}</span>`;
+const scKarteFigHTML = (t, c, d, abz = "") => `<span class="sc-karte ${c ? "s" : "w"} r-${d.r}" style="background-image:url('${esc(d.bild)}')">${scFigur(t, c)}${abz}</span>`;
 
 // ----- Figuren aufstellen -----
 function scAufstZeigen() {
@@ -227,7 +229,7 @@ function scAufstZeigen() {
         `<button type="button" class="sc-slot-knopf${s === slot ? " an" : ""}" data-slot="${s}" aria-label="${SCH_FIG[schSlotFig(s)].n} ${s}${a[s] ? ": " + esc(schDef(a[s])?.titel || "") : ""}">${scSlotHTML(s, a[s], 0)}<small>${s}</small></button>`).join("")}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf gelb" id="scSpeichern">Speichern</button><button type="button" class="dl-knopf" id="scAuto">Automatisch</button><button type="button" class="dl-knopf grau" id="scLeeren">Alle entfernen</button><button type="button" class="dl-knopf grau" id="scZurueck">Zurück</button></div></section>
     <section class="dl-box"><h3>${slot ? `Karten für ${SCH_FIG[fig].n} ${slot}` : "Deine Figuren-Karten"}</h3>
-      ${!slot ? `<p class="dl-klein">${eigene.length ? `Du hast ${eigene.length} passende Karten: ${"PNBRQK".split("").map(f => `${SCH_GLYPH(f)} ${anzahl[f]}`).join(" · ")}. Wähle oben eine Figur aus.` : "Du hast noch keine Karten ab Episch. Öffne Booster im Babachu-Gacha!"}</p>` : ""}
+      ${!slot ? `<p class="dl-klein">${eigene.length ? `Du hast ${eigene.length} passende Karten: ${"PNBRQK".split("").map(f => `${scFigur(f, 0, "klein")} ${anzahl[f]}`).join(" · ")}. Wähle oben eine Figur aus.` : "Du hast noch keine Karten ab Episch. Öffne Booster im Babachu-Gacha!"}</p>` : ""}
       ${slot && a[slot] ? `<div class="dl-knoepfe" style="margin:0 0 10px"><button type="button" class="dl-knopf grau" id="scRaus">Karte von ${slot} entfernen</button></div>` : ""}
       ${slot ? (passend.length ? `<div class="sc-kartenwahl">${passend.map(d => { const hier = a[slot] === d.id, woanders = !hier && benutzt.has(d.id), zuTeuer = !hier && punkte - (a[slot] ? schDef(a[slot]).punkte : 0) + d.punkte > SCH_MAX_PUNKTE;
         return `<button type="button" class="sc-kwahl${hier ? " an" : ""}" data-karte="${esc(d.id)}" ${woanders || zuTeuer ? "disabled" : ""}>${scKarteFigHTML(d.fig, 0, d)}<span class="sc-ktext"><b>${esc(d.titel)}</b><small class="r-${d.r}">${R[d.r].n} · ${d.punkte} P${woanders ? " · schon gesetzt" : zuTeuer ? " · zu teuer" : ""}</small><i>✦ ${esc(d.name)}</i>${d.fx.map(f => `<span>${esc(schFxText(f))}</span>`).join("")}</span></button>`; }).join("")}</div>`
@@ -303,9 +305,9 @@ function scFigHTML(p, s, st = sc.st) {
   const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > st.ply ? `<i class="sc-abz frost">❄</i>` : "",
     p.fx.some((f, i) => (f[0] === "e" || SCH_AKTIV.includes(f[0])) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
     p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : "", p.stein > st.ply ? `<i class="sc-abz stein">🗿${Math.ceil((p.stein - st.ply) / 2)}</i>` : ""].join("");
-  const unter = p.unter ? `<span class="sc-unter ${p.unter.c ? "s" : "w"}" title="darunter: ${SCH_FARBE[p.unter.c]}er ${SCH_FIG[p.unter.t].n}">${SCH_GLYPH(p.unter.t)}</span>` : "";
+  const unter = p.unter ? `<span class="sc-unter ${p.unter.c ? "s" : "w"}" title="darunter: ${SCH_FARBE[p.unter.c]}er ${SCH_FIG[p.unter.t].n}">${scFigur(p.unter.t, p.unter.c)}</span>` : "";
   if (d) return unter + scKarteFigHTML(p.t, p.c, d, abz);
-  return `${unter}<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
+  return `${unter}${scFigur(p.t, p.c)}${abz}`;
 }
 function scZieleVon(s) {
   return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && SCH_SPEZ.includes(m.k) : !SCH_SPEZ.includes(m.k)));
@@ -322,8 +324,8 @@ function scGeschlagen(c, st = sc.st) {   // Figuren, die Farbe c geschlagen hat
   const zahl = {P: 8, N: 2, B: 2, R: 2, Q: 1}, da = {P: 0, N: 0, B: 0, R: 0, Q: 0};
   const zaehl = p => { if (!p) return; if (p.c !== c && p.t !== "K" && !p.gerufen) da[p.t] = (da[p.t] || 0) + 1; zaehl(p.unter); };
   for (const p of st.b) zaehl(p); for (const x of st.zr || []) zaehl(x.p);
-  let out = ""; for (const t of ["Q", "R", "B", "N", "P"]) for (let i = da[t]; i < zahl[t]; i++) out += SCH_GLYPH(t);
-  return out ? `<span class="sc-fig ${c ? "w" : "s"}">${out}</span>` : "";
+  let out = ""; for (const t of ["Q", "R", "B", "N", "P"]) for (let i = da[t]; i < zahl[t]; i++) out += scFigur(t, 1 - c);
+  return out;
 }
 // Brett einer beliebigen Stellung als HTML (laufende Partie, Rückblick, Analyse)
 function scBrettHTML(st, {drehen = false, wahl = -1, ziele = [], letzte = null, markiert = null} = {}) {
@@ -354,6 +356,46 @@ function scBrettHTML(st, {drehen = false, wahl = -1, ziele = [], letzte = null, 
   }));
   return {felder, brettStil: `--sp:${linien.length};--zr:${reihen.length}`, schachK};
 }
+// ----- Flüssige Züge: Figuren gleiten vom alten aufs neue Feld, geschlagene blenden aus (Web Animations) -----
+const SC_ANIM_MS = 230;
+const scWenigBewegung = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function scAnimieren(alt, neu, ohne = -1) {
+  if (!alt || !neu || alt === neu || scWenigBewegung()) return;
+  const brett = document.getElementById("scBrett"); if (!brett) return;
+  const gleich = (a, b) => !!a && !!b && a.t === b.t && a.c === b.c && a.k === b.k;
+  const ziele = [], quellen = [];
+  for (let s = 0; s < neu.b.length; s++) if (neu.b[s] && !gleich(alt.b[s], neu.b[s])) ziele.push(s);
+  for (let s = 0; s < alt.b.length; s++) if (alt.b[s] && !gleich(neu.b[s], alt.b[s])) quellen.push(s);
+  if (ziele.length + quellen.length > 24) return;   // ganze Brettwechsel (z. B. Sprung an den Anfang) nicht animieren
+  const benutzt = new Set(), feld = s => brett.querySelector(`[data-s="${s}"]`);
+  const figur = el => el?.querySelector(":scope > .sc-karte, :scope > .sc-fig");
+  for (const z of ziele) {
+    const p = neu.b[z];
+    let q = quellen.find(x => !benutzt.has(x) && gleich(alt.b[x], p));
+    q ??= quellen.find(x => !benutzt.has(x) && alt.b[x].c === p.c && alt.b[x].k === p.k);   // Umwandlung o. Ä.: gleiche Figur, neue Art
+    const el = feld(z), fig = figur(el);
+    if (!fig) continue;
+    if (q == null) {   // taucht neu auf (beschworen, zurückgespult …)
+      fig.animate([{opacity: 0, transform: "scale(.6)"}, {opacity: 1, transform: "scale(1)"}], {duration: SC_ANIM_MS + 60, easing: "cubic-bezier(.2,.8,.2,1)"});
+      continue;
+    }
+    benutzt.add(q);
+    if (z === ohne) continue;   // per Drag & Drop gezogen: liegt schon dort
+    const von = feld(q); if (!von) continue;
+    const a = von.getBoundingClientRect(), b = el.getBoundingClientRect();
+    el.classList.add("fliegt");
+    fig.animate([{transform: `translate(${a.left - b.left}px,${a.top - b.top}px)`}, {transform: "translate(0,0)"}], {duration: SC_ANIM_MS, easing: "cubic-bezier(.25,.8,.25,1)"})
+      .finished.then(() => el.classList.remove("fliegt"), () => el.classList.remove("fliegt"));
+  }
+  for (const q of quellen) {   // geschlagen oder verschwunden: kurz ausblenden
+    if (benutzt.has(q)) continue;
+    const el = feld(q); if (!el) continue;
+    const geist = document.createElement("span"); geist.className = "sc-weg"; geist.innerHTML = scFigHTML(alt.b[q], q, alt);
+    el.appendChild(geist);
+    geist.animate([{opacity: 1, transform: "scale(1)"}, {opacity: 0, transform: "scale(.55) rotate(-8deg)"}], {duration: SC_ANIM_MS + 40, easing: "ease-in", fill: "forwards"})
+      .finished.then(() => geist.remove(), () => geist.remove());
+  }
+}
 // Rückblick: frühere Stellung der laufenden Partie ansehen (sc.ansicht = Anzahl Halbzüge, null = live)
 const scRueckblick = () => sc.ansicht != null && sc.ansicht < sc.staende.length - 1;
 function scBrettZeigen() {
@@ -366,7 +408,7 @@ function scBrettZeigen() {
     : sc.ende ? "" : sc.getrennt ? sc.trennText : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
   scEl.inhalt.innerHTML = `<div class="sc-spiel">
     <div class="sc-links">${scSpielerHTML(oben, true, st)}
-      <div class="sc-rahmen bs-${schBrettAktiv()}${rueck ? " rueckblick" : ""}"><div class="sc-brett" id="scBrett" style="${brettStil}">${felder}</div>${sc.umw && !rueck ? scUmwHTML() : ""}</div>
+      <div class="sc-rahmen bs-${schBrettAktiv()}${rueck ? " rueckblick" : ""}"><div class="sc-brett${scIchAmZug() ? ` dran ich-${sc.ich ? "s" : "w"}` : ""}" id="scBrett" style="${brettStil}">${felder}</div>${sc.umw && !rueck ? scUmwHTML() : ""}</div>
       ${scSpielerHTML(unten, false, st)}${scNavHTML()}</div>
     <aside class="sc-seite">
       <div class="sc-status" aria-live="polite">${status}</div>
@@ -399,13 +441,13 @@ function scBrettZeigen() {
   if (v) { const an = v.querySelector(".an"); if (rueck && an) an.scrollIntoView({block: "nearest"}); else if (!rueck) v.scrollTop = v.scrollHeight; }
 }
 function scUmwHTML() {
-  return `<div class="sc-umw" role="dialog" aria-label="Umwandlung"><p>Umwandeln in:</p><div>${"QRBN".split("").map(u => `<button type="button" data-umw="${u}" aria-label="${SCH_FIG[u].n}"><span class="sc-fig ${sc.ich ? "s" : "w"}">${SCH_GLYPH(u)}</span></button>`).join("")}</div></div>`;
+  return `<div class="sc-umw" role="dialog" aria-label="Umwandlung"><p>Umwandeln in:</p><div>${"QRBN".split("").map(u => `<button type="button" data-umw="${u}" aria-label="${SCH_FIG[u].n}">${scFigur(u, sc.ich)}</button>`).join("")}</div></div>`;
 }
 function scInfoHTML() {
   const s = sc.wahl, p = s >= 0 ? sc.st.b[s] : null;
   if (!p) return `<p class="dl-klein">${sc.karten ? "Tipp auf eine Figur, um ihre Fähigkeiten zu sehen." : "Tipp auf eine Figur und dann auf ein Zielfeld."}</p>`;
   const d = p.k && schDef(p.k), eigene = p.c === sc.ich;
-  let html = `<div class="sc-info-kopf">${d ? scKarteFigHTML(p.t, p.c, d) : `<span class="sc-fig gross ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>`}<span><b>${SCH_FARBE[p.c]}er ${SCH_FIG[p.t].n}</b>${d ? `<small class="r-${d.r}">${esc(d.titel)} · ${R[d.r].n}</small>` : ""}</span></div>`;
+  let html = `<div class="sc-info-kopf">${d ? scKarteFigHTML(p.t, p.c, d) : scFigur(p.t, p.c, "gross")}<span><b>${SCH_FARBE[p.c]}er ${SCH_FIG[p.t].n}</b>${d ? `<small class="r-${d.r}">${esc(d.titel)} · ${R[d.r].n}</small>` : ""}</span></div>`;
   if (d) {
     html += `<p class="sc-fx-name">✦ ${esc(d.name)}</p><ul class="sc-fx">${p.fx.map((f, i) => {
       const weg = ((f[0] === "e" || SCH_AKTIV.includes(f[0])) && (p.eu & (1 << i))) || (f[0] === "rk" && !p.rk) || (SCH_BAUERNMUSTER.has(f[1]) && f[0] === "z" && p.t !== "P");
@@ -449,6 +491,7 @@ function scNav(was) {
   ziel = Math.max(0, Math.min(n, ziel || 0));
   sc.ansicht = ziel >= n ? null : ziel; sc.wahl = -1; sc.sonder = -1;
   scBrettZeigen();
+  scAnimieren(sc.staende[jetzt], sc.staende[ziel]);
 }
 // Gegen die KI: zurück bis zu deinem letzten Zug (meist 2 Halbzüge: deiner und die Antwort der KI)
 function scZuruecknehmenZiel() {
@@ -460,6 +503,7 @@ const scKannZuruecknehmen = () => sc.staende.length > 1 && scZuruecknehmenZiel()
 function scZuruecknehmen() {
   if (sc.modus !== "ki" || !sc.laeuft || sc.denkt || sc.ende) return;
   const k = scZuruecknehmenZiel(); if (k < 0) return;
+  sc.zurueckVon = sc.st;
   sc.staende.length = k + 1; sc.letzteListe.length = k + 1; sc.verlauf.length = k; sc.zugListe.length = k;
   sc.st = sc.staende[k]; sc.zuege = schZuege(sc.st); sc.letzte = sc.letzteListe[k];
   sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ansicht = null; sc.zurueckGenommen = (sc.zurueckGenommen || 0) + 1;
@@ -467,6 +511,7 @@ function scZuruecknehmen() {
   sc.seit = performance.now();
   sc.hinweis = "↶ Zug zurückgenommen – du bist wieder dran.";
   scBrettZeigen();
+  scAnimieren(sc.zurueckVon, sc.st); sc.zurueckVon = null;
 }
 
 // ----- Bedienung -----
@@ -536,7 +581,7 @@ document.addEventListener("pointerup", e => {
   scZiehenEnde(false);
   const p = ziel >= 0 ? sc.st.b[ziel] : null;
   const legal = ziel >= 0 && ziel !== von && (scZieleVon(von).some(m => m.t === ziel) || (p && p.c === sc.ich && p.t === "R" && sc.st.b[von]?.t === "K" && scZieleVon(von).some(m => m.k === "ro")));
-  if (legal) scKlick(ziel, true); else scBrettZeigen();   // ungültig: Figur springt zurück, bleibt ausgewählt
+  if (legal) { sc.zugGezogen = true; scKlick(ziel, true); } else scBrettZeigen();   // ungültig: Figur springt zurück, bleibt ausgewählt
 });
 document.addEventListener("pointercancel", () => { if (scZiehen.s >= 0) scZiehenEnde(true); });
 
@@ -577,6 +622,8 @@ function scZugMachen(m, still) {
   if (ende) scBeenden(ende);
   else if (anz >= 3) scBeenden({sieger: -1, grund: "wiederholung"});
   else scBrettZeigen();
+  if (!still) scAnimieren(st, n, sc.zugGezogen ? m.t : -1);
+  sc.zugGezogen = false;
   scLiveSichern();
 }
 function scNotation(st, m, p, n, ende) {
@@ -651,17 +698,30 @@ function scTon(art) {
   try {
     const v = lsGet("lautstaerke", 0.5); if (!v) return;
     scAudio ??= new (window.AudioContext || window.webkitAudioContext)();
-    const o = scAudio.createOscillator(), gn = scAudio.createGain(), t = scAudio.currentTime;
-    o.type = "triangle"; o.frequency.value = art === "schlag" ? 220 : 520;
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.08 * v, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-    o.connect(gn).connect(scAudio.destination); o.start(t); o.stop(t + 0.14);
+    const ctx = scAudio, t = ctx.currentTime;
+    // kurzer, gefilterter Rausch-Impuls klingt wie eine Holzfigur aufs Brett
+    const len = Math.floor(ctx.sampleRate * .07), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 5;
+    const quelle = ctx.createBufferSource(); quelle.buffer = buf;
+    const filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = art === "schlag" ? 1100 : 1800; filter.Q.value = 1.4;
+    const gn = ctx.createGain(); gn.gain.value = (art === "schlag" ? .9 : .6) * v;
+    quelle.connect(filter).connect(gn).connect(ctx.destination); quelle.start(t);
+    // dumpfer Anteil (beim Schlagen kräftiger)
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(art === "schlag" ? 170 : 240, t); o.frequency.exponentialRampToValueAtTime(70, t + .1);
+    og.gain.setValueAtTime((art === "schlag" ? .28 : .12) * v, t); og.gain.exponentialRampToValueAtTime(.0001, t + .12);
+    o.connect(og).connect(ctx.destination); o.start(t); o.stop(t + .13);
   } catch {}
 }
 
 // ----- Computer -----
 function scKiPruefen() {
   if (sc.modus !== "ki" || !sc.laeuft || sc.st.am === sc.ich) return;
-  sc.denkt = true; scBrettZeigen();
+  sc.denkt = true;
+  // nicht neu zeichnen (das würde die Zug-Animation abbrechen) – nur den Hinweis in der Spielerleiste ergänzen
+  const klein = scEl.inhalt.querySelector(".sc-spieler.aktiv .sc-sname small");
+  if (klein && !klein.textContent.includes("denkt")) klein.textContent += " · denkt nach …";
+  scEl.inhalt.querySelector("#scZuruecknehmen")?.setAttribute("disabled", "");
   setTimeout(() => {
     if (!sc.laeuft || sc.modus !== "ki") return;
     const rest = sc.zeit ? scRest(sc.st.am) : 600000;
@@ -669,7 +729,7 @@ function scKiPruefen() {
     const start = performance.now(), m = schKiZug(sc.st, sc.gegner.stufe, zeit);
     const warte = Math.max(0, 350 - (performance.now() - start));
     setTimeout(() => { sc.denkt = false; if (sc.laeuft && m) { scZugMachen(m); scKiPruefen(); } }, warte);
-  }, 60);
+  }, SC_ANIM_MS + 40);   // erst rechnen, wenn dein Zug fertig geglitten ist
 }
 
 // ----- Ende -----
@@ -1059,9 +1119,10 @@ function scAnaFortschritt() {
 }
 function scAnaNav(d, absolut) {
   if (!scAna) return;
-  const n = scAna.staende.length - 1;
+  const n = scAna.staende.length - 1, vorher = scAna.i;
   scAna.i = Math.max(0, Math.min(n, absolut != null ? absolut : scAna.i + d));
   scAnaZeigen();
+  scAnimieren(scAna.staende[vorher], scAna.staende[scAna.i]);
 }
 const anaEvalText = v => Math.abs(v) > SCH_MATT - 1000 ? (v > 0 ? "Weiß setzt matt" : "Schwarz setzt matt") : (v >= 0 ? "+" : "−") + (Math.abs(v) / 100).toFixed(1);
 function scAnaBesserMove(a, i) {

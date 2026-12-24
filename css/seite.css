@@ -2456,3 +2456,80 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 .ana-verlauf{max-height:260px}
 .sc-feld.besser::before{content:"";position:absolute;inset:0;background:rgba(60,220,120,.45);box-shadow:inset 0 0 0 3px rgba(40,200,100,.9);pointer-events:none}
 @media(max-width:520px){.sc-wahl.drei{grid-template-columns:repeat(3,1fr)}.sc-wahl.drei small{display:none}.sc-nav button{min-width:38px}.ana-bar{width:10px}}
+
+/* ===== Schach: moderner Look – eigener Figurensatz (SVG), weiche Übergänge ===== */
+.sc-fig[class*=" p-"]{display:inline-block;width:1.1em;height:1.1em;line-height:1.1em;color:transparent!important;text-shadow:none!important;overflow:hidden;vertical-align:middle;background:center/contain no-repeat;filter:drop-shadow(0 .05em .035em rgba(0,0,0,.38));font-family:inherit}
+.sc-fig.klein[class*=" p-"]{width:1.25em;height:1.25em;vertical-align:-.3em;filter:none}
+.sc-fig.gross[class*=" p-"]{font-size:44px}
+.sc-karte .sc-fig[class*=" p-"]{filter:drop-shadow(0 0 2px rgba(0,0,0,.75))}
+.sc-geschlagen{letter-spacing:0;font-size:16px;display:flex;flex-wrap:wrap}.sc-geschlagen .sc-fig[class*=" p-"]{margin-right:-.32em;filter:none}
+.sc-unter .sc-fig[class*=" p-"]{filter:none;opacity:.85}
+.sc-fig.w.p-K{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M46%206h8v8h8v8h-8v10h-8V22h-8v-8h8z%22%2F%3E%3Cpath%20d%3D%22M50%2036c-6-6-21-6-21%208%200%2011%209%2017%209%2026h24c0-9%209-15%209-26%200-14-15-14-21-8z%22%2F%3E%3Cpath%20d%3D%22M36%2070h28l3%2012H33z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-K{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M46%206h8v8h8v8h-8v10h-8V22h-8v-8h8z%22%2F%3E%3Cpath%20d%3D%22M50%2036c-6-6-21-6-21%208%200%2011%209%2017%209%2026h24c0-9%209-15%209-26%200-14-15-14-21-8z%22%2F%3E%3Cpath%20d%3D%22M36%2070h28l3%2012H33z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.w.p-Q{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2234%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2224%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2220%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2224%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2234%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22M23%2040l10%2030h34l10-30-13%2014-4-26-10%2024-10-24-4%2026z%22%2F%3E%3Cpath%20d%3D%22M33%2070h34l3%2012H30z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-Q{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2234%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2224%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2220%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2224%22%20r%3D%225.5%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2234%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22M23%2040l10%2030h34l10-30-13%2014-4-26-10%2024-10-24-4%2026z%22%2F%3E%3Cpath%20d%3D%22M33%2070h34l3%2012H30z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.w.p-R{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M27%2018h11v8h6v-8h12v8h6v-8h11v20l-6%206v30l6%208H27l6-8V44l-6-6z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M33%2044h34M33%2074h34%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-R{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M27%2018h11v8h6v-8h12v8h6v-8h11v20l-6%206v30l6%208H27l6-8V44l-6-6z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M33%2044h34M33%2074h34%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.w.p-B{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2213%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22M50%2020c-11%2010-18%2020-17%2032%201%208%208%2012%2017%2012s16-4%2017-12c1-12-6-22-17-32z%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M56%2033l-9%2012%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M37%2066h26l-3%208%208%208H32l8-8z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-B{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2213%22%20r%3D%225.5%22%2F%3E%3Cpath%20d%3D%22M50%2020c-11%2010-18%2020-17%2032%201%208%208%2012%2017%2012s16-4%2017-12c1-12-6-22-17-32z%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M56%2033l-9%2012%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M37%2066h26l-3%208%208%208H32l8-8z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.w.p-N{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M33%2082l2-14c-7-7-8-15-3-23l-6%202c-5-1-6-6-3-10l17-17c2-6%208-8%2011-4%2013%202%2024%2016%2022%2036-1%2013-7%2019-7%2030z%22%2F%3E%3Ccircle%20class%3D%22a%22%20cx%3D%2244%22%20cy%3D%2233%22%20r%3D%223.2%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M57%2023c6%206%209%2015%208%2026%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-N{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M33%2082l2-14c-7-7-8-15-3-23l-6%202c-5-1-6-6-3-10l17-17c2-6%208-8%2011-4%2013%202%2024%2016%2022%2036-1%2013-7%2019-7%2030z%22%2F%3E%3Ccircle%20class%3D%22a%22%20cx%3D%2244%22%20cy%3D%2233%22%20r%3D%223.2%22%2F%3E%3Cpath%20class%3D%22l%22%20d%3D%22M57%2023c6%206%209%2015%208%2026%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.w.p-P{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%23f7f3ea%3Bstroke%3A%2326241f%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%238f8778%3Bstroke-width%3A3%7D.a%7Bfill%3A%2326241f%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2227%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M38%2044q12-7%2024%200l-3%207q8%2011%2011%2031H30q3-20%2011-31z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+.sc-fig.s.p-P{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cstyle%3Epath%2Ccircle%7Bfill%3A%232e2c33%3Bstroke%3A%230c0b0e%3Bstroke-width%3A3.6%3Bstroke-linejoin%3Around%3Bstroke-linecap%3Around%7D.l%7Bfill%3Anone%3Bstroke%3A%236d6878%3Bstroke-width%3A3%7D.a%7Bfill%3A%23f1ede4%3Bstroke%3Anone%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2227%22%20r%3D%2213%22%2F%3E%3Cpath%20d%3D%22M38%2044q12-7%2024%200l-3%207q8%2011%2011%2031H30q3-20%2011-31z%22%2F%3E%3Cpath%20d%3D%22M24%2082h52a4%204%200%200%201%204%204v4a3%203%200%200%201-3%203H23a3%203%200%200%201-3-3v-4a4%204%200%200%201%204-4z%22%2F%3E%3C%2Fsvg%3E")}
+
+/* Layout & Flächen */
+.sc-spiel{gap:22px}
+.sc-spieler{padding:8px 12px;border-radius:14px;background:linear-gradient(145deg,rgba(32,34,58,.92),rgba(20,22,40,.92));border:1px solid rgba(255,255,255,.08);box-shadow:0 6px 18px rgba(0,0,0,.25);transition:border-color .3s,box-shadow .3s,transform .3s}
+.sc-spieler.aktiv{border-color:rgba(255,214,93,.65);box-shadow:0 0 0 1px rgba(255,214,93,.25),0 8px 24px rgba(255,214,93,.12)}
+.sc-uhr{font:700 22px/1 ui-monospace,"SF Mono",Consolas,monospace;font-variant-numeric:tabular-nums;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.35);color:#b9bdd6;transition:background .3s,color .3s,box-shadow .3s}
+.sc-uhr.an{background:#f4f1ea;color:#16151c;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.sc-uhr.knapp.an{background:#e0384d;color:#fff;animation:scKnapp 1s ease-in-out infinite}
+@keyframes scKnapp{50%{box-shadow:0 0 0 6px rgba(224,56,77,.25)}}
+.sc-rahmen{padding:12px;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)}
+.sc-brett{border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.sc-status,.sc-info,.sc-verlauf,.ana-feedback{border-radius:14px;background:linear-gradient(145deg,rgba(30,32,54,.9),rgba(18,20,36,.9));border-color:rgba(255,255,255,.08);box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.sc-status{animation:scEin .25s ease-out}
+@keyframes scEin{from{opacity:.4;transform:translateY(-3px)}}
+/* Felder, Markierungen, Zielpunkte */
+.sc-feld{transition:filter .15s}
+.sc-feld>.sc-fig,.sc-feld>.sc-karte{position:relative;z-index:1;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.sc-feld.fliegt{z-index:6}
+.sc-brett.dran.ich-w .sc-feld:hover>.sc-fig.w,.sc-brett.dran.ich-s .sc-feld:hover>.sc-fig.s,
+.sc-brett.dran.ich-w .sc-feld:hover>.sc-karte.w,.sc-brett.dran.ich-s .sc-feld:hover>.sc-karte.s{transform:translateY(-6%) scale(1.04);cursor:grab}
+.sc-feld.wahl>.sc-fig,.sc-feld.wahl>.sc-karte{transform:translateY(-6%) scale(1.06)}
+.sc-feld.letzt::before{background:rgba(255,221,87,.42)}
+.sc-feld.wahl::before{background:rgba(110,200,140,.5);box-shadow:inset 0 0 0 3px rgba(80,190,120,.85)}
+.sc-feld.ziel::after{width:28%;height:28%;background:rgba(15,25,20,.28);animation:scZiel .18s ease-out}
+.sc-feld.ziel.schlag::after{width:88%;height:88%;background:none;border:0;box-shadow:inset 0 0 0 calc(var(--sc-feld)*.08) rgba(15,25,20,.3);border-radius:50%}
+.sc-feld.ziel:hover::after{background:rgba(15,25,20,.42)}
+@keyframes scZiel{from{transform:scale(.3);opacity:0}}
+.sc-feld.schach{background:radial-gradient(circle,rgba(255,70,70,.95) 0%,rgba(255,58,58,.55) 42%,transparent 72%),var(--dunkel)!important;animation:scSchach 1.2s ease-in-out infinite}
+@keyframes scSchach{50%{filter:brightness(1.18)}}
+.sc-feld.drueber{box-shadow:inset 0 0 0 4px rgba(255,255,255,.9)}
+.sc-koord{font:700 9.5px system-ui;opacity:.75}
+.sc-weg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
+.sc-weg>.sc-karte{width:88%}
+.sc-geist{transform-origin:center}
+.sc-geist>.sc-fig,.sc-geist>.sc-karte{transform:scale(1.12)}
+/* Zugliste & Navigation */
+.sc-verlauf li{padding:1px 0;border-radius:6px}
+.sc-verlauf li:nth-child(odd){background:rgba(255,255,255,.025)}
+.sc-vzug{transition:background .15s,color .15s}
+.sc-nav{background:rgba(20,22,40,.55);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:6px;align-self:center}
+.sc-nav button{border-radius:10px;background:rgba(255,255,255,.05);border-color:transparent;transition:background .15s,transform .1s}
+.sc-nav button:hover:not(:disabled){background:rgba(255,214,93,.16);border-color:transparent}
+.sc-nav button:active:not(:disabled){transform:scale(.94)}
+/* Ende-Fenster */
+.sc-spiel .dl-ende{backdrop-filter:blur(3px);animation:scEndeEin .35s ease-out}
+.sc-spiel .dl-ende-box{border-radius:20px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,#1d2040,#121428);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:scEndeBox .45s cubic-bezier(.2,1.3,.4,1)}
+@keyframes scEndeEin{from{opacity:0}}
+@keyframes scEndeBox{from{opacity:0;transform:translateY(16px) scale(.92)}}
+/* Startmenü */
+.sc-start .dl-box{border-radius:16px}
+.sc-wahl button{transition:border-color .2s,background .2s,transform .12s}
+.sc-wahl button:active{transform:scale(.97)}
+.dl-gegner-knopf{transition:transform .15s,border-color .2s}
+.dl-gegner-knopf:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.sc-feld.schach,.sc-uhr.knapp.an,.sc-status,.sc-feld.ziel::after,.sc-spiel .dl-ende,.sc-spiel .dl-ende-box{animation:none}}
+
+.sc-feld .sc-fig.s[class*=" p-"],.sc-geist .sc-fig.s[class*=" p-"],.sc-umw .sc-fig.s[class*=" p-"]{filter:drop-shadow(0 0 .028em rgba(255,255,255,.6)) drop-shadow(0 .05em .035em rgba(0,0,0,.38))}
