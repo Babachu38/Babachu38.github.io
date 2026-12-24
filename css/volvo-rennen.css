@@ -1,0 +1,75 @@
+/* ===== Volvo-Taxi: Tübingen ===== */
+.vr{position:fixed;inset:0;z-index:90;display:none;background:#0d1020;color:#fff;font-family:system-ui,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden}
+.vr.offen{display:block}
+.vr-3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vr-zu{position:absolute;top:12px;right:12px;z-index:6;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,24,.6);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(4px)}
+.vr-hud{position:absolute;inset:0;pointer-events:none;z-index:2}
+.vr.im-menue .vr-hud{display:none}
+.vr-oben{position:absolute;top:12px;left:12px;right:64px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.vr-geld{font:900 30px/1 system-ui;color:#ffe066;text-shadow:0 3px 0 #b8860b,0 0 14px rgba(0,0,0,.6);letter-spacing:.5px}
+.vr-zeit{position:absolute;left:50%;transform:translateX(-50%);font:900 54px/1 system-ui;color:#fff;text-shadow:0 4px 0 #1b4c8a,0 0 18px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+.vr-zeit.knapp{color:#ff5a4f;text-shadow:0 4px 0 #7a1410,0 0 18px rgba(0,0,0,.6);animation:vrPuls .5s ease-in-out infinite alternate}
+@keyframes vrPuls{to{transform:translateX(-50%) scale(1.12)}}
+.vr-knopf-klein{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,24,.55);color:#fff;font-size:16px;cursor:pointer}
+.vr-fahrt{position:absolute;top:78px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:14px;background:rgba(10,30,18,.72);border:2px solid #3ddc64;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:nowrap}
+.vr-fahrt b{font-size:17px}.vr-fahrt span{color:#bfe9c9;font-weight:700}
+.vr-fahrt i{font:900 22px/1 system-ui;font-style:normal;min-width:32px;text-align:center;padding:4px 8px;border-radius:9px;background:#3ddc64;color:#08240f}
+.vr-fahrt i.knapp{background:#ff5a4f;color:#fff}
+.vr-tipp{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;font:italic 900 42px/1 system-ui;color:#ffd23f;text-shadow:0 4px 0 #b4421a,0 0 20px rgba(0,0,0,.55);text-align:center;white-space:nowrap}
+.vr-tipp small{display:block;font:800 18px system-ui;color:#fff;margin-top:6px;text-shadow:0 2px 6px #000}
+.vr-tipp.an{animation:vrTipp 1.3s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes vrTipp{0%{opacity:0;transform:translate(-50%,-50%) scale(.5) rotate(-6deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(2deg)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(.95)}}
+.vr-meldung{position:absolute;bottom:150px;left:50%;transform:translateX(-50%) translateY(10px);opacity:0;padding:10px 18px;border-radius:14px;background:rgba(10,12,24,.75);font-weight:700;font-size:17px;transition:opacity .25s,transform .25s;white-space:nowrap;border:2px solid rgba(255,255,255,.2)}
+.vr-meldung.an{opacity:1;transform:translateX(-50%)}
+.vr-meldung.gruen{border-color:#3ddc64}.vr-meldung.gelb{border-color:#ffd23f}.vr-meldung.rot{border-color:#ff5a4f}.vr-meldung.blau{border-color:#4aa3ff}
+.vr-blase{position:absolute;top:128px;left:50%;transform:translateX(-50%) scale(.8);opacity:0;padding:9px 16px;border-radius:18px;background:#fff;color:#1a1d2b;font-weight:800;font-size:16px;transition:opacity .2s,transform .2s;white-space:nowrap}
+.vr-blase::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+.vr-blase.an{opacity:1;transform:translateX(-50%) scale(1)}
+.vr-karte{position:absolute;right:12px;top:66px;width:180px;height:120px;border-radius:12px;border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 20px rgba(0,0,0,.35);background:#5e8a4a}
+.vr-tacho{position:absolute;right:16px;bottom:16px;text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.vr-tacho b{font:900 46px/1 system-ui;font-variant-numeric:tabular-nums}.vr-tacho small{display:block;font-weight:700;opacity:.8}
+.vr-tacho i{display:block;height:6px;margin-top:6px;border-radius:3px;background:linear-gradient(90deg,#4aa3ff,#9fe3ff);box-shadow:0 0 0 1px rgba(255,255,255,.3);transition:width .1s}
+.vr-tacho i.an{background:linear-gradient(90deg,#ffd23f,#ff7a1a);box-shadow:0 0 12px #ffb02e}
+/* Touch-Steuerung */
+.vr-touch{display:none}
+.vr.touch .vr-touch{display:block}
+.vr.touch .vr-tacho{bottom:auto;top:196px;right:16px}.vr.touch .vr-tacho b{font-size:30px}
+.vr-touch-l,.vr-touch-r{position:absolute;bottom:18px;display:flex;gap:12px;pointer-events:auto;align-items:flex-end}
+.vr-touch-l{left:16px}.vr-touch-r{right:16px}
+.vr-touch button{width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,12,24,.45);color:#fff;font-size:28px;backdrop-filter:blur(3px);touch-action:none}
+.vr-touch button.klein{width:58px;height:58px;font-size:22px}
+.vr-touch button.gas{width:92px;height:92px;background:rgba(61,220,100,.35);border-color:#3ddc64}
+.vr-touch button.an{background:rgba(255,255,255,.35);transform:scale(.94)}
+.vr.touch .vr-meldung{bottom:120px}
+/* Menüs */
+.vr-menue{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,rgba(8,10,22,.35),rgba(8,10,22,.75));overflow-y:auto}
+.vr-menue[hidden]{display:none}
+.vr-karte-box{width:min(520px,94vw);padding:24px 26px;border-radius:22px;background:linear-gradient(160deg,rgba(28,32,62,.94),rgba(14,16,34,.94));border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:center;animation:vrBox .45s cubic-bezier(.2,1.3,.4,1)}
+.vr-karte-box.klein{width:min(340px,92vw)}
+@keyframes vrBox{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.vr-karte-box h2{margin:0 0 10px;font:italic 900 44px/1 system-ui;color:#ffd23f;text-shadow:0 4px 0 #b4421a;letter-spacing:1px}
+.vr-karte-box h2 small{display:block;margin-top:6px;font:800 16px system-ui;color:#9fd0f2;letter-spacing:6px;text-transform:uppercase;text-shadow:none}
+.vr-karte-box p{margin:10px 0;line-height:1.45;color:#dfe3f5}
+.vr-klein{font-size:13px;color:#aab0cc!important}
+.vr-steuerung{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left;font-size:13px;color:#cfd4ea}
+.vr-steuerung li:last-child{grid-column:1/-1}
+kbd{display:inline-block;min-width:20px;padding:2px 6px;margin-right:3px;border-radius:6px;background:#2a2f55;border:1px solid #4a5088;border-bottom-width:3px;font:700 11px ui-monospace,monospace;color:#fff;text-align:center}
+.vr-rekord{font-size:17px}.vr-rekord b{color:#ffe066}
+.vr-knoepfe{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.vr-knoepfe.senkrecht{flex-direction:column}
+.vr-knoepfe button{padding:13px 22px;border-radius:14px;border:0;font:800 16px system-ui;cursor:pointer;transition:transform .12s}
+.vr-knoepfe button:active{transform:scale(.96)}
+.vr-los{background:linear-gradient(180deg,#ffd23f,#f5a623);color:#3a2200;box-shadow:0 5px 0 #b4421a}
+.vr-grau{background:#2a2f55;color:#fff}
+.vr-ergebnis b{display:block;font:900 56px/1 system-ui;color:#ffe066;text-shadow:0 4px 0 #b8860b}.vr-ergebnis small{color:#9fd0f2;font-weight:700}
+.vr-werte{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.vr-werte span{padding:8px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px;color:#aab0cc}
+.vr-werte b{display:block;font-size:19px;color:#fff}
+.vr-lohn{font:900 22px system-ui;color:#ffd23f!important}
+@media (max-width:600px){.vr-zeit{font-size:40px}.vr-geld{font-size:22px}.vr-karte{width:120px;height:80px;top:60px}.vr-tipp{font-size:28px}.vr-tipp small{font-size:14px}.vr-fahrt{top:62px;font-size:14px}.vr-fahrt b{font-size:14px}.vr-karte-box h2{font-size:34px}.vr-werte{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){.vr-tipp.an,.vr-zeit.knapp,.vr-karte-box{animation:none}.vr-tipp.an{opacity:1;transform:translate(-50%,-50%)}}
+.vr-fahrt[hidden]{display:none}
+/* kleine / flache Bildschirme: Menü scrollt statt abgeschnitten zu werden */
+.vr-menue{display:flex}.vr-menue>.vr-karte-box{margin:auto}
+.vr.touch .vr-steuerung{display:none}
+@media (max-height:480px){.vr-menue{padding:10px}.vr-karte-box{padding:14px 18px}.vr-karte-box h2{font-size:30px;margin-bottom:4px}.vr-karte-box h2 small{font-size:12px;letter-spacing:4px}.vr-karte-box p{margin:6px 0;font-size:14px;line-height:1.35}.vr-knoepfe{margin-top:10px}.vr-knoepfe button{padding:10px 18px}.vr-werte{grid-template-columns:repeat(3,1fr)}}

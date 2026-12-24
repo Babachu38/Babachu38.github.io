@@ -228,6 +228,20 @@ async function bjStarten(art, code, einladen) {
   window.bjOeffnen?.(art, code, einladen);
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-blackjack]")) { e.preventDefault(); bjStarten(); } });
+// Volvo-Taxi: Tübingen (3D-Fahrspiel, lädt Three.js erst beim Öffnen)
+let vrLadung = null;
+function vrLaden() {
+  return vrLadung ??= Promise.all([
+    new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `css/volvo-rennen.css${LADER_V ? "?v=" + LADER_V : ""}`; l.onload = l.onerror = ok; document.head.append(l); }),
+    skriptLaden("volvo-rennen")
+  ]).catch(e => { vrLadung = null; throw e; });
+}
+async function vrStarten() {
+  try { menuZu(); } catch {}
+  try { await vrLaden(); } catch { alert("Volvo-Taxi konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
+  window.vrOeffnen?.();
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-volvo]")) { e.preventDefault(); vrStarten(); } });
 // Fähigkeiten-Wiki (Skript + eigenes CSS erst beim ersten Öffnen)
 function wikiLaden() {
   if (!document.getElementById("wikiCss")) {
