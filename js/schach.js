@@ -74,7 +74,10 @@ function schKiAufst(x) {
 const SCH_ZEITEN = [5, 10, 20, 0];
 const schZeitOk = z => SCH_ZEITEN.includes(z) ? z : 10;
 const schZeitName = z => z ? z + " Min." : "ohne Uhr";
-const schSpeicher = () => ({aufst: {}, siege: 0, niederlagen: 0, remis: 0, heute: {tag: "", belohnt: 0}, modus: "karten", zeit: 10, ...lsGet("schach", {})});
+const schSpeicher = () => ({aufst: {}, siege: 0, niederlagen: 0, remis: 0, heute: {tag: "", belohnt: 0}, modus: "karten", zeit: 10, farbe: "z", nurZiehen: false, ...lsGet("schach", {})});
+// Farbwahl für KI-Partien und eigene Räume: w = Weiß, s = Schwarz, z = Zufall
+const schFarbeWeiss = f => f === "w" ? true : f === "s" ? false : Math.random() < .5;
+const SCH_FARBWAHL = [["w", "♔ Weiß", "du beginnst"], ["s", "♚ Schwarz", "Gegner beginnt"], ["z", "🎲 Zufall", "wird ausgelost"]];
 const schSpeichern = x => lsSet("schach", x);
 
 // ===== Brett-Stile (gleiche Stile und Preise wie bei den Karten) =====
@@ -129,12 +132,16 @@ scEl.fenster.querySelector("[data-schliessen]").addEventListener("click", schach
 document.addEventListener("keydown", e => {
   if (!scEl.fenster.classList.contains("offen")) return;
   if (e.key === "Escape") { if (sc.umw) { sc.umw = null; scBrettZeigen(); } else if (!sc.laeuft) schachSchliessen(); }
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
+    if (sc.bildschirm === "spiel" && sc.staende?.length) { e.preventDefault(); scNav(e.key === "ArrowLeft" ? "-1" : "1"); }
+    else if (sc.bildschirm === "analyse") { e.preventDefault(); scAnaNav(e.key === "ArrowLeft" ? -1 : 1); }
+  }
 });
 menu.addEventListener("click", e => { if (e.target.closest("[data-schach]")) schachOeffnen(); });
 
 // ----- Startbildschirm -----
 function scStartZeigen(nachricht) {
-  sc.laeuft = false; sc.modus = null; clearInterval(sc.uhrTimer); clearInterval(sc.neuTimer);
+  sc.bildschirm = "start"; sc.laeuft = false; sc.modus = null; clearInterval(sc.uhrTimer); clearInterval(sc.neuTimer);
   const sp = schSpeicher(), aufst = schAufstSauber(sp.aufst, gStand().karten), punkte = schPunkte(aufst), anzahl = Object.keys(aufst).length;
   const heute = new Date().toLocaleDateString("de-DE"), belohnt = sp.heute.tag === heute ? sp.heute.belohnt : 0;
   const karten = sp.modus !== "klassisch", live = scLiveGespeichert();
@@ -147,11 +154,16 @@ function scStartZeigen(nachricht) {
         <button type="button" role="radio" aria-checked="${!karten}" data-modus="klassisch" class="${karten ? "" : "an"}"><b>${SCH_GLYPH("N")} Klassisch</b><small>Ganz normales Schach</small></button>
         <button type="button" role="radio" aria-checked="${karten}" data-modus="karten" class="${karten ? "an" : ""}"><b>🃏 Karten-Schach</b><small>Deine Karten verändern deine Figuren</small></button></div>
       <h3 style="margin-top:12px">Bedenkzeit</h3>
-      <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${SCH_ZEITEN.map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "kein Zeitlimit"}</small></button>`).join("")}</div></section>
+      <div class="sc-wahl klein" role="radiogroup" aria-label="Bedenkzeit">${SCH_ZEITEN.map(z => `<button type="button" role="radio" aria-checked="${sp.zeit === z}" data-zeit="${z}" class="${sp.zeit === z ? "an" : ""}"><b>${z ? z + " Min" : "Ohne Uhr"}</b><small>${z ? "pro Spieler" : "kein Zeitlimit"}</small></button>`).join("")}</div>
+      <h3 style="margin-top:12px">Deine Farbe <small>gegen die KI und in deinem eigenen Raum</small></h3>
+      <div class="sc-wahl drei" role="radiogroup" aria-label="Deine Farbe">${SCH_FARBWAHL.map(([k, n, t]) => `<button type="button" role="radio" aria-checked="${sp.farbe === k}" data-farbe="${k}" class="${sp.farbe === k ? "an" : ""}"><b>${n}</b><small>${t}</small></button>`).join("")}</div>
+      <label class="sc-schalter"><input type="checkbox" id="scNurZiehen" ${sp.nurZiehen ? "checked" : ""}><span><b>Nur Ziehen (Drag & Drop)</b><small>Züge gehen nur, indem du die Figur aufs Zielfeld ziehst. Antippen zeigt weiter die Fähigkeiten und Zielfelder – so passieren keine versehentlichen Züge.</small></span></label></section>
     ${karten ? `<section class="dl-box"><h3>Deine Figuren <small>${punkte}/${SCH_MAX_PUNKTE} Punkte · ${anzahl} Karten</small></h3>
       <div class="sc-aufst-vorschau">${SCH_SLOT_REIHE.slice(8).concat(SCH_SLOT_REIHE.slice(0, 8)).map(slot => scSlotHTML(slot, aufst[slot], 0)).join("")}</div>
       <p class="dl-klein">Karten ab <b>Episch</b> können Figuren werden – jede passt zu einer bestimmten Figur und gibt ihr besondere Fähigkeiten. Episch kostet 1 Punkt, Legendär 2, Mythisch 3.</p>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scAufst">Figuren aufstellen</button></div></section>` : ""}
+    <section class="dl-box"><h3>⚔ Freunde herausfordern</h3><div id="scFreunde">${scFreundeHTML()}</div>
+      <p class="dl-klein">Es gelten deine Einstellungen oben (Spielart, Bedenkzeit, Farbe). Dein Freund bekommt die Einladung als Spieleanfrage.</p></section>
     <section class="dl-box"><h3>Gegen die KI <small>zum Üben</small></h3><div class="dl-gegner">${SCH_GEGNER.map((x, i) => `<button type="button" class="dl-gegner-knopf" data-ki="${i}">
       <img src="${esc(g.nachId[x.karte]?.bild || "katze.png")}" alt="" onerror="this.src='katze.png'"><b>${esc(x.name)}</b><small>${x.titel}</small></button>`).join("")}</div></section>
     <section class="dl-box"><h3>Live gegen Freunde</h3>
@@ -159,6 +171,7 @@ function scStartZeigen(nachricht) {
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scHost">Raum erstellen</button></div>
       <div class="dl-zeile"><input id="scCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Raumcode"><button type="button" class="dl-knopf" id="scBeitreten">Beitreten</button></div>
       <p class="dl-klein">Bilanz: ${sp.siege} Siege · ${sp.remis} Remis · ${sp.niederlagen} Niederlagen</p></section>
+    <section class="dl-box"><h3>📜 Partien-Verlauf <small>${scPartien().length ? `letzte ${scPartien().length}` : ""}</small></h3>${scVerlaufListeHTML()}</section>
     <section class="dl-box"><h3>Schachbretter <small>${gStand().staub} ✨</small></h3><div id="scShop">${schBrettShopHTML()}</div></section>
     <section class="dl-box dl-wiki"><h3>📖 Fähigkeiten-Wiki</h3><p class="dl-klein">Alle Zusatzzüge und Fähigkeiten der Karten mit Mini-Brett – auch die von Karten, die du noch nicht hast.</p>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" data-wiki="schach">Wiki öffnen</button></div></section>
@@ -171,6 +184,8 @@ function scStartZeigen(nachricht) {
   document.getElementById("scVerwerfen")?.addEventListener("click", () => { lsSet("schachLive", null); scStartZeigen(); });
   scEl.inhalt.querySelectorAll("[data-modus]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.modus = b.dataset.modus; schSpeichern(x); scStartZeigen(); }));
   scEl.inhalt.querySelectorAll("[data-zeit]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.zeit = +b.dataset.zeit; schSpeichern(x); scStartZeigen(); }));
+  scEl.inhalt.querySelectorAll("[data-farbe]").forEach(b => b.addEventListener("click", () => { const x = schSpeicher(); x.farbe = b.dataset.farbe; schSpeichern(x); scStartZeigen(); }));
+  document.getElementById("scNurZiehen").addEventListener("change", e => { const x = schSpeicher(); x.nurZiehen = e.target.checked; schSpeichern(x); });
   document.getElementById("scAufst")?.addEventListener("click", () => { sc.bearbeiten = {...aufst}; sc.slot = null; scAufstZeigen(); });
   scEl.inhalt.querySelectorAll("[data-ki]").forEach(b => b.addEventListener("click", () => scKiStarten(+b.dataset.ki)));
   document.getElementById("scHost").addEventListener("click", () => scHosten());
@@ -179,6 +194,18 @@ function scStartZeigen(nachricht) {
   code.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("scBeitreten").click(); });
   document.getElementById("scBeitreten").addEventListener("click", () => code.value.length >= 4 ? scBeitreten(code.value) : code.focus());
   const shop = document.getElementById("scShop"); schBrettShopBinden(shop, () => scStartZeigen());
+  scFreundeBinden();
+  scEl.inhalt.querySelectorAll("[data-partie]").forEach(b => b.addEventListener("click", () => scAnaOeffnen(b.dataset.partie)));
+  scEl.inhalt.querySelectorAll("[data-partie-weg]").forEach(b => b.addEventListener("click", () => {
+    if (!confirm("Diese Partie aus dem Verlauf löschen?")) return;
+    lsSet("schachPartien", scPartien().filter(x => x.id !== b.dataset.partieWeg)); scStartZeigen();
+  }));
+  clearInterval(sc.freundeTimer);
+  sc.freundeTimer = setInterval(() => {   // Online-Status der Freunde aktuell halten
+    const box = document.getElementById("scFreunde");
+    if (sc.bildschirm !== "start" || !box || !scEl.fenster.classList.contains("offen")) { clearInterval(sc.freundeTimer); return; }
+    const neu = scFreundeHTML(); if (box.dataset.html !== neu) { box.innerHTML = neu; box.dataset.html = neu; scFreundeBinden(); }
+  }, 4000);
 }
 function scSlotHTML(slot, id, farbe, extra = "") {
   const d = id && schDef(id), fig = schSlotFig(slot);
@@ -222,7 +249,7 @@ const scMeinName = () => (lsGet("gachaName", "") || "Du").slice(0, 20);
 const scMeinBild = () => typeof fStand === "function" ? (fStand().bild || null) : null;
 const scMeineAufst = () => schAufstSauber(schSpeicher().aufst, gStand().karten);
 function scKiStarten(i) {
-  const x = SCH_GEGNER[i], sp = schSpeicher(), ichWeiss = Math.random() < .5;
+  const x = SCH_GEGNER[i], sp = schSpeicher(), ichWeiss = schFarbeWeiss(sp.farbe);
   sc.modus = "ki"; sc.gegner = x; sc.ich = ichWeiss ? 0 : 1;
   const ich = {name: scMeinName(), bild: scMeinBild(), aufst: sp.modus === "klassisch" ? {} : scMeineAufst()};
   const ki = {name: x.name, bild: {url: g.nachId[x.karte]?.bild || "katze.png"}, aufst: sp.modus === "klassisch" ? {} : schKiAufst(x)};
@@ -243,6 +270,7 @@ function scPartieBeginnen({karten, zeit, spieler, pid}) {
   sc.verlauf = []; sc.letzte = null; sc.wieder = new Map([[schSchluessel(sc.st), 1]]); sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ende = null;
   sc.remisAngebot = false; sc.revanche = [false, false]; sc.denkt = false; sc.hinweis = "";
   sc.zuege = schZuege(sc.st); sc.laeuft = true; sc.startDaten = {karten, zeit, spieler, pid: sc.pid}; sc.zugListe = []; sc.getrennt = false;
+  sc.staende = [sc.st]; sc.letzteListe = [null]; sc.ansicht = null; sc.zurueckGenommen = 0;
   clearInterval(sc.uhrTimer); if (zeit) sc.uhrTimer = setInterval(scUhrTick, 200);
   scBrettZeigen();
   scLiveSichern();
@@ -269,12 +297,12 @@ const schNurKoenig = c => sc.st.b.every(p => !p || p.c !== c || p.t === "K");
 
 // ----- Brett -----
 const scFeldName = s => SCH_LINIEN[sF(s)] + (sR(s) - SO + 1);
-function scFigHTML(p, s) {
+function scFigHTML(p, s, st = sc.st) {
   if (!p) return "";
   const d = p.k && schDef(p.k);
-  const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > sc.st.ply ? `<i class="sc-abz frost">❄</i>` : "",
+  const abz = [p.sch > 0 ? `<i class="sc-abz schild">🛡${p.sch > 1 ? p.sch : ""}</i>` : "", p.fr > st.ply ? `<i class="sc-abz frost">❄</i>` : "",
     p.fx.some((f, i) => (f[0] === "e" || SCH_AKTIV.includes(f[0])) && !(p.eu & (1 << i))) ? `<i class="sc-abz einmal">✦</i>` : "",
-    p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : "", p.stein > sc.st.ply ? `<i class="sc-abz stein">🗿${Math.ceil((p.stein - sc.st.ply) / 2)}</i>` : ""].join("");
+    p.rk ? `<i class="sc-abz rk">↺</i>` : "", p.ra ? `<i class="sc-abz rausch">🔥</i>` : "", p.stein > st.ply ? `<i class="sc-abz stein">🗿${Math.ceil((p.stein - st.ply) / 2)}</i>` : ""].join("");
   const unter = p.unter ? `<span class="sc-unter ${p.unter.c ? "s" : "w"}" title="darunter: ${SCH_FARBE[p.unter.c]}er ${SCH_FIG[p.unter.t].n}">${SCH_GLYPH(p.unter.t)}</span>` : "";
   if (d) return unter + scKarteFigHTML(p.t, p.c, d, abz);
   return `${unter}<span class="sc-fig ${p.c ? "s" : "w"}">${SCH_GLYPH(p.t)}</span>${abz}`;
@@ -282,24 +310,23 @@ function scFigHTML(p, s) {
 function scZieleVon(s) {
   return sc.zuege.filter(m => m.f === s && (sc.sonder >= 0 ? m.e === sc.sonder && SCH_SPEZ.includes(m.k) : !SCH_SPEZ.includes(m.k)));
 }
-const scIchAmZug = () => sc.laeuft && !sc.denkt && sc.st.am === sc.ich;
-function scSpielerHTML(c, oben) {
+const scIchAmZug = () => sc.laeuft && !sc.denkt && sc.st.am === sc.ich && !scRueckblick();
+function scSpielerHTML(c, oben, st = sc.st) {
   const ich = c === sc.ich, aktiv = sc.laeuft && sc.st.am === c;
-  const geschlagen = scGeschlagen(c);
+  const geschlagen = scGeschlagen(c, st);
   return `<div class="sc-spieler${aktiv ? " aktiv" : ""}${oben ? " oben" : ""}">${typeof pbHTML === "function" ? pbHTML(typeof pbPruefen === "function" ? pbPruefen(sc.bilder[c]) : null, 36, sc.namen[c]) : ""}
     <span class="sc-sname"><b>${esc(sc.namen[c])}${ich ? " (du)" : ""}</b><small>${SCH_FARBE[c]}${sc.denkt && aktiv ? " · denkt nach …" : ""}</small><span class="sc-geschlagen">${geschlagen}</span></span>
     ${sc.zeit ? `<span class="sc-uhr${aktiv ? " an" : ""}" id="scUhr${c}">${scZeitText(scRest(c))}</span>` : ""}</div>`;
 }
-function scGeschlagen(c) {   // Figuren, die Farbe c geschlagen hat
+function scGeschlagen(c, st = sc.st) {   // Figuren, die Farbe c geschlagen hat
   const zahl = {P: 8, N: 2, B: 2, R: 2, Q: 1}, da = {P: 0, N: 0, B: 0, R: 0, Q: 0};
   const zaehl = p => { if (!p) return; if (p.c !== c && p.t !== "K" && !p.gerufen) da[p.t] = (da[p.t] || 0) + 1; zaehl(p.unter); };
-  for (const p of sc.st.b) zaehl(p); for (const x of sc.st.zr || []) zaehl(x.p);
+  for (const p of st.b) zaehl(p); for (const x of st.zr || []) zaehl(x.p);
   let out = ""; for (const t of ["Q", "R", "B", "N", "P"]) for (let i = da[t]; i < zahl[t]; i++) out += SCH_GLYPH(t);
   return out ? `<span class="sc-fig ${c ? "w" : "s"}">${out}</span>` : "";
 }
-function scBrettZeigen() {
-  const st = sc.st, drehen = sc.ich === 1, wahl = sc.wahl;
-  const ziele = wahl >= 0 && scIchAmZug() ? scZieleVon(wahl) : [];
+// Brett einer beliebigen Stellung als HTML (laufende Partie, Rückblick, Analyse)
+function scBrettHTML(st, {drehen = false, wahl = -1, ziele = [], letzte = null, markiert = null} = {}) {
   const zielSet = new Map(); for (const m of ziele) zielSet.set(m.t, m);
   const schachK = schImSchach(st) ? st.k[st.am] : -1;
   // sichtbarer Ausschnitt: das 8×8-Grundbrett plus angebaute Felder
@@ -318,20 +345,29 @@ function scBrettZeigen() {
     // Mauern an den Kanten (in Bildschirm-Richtung)
     const oben = s + (drehen ? -SN : SN), rechts = s + (drehen ? -1 : 1), untenF = s + (drehen ? SN : -SN), links = s + (drehen ? 1 : -1);
     const waende = st.b.wand ? [["w-o", oben], ["w-r", rechts], ["w-u", untenF], ["w-l", links]].filter(([, x]) => st.b.wand.has(schKante(s, x))).map(([k]) => k).join(" ") : "";
-    const kl = ["sc-feld", (r + f) % 2 ? "dunkel" : "hell", v === 2 ? "feuer" : "", waende, s === wahl ? "wahl" : "", sc.letzte && (sc.letzte.f === s || sc.letzte.t === s) ? "letzt" : "", s === schachK ? "schach" : "",
-      f < SO || f > SE || r < SO || r > SE ? "anbau" : "", m ? "ziel" + (m.x || m.k === "ab" ? " schlag" : "") + (m.e >= 0 ? " sonder" : "") + (m.k === "ho" ? " schweben" : "") : ""].filter(Boolean).join(" ");
+    const kl = ["sc-feld", (r + f) % 2 ? "dunkel" : "hell", v === 2 ? "feuer" : "", waende, s === wahl ? "wahl" : "", letzte && (letzte.f === s || letzte.t === s) ? "letzt" : "", s === schachK ? "schach" : "",
+      f < SO || f > SE || r < SO || r > SE ? "anbau" : "", markiert?.get(s) || "", m ? "ziel" + (m.x || m.k === "ab" ? " schlag" : "") + (m.e >= 0 ? " sonder" : "") + (m.k === "ho" ? " schweben" : "") : ""].filter(Boolean).join(" ");
     const reise = zr.get(s), mauer = (st.mauern || []).find(w => w.t === s);
     const extra = (reise ? `<i class="sc-abz reise" title="Zeitreisende Figur kommt hier zurück">⏳${Math.max(1, Math.ceil((reise.bis - st.ply) / 2))}</i>` : "")
       + (mauer ? `<i class="sc-abz mauerzeit" title="Die Mauer hinter diesem Feld steht noch so viele Runden">🧱${Math.max(1, Math.ceil((mauer.bis - st.ply) / 2))}</i>` : "");
-    felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${v === 2 ? ", brennt" : ""}${waende ? ", Mauer am Rand" : ""}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") + (p.unter ? ", schwebt über " + SCH_FIG[p.unter.t].n : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s)}${extra}${kante}${unten}</button>`;
+    felder += `<button type="button" class="${kl}" data-s="${s}" aria-label="${scFeldName(s)}${v === 2 ? ", brennt" : ""}${waende ? ", Mauer am Rand" : ""}${p ? ", " + SCH_FARBE[p.c] + "er " + SCH_FIG[p.t].n + (p.k ? " (" + esc(schDef(p.k)?.titel || "") + ")" : "") + (p.unter ? ", schwebt über " + SCH_FIG[p.unter.t].n : "") : ""}${m ? ", Ziel" : ""}">${scFigHTML(p, s, st)}${extra}${kante}${unten}</button>`;
   }));
-  const brettStil = `--sp:${linien.length};--zr:${reihen.length}`;
+  return {felder, brettStil: `--sp:${linien.length};--zr:${reihen.length}`, schachK};
+}
+// Rückblick: frühere Stellung der laufenden Partie ansehen (sc.ansicht = Anzahl Halbzüge, null = live)
+const scRueckblick = () => sc.ansicht != null && sc.ansicht < sc.staende.length - 1;
+function scBrettZeigen() {
+  sc.bildschirm = "spiel";
+  const rueck = scRueckblick(), st = rueck ? sc.staende[sc.ansicht] : sc.st, wahl = rueck ? -1 : sc.wahl;
+  const ziele = wahl >= 0 && scIchAmZug() ? scZieleVon(wahl) : [];
+  const {felder, brettStil, schachK} = scBrettHTML(st, {drehen: sc.ich === 1, wahl, ziele, letzte: rueck ? sc.letzteListe[sc.ansicht] : sc.letzte});
   const oben = 1 - sc.ich, unten = sc.ich;
-  const status = sc.ende ? "" : sc.getrennt ? sc.trennText : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
+  const status = rueck ? `⏪ Rückblick: Stellung nach Zug ${scZugNr(sc.ansicht)}. <button type="button" class="sc-live-knopf" data-nav="ende">Zurück zur Partie ⏭</button>`
+    : sc.ende ? "" : sc.getrennt ? sc.trennText : sc.hinweis || (sc.st.am === sc.ich ? (schachK >= 0 ? "<b>Schach!</b> Du bist am Zug." : "Du bist am Zug.") : `${esc(sc.namen[sc.st.am])} ist am Zug …`);
   scEl.inhalt.innerHTML = `<div class="sc-spiel">
-    <div class="sc-links">${scSpielerHTML(oben, true)}
-      <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett" style="${brettStil}">${felder}</div>${sc.umw ? scUmwHTML() : ""}</div>
-      ${scSpielerHTML(unten, false)}</div>
+    <div class="sc-links">${scSpielerHTML(oben, true, st)}
+      <div class="sc-rahmen bs-${schBrettAktiv()}${rueck ? " rueckblick" : ""}"><div class="sc-brett" id="scBrett" style="${brettStil}">${felder}</div>${sc.umw && !rueck ? scUmwHTML() : ""}</div>
+      ${scSpielerHTML(unten, false, st)}${scNavHTML()}</div>
     <aside class="sc-seite">
       <div class="sc-status" aria-live="polite">${status}</div>
       ${sc.remisAngebot && !sc.ende ? `<div class="dl-meldung">${esc(sc.namen[1 - sc.ich])} bietet Remis an.<div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scRemisJa">Annehmen</button><button type="button" class="dl-knopf grau" id="scRemisNein">Ablehnen</button></div></div>` : ""}
@@ -341,7 +377,14 @@ function scBrettZeigen() {
     </aside>
     ${sc.ende ? scEndeHTML() : ""}</div>`;
   const brett = document.getElementById("scBrett");
-  brett.addEventListener("click", e => { if (Date.now() - scZiehen.ende < 350) return; const b = e.target.closest("[data-s]"); if (b) scKlick(+b.dataset.s); });
+  brett.addEventListener("click", e => {
+    if (Date.now() - scZiehen.ende < 350) return;
+    if (scRueckblick()) { sc.ansicht = null; scBrettZeigen(); return; }   // Klick aufs Brett im Rückblick: zurück zur Partie
+    const b = e.target.closest("[data-s]"); if (b) scKlick(+b.dataset.s);
+  });
+  scEl.inhalt.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => scNav(b.dataset.nav)));
+  scEl.inhalt.querySelectorAll("#scVerlauf [data-ply]").forEach(b => b.addEventListener("click", () => scNav("ply:" + b.dataset.ply)));
+  document.getElementById("scZuruecknehmen")?.addEventListener("click", scZuruecknehmen);
   brett.addEventListener("pointerdown", scZiehenStart);
   if (scZiehen.s >= 0 && scZiehen.aktiv) brett.querySelector(`[data-s="${scZiehen.s}"]`)?.classList.add("gezogen");
   scEl.inhalt.querySelectorAll("[data-sonder]").forEach(b => b.addEventListener("click", () => scSonder(+b.dataset.sonder)));
@@ -352,7 +395,8 @@ function scBrettZeigen() {
   document.getElementById("scRemisNein")?.addEventListener("click", () => { sc.conn?.send({t: "remis-nein"}); sc.remisAngebot = false; scBrettZeigen(); });
   document.getElementById("scAbbrechen")?.addEventListener("click", () => { if (!confirm("Partie wirklich abbrechen? Sie zählt dann nicht.")) return; sc.conn?.send({t: "abbruch"}); sc.laeuft = false; clearInterval(sc.uhrTimer); lsSet("schachLive", null); scTrennen(); scStartZeigen(); });
   if (sc.ende) scEndeBinden();
-  const v = document.getElementById("scVerlauf"); if (v) v.scrollTop = v.scrollHeight;
+  const v = document.getElementById("scVerlauf");
+  if (v) { const an = v.querySelector(".an"); if (rueck && an) an.scrollIntoView({block: "nearest"}); else if (!rueck) v.scrollTop = v.scrollHeight; }
 }
 function scUmwHTML() {
   return `<div class="sc-umw" role="dialog" aria-label="Umwandlung"><p>Umwandeln in:</p><div>${"QRBN".split("").map(u => `<button type="button" data-umw="${u}" aria-label="${SCH_FIG[u].n}"><span class="sc-fig ${sc.ich ? "s" : "w"}">${SCH_GLYPH(u)}</span></button>`).join("")}</div></div>`;
@@ -380,16 +424,61 @@ function scInfoHTML() {
 }
 function scVerlaufHTML() {
   if (!sc.verlauf.length) return '<p class="dl-klein">Noch keine Züge.</p>';
+  const an = scRueckblick() ? sc.ansicht : -1;
+  const zug = i => sc.verlauf[i] == null ? "<span></span>" : `<button type="button" class="sc-vzug${an === i + 1 ? " an" : ""}" data-ply="${i + 1}" title="Stellung nach diesem Zug ansehen">${sc.verlauf[i]}</button>`;
   let out = "<ol>";
-  for (let i = 0; i < sc.verlauf.length; i += 2) out += `<li><span>${sc.verlauf[i]}</span><span>${sc.verlauf[i + 1] || ""}</span></li>`;
+  for (let i = 0; i < sc.verlauf.length; i += 2) out += `<li>${zug(i)}${zug(i + 1)}</li>`;
   return out + "</ol>";
+}
+const scZugNr = ply => `${Math.ceil(ply / 2)}${ply % 2 ? "" : " (Schwarz)"}`;
+// ⏮ ◀ ▶ ⏭ unter dem Brett – und gegen die KI: Zug zurücknehmen
+function scNavHTML() {
+  const n = sc.staende.length - 1, i = scRueckblick() ? sc.ansicht : n;
+  const zurueck = sc.modus === "ki" && sc.laeuft && !sc.ende;
+  return `<div class="sc-nav" role="group" aria-label="Züge durchblättern">
+    <button type="button" data-nav="anfang" ${i <= 0 ? "disabled" : ""} aria-label="Zum Anfang" title="Zum Anfang">⏮</button>
+    <button type="button" data-nav="-1" ${i <= 0 ? "disabled" : ""} aria-label="Einen Zug zurück" title="Einen Zug zurück (←)">◀</button>
+    <span class="sc-nav-pos">${i ? `Zug ${Math.ceil(i / 2)}` : "Start"}<small>${i}/${n}</small></span>
+    <button type="button" data-nav="1" ${i >= n ? "disabled" : ""} aria-label="Einen Zug vor" title="Einen Zug vor (→)">▶</button>
+    <button type="button" data-nav="ende" ${i >= n ? "disabled" : ""} aria-label="Zur aktuellen Stellung" title="Zur aktuellen Stellung">⏭</button>
+    ${zurueck ? `<button type="button" class="sc-nav-undo" id="scZuruecknehmen" ${sc.denkt || !scKannZuruecknehmen() ? "disabled" : ""} title="Deinen letzten Zug zurücknehmen">↶ Zurücknehmen</button>` : ""}</div>`;
+}
+function scNav(was) {
+  const n = sc.staende.length - 1, jetzt = scRueckblick() ? sc.ansicht : n;
+  let ziel = was === "anfang" ? 0 : was === "ende" ? n : was.startsWith("ply:") ? +was.slice(4) : jetzt + (+was);
+  ziel = Math.max(0, Math.min(n, ziel || 0));
+  sc.ansicht = ziel >= n ? null : ziel; sc.wahl = -1; sc.sonder = -1;
+  scBrettZeigen();
+}
+// Gegen die KI: zurück bis zu deinem letzten Zug (meist 2 Halbzüge: deiner und die Antwort der KI)
+function scZuruecknehmenZiel() {
+  let k = sc.staende.length - 2;
+  while (k > 0 && sc.staende[k].am !== sc.ich) k--;
+  return k >= 0 && sc.staende[k]?.am === sc.ich ? k : -1;
+}
+const scKannZuruecknehmen = () => sc.staende.length > 1 && scZuruecknehmenZiel() >= 0;
+function scZuruecknehmen() {
+  if (sc.modus !== "ki" || !sc.laeuft || sc.denkt || sc.ende) return;
+  const k = scZuruecknehmenZiel(); if (k < 0) return;
+  sc.staende.length = k + 1; sc.letzteListe.length = k + 1; sc.verlauf.length = k; sc.zugListe.length = k;
+  sc.st = sc.staende[k]; sc.zuege = schZuege(sc.st); sc.letzte = sc.letzteListe[k];
+  sc.wahl = -1; sc.sonder = -1; sc.umw = null; sc.ansicht = null; sc.zurueckGenommen = (sc.zurueckGenommen || 0) + 1;
+  sc.wieder = new Map(); for (const x of sc.staende) { const key = schSchluessel(x); sc.wieder.set(key, (sc.wieder.get(key) || 0) + 1); }
+  sc.seit = performance.now();
+  sc.hinweis = "↶ Zug zurückgenommen – du bist wieder dran.";
+  scBrettZeigen();
 }
 
 // ----- Bedienung -----
-function scKlick(s) {
+function scKlick(s, vonZiehen = false) {
   if (sc.ende || sc.umw) return;
   const p = sc.st.b[s];
-  if (scIchAmZug() && sc.wahl >= 0) {
+  // „Nur Ziehen“: Klicks wählen nur aus – gezogen wird mit Drag & Drop (Sonderfähigkeiten mit ✦-Ziel gehen weiter per Klick)
+  const nurZiehen = !vonZiehen && sc.sonder < 0 && schSpeicher().nurZiehen;
+  if (nurZiehen && scIchAmZug() && sc.wahl >= 0 && scZieleVon(sc.wahl).some(m => m.t === s)) {
+    sc.hinweis = "✋ <b>Nur Ziehen</b> ist an: Zieh die Figur mit gedrückter Maus oder dem Finger aufs Zielfeld."; scBrettZeigen(); return;
+  }
+  if (scIchAmZug() && sc.wahl >= 0 && !nurZiehen) {
     let passend = scZieleVon(sc.wahl).filter(m => m.t === s);
     // Rochade auch per Klick auf den eigenen Turm; und sie geht vor anderen Königszügen aufs selbe Feld
     if (!passend.length && p && p.c === sc.ich && p.t === "R" && sc.st.b[sc.wahl]?.t === "K") passend = scZieleVon(sc.wahl).filter(m => m.k === "ro" && (sF(s) === SE ? sF(m.t) === SE - 1 : sF(m.t) === SO + 2) && sR(s) === sR(m.t));
@@ -447,7 +536,7 @@ document.addEventListener("pointerup", e => {
   scZiehenEnde(false);
   const p = ziel >= 0 ? sc.st.b[ziel] : null;
   const legal = ziel >= 0 && ziel !== von && (scZieleVon(von).some(m => m.t === ziel) || (p && p.c === sc.ich && p.t === "R" && sc.st.b[von]?.t === "K" && scZieleVon(von).some(m => m.k === "ro")));
-  if (legal) scKlick(ziel); else scBrettZeigen();   // ungültig: Figur springt zurück, bleibt ausgewählt
+  if (legal) scKlick(ziel, true); else scBrettZeigen();   // ungültig: Figur springt zurück, bleibt ausgewählt
 });
 document.addEventListener("pointercancel", () => { if (scZiehen.s >= 0) scZiehenEnde(true); });
 
@@ -476,6 +565,7 @@ function scZugMachen(m, still) {
   sc.seit = performance.now();
   const n = schAusfuehren(st, m);
   sc.st = n; sc.letzte = {f: m.f, t: m.t}; sc.wahl = -1; sc.sonder = -1; sc.remisAngebot = false;
+  sc.staende.push(n); sc.letzteListe.push(sc.letzte); sc.ansicht = null;   // neuer Zug: Rückblick endet
   sc.zuege = schZuege(n);
   const ende = schStatus(n, sc.zuege);
   sc.verlauf.push(scNotation(st, m, p, n, ende));
@@ -598,6 +688,7 @@ function scBeenden(ende) {
   if (lohn) { const st = gStand(); st.staub += lohn; gSpeichern(st); try { gLeisteZeigen(); } catch {} }
   sc.lohn = lohn;
   if (typeof erfolgSerie === "function" && !remis) erfolgSerie("schach", sieg);
+  scPartieSpeichern(ende);
   if (typeof aufgabeMelden === "function") { const live = sc.modus === "host" || sc.modus === "gast";
     aufgabeMelden("schach", 1, {live, liveSieg: live && sieg, blitz: live && sieg && sc.zeit === 5, unschuldige: sieg && sc.modus === "ki" && sc.gegner?.stufe === 2, bauernmatt: sieg && ende.grund === "matt" && sc.mattFigur?.c === sc.ich && sc.mattFigur?.t === "P"});
     if (sieg) aufgabeMelden("schachSieg", 1); if (sc.karten) aufgabeMelden("schachKarten", 1); }
@@ -611,12 +702,17 @@ function scEndeHTML() {
   return `<div class="dl-ende${sieg ? " sieg" : ""}"><div class="dl-ende-box"><div class="dl-ende-titel">${remis ? "REMIS" : sieg ? "SIEG!" : "NIEDERLAGE"}</div><p>${text}</p>
     ${sc.lohn ? `<p class="dl-lohn">+${sc.lohn} ✨ Sternenstaub</p>` : sieg && sc.modus !== "ki" ? `<p class="dl-klein">Heute gibt es keine Belohnung mehr (${SCH_LOHN_PRO_TAG} belohnte Siege pro Tag).</p>` : ""}
     <div class="dl-knoepfe">${sc.modus === "ki" ? `<button type="button" class="dl-knopf gelb" id="scNochmal">Nochmal</button>` : sc.conn ? `<button type="button" class="dl-knopf gelb" id="scRevanche"${sc.revanche[0] ? " disabled" : ""}>${sc.revanche[0] ? "Warte auf Gegner …" : sc.revanche[1] ? "Revanche annehmen" : "Revanche"}</button>` : ""}
+      ${sc.letztePartie ? `<button type="button" class="dl-knopf" id="scAnalyse">📊 Analyse & Feedback</button>` : ""}
       <button type="button" class="dl-knopf grau" id="scBrettAnsehen">Brett ansehen</button><button type="button" class="dl-knopf" id="scMenue">Zum Schach-Menü</button></div></div></div>`;
 }
 function scEndeBinden() {
   document.getElementById("scNochmal")?.addEventListener("click", () => scKiStarten(SCH_GEGNER.indexOf(sc.gegner)));
   document.getElementById("scRevanche")?.addEventListener("click", () => { sc.revanche[0] = true; sc.conn?.send({t: "revanche"}); scRevanchePruefen(); scBrettZeigen(); });
   document.getElementById("scBrettAnsehen").addEventListener("click", () => scEl.inhalt.querySelector(".dl-ende")?.remove());
+  document.getElementById("scAnalyse")?.addEventListener("click", () => {
+    if (sc.conn && !confirm("Die Verbindung zu deinem Gegner wird dabei beendet (keine Revanche). Analyse öffnen?")) return;
+    scTrennen(); scAnaOeffnen(sc.letztePartie);
+  });
   document.getElementById("scMenue").addEventListener("click", () => { scTrennen(); scStartZeigen(); });
 }
 function scAufgeben(still) {
@@ -666,10 +762,10 @@ async function scHosten(beiOffen) {
   scEinladung = typeof beiOffen === "function" ? beiOffen : null;
   scWarteZeigen("<p>Verbinde …</p>");
   try { await dPeerLaden(); } catch { scStartZeigen("Live-Partien konnten nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  scTrennen(); lsSet("schachLive", null);
+  scTrennen(); lsSet("schachLive", null); sc.naechsteFarbe = null;
   const sp = schSpeicher(), code = dCodeNeu();
   scPeerNeu(code, "host", () => {
-    scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${schZeitName(schZeitOk(sp.zeit))}. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
+    scWarteZeigen(`<h3>Raum erstellt</h3><p>${sp.modus === "klassisch" ? "Klassisch" : "Karten-Schach"} · ${schZeitName(schZeitOk(sp.zeit))} · du spielst ${sp.farbe === "w" ? "Weiß" : sp.farbe === "s" ? "Schwarz" : "eine zufällige Farbe"}. Schick diesen Code deinem Gegner:</p><div class="dl-code">${code}</div>
       <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scKopie">Code kopieren</button></div><p class="dl-klein">Warte auf Gegner …</p>`);
     document.getElementById("scKopie")?.addEventListener("click", () => navigator.clipboard?.writeText(code));
     scEinladung?.(code, sp.modus, schZeitOk(sp.zeit));
@@ -688,7 +784,7 @@ function scGastVerbinden() {
   const conn = sc.peer.connect(SCH_PEER + sc.code, {reliable: true}); sc.conn = conn; scVerbindung(conn, "gast");
 }
 function scHostStart(gast) {
-  const sp = schSpeicher(), hostWeiss = sc.naechsteFarbe ?? Math.random() < .5;
+  const sp = schSpeicher(), hostWeiss = sc.naechsteFarbe ?? schFarbeWeiss(sp.farbe);   // Revanche: Farben tauschen
   sc.naechsteFarbe = !hostWeiss;
   const host = {name: scMeinName(), bild: scMeinBild(), aufst: scMeineAufst(), konto: typeof kontoId === "function" ? kontoId() : null};
   const spieler = hostWeiss ? [host, gast] : [gast, host];
@@ -814,3 +910,241 @@ setInterval(() => {
 // Einladung über Freunde (freunde.js)
 async function scEinladen(sende) { await schachOeffnen(); if (!sc.laeuft) scHosten(sende); }
 async function scAnnehmen(code) { await schachOeffnen(); if (!sc.laeuft) scBeitreten(code); }
+
+
+// ===== Freunde direkt herausfordern =====
+function scFreundeHTML() {
+  if (typeof fStand !== "function" || typeof fOnline !== "function") return '<p class="dl-klein">Freunde sind gerade nicht verfügbar.</p>';
+  const liste = fStand().liste;
+  if (!liste.length) return '<p class="dl-klein">Du hast noch keine Freunde eingetragen – das geht im Gacha unter <b>Freunde</b> mit eurem Freundescode.</p>';
+  if (typeof fStarten === "function") fStarten();   // Verbindung zu den Freunden aufbauen, falls noch nicht geschehen
+  const sortiert = [...liste].sort((a, b) => fOnline(b.id) - fOnline(a.id) || String(a.name).localeCompare(String(b.name)));
+  return `<div class="sc-freunde">${sortiert.map(f => { const on = fOnline(f.id);
+    return `<div class="sc-freund${on ? " online" : ""}"><span class="sc-punkt" aria-hidden="true"></span><span class="sc-fname"><b>${esc(f.name)}</b><small>${on ? "online" : "offline"}</small></span>
+      <button type="button" class="dl-knopf${on ? " gelb" : ""}" data-fordern="${esc(f.id)}" ${on ? "" : 'disabled title="Nur Freunde, die gerade online sind"'}>⚔ Herausfordern</button></div>`; }).join("")}</div>`;
+}
+function scFreundeBinden() {
+  scEl.inhalt.querySelectorAll("[data-fordern]").forEach(b => b.addEventListener("click", () => {
+    if (typeof fSchachEinladen === "function") fSchachEinladen(b.dataset.fordern);
+  }));
+}
+
+// ===== Partien-Verlauf =====
+const SCH_PARTIEN_MAX = 30;
+const scPartien = () => { const x = lsGet("schachPartien", []); return Array.isArray(x) ? x : []; };
+function scPartieSpeichern(ende) {
+  sc.letztePartie = null;
+  if (!sc.startDaten || !sc.zugListe.length) return;   // ohne Zug (z. B. sofort aufgegeben) gibt es nichts zu analysieren
+  const rec = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), zeit: Date.now(), art: sc.modus === "ki" ? "ki" : "live",
+    stufe: sc.modus === "ki" ? sc.gegner?.titel || "" : "", ich: sc.ich, namen: sc.namen.slice(), karten: !!sc.karten, minuten: sc.zeit,
+    aufst: sc.aufst.map(a => ({...a})), zuege: sc.zugListe.slice(), ende: {sieger: ende.sieger, grund: ende.grund}, zurueck: sc.zurueckGenommen || 0};
+  const liste = scPartien(); liste.unshift(rec);
+  const bleiben = liste.slice(0, SCH_PARTIEN_MAX);
+  lsSet("schachPartien", bleiben);
+  // Analysen gelöschter Partien wegräumen
+  const ana = lsGet("schachAnalysen", {}), ids = new Set(bleiben.map(x => x.id));
+  for (const k of Object.keys(ana)) if (!ids.has(k)) delete ana[k];
+  lsSet("schachAnalysen", ana);
+  sc.letztePartie = rec.id;
+}
+const scErgebnis = rec => rec.ende.sieger === -1 ? "remis" : rec.ende.sieger === rec.ich ? "sieg" : "niederlage";
+function scVerlaufListeHTML() {
+  const liste = scPartien(), ana = lsGet("schachAnalysen", {});
+  if (!liste.length) return '<p class="dl-klein">Hier erscheinen deine beendeten Partien – mit Analyse und Feedback zu jedem Zug.</p>';
+  return `<div class="sc-partien">${liste.map(r => {
+    const erg = scErgebnis(r), gegner = r.namen[1 - r.ich], a = ana[r.id];
+    const genau = a ? scGenauigkeit(a, r.ich) : null;
+    return `<div class="sc-partie ${erg}"><button type="button" class="sc-partie-knopf" data-partie="${r.id}">
+      <span class="sc-erg">${erg === "sieg" ? "S" : erg === "remis" ? "½" : "N"}</span>
+      <span class="sc-ptext"><b>gegen ${esc(gegner)}${r.art === "ki" ? ` <small>(KI ${esc(r.stufe)})</small>` : ""}</b>
+        <small>${r.karten ? "🃏 Karten" : "♞ Klassisch"} · ${r.minuten ? r.minuten + " Min" : "ohne Uhr"} · ${SCH_FARBE[r.ich]} · ${Math.ceil(r.zuege.length / 2)} Züge · ${new Date(r.zeit).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"})} ${new Date(r.zeit).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})}</small></span>
+      <span class="sc-pgenau">${genau != null ? `<b>${genau} %</b><small>Genauigkeit</small>` : "<small>📊 Analyse</small>"}</span></button>
+      <button type="button" class="sc-partie-weg" data-partie-weg="${r.id}" aria-label="Partie löschen" title="Löschen">✕</button></div>`; }).join("")}</div>`;
+}
+
+// ===== Analyse & Feedback =====
+// Die KI rechnet für jede Stellung alle Züge durch. Wie viel Gewinnchance ein Zug gegenüber dem besten verschenkt, entscheidet über die Bewertung.
+const ANA_KLASSE = {
+  B: {n: "Bester Zug", z: "★", c: "best"}, G: {n: "Guter Zug", z: "✓", c: "gut"}, E: {n: "Einziger Zug", z: "□", c: "einzig"},
+  U: {n: "Ungenauigkeit", z: "?!", c: "ungenau"}, F: {n: "Fehler", z: "?", c: "fehler"}, P: {n: "Patzer", z: "??", c: "patzer"}
+};
+const anaGewinn = cp => { cp = Math.max(-1500, Math.min(1500, cp)); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); };
+const anaGenau = diff => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, diff)) - 3.1669));
+const anaGleich = (m, z) => m.f === z.f && m.t === z.t && m.k === z.k && (m.u || "") === (z.u || "") && m.e === z.e;
+function anaZugWerte(st, zeitMs, maxTiefe = 3) {
+  const zuege = schZuege(st), reihe = schOrdnen(st, zuege.slice());
+  const ctx = {knoten: 0, ende: Date.now() + zeitMs};
+  let werte = null;
+  for (let t = 1; t <= maxTiefe; t++) {
+    try {
+      const w = new Map();
+      for (const m of reihe) {
+        const n = schAusfuehren(st, m, true);
+        w.set(m, n.am === st.am ? schSuche(n, t - 1, -Infinity, Infinity, 1, ctx) : -schSuche(n, t - 1, -Infinity, Infinity, 1, ctx));
+      }
+      werte = w;
+    } catch (e) { if (e !== ctx) throw e; break; }
+  }
+  if (!werte) werte = new Map(reihe.map(m => { const n = schAusfuehren(st, m, true); return [m, n.am === st.am ? schBewerten(n) : -schBewerten(n)]; }));
+  return {zuege, werte};
+}
+function scPartieNachspielen(rec) {
+  const aufst = rec.karten ? rec.aufst.map(a => schAufstSauber(a)) : [{}, {}];
+  scBilderVorladen(aufst.flatMap(a => Object.values(a)));
+  let st = schNeu(aufst.map(schAufstDefs));
+  const staende = [st], notation = [], letzte = [null];
+  for (const z of rec.zuege) {
+    const m = schZuege(st).find(x => anaGleich(x, z)); if (!m) break;
+    const p = st.b[m.f], n = schAusfuehren(st, m), ende = schStatus(n, schZuege(n));
+    notation.push(scNotation(st, m, p, n, ende)); staende.push(n); letzte.push({f: m.f, t: m.t}); st = n;
+  }
+  return {staende, notation, letzte};
+}
+// Ergebnis kompakt: k = Bewertungen (Buchstaben), l = verschenkte Gewinnchance in %, e = Bewertung jeder Stellung aus Sicht von Weiß, b = Index des besten Zugs
+async function scAnalysieren(ana, fortschritt) {
+  const n = ana.staende.length - 1, r = {k: "", c: "", l: [], e: [], b: []};
+  for (let i = 0; i <= n; i++) {
+    if (ana.abbruch) return null;
+    const st = ana.staende[i];
+    if (i === n) {
+      const status = schStatus(st, schZuege(st));
+      if (status) r.e.push(status.sieger === -1 ? 0 : status.sieger === 0 ? SCH_MATT : -SCH_MATT);
+      else { const {werte} = anaZugWerte(st, 200, 2); const best = Math.max(...werte.values()); r.e.push(st.am === 0 ? best : -best); }
+      break;
+    }
+    const {zuege, werte} = anaZugWerte(st, 260);
+    const z = ana.rec.zuege[i], gespielt = zuege.find(m => anaGleich(m, z));
+    let best = -Infinity, bestM = null;
+    for (const [m, v] of werte) if (v > best) { best = v; bestM = m; }
+    const wert = gespielt != null && werte.has(gespielt) ? werte.get(gespielt) : best;
+    const diff = Math.max(0, anaGewinn(best) - anaGewinn(wert));
+    const k = zuege.length === 1 ? "E" : gespielt === bestM || diff < .5 ? "B" : diff <= 5 ? "G" : diff <= 10 ? "U" : diff <= 20 ? "F" : "P";
+    r.k += k; r.c += st.am; r.l.push(Math.round(diff * 10) / 10); r.e.push(Math.round(st.am === 0 ? best : -best)); r.b.push(zuege.indexOf(bestM));
+    fortschritt?.(i + 1, n);
+    await new Promise(ok => setTimeout(ok, 0));
+  }
+  return r;
+}
+function scGenauigkeit(a, c, von = 0, bis = Infinity) {   // Halbzüge der Farbe c (Weiß beginnt bei Halbzug 0)
+  const werte = []; for (let i = 0; i < a.l.length; i++) if (anaFarbe(a, i) === c && i >= von && i < bis) werte.push(anaGenau(a.l[i]));
+  return werte.length ? Math.round(werte.reduce((x, y) => x + y, 0) / werte.length) : null;
+}
+let scAna = null;
+// Wer hat Halbzug i gemacht? (Zeitstopp-Doppelzüge berücksichtigen)
+const anaFarbe = (a, i) => a?.c ? +a.c[i] : i % 2;
+const scAnaFarbe = i => scAna?.analyse ? anaFarbe(scAna.analyse, i) : scAna?.staende?.[i] ? scAna.staende[i].am : i % 2;
+async function scAnaOeffnen(id) {
+  const rec = scPartien().find(x => x.id === id);
+  if (!rec) { scStartZeigen("Diese Partie ist nicht mehr im Verlauf."); return; }
+  if (scAna) scAna.abbruch = true;
+  try { await gLaden(); } catch {}
+  const nach = scPartieNachspielen(rec);
+  scAna = {rec, ...nach, i: nach.staende.length - 1, analyse: lsGet("schachAnalysen", {})[id] || null, laeuft: false, stand: 0, zeigBesser: true};
+  sc.bildschirm = "analyse"; sc.laeuft = false; sc.ende = null;
+  scAnaZeigen();
+  if (!scAna.analyse) {
+    const meine = scAna; meine.laeuft = true;
+    const r = await scAnalysieren(meine, (x, n) => { meine.stand = x / n; if (scAna === meine && sc.bildschirm === "analyse") scAnaFortschritt(); });
+    meine.laeuft = false;
+    if (!r || scAna !== meine) return;
+    meine.analyse = r;
+    const alle = lsGet("schachAnalysen", {}); alle[id] = r; lsSet("schachAnalysen", alle);
+    if (sc.bildschirm === "analyse") scAnaZeigen();
+  }
+}
+function scAnaFortschritt() {
+  const el = document.getElementById("scAnaStand"); if (!el) return;
+  el.querySelector("i").style.width = Math.round(scAna.stand * 100) + "%";
+  el.querySelector("span").textContent = `KI analysiert die Partie … ${Math.round(scAna.stand * 100)} %`;
+}
+function scAnaNav(d, absolut) {
+  if (!scAna) return;
+  const n = scAna.staende.length - 1;
+  scAna.i = Math.max(0, Math.min(n, absolut != null ? absolut : scAna.i + d));
+  scAnaZeigen();
+}
+const anaEvalText = v => Math.abs(v) > SCH_MATT - 1000 ? (v > 0 ? "Weiß setzt matt" : "Schwarz setzt matt") : (v >= 0 ? "+" : "−") + (Math.abs(v) / 100).toFixed(1);
+function scAnaBesserMove(a, i) {
+  const idx = a?.b?.[i]; if (idx == null || idx < 0) return null;
+  return schZuege(scAna.staende[i])[idx] || null;
+}
+// Zusammenfassung: Genauigkeit, Zählung, Wendepunkt, schwächste Phase
+function scAnaFeedbackHTML() {
+  const a = scAna.analyse, rec = scAna.rec, ich = rec.ich, n = a.l.length;
+  const zahl = c => { const z = {}; for (let i = 0; i < n; i++) if (scAnaFarbe(i) === c) z[a.k[i]] = (z[a.k[i]] || 0) + 1; return z; };
+  const meine = zahl(ich), seine = zahl(1 - ich);
+  const gIch = scGenauigkeit(a, ich), gEr = scGenauigkeit(a, 1 - ich);
+  let schlimmst = -1; for (let i = 0; i < n; i++) if (scAnaFarbe(i) === ich && (schlimmst < 0 || a.l[i] > a.l[schlimmst])) schlimmst = i;
+  const phasen = [["Eröffnung", 0, 20], ["Mittelspiel", 20, 60], ["Endspiel", 60, Infinity]].map(([name, v, b]) => [name, scGenauigkeit(a, ich, v, b)]).filter(([, g]) => g != null);
+  const schwach = phasen.length > 1 ? phasen.reduce((x, y) => y[1] < x[1] ? y : x) : null;
+  const sätze = [];
+  if (!meine.F && !meine.P) sätze.push(meine.U ? "Kein einziger Fehler – nur kleine Ungenauigkeiten. Starke Partie!" : "Keine Fehler, keine Ungenauigkeiten – das war richtig sauber gespielt!");
+  else if (schlimmst >= 0 && a.l[schlimmst] > 10) {
+    const besser = scAnaBesserMove(a, schlimmst), st = scAna.staende[schlimmst];
+    const besserText = besser ? scNotation(st, besser, st.b[besser.f], schAusfuehren(st, besser), null) : "";
+    sätze.push(`<b>Wendepunkt:</b> In Zug ${Math.ceil((schlimmst + 1) / 2)} hast du ${scAna.notation[schlimmst]} gespielt (${ANA_KLASSE[a.k[schlimmst]].n}, −${a.l[schlimmst].toFixed(0)} % Gewinnchance).${besserText ? ` Besser war ${besserText}.` : ""} <button type="button" class="sc-link" data-ana-ply="${schlimmst + 1}">Ansehen</button>`);
+  }
+  if (schwach && phasen.some(([, g]) => g - schwach[1] >= 8)) sätze.push(`Am schwächsten warst du im <b>${schwach[0]}</b> (${schwach[1]} %).`);
+  if ((meine.P || 0) >= 2) sätze.push("Tipp: Prüf vor jedem Zug kurz, welche deiner Figuren danach ungedeckt stehen – die meisten Patzer sind hängende Figuren.");
+  if (rec.zurueck) sätze.push(`↶ Du hast ${rec.zurueck}× einen Zug zurückgenommen.`);
+  const zeile = (z, c) => ["B", "G", "U", "F", "P"].map(k => `<span class="ana-z ${ANA_KLASSE[k].c}" title="${ANA_KLASSE[k].n}">${ANA_KLASSE[k].z} ${z[k] || 0}</span>`).join("");
+  return `<div class="ana-feedback">
+    <div class="ana-genau"><div><b>${gIch ?? "–"} %</b><small>deine Genauigkeit</small></div><div><b>${gEr ?? "–"} %</b><small>${esc(rec.namen[1 - ich])}</small></div></div>
+    <div class="ana-zaehl"><small>Du</small>${zeile(meine)}</div><div class="ana-zaehl"><small>Gegner</small>${zeile(seine)}</div>
+    ${sätze.map(x => `<p>${x}</p>`).join("")}</div>`;
+}
+function scAnaZeigen() {
+  const ana = scAna, rec = ana.rec, a = ana.analyse, i = ana.i, n = ana.staende.length - 1, st = ana.staende[i];
+  const ply = i - 1;   // der Halbzug, der zu dieser Stellung geführt hat
+  const besser = a && ply >= 0 && ana.zeigBesser && "UFP".includes(a.k[ply]) ? scAnaBesserMove(a, ply) : null;
+  const markiert = new Map(); if (besser) { markiert.set(besser.f, "besser"); markiert.set(besser.t, "besser"); }
+  const {felder, brettStil} = scBrettHTML(st, {drehen: rec.ich === 1, letzte: ana.letzte[i], markiert});
+  const ev = a ? a.e[i] : null, evPct = ev == null ? 50 : Math.round(anaGewinn(ev));
+  const spieler = (c, oben) => `<div class="sc-spieler${oben ? " oben" : ""}"><span class="sc-sname"><b>${esc(rec.namen[c])}${c === rec.ich ? " (du)" : ""}</b><small>${SCH_FARBE[c]}${a ? ` · Genauigkeit ${scGenauigkeit(a, c) ?? "–"} %` : ""}</small><span class="sc-geschlagen">${scGeschlagen(c, st)}</span></span></div>`;
+  const erg = scErgebnis(rec), grund = SCH_GRUND_TEXT[rec.ende.grund] || "";
+  // Details zum gezeigten Zug
+  let detail;
+  if (ply < 0) detail = `<p class="dl-klein">Startstellung. Blättere mit ◀ ▶ (oder den Pfeiltasten) durch die Partie.</p>`;
+  else {
+    const k = a ? ANA_KLASSE[a.k[ply]] : null, wer = scAnaFarbe(ply);
+    detail = `<div class="ana-zug"><span class="ana-marke ${k?.c || ""}">${k ? k.z : "…"}</span><span><b>${Math.ceil(i / 2)}. ${SCH_FARBE[wer]}: ${ana.notation[ply]}</b>
+      <small>${k ? `${k.n}${a.l[ply] >= 1 ? ` · −${a.l[ply].toFixed(0)} % Gewinnchance` : ""}` : "wird noch analysiert …"}</small></span></div>`;
+    if (besser) {
+      const sv = ana.staende[ply];
+      detail += `<p class="ana-besser">💡 Besser war: <b>${scNotation(sv, besser, sv.b[besser.f], schAusfuehren(sv, besser), null)}</b> <small>(grün markiert, ausgehend von der Stellung davor)</small></p>`;
+    }
+    if (a) detail += `<p class="dl-klein">Bewertung: ${anaEvalText(a.e[i])}</p>`;
+  }
+  const zug = j => ana.notation[j] == null ? "<span></span>" : `<button type="button" class="sc-vzug${j === ply ? " an" : ""}" data-ana-ply="${j + 1}">${a ? `<i class="ana-mini ${ANA_KLASSE[a.k[j]].c}">${ANA_KLASSE[a.k[j]].z}</i>` : ""}${ana.notation[j]}</button>`;
+  let liste = "<ol>"; for (let j = 0; j < ana.notation.length; j += 2) liste += `<li>${zug(j)}${zug(j + 1)}</li>`; liste += "</ol>";
+  // kleine Bewertungskurve (aus Sicht von Weiß)
+  const kurve = a ? (() => { const pkt = a.e.map((v, j) => `${(j / Math.max(1, a.e.length - 1) * 100).toFixed(1)},${(100 - anaGewinn(v)).toFixed(1)}`).join(" ");
+    return `<svg class="ana-kurve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,100 ${pkt} 100,100" /><line x1="0" y1="50" x2="100" y2="50"/><line class="pos" x1="${(i / Math.max(1, n) * 100).toFixed(1)}" x2="${(i / Math.max(1, n) * 100).toFixed(1)}" y1="0" y2="100"/></svg>`; })() : "";
+  scEl.inhalt.innerHTML = `<div class="sc-spiel sc-ana">
+    <div class="sc-links">${spieler(1 - rec.ich, true)}
+      <div class="ana-brettzeile"><div class="ana-bar${rec.ich === 1 ? " gedreht" : ""}" title="Bewertung"><i style="height:${evPct}%"></i></div>
+        <div class="sc-rahmen bs-${schBrettAktiv()}"><div class="sc-brett" id="scBrett" style="${brettStil}">${felder}</div></div></div>
+      ${spieler(rec.ich, false)}
+      <div class="sc-nav" role="group" aria-label="Züge durchblättern">
+        <button type="button" data-ana-nav="anfang" ${i <= 0 ? "disabled" : ""} aria-label="Zum Anfang">⏮</button><button type="button" data-ana-nav="-1" ${i <= 0 ? "disabled" : ""} aria-label="Zurück">◀</button>
+        <span class="sc-nav-pos">${i ? `Zug ${Math.ceil(i / 2)}` : "Start"}<small>${i}/${n}</small></span>
+        <button type="button" data-ana-nav="1" ${i >= n ? "disabled" : ""} aria-label="Vor">▶</button><button type="button" data-ana-nav="ende" ${i >= n ? "disabled" : ""} aria-label="Zum Ende">⏭</button>
+        ${a ? `<button type="button" class="sc-nav-undo" data-ana-fehler title="Zum nächsten Fehler">⚠ Nächster Fehler</button>` : ""}</div>
+      ${kurve}</div>
+    <aside class="sc-seite">
+      <div class="sc-status ana-kopf"><b class="ana-erg ${erg}">${erg === "sieg" ? "Sieg" : erg === "remis" ? "Remis" : "Niederlage"}</b> gegen ${esc(rec.namen[1 - rec.ich])}${rec.art === "ki" ? ` (KI ${esc(rec.stufe)})` : ""}<small>${grund} · ${new Date(rec.zeit).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})}</small></div>
+      ${a ? scAnaFeedbackHTML() : `<div class="sc-info" id="scAnaStand"><span>KI analysiert die Partie … ${Math.round(ana.stand * 100)} %</span><div class="ana-stand"><i style="width:${Math.round(ana.stand * 100)}%"></i></div><p class="dl-klein">Jede Stellung wird durchgerechnet – das dauert ein paar Sekunden.</p></div>`}
+      <div class="sc-info">${detail}</div>
+      <div class="sc-verlauf ana-verlauf" id="scVerlauf">${liste}</div>
+      <div class="dl-knoepfe"><button type="button" class="dl-knopf" id="scAnaZurueck">← Zum Schach-Menü</button></div>
+    </aside></div>`;
+  scEl.inhalt.querySelectorAll("[data-ana-nav]").forEach(b => b.addEventListener("click", () => { const w = b.dataset.anaNav; scAnaNav(+w || 0, w === "anfang" ? 0 : w === "ende" ? n : null); }));
+  scEl.inhalt.querySelectorAll("[data-ana-ply]").forEach(b => b.addEventListener("click", () => scAnaNav(0, +b.dataset.anaPly)));
+  scEl.inhalt.querySelector("[data-ana-fehler]")?.addEventListener("click", () => {
+    for (let j = ply + 1; j < a.k.length; j++) if (scAnaFarbe(j) === rec.ich && "FP".includes(a.k[j])) return scAnaNav(0, j + 1);
+    for (let j = 0; j < a.k.length; j++) if (scAnaFarbe(j) === rec.ich && "FP".includes(a.k[j])) return scAnaNav(0, j + 1);
+    scEl.inhalt.querySelector("[data-ana-fehler]").textContent = "✓ Keine Fehler";
+  });
+  document.getElementById("scAnaZurueck").addEventListener("click", () => { if (scAna) scAna.abbruch = !scAna.analyse; scAna = null; scStartZeigen(); });
+  const an = scEl.inhalt.querySelector("#scVerlauf .an"); if (an) an.scrollIntoView({block: "nearest"});
+}

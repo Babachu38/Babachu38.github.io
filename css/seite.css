@@ -2399,3 +2399,60 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 #wpHinweis{position:fixed;inset:0;margin:0;display:grid;place-items:center;padding:40px;text-align:center;color:#e8e4ff;font:600 20px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 40%,#2a2140,#14101e)}
 #wpHinweis[hidden]{display:none}
 .fell-hoch .katze{max-height:min(60vh,460px)}
+/* ===== Schach: Farbwahl, Nur Ziehen, Rückblick, Freunde, Partien-Verlauf, Analyse ===== */
+.sc-wahl.drei{grid-template-columns:repeat(3,1fr)}
+.sc-schalter{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);cursor:pointer}
+.sc-schalter input{width:20px;height:20px;margin:2px 0 0;accent-color:#ffd65d;flex:none}
+.sc-schalter span{display:flex;flex-direction:column;gap:2px}.sc-schalter small{color:#aab;font-size:12px;line-height:1.35}
+.sc-nav{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sc-nav button{min-width:42px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(20,22,40,.85);color:#fff;font-size:16px;cursor:pointer}
+.sc-nav button:hover:not(:disabled){border-color:#ffd65d}.sc-nav button:disabled{opacity:.35;cursor:default}
+.sc-nav .sc-nav-undo{padding:0 12px;font-size:13px;font-weight:700}
+.sc-nav-pos{display:flex;flex-direction:column;align-items:center;min-width:72px;font-weight:700;font-size:13px;line-height:1.1}.sc-nav-pos small{color:#99a;font-weight:400;font-size:11px}
+.sc-rahmen.rueckblick{outline:3px solid #6aa8ff;outline-offset:2px}
+.sc-rahmen.rueckblick .sc-brett{filter:saturate(.75)}
+.sc-live-knopf,.sc-link{border:0;background:none;color:#ffd65d;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;font:inherit}
+.sc-vzug{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:1px 4px;border-radius:5px;cursor:pointer;display:flex;gap:4px;align-items:center}
+.sc-vzug:hover{background:rgba(255,255,255,.08)}.sc-vzug.an{background:#6aa8ff;color:#08142a}
+.sc-freunde{display:flex;flex-direction:column;gap:6px}
+.sc-freund{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.sc-freund .sc-punkt{width:10px;height:10px;border-radius:50%;background:#667;flex:none}.sc-freund.online .sc-punkt{background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+.sc-fname{flex:1;display:flex;flex-direction:column;min-width:0}.sc-fname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-fname small{color:#99a;font-size:12px}
+.sc-freund .dl-knopf{margin:0;padding:8px 12px;font-size:13px}
+.sc-partien{display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
+.sc-partie{display:flex;gap:6px;align-items:stretch}
+.sc-partie-knopf{flex:1;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#fff;text-align:left;cursor:pointer;min-width:0;font:inherit}
+.sc-partie-knopf:hover{border-color:#ffd65d}
+.sc-erg{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:900;flex:none;background:#555}
+.sc-partie.sieg .sc-erg{background:#2e9e5b}.sc-partie.niederlage .sc-erg{background:#b23a48}.sc-partie.remis .sc-erg{background:#7a7f99}
+.sc-ptext{flex:1;display:flex;flex-direction:column;min-width:0}.sc-ptext small{color:#99a;font-size:12px}
+.sc-pgenau{display:flex;flex-direction:column;align-items:flex-end;flex:none}.sc-pgenau small{color:#99a;font-size:11px}
+.sc-partie-weg{width:34px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#99a;cursor:pointer}
+.sc-partie-weg:hover{color:#ff7b8a;border-color:#ff7b8a}
+/* Analyse */
+.ana-brettzeile{display:flex;gap:8px;align-items:stretch}
+.ana-brettzeile .sc-rahmen{flex:1;min-width:0}
+.ana-bar{width:14px;border-radius:7px;background:#2b2b33;position:relative;overflow:hidden;flex:none;border:1px solid rgba(255,255,255,.15)}
+.ana-bar i{position:absolute;left:0;right:0;bottom:0;background:#f2efe6;transition:height .35s}
+.ana-bar.gedreht{transform:rotate(180deg)}
+.ana-kurve{width:100%;height:56px;margin-top:8px;border-radius:10px;background:#2b2b33;display:block}
+.ana-kurve polygon{fill:#f2efe6;opacity:.9}.ana-kurve line{stroke:rgba(255,255,255,.25);stroke-width:.6;vector-effect:non-scaling-stroke}.ana-kurve line.pos{stroke:#6aa8ff;stroke-width:2}
+.ana-kopf small{display:block;color:#99a;font-size:12px;margin-top:2px}
+.ana-erg{padding:2px 8px;border-radius:7px;margin-right:4px}.ana-erg.sieg{background:#2e9e5b}.ana-erg.niederlage{background:#b23a48}.ana-erg.remis{background:#7a7f99}
+.ana-feedback{padding:10px 12px;border-radius:12px;background:rgba(20,22,40,.85);border:1px solid rgba(255,214,93,.35)}
+.ana-feedback p{margin:8px 0 0;font-size:13px;line-height:1.45;color:#dde}
+.ana-genau{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.ana-genau div{padding:8px;border-radius:10px;background:rgba(255,255,255,.05)}.ana-genau b{font-size:24px;display:block}.ana-genau small{color:#99a;font-size:12px}
+.ana-genau div:first-child b{color:#ffd65d}
+.ana-zaehl{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}.ana-zaehl>small{width:52px;color:#99a}
+.ana-z{padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.06);font-weight:700}
+.ana-z.best,.ana-mini.best,.ana-marke.best{color:#7ee0a0}.ana-z.gut,.ana-mini.gut,.ana-marke.gut{color:#9fc7ff}.ana-mini.einzig,.ana-marke.einzig{color:#ccc}
+.ana-z.ungenau,.ana-mini.ungenau,.ana-marke.ungenau{color:#ffd65d}.ana-z.fehler,.ana-mini.fehler,.ana-marke.fehler{color:#ff9f43}.ana-z.patzer,.ana-mini.patzer,.ana-marke.patzer{color:#ff5a6e}
+.ana-mini{font-style:normal;font-size:10px;font-weight:900;min-width:14px;text-align:center}
+.ana-zug{display:flex;gap:10px;align-items:center}.ana-zug span:last-child{display:flex;flex-direction:column}.ana-zug small{color:#aab;font-size:12px}
+.ana-marke{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:16px;background:rgba(255,255,255,.07);flex:none}
+.ana-besser{margin:8px 0 0;font-size:13px}.ana-besser small{color:#99a}
+.ana-stand{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:6px 0}.ana-stand i{display:block;height:100%;background:linear-gradient(90deg,#6aa8ff,#ffd65d);transition:width .2s}
+.ana-verlauf{max-height:260px}
+.sc-feld.besser::before{content:"";position:absolute;inset:0;background:rgba(60,220,120,.45);box-shadow:inset 0 0 0 3px rgba(40,200,100,.9);pointer-events:none}
+@media(max-width:520px){.sc-wahl.drei{grid-template-columns:repeat(3,1fr)}.sc-wahl.drei small{display:none}.sc-nav button{min-width:38px}.ana-bar{width:10px}}
