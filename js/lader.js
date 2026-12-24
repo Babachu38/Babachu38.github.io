@@ -76,11 +76,13 @@ document.addEventListener("click", async e => {
 // ---------- Fell der Katze (Skin aus dem Katzen-Store): Foto auf der Startseite + Voxel-Katze im Film ----------
 // Gilt nur, solange die passende Karte noch in der Sammlung ist.
 const KATZEN_FELLE = {
+  "fell-mochi": {skin: "mochi", karte: "ORIG:dermochi", bild: "gacha/dermochi-gross.webp", alt: "Der Mochi: eine weiß-graue Katze, die auf dem Rücken liegt", hoch: true},
   "fell-anton": {skin: "anton", karte: "ORIG:anton", bild: "gacha/anton-gross.webp", alt: "Anton, ein getigertes Kätzchen, schläft auf einer Decke"},
-  "fell-simba": {skin: "simba", karte: "ORIG:simba", bild: "gacha/simba.webp", alt: "Simba: ein rotblonder Kater mit weißer Brust"},
-  "fell-rasiert": {skin: "rasiert", karte: "ORIG:simba2", bild: "gacha/simba2.webp", alt: "Der Rasierte: Simba mit Löwenschnitt"},
-  "fell-pissende": {skin: "pissende", karte: "ORIG:katze kanacke", bild: "gacha/katzekanacke.webp", alt: "Der Pissende: eine Siamkatze mit dunklem Gesicht"},
-  "fell-mia": {skin: "mia", karte: "ORIG:diemia", bild: "gacha/diemia.webp", alt: "Mia: eine rundliche Schildpatt-Katze"}
+  "fell-volvo": {skin: "volvo", karte: "ORIG:volvo940gl", bild: "gacha/volvo940gl-gross.webp", alt: "Ein weißer Volvo 940 GL aus dem Jahr 1991 vor einer Garage", hoch: true},
+  "fell-simba": {skin: "simba", karte: "ORIG:simba", bild: "gacha/simba.webp", alt: "Simba: ein rotblonder Kater mit weißer Brust", hoch: true},
+  "fell-rasiert": {skin: "rasiert", karte: "ORIG:simba2", bild: "gacha/simba2.webp", alt: "Der Rasierte: Simba mit Löwenschnitt", hoch: true},
+  "fell-pissende": {skin: "pissende", karte: "ORIG:katze kanacke", bild: "gacha/katzekanacke.webp", alt: "Der Pissende: eine Siamkatze mit dunklem Gesicht", hoch: true},
+  "fell-mia": {skin: "mia", karte: "ORIG:diemia", bild: "gacha/diemia.webp", alt: "Mia: eine rundliche Schildpatt-Katze", hoch: true}
 };
 function katzeFellEintrag() {
   try { const s = gStand(), e = KATZEN_FELLE[s.raum?.aktiv?.fell]; return e && (s.karten?.[e.karte] || 0) > 0 ? e : null; } catch { return null; }
@@ -91,7 +93,7 @@ function katzeBildZeigen() {
   const e = katzeFellEintrag(), src = e?.bild || "katze.png";
   if (img.getAttribute("src") === src) return;
   img.src = src; img.alt = e?.alt || "Getigerte Katze, die auf einer Decke liegt";
-  img.closest(".katze-rahmen")?.classList.toggle("fell-hoch", !!e && e.skin !== "anton");   // Karten-Fotos sind hochkant
+  img.closest(".katze-rahmen")?.classList.toggle("fell-hoch", !!e?.hoch);   // hochkantige Fotos etwas kleiner
 }
 window.katzeBildZeigen = katzeBildZeigen;
 if (!new URLSearchParams(location.search).has("wallpaper")) {

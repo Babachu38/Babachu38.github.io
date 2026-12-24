@@ -702,6 +702,34 @@
       "text": "Schläft wie ein Engel. Träumt vermutlich von Thunfisch."
     },
     {
+      "id": "dermochi",
+      "titel": "Der Mochi",
+      "bild": "gacha/dermochi.webp",
+      "seltenheit": "mythisch",
+      "text": "Liegt am liebsten auf dem Rücken und lässt sich den Bauch kraulen. Vielleicht."
+    },
+    {
+      "id": "diehueterindesgartens",
+      "titel": "Die Hüterin des Gartens",
+      "bild": "gacha/diehueterindesgartens.webp",
+      "seltenheit": "legendaer",
+      "text": "pippin"
+    },
+    {
+      "id": "dietaube",
+      "titel": "Die Taube",
+      "bild": "gacha/dietaube.webp",
+      "seltenheit": "episch",
+      "text": "Frisst dir aus der Hand – und dann deine ganze Tüte."
+    },
+    {
+      "id": "volvo940gl",
+      "titel": "1991 Volvo 940 GL Limousine",
+      "bild": "gacha/volvo940gl.webp",
+      "seltenheit": "mythisch",
+      "text": "Schwedischer Klassiker. Unkaputtbar, eckig und stolz darauf."
+    },
+    {
       "id": "dielissy",
       "titel": "Die Lissy",
       "bild": "gacha/dielissy.webp",

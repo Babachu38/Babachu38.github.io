@@ -63,11 +63,13 @@ const KATALOG = [
   {id: "schleife", kat: "katze", slot: "hals", name: "Rote Schleife", icon: "🎀", preis: 200},
   {id: "halsband", kat: "katze", slot: "hals", name: "Halsband mit Glöckchen", icon: "🔔", preis: 250},
   // Fell: die Katze sieht aus wie eine andere echte Katze – frei, solange du ihre Karte besitzt
+  {id: "fell-mochi", kat: "katze", slot: "fell", name: "Der Mochi", icon: "🐱", preis: 0, karten: ["dermochi"], skin: "mochi"},
   {id: "fell-anton", kat: "katze", slot: "fell", name: "Anton", icon: "🐯", preis: 0, karten: ["anton"], skin: "anton"},
   {id: "fell-simba", kat: "katze", slot: "fell", name: "Simba", icon: "🦁", preis: 0, karten: ["simba"], skin: "simba"},
   {id: "fell-rasiert", kat: "katze", slot: "fell", name: "Der Rasierte", icon: "✂️", preis: 0, karten: ["simba2"], skin: "rasiert"},
   {id: "fell-pissende", kat: "katze", slot: "fell", name: "Der Pissende", icon: "🐈", preis: 0, karten: ["katze kanacke"], skin: "pissende"},
   {id: "fell-mia", kat: "katze", slot: "fell", name: "Mia", icon: "🐈‍⬛", preis: 0, karten: ["diemia"], skin: "mia"},
+  {id: "fell-volvo", kat: "katze", slot: "fell", name: "1991 Volvo 940 GL", icon: "🚗", preis: 0, karten: ["volvo940gl"], skin: "volvo", auto: true},
   // Möbel
   {id: "teppich", kat: "moebel", slot: "teppich", name: "Orient-Teppich", icon: "🟥", preis: 300},
   {id: "bett", kat: "moebel", slot: "bett", name: "Katzenbett", icon: "🛏", preis: 500},
@@ -323,7 +325,8 @@ function fensterHTML() {
 let el = null, welt = null, kam = {th: -12, ph: 16, zoom: 1}, idleT = null, kopfT = null;
 function katzeHTML() {
   const r = daten(), f = NACH_ID[r.aktiv.fell], skin = f?.slot === "fell" && (besuch || hat(f)) ? f.skin : "standard";
-  const kopf = [r.aktiv.kopf, r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
+  const auto = skin === "volvo";   // Auto-Modell: nur Hüte aufs Dach, keine Brille und kein Halsband
+  const kopf = [r.aktiv.kopf, auto ? null : r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = !auto && ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
   return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze(skin).replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
 }
 function weltHTML() {
@@ -398,10 +401,10 @@ function storeZeigen() {
     const frei = hat(x), aktiv = r.aktiv.fell === x.id, k = g.nachId["ORIG:" + x.karten[0]];
     const bild = k?.bild ? `<img src="${esc(k.bild)}" alt="">` : x.icon;
     const knopf = frei ? `<button type="button" class="${aktiv ? "grau" : ""}" data-kr-an="${x.id}">${aktiv ? "Ablegen" : "Anziehen"}</button>` : `<span class="kr-schloss">🔒</span>`;
-    const info = frei ? `<small>Fell${aktiv ? " · trägt sie gerade" : ""}</small>` : `<small class="kr-frei">Besitze „${esc(k?.titel || x.name)}“</small>`;
+    const info = frei ? `<small>${x.auto ? "Modell" : "Fell"}${aktiv ? x.auto ? " · steht im Zimmer" : " · trägt sie gerade" : ""}</small>` : `<small class="kr-frei">Besitze „${esc(k?.titel || x.name)}“</small>`;
     return `<div class="kr-item${aktiv ? " aktiv" : ""}${frei ? "" : " gesperrt"}"><span class="kr-item-bild">${bild}</span><div><b>${esc(x.name)}</b>${info}</div><div class="kr-item-k">${knopf}</div></div>`;
   };
-  const felle = storeTab === "katze" ? `<p class="kr-tipp">🐾 Fell: Deine Katze sieht aus wie eine andere echte Katze – auch auf der Startseite. Frei, solange du ihre Karte besitzt.</p>${liste.filter(x => x.slot === "fell").map(fellHTML).join("")}<p class="kr-tipp">🎩 Zubehör</p>` : "";
+  const felle = storeTab === "katze" ? `<p class="kr-tipp">🐾 Fell: Deine Katze sieht aus wie eine andere echte Katze (oder wird zum Auto) – auch auf der Startseite. Frei, solange du ihre Karte besitzt.</p>${liste.filter(x => x.slot === "fell").map(fellHTML).join("")}<p class="kr-tipp">🎩 Zubehör</p>` : "";
   box.innerHTML = felle + liste.filter(x => x.slot !== "fell").map(x => {
     const besitz = hat(x), aktiv = r.aktiv[x.slot] === x.id, gesperrt = x.frei && !istFrei(x);
     let knopf;
@@ -467,8 +470,10 @@ function katzeFreut() {
   const k = el?.querySelector(".kf-v"); if (!k) return;
   k.classList.remove("kr-hopp"); void k.offsetWidth; k.classList.add("kr-hopp");
   gesicht(Math.random() < .5 ? "freude" : "herz"); clearTimeout(katzeFreut.t); katzeFreut.t = setTimeout(() => gesicht("normal"), 1600);
-  const ui = el.querySelector(".kr-ui"), r = el.querySelector(".kf-vgesicht")?.getBoundingClientRect(); if (!ui || !r) return;
-  const text = ["Miau!", "Prrrr …", "Mrrp!", "♥", "Miau~"][Math.floor(Math.random() * 5)];
+  const auto = !!el.querySelector(".kf-auto");
+  const ui = el.querySelector(".kr-ui"), r = el.querySelector(auto ? ".kf-auto-dach" : ".kf-vgesicht")?.getBoundingClientRect(); if (!ui || !r) return;
+  const texte = auto ? ["Hup hup!", "Brumm!", "Wrrrm!", "🚗💨", "Tüüt!"] : ["Miau!", "Prrrr …", "Mrrp!", "♥", "Miau~"];
+  const text = texte[Math.floor(Math.random() * texte.length)];
   ui.insertAdjacentHTML("beforeend", `<span class="kr-blase" style="left:${r.left + r.width / 2}px;top:${r.top - 10}px">${text}</span>`
     + Array.from({length: 6}, (_, i) => `<i class="kr-herz" style="left:${r.left + r.width / 2 + (i - 2.5) * 18}px;top:${r.top + 20}px;animation-delay:${i * .08}s;--x:${(i - 2.5) * 14}px">♥</i>`).join(""));
   setTimeout(() => ui.querySelectorAll(".kr-blase,.kr-herz").forEach(e => e.remove()), 1800);

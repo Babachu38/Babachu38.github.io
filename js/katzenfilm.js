@@ -29,6 +29,7 @@ const SKINS = {
   standard: {FELL: ["#8c8173", "#998d7d", "#7d7265", "#a39784", "#91877a"], STREIF: "#4d443c", WEISS: ["#f3eee6", "#e8e1d5", "#fbf7f0"], ROSA: "#f0a0ab", NASE: "#e5808f", AUGE: "#cfc75a", streifen: true},
   anton: {FELL: ["#a8865f", "#b39169", "#9a7a55", "#bd9b72", "#a38260", "#c4a67e"], STREIF: "#3b2d21", WEISS: ["#f1e9dc", "#e9dfcf", "#f7f1e6"], ROSA: "#eea5a8", NASE: "#d9787f", AUGE: "#8fb6d6", streifen: true},
   simba: {FELL: ["#e2aa6a", "#d99d5d", "#e9b77b", "#d0955a", "#edc28d", "#dca465"], STREIF: "#c07a3e", WEISS: ["#f8efe2", "#f2e6d4", "#fcf6ec"], ROSA: "#f2a5a8", NASE: "#e8908f", AUGE: "#bba64a", streifen: true},
+  mochi: {FELL: ["#7f786f", "#8b847a", "#6f6960", "#958e83"], STREIF: "#3f3a35", WEISS: ["#f5f3ef", "#ecebe6", "#fbfaf7"], ROSA: "#f2a9b3", NASE: "#e7a1a9", AUGE: "#b9c35c", streifen: true, bicolor: true},
   rasiert: {FELL: ["#e5d8c8", "#ddd0bf", "#e9ddce", "#d9cbb9"], KOPF: ["#ecc99c", "#e3bb88", "#f1d4ab", "#dcb07a", "#e8c393"], STREIF: "#d4ad7e", WEISS: ["#f5efe7", "#efe8de", "#f9f4ee"],
     ROSA: "#f0a3a6", NASE: "#e8908f", AUGE: "#b7b25a", loewe: true, maehne: true},
   pissende: {FELL: ["#e6dac4", "#ede3d0", "#dfd2ba", "#e9ddc9"], STREIF: "#33251e", WEISS: ["#f1e9da", "#ece3d2", "#f4eee3"], PUNKT: ["#3b2b23", "#33251e", "#43322a", "#2d211b"],
@@ -101,6 +102,13 @@ const kopfVorneRoh = art => (px, sp, ze, rnd) => {
     for (const [x, y] of [[7, 0], [7, 1], [7, 2], [10, 0], [10, 1], [10, 2], [10, 3], [13, 0], [13, 1], [13, 2], [8, 3], [12, 3]]) px(x, y, STREIF);
     for (const [x, y] of [[0, 8], [1, 8], [18, 8], [19, 8], [0, 10], [1, 10], [18, 10], [19, 10]]) px(x, y, STREIF);
   }
+  if (S.bicolor) {   // zweifarbig (Mochi): weißes Gesicht, getigerte Kappe und ein Fleck ums linke Auge
+    for (let y = 3; y < 15; y++) for (let x = 0; x < 20; x++) {
+      const kappe = y < 5 && (x < 7 || x > 12), fleck = x <= 6 && y <= 9, rand = (x <= 1 || x >= 18) && y <= 9;
+      if (!kappe && !fleck && !rand) px(x, y, zufFarbe(WEISS, rnd));
+    }
+    for (let y = 0; y < 3; y++) for (let x = 9; x < 11; x++) px(x, y, zufFarbe(WEISS, rnd));   // weiße Blesse
+  }
   if (S.punkte) {   // Siam-Maske: dunkel um Augen, Nase und Maul, nach außen weich auslaufend
     for (let y = 2; y < 15; y++) for (let x = 0; x < 20; x++) {
       const d = ((x - 9.5) / 8.2) ** 2 + ((y - 9.5) / 6.6) ** 2;
@@ -111,8 +119,11 @@ const kopfVorneRoh = art => (px, sp, ze, rnd) => {
   if (["herz", "glitzer", "freude"].includes(art)) for (const [x, y] of [[2, 10], [3, 10], [16, 10], [17, 10]]) px(x, y, "#ff8fa3");
 };
 // Teile
-const torsoVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); for (let y = 2; y < ze; y++) { const b = Math.min(4, 1 + Math.floor(y / 3)); for (let x = 8 - b; x < 8 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } };
+const torsoVorne = (px, sp, ze, rnd) => {
+  if (S.bicolor) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, x < 1 || x >= sp - 1 || (y < 1 && rnd() < .5) ? zufFarbe(FELL, rnd) : zufFarbe(WEISS, rnd)); return; }
+  fell(px, sp, ze, rnd); for (let y = 2; y < ze; y++) { const b = Math.min(4, 1 + Math.floor(y / 3)); for (let x = 8 - b; x < 8 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } };
 const beinVorne = (px, sp, ze, rnd) => {
+  if (S.bicolor) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y < 2 && rnd() < .6 ? zufFarbe(FELL, rnd) : zufFarbe(WEISS, rnd)); px(1, ze - 1, "#d6d2ca"); px(2, ze - 1, "#d6d2ca"); return; }
   if (S.loewe) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .6 || (y > ze * .5 && rnd() < .45) ? zufFarbe(S.KOPF, rnd) : zufFarbe(FELL, rnd)); return; }
   if (S.punkte) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .45 || (y > ze * .3 && rnd() < .5) ? zufFarbe(S.PUNKT, rnd) : zufFarbe(FELL, rnd)); return; }
   fell(px, sp, ze, rnd); for (let y = ze - 3; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); px(1, ze - 1, "#c9c0b2"); px(2, ze - 1, "#c9c0b2"); };
@@ -199,6 +210,57 @@ function voxelKatze(note, raum) {
     + (raum ? "" : gelenk("kf-vschild", "translate3d(205px,40px,70px)", vbox("", 0, -140, 0, 10, 280, 10, {alle: holz})
         + vbox("", 0, -300, 0, 124, 86, 12, {alle: fuellen("#fbf7ee")}, {vK: "kf-vtafel", vI: `<span class="kf-note">${note}</span>`})))
   ) + `</div>`;
+}
+// ---------- Auto-Modell (Skin „1991 Volvo 940 GL“): eckige weiße Limousine aus Klötzchen, ohne Markenlogo ----------
+const LACK = ["#f2efe6", "#eeebe2", "#f5f2ea", "#ebe7dd"];
+const lack = (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(LACK, rnd)); };
+const lackSeite = (px, sp, ze, rnd) => {
+  lack(px, sp, ze, rnd);
+  const leiste = Math.round(ze * .55); for (let x = 0; x < sp; x++) px(x, leiste, "#3a3c40");   // Schutzleiste
+  for (const f of [.4, .66]) { const x = Math.round(sp * f); for (let y = 1; y < ze - 1; y++) if (y !== leiste) px(x, y, "#cbc6ba"); }   // Türfugen
+  for (const f of [.47, .73]) px(Math.round(sp * f), Math.round(ze * .35), "#8d9096");   // Türgriffe
+};
+const glasFarbe = (y, ze, rnd) => y < ze * .4 ? "#56697e" : zufFarbe(["#24303d", "#2a3746", "#1f2933"], rnd);
+const scheibe = (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, x < 1 || x >= sp - 1 || y < 1 ? zufFarbe(LACK, rnd) : glasFarbe(y, ze, rnd)); };
+const kabineSeite = (px, sp, ze, rnd) => {
+  const saeule = Math.round(sp * .52);
+  for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) {
+    const rahmen = y < 1 || y >= ze - 1 || x < 1 || x >= sp - 1;
+    px(x, y, rahmen ? zufFarbe(LACK, rnd) : Math.abs(x - saeule) < 1 ? "#1d1f23" : glasFarbe(y, ze, rnd));
+  }
+};
+const autoFront = (px, sp, ze, rnd) => {
+  lack(px, sp, ze, rnd);
+  const mitte = sp / 2, grill = Math.round(sp * .13);
+  for (let y = 3; y <= 6; y++) for (let x = 0; x < sp; x++) {
+    const d = Math.abs(x + .5 - mitte);
+    if (d < grill) px(x, y, x % 2 ? "#e4e7eb" : "#8f959c");   // Chrom-Kühlergrill (senkrechte Streben)
+    else if (x < 2 || x >= sp - 2) px(x, y, y < 5 ? "#f4a25a" : "#e8e4da");   // Blinker
+    else if (d < grill + 1) px(x, y, "#b9bec4");
+    else px(x, y, y === 3 ? "#cfd8df" : zufFarbe(["#eef3f6", "#dfe7ec", "#f7fafb"], rnd));   // Scheinwerfer
+  }
+  for (let y = 7; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(["#3b3d42", "#35373b"], rnd));   // Stoßstange
+  for (let y = 8; y < ze; y++) for (let x = Math.round(mitte - 3); x < Math.round(mitte + 3); x++) px(x, y, "#151518");   // Kennzeichenhalter (leer)
+};
+const autoHeck = (px, sp, ze, rnd) => {
+  lack(px, sp, ze, rnd);
+  for (let y = 3; y <= 5; y++) for (let x = 0; x < sp; x++) if (x < 6 || x >= sp - 6) px(x, y, x < 2 || x >= sp - 2 ? "#f4a25a" : y === 5 ? "#f2f2f2" : "#c8202f");   // Rückleuchten
+  for (let y = 7; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(["#3b3d42", "#35373b"], rnd));
+  for (let y = 4; y < 7; y++) for (let x = Math.round(sp / 2 - 3); x < Math.round(sp / 2 + 3); x++) px(x, y, "#151518");
+};
+const reifen = (px, sp, ze) => { const c = (sp - 1) / 2; for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) { const r = Math.hypot(x - c, y - c); px(x, y, r < sp * .22 ? "#c3c7cc" : r < sp * .3 ? "#7d8288" : r <= sp * .52 ? "#1b1c1f" : null); } };
+let raumAutoFertig = "";
+function voxelAuto() {
+  const rad = (x, z) => vbox("", x, -39, z, 28, 78, 78, {l: reifen, r: reifen, alle: fuellen("#1b1c1f")});
+  const W = 236, L = 520;
+  return `<div class="kf-vp kf-v kf-auto"><div class="kf-vp" style="transform:rotateY(-24deg)">`
+    + rad(-W / 2 + 14, 168) + rad(W / 2 - 14, 168) + rad(-W / 2 + 14, -168) + rad(W / 2 - 14, -168)
+    + vbox("", 0, -92, 0, W, 104, L, {v: autoFront, h: autoHeck, s: lackSeite, o: lack, u: fuellen("#26272a"), alle: lack})
+    + vbox("kf-auto-dach", 0, -186, -34, W - 22, 84, 250, {v: scheibe, h: scheibe, s: kabineSeite, o: lack, alle: lack})
+    + vbox("", 0, -146, 92, W - 30, 4, 10, {alle: fuellen("#2a2c30")})   // Scheibenwischer-Leiste
+    + vbox("", -W / 2 - 6, -150, 78, 12, 14, 18, {alle: fuellen("#1d1f23")}) + vbox("", W / 2 + 6, -150, 78, 12, 14, 18, {alle: fuellen("#1d1f23")})   // Spiegel
+    + `<div class="kf-vp" style="transform:translate3d(0,-82px,-34px)">§KOPF§</div>`   // Hüte & Krone auf dem Dach
+    + `</div></div>`;
 }
 // Gesichter (gleiche Fellpixel, nur die Augen ändern sich)
 const GESICHT = {};
@@ -468,6 +530,6 @@ window.katzenFilm = function (daten, fertig) {
 const raumKatzeFertig = {};
 window.kfVoxel = {vbox, gelenk, textur, fell, holz, gold, weiss, fuellen, GESICHT, gesichterBauen, VX, SKINS: Object.keys(SKINS),
   // skin: Name aus SKINS (z. B. beim Besuch der Skin des anderen); ohne Angabe die Standard-Katze
-  raumKatze: skin => { skinSetzen(skin); gesichterBauen(); return raumKatzeFertig[skinName] ||= voxelKatze("", true); }};
+  raumKatze: skin => { if (skin === "volvo") return raumAutoFertig ||= voxelAuto(); skinSetzen(skin); gesichterBauen(); return raumKatzeFertig[skinName] ||= voxelKatze("", true); }};
 skinSetzen("standard");
 })();
