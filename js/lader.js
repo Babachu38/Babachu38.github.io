@@ -80,14 +80,28 @@ const WALLPAPER = (() => {
 if (WALLPAPER) {
   document.documentElement.classList.add("wallpaper-modus");
   window.krDrehen = WALLPAPER.drehen;
-  document.addEventListener("DOMContentLoaded", wallpaperStart);
+  // Einstellungen aus Wallpaper Engine kommen jetzt direkt hier an (das Wallpaper leitet auf diese Seite weiter)
+  window.wallpaperPropertyListener = {
+    applyUserProperties(p) {
+      const name = p.spielername ? String(p.spielername.value || "").trim().slice(0, 20) : WALLPAPER.name;
+      const drehen = p.kameradrehen ? !!p.kameradrehen.value : WALLPAPER.drehen;
+      if (name !== WALLPAPER.name || drehen !== WALLPAPER.drehen)
+        location.replace(location.pathname + "?wallpaper=zimmer&name=" + encodeURIComponent(name) + "&drehen=" + (drehen ? 1 : 0));
+    }
+  };
+  // Nie nur eine leere Fläche zeigen: Fehler sichtbar machen, solange das Zimmer nicht offen ist
+  addEventListener("error", e => { if (!document.querySelector(".kr")) wallpaperHinweis("Fehler beim Laden: " + (e.message || "unbekannt") + " – neuer Versuch in 5 Minuten."); });
+  setTimeout(() => { if (!document.querySelector(".kr") && !document.getElementById("wpHinweis")) wallpaperHinweis("Das Zimmer lädt nicht – neuer Versuch in 5 Minuten."); }, 30000);
+  setTimeout(() => location.reload(), 6 * 3600 * 1000);   // ab und zu frisch laden, damit Updates der Seite ankommen
+  document.addEventListener("DOMContentLoaded", () => wallpaperStart().catch(e => wallpaperHinweis("Fehler beim Laden: " + (e?.message || e) + " – neuer Versuch in 5 Minuten.")));
+}
+function wallpaperHinweis(text) {
+  let e = document.getElementById("wpHinweis");
+  if (!e) { e = document.createElement("p"); e.id = "wpHinweis"; document.body.append(e); }
+  e.textContent = text; e.hidden = !text;
 }
 async function wallpaperStart() {
-  const hinweis = text => {
-    let e = document.getElementById("wpHinweis");
-    if (!e) { e = document.createElement("p"); e.id = "wpHinweis"; document.body.append(e); }
-    e.textContent = text; e.hidden = !text;
-  };
+  const hinweis = wallpaperHinweis;
   if (!WALLPAPER.name) return hinweis("Trag in den Wallpaper-Einstellungen deinen Spielernamen ein.");
   if (typeof kontoAktiv === "function" && !kontoAktiv()) return hinweis("Accounts sind auf der Seite gerade nicht eingerichtet.");
   let zuletzt = "", stunde = -1, offen = false;
@@ -104,8 +118,9 @@ async function wallpaperStart() {
       offen = true; hinweis(""); window.katzenraumOeffnen?.(gast);
     } else window.katzenraumAktualisieren?.(gast);
   };
-  await holen();
-  setInterval(holen, 5 * 60000);   // alle 5 Minuten nachsehen, ob das Zimmer umgestaltet wurde
+  const sicher = () => holen().catch(e => { if (!offen) hinweis("Fehler beim Laden: " + (e?.message || e) + " – neuer Versuch in 5 Minuten."); });
+  await sicher();
+  setInterval(sicher, 5 * 60000);   // alle 5 Minuten nachsehen, ob das Zimmer umgestaltet wurde
 }
 // ---------- Widget-Modus (z. B. Rainmeter): ?widget=angeln zeigt nur das Angel-Minispiel ----------
 const WIDGET = (() => {
