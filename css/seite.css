@@ -2398,7 +2398,7 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 .wallpaper-modus body>*:not(.kr):not(#wpHinweis):not(script){display:none!important}
 #wpHinweis{position:fixed;inset:0;margin:0;display:grid;place-items:center;padding:40px;text-align:center;color:#e8e4ff;font:600 20px/1.5 system-ui,sans-serif;background:radial-gradient(circle at 50% 40%,#2a2140,#14101e)}
 #wpHinweis[hidden]{display:none}
-.fell-hoch .katze{max-height:min(60vh,460px)}
+.fell-foto .katze{width:251px;max-width:min(90vw,251px);height:auto;aspect-ratio:251/161;object-fit:cover;object-position:var(--fell-pos,50% 40%)}
 /* ===== Schach: Farbwahl, Nur Ziehen, Rückblick, Freunde, Partien-Verlauf, Analyse ===== */
 .sc-wahl.drei{grid-template-columns:repeat(3,1fr)}
 .sc-schalter{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);cursor:pointer}
