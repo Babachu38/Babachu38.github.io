@@ -850,7 +850,7 @@ const OPFER_RITUALE = {
   aufstieg: {n: "Aufstieg", i: "⬆", text: r => OPFER_AUF[r] ? `Opfere ${opferAnzahl("aufstieg", r)} ${R[r].n}-Karten – wähle 1 von ${altarAnzahl(gStand())} ${R[OPFER_AUF[r]].n}-Karten.` : "Mythische Karten können nicht weiter aufsteigen."}
 };
 const OPFER_AUF = {muell: "ungewoehnlich", gewoehnlich: "ungewoehnlich", ungewoehnlich: "selten", selten: "episch", episch: "legendaer", legendaer: "mythisch"};
-const OPFER_KOSTEN = {muell: 5, gewoehnlich: 5, ungewoehnlich: 6, selten: 8, episch: 10, legendaer: 12};
+const OPFER_KOSTEN = {muell: 5, gewoehnlich: 5, ungewoehnlich: 6, selten: 8, episch: 10, legendaer: 40};
 const opferErlaubt = k => k.id !== "ORIG:katze";
 const opferAnzahl = (ritual, r) => ritual === "aufstieg" ? (OPFER_KOSTEN[r] ? Math.max(4, OPFER_KOSTEN[r] - skillWert(gStand(), "sparsam")) : 0) : 5;
 const opferZiel = (ritual, r) => ritual === "aufstieg" ? OPFER_AUF[r] : r;
