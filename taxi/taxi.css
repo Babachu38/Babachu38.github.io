@@ -171,3 +171,121 @@ body.touch .vr-touch{left:env(safe-area-inset-left);right:env(safe-area-inset-ri
 @media (prefers-reduced-motion:reduce){.vr-geld.plus,.vr-zeit.bonus,.vr-fahrt.rein{animation:none}}
 .vr-blase,.vr-meldung{white-space:normal;max-width:min(560px,calc(100vw - 230px));text-align:center;line-height:1.3}
 @media (max-width:640px){.vr-blase,.vr-meldung{max-width:calc(100vw - 150px);font-size:14px}}
+
+/* ===== Straßenkampf ===== */
+.vr-modi{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+.pad-fokus,.vr-menue button:focus-visible{outline:4px solid var(--pink)!important;outline-offset:2px;z-index:1}
+/* Controller-Symbole */
+.vr-taste{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 5px;margin:0 3px;border-radius:50%;font:900 13px/1 system-ui;color:#fff;border:2px solid var(--tinte);box-shadow:2px 2px 0 var(--tinte);vertical-align:middle;-webkit-text-stroke:0;text-shadow:none;font-style:normal}
+.vr-taste.xbox.t-A{background:#3fb64a}.vr-taste.xbox.t-B{background:#e5473b}.vr-taste.xbox.t-X{background:#2f7de1}.vr-taste.xbox.t-Y{background:#f2b705;color:var(--tinte)}
+.vr-taste.ps{background:#2a2a33}.vr-taste.ps.t-A{color:#7cb8ff}.vr-taste.ps.t-B{color:#ff6b6b}.vr-taste.ps.t-X{color:#ff8fd0}.vr-taste.ps.t-Y{color:#5fe3a1}
+.vr-taste.t-LB,.vr-taste.t-RB,.vr-taste.t-LT,.vr-taste.t-RT,.vr-taste.t-START,.vr-taste.t-BACK{border-radius:7px;background:#3a3a46;font-size:11px;min-width:30px}
+.vr-taste.t-HOCH,.vr-taste.t-RUNTER,.vr-taste.t-LINKS,.vr-taste.t-RECHTS{border-radius:4px;background:#3a3a46;font-size:10px}
+.vr-taste.tast{border-radius:5px;background:#fff;color:var(--tinte);border-bottom-width:4px;font:800 11px ui-monospace,monospace;min-width:26px}
+/* HUD */
+body.kampf-fuss .vr-tacho,body.kampf-fuss .vr-geld,body.kampf-fuss #vrZeit,body.kampf-fuss .vr-katzen,body.kampf-fuss #vrFae,body.kampf-fuss .vr-touch,body.kampf-fuss .vr-fahrt,body.kampf-fuss #taxiLinien{display:none!important}
+.kampf-hud{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .3s;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+.kampf-hud.an{opacity:1}
+body.im-menue .kampf-hud{opacity:0}
+.kh-spieler{position:absolute;top:14px;left:18px;width:min(360px,52vw)}
+.kh-name{display:flex;align-items:baseline;gap:10px;font:italic 900 26px/1 system-ui;color:var(--gelb);-webkit-text-stroke:2px var(--tinte);paint-order:stroke;text-shadow:3px 3px 0 var(--tinte);letter-spacing:1px}
+.kh-name span{font-size:15px;-webkit-text-stroke:1.5px var(--tinte);letter-spacing:0}
+.kh-leben{position:relative;height:20px;margin-top:6px;background:#2a1418;border:3px solid var(--tinte);box-shadow:4px 4px 0 var(--tinte);transform:skewX(-14deg);overflow:hidden}
+.kh-leben i,.kh-leben em{position:absolute;left:0;top:0;bottom:0;width:100%}
+.kh-leben em{background:#fff;opacity:.75;transition:width .1s}
+.kh-leben i{z-index:1;background:linear-gradient(180deg,#d8ff6b 0,#7fd63a 55%,#4ea82a 100%);transition:width .08s}
+.kh-leben.knapp i{background:linear-gradient(180deg,#ff9b8a,#ff4136 60%,#c0261c);animation:khKnapp .5s infinite alternate}
+@keyframes khKnapp{to{filter:brightness(1.4)}}
+.kh-heat{display:flex;gap:5px;margin-top:7px}
+.kh-heat i{position:relative;flex:1;max-width:84px;height:11px;background:#10182a;border:2px solid var(--tinte);transform:skewX(-14deg);overflow:hidden;box-shadow:2px 2px 0 var(--tinte)}
+.kh-heat b{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3d8bff,#7fd3ff);transition:width .1s}
+.kh-heat i.voll b{background:linear-gradient(90deg,#7fd3ff,#e9fbff);box-shadow:0 0 10px #7fd3ff}
+.kh-heat.modus i{animation:khHeat .45s infinite alternate}
+@keyframes khHeat{to{box-shadow:0 0 14px 2px #4fb0ff,2px 2px 0 var(--tinte)}}
+.kh-geld{margin-top:8px;font:italic 900 22px/1 system-ui;color:var(--gelb);-webkit-text-stroke:1.5px var(--tinte);paint-order:stroke;text-shadow:3px 3px 0 var(--tinte)}
+.kh-stile{position:absolute;left:18px;top:150px;display:flex;flex-direction:column;gap:6px}
+.kh-stile span{display:flex;align-items:center;gap:2px;padding:3px 9px 3px 3px;background:rgba(20,16,24,.7);border:2px solid var(--tinte);font-size:18px;transform:skewX(-8deg);opacity:.55;transition:.2s}
+.kh-stile span.an{opacity:1;background:var(--f);box-shadow:3px 3px 0 var(--tinte);transform:skewX(-8deg) translateX(6px)}
+.kh-stile span.zu{filter:grayscale(1);opacity:.3}
+.kh-ziel{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:min(520px,80vw);text-align:center}
+.kh-ziel[hidden]{display:none}
+.kh-ziel b{display:block;font:italic 900 20px/1 system-ui;-webkit-text-stroke:1.5px var(--tinte);paint-order:stroke;text-shadow:3px 3px 0 var(--tinte)}
+.kh-ziel small{display:block;font-weight:800;font-size:12px;color:var(--gelb);margin:2px 0 4px;text-shadow:1px 1px 0 var(--tinte)}
+.kh-zleben{position:relative;height:14px;background:#2a1418;border:3px solid var(--tinte);box-shadow:4px 4px 0 var(--tinte);transform:skewX(-14deg);overflow:hidden}
+.kh-zleben i,.kh-zleben em{position:absolute;left:0;top:0;bottom:0}
+.kh-zleben em{background:#fff;opacity:.7}.kh-zleben i{z-index:1;background:linear-gradient(180deg,#ff9b8a,#ff4136 60%,#b51f1f)}
+.kh-ziel.boss b{font-size:28px;color:var(--pink)}.kh-ziel.boss .kh-zleben{height:20px}.kh-ziel.boss .kh-zleben i{background:linear-gradient(180deg,#ff8fd0,#ff2e88 60%,#a3105a)}
+.kh-eleiste{position:absolute;left:-30px;top:0;width:60px;height:7px;background:#2a1418;border:2px solid var(--tinte);margin-left:0;transform-origin:0 0}
+.kh-eleiste i{display:block;height:100%;background:#ff4136}
+.kh-eleiste.anf{width:80px;left:-40px}.kh-eleiste.anf i{background:#ff8a1f}
+.kh-comic{position:absolute;transform:translate(-50%,-50%) rotate(var(--dreh,0deg));font:italic 900 26px/1 system-ui;color:#fff;-webkit-text-stroke:3px var(--tinte);paint-order:stroke;text-shadow:3px 3px 0 var(--tinte);white-space:nowrap;animation:khComic .9s cubic-bezier(.2,1.6,.4,1) forwards}
+.kh-comic.gross{font-size:36px;color:var(--gelb)}
+.kh-comic.ko{font-size:46px;color:#ff4136;text-shadow:5px 5px 0 var(--tinte)}
+.kh-comic.heat{font-size:40px;color:#7fd3ff;text-shadow:4px 4px 0 #1b3f8a}
+.kh-comic.geld{font-size:28px;color:var(--gelb);animation-name:khGeld}
+.kh-comic.block{font-size:22px;color:#cfd8ff}
+.kh-comic.stil{font-size:30px;color:var(--pink)}
+@keyframes khComic{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--dreh)) scale(.3)}18%{opacity:1;transform:translate(-50%,-50%) rotate(var(--dreh)) scale(1.15)}70%{opacity:1;transform:translate(-50%,-70%) rotate(var(--dreh)) scale(1)}100%{opacity:0;transform:translate(-50%,-110%) rotate(var(--dreh)) scale(.9)}}
+@keyframes khGeld{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-260%) scale(1)}}
+.kh-prompt{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;margin:-18px 0 0 -40px;padding:4px 10px 4px 4px;background:var(--papier);color:var(--tinte);border:3px solid var(--tinte);box-shadow:3px 3px 0 var(--tinte);font:italic 900 15px system-ui;white-space:nowrap}
+.kh-prompt[hidden]{display:none}
+.kh-prompt small{font-size:11px;font-style:normal;margin-left:4px;opacity:.75}
+.kh-prompt.klein{font-size:12px;opacity:.9}
+.kh-prompt.heat{background:linear-gradient(90deg,#1b3f8a,#3d8bff);color:#fff;border-color:#e9fbff;box-shadow:0 0 16px #4fb0ff,3px 3px 0 var(--tinte);animation:khPrompt .4s infinite alternate}
+.kh-prompt.heat b{font-size:20px;letter-spacing:2px}
+@keyframes khPrompt{to{transform-origin:center;filter:brightness(1.3)}}
+.kh-banner{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;pointer-events:none}
+.kh-banner b{display:inline-block;padding:8px 40px;font:italic 900 64px/1 system-ui;color:var(--gelb);-webkit-text-stroke:3px var(--tinte);paint-order:stroke;text-shadow:6px 6px 0 var(--pink);background:repeating-linear-gradient(-45deg,rgba(20,16,24,.85) 0 14px,rgba(20,16,24,.7) 14px 28px);transform:skewX(-10deg);border-top:4px solid var(--gelb);border-bottom:4px solid var(--gelb)}
+.kh-banner small{display:block;margin-top:10px;font:900 18px system-ui;color:#fff;text-shadow:2px 2px 0 var(--tinte)}
+.kh-banner small em{color:var(--gelb);font-style:normal;font-size:24px}
+.kh-banner.an{animation:khBanner 1.8s cubic-bezier(.2,1.2,.4,1) forwards}
+.kh-banner.boss.an{animation-duration:2.6s}.kh-banner.sieg.an{animation-duration:3s}
+.kh-banner.boss b{color:var(--pink);text-shadow:6px 6px 0 #000;border-color:var(--pink);font-size:76px}
+.kh-banner.sieg b{color:var(--gelb);text-shadow:6px 6px 0 var(--gruen);border-color:var(--gruen)}
+.kh-banner.ko b{color:#ff4136;text-shadow:6px 6px 0 #000;border-color:#ff4136;font-size:90px}
+@keyframes khBanner{0%{opacity:0;transform:translateX(-30%) scale(1.3)}12%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateX(20%)}}
+.kh-hilfe{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:800 13px system-ui;color:#fff;text-shadow:1px 1px 0 var(--tinte),-1px -1px 0 var(--tinte);white-space:nowrap;opacity:.9}
+.kh-heatname{position:absolute;left:0;right:0;top:12%;text-align:center;font:italic 900 52px/1 system-ui;color:#e9fbff;-webkit-text-stroke:3px #12285a;paint-order:stroke;text-shadow:0 0 18px #4fb0ff,5px 5px 0 #12285a;opacity:0}
+.kh-heatname.an{animation:khHeatName 1.6s ease-out forwards}
+@keyframes khHeatName{0%{opacity:0;letter-spacing:30px}15%{opacity:1;letter-spacing:4px}80%{opacity:1}100%{opacity:0;letter-spacing:8px}}
+/* Kino-Balken während einer Heat-Aktion */
+.kampf-hud::before,.kampf-hud::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .25s}
+.kampf-hud::before{top:0}.kampf-hud::after{bottom:0}
+body.kampf-heat-aktion .kampf-hud::before,body.kampf-heat-aktion .kampf-hud::after{height:9vh}
+body.kampf-heat-aktion .kh-spieler,body.kampf-heat-aktion .kh-stile,body.kampf-heat-aktion .kh-hilfe,body.kampf-heat-aktion .kh-leisten{opacity:0}
+/* Skilltree und Hilfe */
+.kampf-menue{z-index:6}
+.kampf-skills{width:min(940px,97vw)!important;border-color:var(--tinte);box-shadow:10px 10px 0 var(--astfarbe)!important}
+.kampf-skills h2{color:var(--astfarbe)!important}
+.kh-reiter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.kh-reiter button{border:3px solid var(--tinte);background:#fff;color:var(--tinte);font:italic 900 14px system-ui;padding:6px 12px;cursor:pointer;box-shadow:3px 3px 0 var(--tinte);transform:skewX(-6deg)}
+.kh-reiter button.an{background:var(--astfarbe);transform:skewX(-6deg) translateY(-2px)}
+.kh-kasse{display:inline-block;margin-left:6px;background:var(--tinte);color:var(--gelb);padding:2px 8px;transform:skewX(-6deg)}
+.kh-baum-rahmen{display:grid;grid-template-columns:1fr 260px;gap:14px;margin-top:10px}
+.kh-baum{position:relative;display:grid;gap:22px 14px;padding:14px;background:radial-gradient(circle at 50% 0,#fff,#f2e6cc);border:3px solid var(--tinte);min-height:240px}
+.kh-linien{position:absolute;inset:14px;width:calc(100% - 28px);height:calc(100% - 28px);pointer-events:none;overflow:visible}
+.kh-linien line{stroke:#bfb39c;stroke-width:.05;stroke-dasharray:.12 .08}
+.kh-linien line.an{stroke:var(--tinte);stroke-dasharray:none;stroke-width:.06}
+.kh-knoten{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:3px solid var(--tinte);background:#fff;color:var(--tinte);cursor:pointer;box-shadow:3px 3px 0 var(--tinte);font:inherit;min-height:84px;justify-content:center;transition:transform .12s}
+.kh-knoten i{font-style:normal;font-size:20px}
+.kh-knoten b{font-size:12px;line-height:1.15;text-align:center}
+.kh-knoten small{font-size:11px;font-weight:800;opacity:.8}
+.kh-knoten.gekauft{background:var(--astfarbe)}
+.kh-knoten.kaufbar{animation:khKaufbar 1s infinite alternate}
+.kh-knoten.zuteuer{background:#f4efe4}
+.kh-knoten.gesperrt{background:#ddd5c6;color:#7d7466;box-shadow:none;border-style:dashed}
+.kh-knoten.an{transform:scale(1.07);box-shadow:4px 4px 0 var(--pink)}
+.kh-knoten.frisch{animation:khFrisch .6s cubic-bezier(.2,1.8,.4,1)}
+@keyframes khKaufbar{to{box-shadow:3px 3px 0 var(--tinte),0 0 0 4px var(--astfarbe)}}
+@keyframes khFrisch{0%{transform:scale(.6) rotate(-8deg)}100%{transform:scale(1.07)}}
+.kh-detail{background:#fff;border:3px solid var(--tinte);padding:12px;box-shadow:4px 4px 0 var(--tinte)}
+.kh-detail h3{margin:0 0 6px!important;background:var(--astfarbe)!important;color:var(--tinte)!important}
+.kh-detail p{margin:6px 0;font-size:14px}
+.kh-preis{font:italic 900 24px system-ui!important}
+.kh-detail .vr-los{width:100%;margin-top:6px}
+.kh-detail .vr-los[disabled]{filter:grayscale(1);opacity:.5;cursor:not-allowed}
+.kh-steuer{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:14px}
+.kh-steuer li{display:flex;align-items:center;gap:6px}
+.kampf-hilfe{width:min(720px,96vw)!important}
+@media (max-width:720px){.kh-baum-rahmen{grid-template-columns:1fr}.kh-steuer{grid-template-columns:1fr}.kh-banner b{font-size:40px}.kh-banner.boss b,.kh-banner.ko b{font-size:52px}.kh-name{font-size:20px}.kh-stile{top:130px}}
+@media (prefers-reduced-motion:reduce){.kh-comic,.kh-banner.an,.kh-heatname.an,.kh-knoten.kaufbar{animation-duration:.01s}}

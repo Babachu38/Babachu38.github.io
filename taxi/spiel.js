@@ -232,6 +232,12 @@ class Bau {
     const kg = this.konturGeometrie(); let km = null; if (kg) { km = new T.Mesh(kg, k); grp.add(km); }
     grp.userData = {haupt, kontur: km, glied: u.value, figur: true}; return grp;
   }
+  // Kämpfer: Rumpf, beide Arme und beide Beine einzeln drehbar (Euler-Winkel je Glied), für Schläge, Tritte, Treffer und Würfe
+  kampfFigur(dicke = .035, huefte = .7) {
+    const {m, k, u} = kampfMaterialien(dicke, huefte), grp = new T.Group(), haupt = new T.Mesh(this.geometrie(), m); grp.add(haupt);
+    const kg = this.konturGeometrie(); let km = null; if (kg) { km = new T.Mesh(kg, k); grp.add(km); }
+    grp.userData = {haupt, kontur: km, pose: u, kampf: true}; return grp;
+  }
 }
 // Glieder drehen sich im Vertex-Shader (eine Figur bleibt so bei zwei Draw-Calls, egal wie viele Glieder sie hat)
 const GLIED_GLSL = `attribute float aGlied; attribute vec3 aPivot; uniform vec4 uGlied;
@@ -259,6 +265,42 @@ function figurMaterialien(dicke) {
     vertexShader: `uniform float dicke; uniform float breite; varying float vDist; ${GLIED_GLSL}
       void main() {
         mat3 gR = gliedR(); vec3 pos = gR * (position - aPivot) + aPivot; vec3 nor = gR * normal;
+        vec4 wp = modelMatrix * vec4(pos, 1.0); vec3 wn = normalize(mat3(modelMatrix) * nor);
+        float d = length((viewMatrix * wp).xyz); wp.xyz += wn * (dicke + d * .0021) * breite;
+        vec4 vp = viewMatrix * wp; vDist = -vp.z; gl_Position = projectionMatrix * vp;
+      }`,
+    fragmentShader: MAT["kontur" + dicke].fragmentShader, side: T.BackSide
+  });
+  return {m, k, u};
+}
+const KAMPF_GLSL = `attribute float aGlied; attribute vec3 aPivot; uniform vec3 uRumpf, uArmL, uArmR, uBeinL, uBeinR; uniform float uHuefte;
+  mat3 kRx(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+  mat3 kRy(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
+  mat3 kRz(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+  mat3 kEuler(vec3 e) { return kRy(e.y) * kRz(e.z) * kRx(e.x); }
+  void kampfGlied(inout vec3 p, inout vec3 n) {
+    int g = int(aGlied + .5);
+    if (g == 3 || g == 4) { mat3 R = kEuler(g == 3 ? uBeinL : uBeinR); p = R * (p - aPivot) + aPivot; n = R * n; return; }
+    if (g == 1 || g == 2) { mat3 R = kEuler(g == 1 ? uArmL : uArmR); p = R * (p - aPivot) + aPivot; n = R * n; }
+    vec3 h = vec3(0., uHuefte, 0.); mat3 Rt = kRy(uRumpf.y) * kRx(uRumpf.x) * kRz(uRumpf.z); p = Rt * (p - h) + h; n = Rt * n;
+  }`;
+function kampfMaterialien(dicke, huefte) {
+  konturMat(dicke);
+  const u = {rumpf: {value: new T.Vector3()}, armL: {value: new T.Vector3()}, armR: {value: new T.Vector3()}, beinL: {value: new T.Vector3()}, beinR: {value: new T.Vector3()}, huefte: {value: huefte}};
+  const uni = {uRumpf: u.rumpf, uArmL: u.armL, uArmR: u.armR, uBeinL: u.beinL, uBeinR: u.beinR, uHuefte: u.huefte};
+  const m = new T.MeshToonMaterial({color: "#ffffff", vertexColors: true, gradientMap: stufen()});
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + KAMPF_GLSL)
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvec3 kP = position; kampfGlied(kP, objectNormal);")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = kP;");
+  };
+  m.customProgramCacheKey = () => "kampffigur";
+  const k = new T.ShaderMaterial({
+    uniforms: {...KONTUR.uniforms, dicke: {value: dicke}, ...uni},
+    vertexShader: `uniform float dicke; uniform float breite; varying float vDist; ${KAMPF_GLSL}
+      void main() {
+        vec3 pos = position, nor = normal; kampfGlied(pos, nor);
         vec4 wp = modelMatrix * vec4(pos, 1.0); vec3 wn = normalize(mat3(modelMatrix) * nor);
         float d = length((viewMatrix * wp).xyz); wp.xyz += wn * (dicke + d * .0021) * breite;
         vec4 vp = viewMatrix * wp; vDist = -vp.z; gl_Position = projectionMatrix * vp;
@@ -1570,8 +1612,10 @@ const MODI = {
   arcade: {name: "Arcade", zeit: 60, icon: "⏱️", text: "Die klassische Schicht: 60 Sekunden, jede schnelle Fahrt bringt Extrazeit."},
   lang: {name: "Lange Schicht", zeit: 180, icon: "🌆", text: "3 Minuten Startzeit – genug für die weiten Fahrten nach WHO oder zur Morgenstelle."},
   marathon: {name: "Nachtschicht", zeit: 420, icon: "🌙", text: "7 Minuten Startzeit für richtig viele Fahrgäste am Stück."},
-  frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."}
+  frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."},
+  kampf: {name: "Straßenkampf", zeit: null, icon: "🥊", text: "Zu Fuß als Katze durch Tübingen: Straßenschlägereien mit Kombos, drei Kampfstilen, Heat-Aktionen, Bossen und einem Skilltree. Am besten mit Controller (Xbox oder PlayStation). Der Volvo steht bereit – einsteigen mit △/Y oder F."}
 };
+const ohneUhr = () => MODI[vr.modus]?.zeit == null;   // Freie Fahrt und Straßenkampf laufen ohne Uhr
 const rekordKey = m => m === "arcade" ? "vrRekord" : "vrRekord_" + m;
 const vr = {zustand: "laden", raf: 0, uhr: 0, ein: {gas: 0, bremse: 0, lenk: 0}};
 const $ = s => document.querySelector(s);
@@ -1619,6 +1663,13 @@ function tonEffekt(art, staerke = 1) {
   else if (art === "knack") { piep(160, 0, .3, "sawtooth", .18, 60); rausch(.35, "bandpass", 1200, .3); }
   else if (art === "boing") { piep(140, 0, .35, "sine", .4, 420); piep(90, .02, .25, "triangle", .2, 260); }
   else if (art === "kraft") { piep(220, 0, .5, "sawtooth", .12, 880); rausch(.4, "highpass", 2500, .15); }
+  // Straßenkampf
+  else if (art === "schlag") { piep(150 + Math.random() * 40, 0, .1, "sine", .4, 70); rausch(.07, "lowpass", 1400, .35); }
+  else if (art === "hart") { piep(110, 0, .2, "sine", .55, 45); rausch(.16, "lowpass", 900, .5); piep(320, 0, .06, "square", .06, 140); }
+  else if (art === "wusch") rausch(.22, "bandpass", 1600 + Math.random() * 600, .22);
+  else if (art === "ko") { piep(880, 0, .5, "triangle", .14, 440); piep(1320, .05, .45, "sine", .08, 660); rausch(.3, "lowpass", 600, .3); }
+  else if (art === "heat") { piep(180, 0, .6, "sawtooth", .12, 1200); piep(360, .1, .5, "square", .05, 1800); rausch(.5, "highpass", 3000, .12); }
+  else if (art === "geld") { for (let i = 0; i < 4; i++) piep(1500 + i * 220, i * .05, .08, "square", .05); }
 }
 function tonUpdate(a) {
   if (!ton.ctx) return;
@@ -1626,7 +1677,7 @@ function tonUpdate(a) {
   const f = 48 + gang * 9 + rpm * 62 + (vr.ein.gas ? 8 : 0), t = ton.ctx.currentTime;
   ton.o1.frequency.setTargetAtTime(f, t, .05); ton.o2.frequency.setTargetAtTime(f * 1.505, t, .05);
   ton.lp.frequency.setTargetAtTime(380 + v * 22 + (vr.ein.gas ? 300 : 0), t, .08);
-  ton.motor.gain.setTargetAtTime(vr.zustand === "spiel" ? .2 : .05, t, .1);
+  ton.motor.gain.setTargetAtTime(vr.fokus ? 0 : vr.zustand === "spiel" ? .2 : .05, t, .1);
   ton.reifen.gain.setTargetAtTime(vr.zustand === "spiel" ? a.drift * .32 : 0, t, .05);
 }
 // Musik: taxi/musik.mp3 läuft in Dauerschleife (falls vorhanden)
@@ -1808,7 +1859,7 @@ function propsUpdate(dt) {
       p.y += p.vy * dt;
       const h = bodenY(p.x, p.z); if (p.y < h) { if (p.vy < -5) staubPuff(p.x, h + .2, p.z, 3, "#e9e1d2", .6, 2); p.y = h; p.vy *= -.35; p.vx *= .6; p.vz *= .6; p.rx *= .5; p.rz *= .5; }
       o.position.set(p.x, p.y, p.z); o.rotation.set(p.dx, p.a, p.dz); o.scale.setScalar(p.weg > 2.4 ? Math.max(.01, (3 - p.weg) / .6) : 1);
-    } else if (p.weg > 25 && Math.hypot(vr.auto.x - p.x0, vr.auto.z - p.z0) > 50) {
+    } else if (p.weg > 25 && Math.hypot((vr.fokus || vr.auto).x - p.x0, (vr.fokus || vr.auto).z - p.z0) > 50 && !p.getragen) {
       p.fliegt = false; p.x = p.x0; p.z = p.z0; p.y = p.y0; p.dx = p.dz = 0; KOLL.kreise[p.koll].aus = false; p.ein = 0;
       o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(.001);
     } else if (p.ein != null && p.ein < 1) {   // wieder aufgestellt: kurz aufploppen
@@ -1833,7 +1884,7 @@ function taubenBauen() {
   vr.szene.add(vr.taubenMesh, vr.fluegelMesh);
 }
 function taubenUpdate(dt, zeit) {
-  const o = new T.Object3D(), a = vr.auto, v = Math.hypot(a.vx, a.vz);
+  const o = new T.Object3D(), a = vr.fokus || vr.auto, v = Math.hypot(a.vx || 0, a.vz || 0);
   let flatter = false;
   vr.tauben.forEach((t, i) => {
     if (!t.fliegt && v > 3 && Math.hypot(a.x - t.x, a.z - t.z) < 12) {
@@ -1899,7 +1950,9 @@ const PASSANTEN = {
   lehramt: {name: "Lehramtsstudentin", gruppe: [2, 3], tempo: 1.4, klein: true, saetze: ["Ich muss noch Arbeitsblätter laminieren!", "Erstmal Kaffee.", "Das bespreche ich mit meiner Mentorin.", "Gruppenarbeit? Super!"]},
 };
 const PASSANT_GEWICHT = [["furry", 2], ["punk", 3], ["emo", 2], ["metal", 3], ["glatze", 1], ["jura", 3], ["obdachlos", 1], ["pirat", 2], ["lehramt", 4]];
-function passantBauen(typ) {
+function passantBauen(typ, kampf = false, saat = null) {
+  // gleiche Saat = gleiches Aussehen (so sieht ein Passant als Gegner genauso aus wie vorher auf dem Gehweg)
+  const saat0 = saat ?? Math.floor(Math.random() * 1e9); let sd = saat0 >>> 0; const zr = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, wahl = l => l[Math.floor(zr() * l.length)];
   const b = new Bau(), haut = wahl(HAUT);
   // Beine (Glied 3/4, Drehpunkt Hüfte) und Arme (Glied 1/2, Drehpunkt Schulter) bewegen sich beim Gehen
   const bein = (s, farbe, schuh = "#2f3542", y0 = 0) => { b.gelenk(s < 0 ? 3 : 4, s * .13, y0 + .67, 0); b.box(.2, .62, .22, farbe, s * .13, y0 + .36, 0).box(.24, .14, .32, schuh, s * .13, y0 + .07, -.04); b.gelenk(0); };
@@ -1950,7 +2003,7 @@ function passantBauen(typ) {
     arm(-1, pulli); b.zyl(.07, .06, .18, 8, "#f5f5f5", -.4, .8, -.1); arm(1, pulli); b.gelenk(0);   // Kaffeebecher in der Hand
     const haar = wahl(["#6b4426", "#2d1e14", "#d9b26a"]); b.box(.42, .46, .42, haut, 0, 1.68, 0).box(.48, .5, .3, haar, 0, 1.66, .14).box(.48, .12, .48, haar, 0, 1.92, 0);
   }
-  const g = b.figur(.035); g.userData.basis = PASSANTEN[typ].klein ? .8 : 1; g.scale.setScalar(g.userData.basis);
+  const g = kampf ? b.kampfFigur(.035, .7) : b.figur(.035); g.userData.basis = PASSANTEN[typ].klein ? .8 : 1; g.userData.saat = saat0; g.scale.setScalar(g.userData.basis);
   schattenWerfen(g);
   if (g.userData.kontur) g.userData.kontur.visible = (GRAFIK[vr.grafik] || GRAFIK.mittel).kontur;
   return g;
@@ -1973,7 +2026,7 @@ function gehwegZiel(x, z) {
 }
 function passantenUpdate(dt) {
   vr.passanten ??= [];
-  const a = vr.auto, v = Math.hypot(a.vx, a.vz);
+  const a = vr.fokus || vr.auto, zuFuss = !!vr.fokus, v = Math.hypot(a.vx || 0, a.vz || 0);
   // neue Gruppen auf Gehwegen – außer Sichtweite, damit niemand vor der Kamera auftaucht
   if (vr.passanten.length < 34 && Math.random() < dt * 3) {
     for (let versuch = 0; versuch < 8; versuch++) {
@@ -1999,7 +2052,7 @@ function passantenUpdate(dt) {
     const def = PASSANTEN[p.typ], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), boden = bodenY(p.x, p.z), u = p.g.userData.glied;
     let geht = 0;
     // Taxi kommt schnell näher: zur Seite hechten (Crazy-Taxi-Stil)
-    if (!p.sprung && !p.weg && d < 7.5 && v > 6 && Math.abs(a.y - boden) < 3) {
+    if (!zuFuss && !p.sprung && !p.weg && d < 7.5 && v > 6 && Math.abs(a.y - boden) < 3) {
       const ux = -a.vz / v, uz = a.vx / v, sd = (dx * ux + dz * uz) >= 0 ? 1 : -1;
       p.sprung = 1.1; p.vy = 5.5; p.svx = ux * sd * 6.5; p.svz = uz * sd * 6.5; p.rot = 0; p.th = Math.atan2(-p.svx, -p.svz);
       if (vr.passantRuf <= 0) { vr.passantRuf = 2.5; sprechblase(`${def.name}: „${wahl(["Hey!", "Woah!", "Pass doch auf!", "Uff!", "Spinnst du?!"])}“`); }
@@ -2012,8 +2065,17 @@ function passantenUpdate(dt) {
       if (p.sprung <= 0) { p.y = 0; p.rot = 0; p.sprung = 0; staubPuff(p.x, bodenY(p.x, p.z) + .2, p.z, 4, "#e9e1d2", .6, 2); }
     } else if (!def.sitzt && !p.weg) {
       // langsames Taxi: Platz machen statt durchgefahren zu werden
-      if (d < 2.9 && v > .5) { const l = d || 1, nx = a.x + dx / l * 2.9, nz = a.z + dz / l * 2.9; if (!hindernisBei(nx, nz, bodenY(nx, nz), .3)) { p.x = nx; p.z = nz; } }
-      if (p.wende > 0) { p.wende -= dt; p.th += winkelDiff(p.th, p.wendeZiel) * Math.min(1, 9 * dt); }
+      if (!zuFuss && d < 2.9 && v > .5) { const l = d || 1, nx = a.x + dx / l * 2.9, nz = a.z + dz / l * 2.9; if (!hindernisBei(nx, nz, bodenY(nx, nz), .3)) { p.x = nx; p.z = nz; } }
+      const fl = vr.fluchtVon, fd = fl ? Math.hypot(p.x - fl.x, p.z - fl.z) : 1e9;
+      if (fl && fd < 34) {   // Schlägerei in der Nähe: wegrennen
+        let zi = Math.atan2(-(p.x - fl.x), -(p.z - fl.z));   // Blickrichtung weg von der Schlägerei
+        for (const dw of [0, .8, -.8, 1.6, -1.6]) { const w = zi + dw, nx = p.x - Math.sin(w) * .9, nz = p.z - Math.cos(w) * .9; if (!hindernisBei(nx, nz, bodenY(nx, nz), .3) && wasserBei(nx, nz) == null) { zi = w; break; } }
+        p.th += winkelDiff(p.th, zi) * Math.min(1, 8 * dt); const nx = p.x - Math.sin(p.th) * 3.8 * dt, nz = p.z - Math.cos(p.th) * 3.8 * dt;
+        if (!hindernisBei(nx, nz, bodenY(nx, nz), .28)) { p.x = nx; p.z = nz; geht = 3.8 / p.tempo; }
+        if (!p.panik) { p.panik = true; p.winken = 0; }
+        if (fd > 30 && !p.weg) p.weg = .001;
+      }
+      else if (p.wende > 0) { p.wende -= dt; p.th += winkelDiff(p.th, p.wendeZiel) * Math.min(1, 9 * dt); }
       else if (p.halt > 0) p.halt -= dt;
       else {
         const z = gehwegZiel(p.x, p.z);
@@ -2047,7 +2109,7 @@ function passantenUpdate(dt) {
     const schwung = geht ? Math.sin(p.phase) * .62 * Math.min(1, geht * 1.5) : 0;
     p.winken = Math.max(0, p.winken - dt);
     u.x = lerp(u.x, schwung, Math.min(1, 14 * dt));
-    if (p.sprung > 0) { u.y = 2.6 + Math.sin(vr.uhr * 30) * .3; u.z = 2.6 - Math.sin(vr.uhr * 30) * .3; u.w = .45; }
+    if (p.sprung > 0 || p.panik) { u.y = 2.6 + Math.sin(vr.uhr * 30) * .3; u.z = 2.6 - Math.sin(vr.uhr * 30) * .3; u.w = p.sprung > 0 ? .45 : 0; }
     else { u.y = lerp(u.y, def.sitzt ? .15 : 0, Math.min(1, 10 * dt)); u.z = lerp(u.z, p.winken > 0 ? 2.5 + Math.sin(vr.uhr * 14) * .4 : def.sitzt ? .15 : 0, Math.min(1, 10 * dt)); u.w = lerp(u.w, 0, Math.min(1, 10 * dt)); }
     // Ein- und Ausblenden
     if (p.weg) { p.weg += dt; if (p.weg > .45) p.entfernen = true; }
@@ -2189,9 +2251,9 @@ function fahrtUpdate(dt) {
   if (d < (mag ? 16 : 9) && v < (mag ? 16 : 5.5) && a.boden && !vr.einsteiger) {
     const fahrgeld = Math.round(4 + f.weit * .03), anteil = f.rest / f.limit, extra = vr.fae?.id === "puenktlich" ? 1.6 : 1;
     const bonus = Math.round((anteil >= .5 ? 7 : anteil >= .2 ? 4 : 1) * extra), text = anteil >= .5 ? "Blitzschnell!" : anteil >= .2 ? "Gut gefahren!" : "Na endlich …";
-    vr.geld += fahrgeld; if (vr.modus !== "frei") vr.zeit += bonus; vr.statistik.fahrten++;
+    vr.geld += fahrgeld; if (!ohneUhr()) vr.zeit += bonus; vr.statistik.fahrten++;
     tonEffekt("kasse"); aussteigen(true); staubPuff(a.x, a.y + .4, a.z, 10, "#ffe14d", .7, 5);
-    meldungZeigen(`${text} <b>+${fahrgeld} €</b>${vr.modus === "frei" ? "" : ` · <b>+${bonus} s</b>`}`, anteil >= .5 ? "gruen" : "gelb");
+    meldungZeigen(`${text} <b>+${fahrgeld} €</b>${ohneUhr() ? "" : ` · <b>+${bonus} s</b>`}`, anteil >= .5 ? "gruen" : "gelb");
     fahrtEnde();
   } else if (f.rest <= 0) { meldungZeigen("„Zu langsam – ich steig aus!“", "rot"); if (a.boden) aussteigen(false); else if (vr.fahrtGast) { entsorgen(vr.fahrtGast.g); vr.fahrtGast = null; } fahrtEnde(); }
 }
@@ -2333,7 +2395,7 @@ function pfoteGeo() {   // Münze mit Pfotenabdruck
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); g.rotateX(Math.PI / 2); return g;
 }
 function pfotenPruefen(dt) {
-  const a = vr.auto, ps = vr.welt.pfoten || [];
+  const a = vr.auto, ps = vr.welt.pfoten || []; if (vr.fokus) { for (const p of ps) if (!p.hab && p.weg == null) { p.g.rotation.y += dt * 2; } return; }
   for (const p of ps) {
     if (p.weg != null) {   // Einsammel-Animation
       p.weg += dt; const f = p.weg / .45; p.g.rotation.y += dt * 22; p.g.scale.setScalar(f < .3 ? 1 + f * 2.6 : Math.max(.001, 1.8 * (1 - (f - .3) / .7))); p.g.children[1].visible = false;
@@ -2400,7 +2462,7 @@ function staubUpdate(dt) {
 
 // ----- Springen: immer Doppelsprung, mit Dreifachsprung-Fähigkeit ein dritter -----
 function springen() {
-  const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch) return;
+  const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch || vr.fokus) return;
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
   a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
   if (a.wallrun) {   // Absprung von der Wand beim Wallrun
@@ -2454,11 +2516,12 @@ function karteHintergrund() {
   return {c, X, Z, s};
 }
 function karteZeichnen() {
-  const cv = $("#vrKarte"), g = cv.getContext("2d"), {c, X, Z, s} = vr.karteBg ??= karteHintergrund(), a = vr.auto, R = cv.width / 2, zoom = R / 140;
+  const cv = $("#vrKarte"), g = cv.getContext("2d"), {c, X, Z, s} = vr.karteBg ??= karteHintergrund(), a = vr.fokus || vr.auto, R = cv.width / 2, zoom = R / 140;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
   g.save(); g.beginPath(); g.arc(R, R, R - 2, 0, 7); g.clip(); g.fillStyle = "#3d5a35"; g.fillRect(0, 0, cv.width, cv.height);
   g.translate(R, R); g.rotate(a.th); g.scale(zoom / s, zoom / s); g.translate(-X(a.x), -Z(a.z)); g.drawImage(c, 0, 0);
   for (const f of vr.fahrgaeste) { g.fillStyle = f.farbe; g.strokeStyle = "#111"; g.lineWidth = 2 * s / zoom; g.beginPath(); g.arc(X(f.x), Z(f.z), 5 * s / zoom, 0, 7); g.fill(); g.stroke(); }
+  if (vr.modus === "kampf" && window.KAMPF) window.KAMPF.karte(g, X, Z, s, zoom);   // Bosse, Gegner, geparkter Volvo
   g.restore();
   if (vr.fahrt) {   // Ziel: auf der Karte oder am Rand
     const dx = vr.fahrt.ziel.x - a.x, dz = vr.fahrt.ziel.z - a.z, c2 = Math.cos(a.th), s2 = Math.sin(a.th);
@@ -2475,7 +2538,7 @@ function hudUpdate() {
   const ge = $("#vrGeld"), alt = vr.geldAnz ?? vr.geld; vr.geldAnz = vr.geld > alt ? Math.min(vr.geld, alt + Math.max(1, (vr.geld - alt) * .18)) : vr.geld;
   if (vr.geld > (vr.geldZiel ?? vr.geld)) { ge.classList.remove("plus"); void ge.offsetWidth; ge.classList.add("plus"); } vr.geldZiel = vr.geld;
   ge.textContent = `${Math.round(vr.geldAnz)} €`;
-  const z = Math.max(0, vr.zeit), frei = vr.modus === "frei"; const uhr = Math.floor(vr.fahrzeit || 0); $("#vrZeit").textContent = frei ? `⏱ ${Math.floor(uhr / 60)}:${String(uhr % 60).padStart(2, "0")}` : z >= 60 ? `${Math.floor(Math.ceil(z) / 60)}:${String(Math.ceil(z) % 60).padStart(2, "0")}` : Math.ceil(z); $("#vrZeit").classList.toggle("knapp", !frei && z < 10);
+  const z = Math.max(0, vr.zeit), frei = ohneUhr(); const uhr = Math.floor(vr.fahrzeit || 0); $("#vrZeit").textContent = frei ? `⏱ ${Math.floor(uhr / 60)}:${String(uhr % 60).padStart(2, "0")}` : z >= 60 ? `${Math.floor(Math.ceil(z) / 60)}:${String(Math.ceil(z) % 60).padStart(2, "0")}` : Math.ceil(z); $("#vrZeit").classList.toggle("knapp", !frei && z < 10);
   if (!frei && vr.zeit > (vr.zeitAlt ?? vr.zeit) + .5) { const ze = $("#vrZeit"); ze.classList.remove("bonus"); void ze.offsetWidth; ze.classList.add("bonus"); } vr.zeitAlt = vr.zeit;
   $("#vrTacho").textContent = Math.round(v * 3.6);
   const pz = $("#vrPfoten"); if (pz && vr.welt?.pfoten) { const n = vr.welt.pfoten.filter(p => p.hab).length; pz.textContent = `🐾 ${n}/${vr.welt.pfoten.length}`; pz.classList.toggle("alle", n >= vr.welt.pfoten.length); }
@@ -2506,15 +2569,58 @@ function linienZeichnen() {
   }
 }
 
+// ----- Controller (Xbox / PlayStation, Standard-Belegung der Gamepad-API) -----
+const PAD = {gp: null, jetzt: [], alt: [], achsen: [0, 0, 0, 0], trigger: [0, 0], art: "xbox", aktiv: false, navT: 0};
+const KN = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, HOCH: 12, RUNTER: 13, LINKS: 14, RECHTS: 15};
+function padUpdate() {
+  PAD.alt = PAD.jetzt; PAD.jetzt = []; PAD.gp = null;
+  let liste = []; try { liste = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch {}
+  for (const g of liste) if (g && g.connected) { PAD.gp = g; break; }
+  const g = PAD.gp; if (!g) { PAD.achsen = [0, 0, 0, 0]; PAD.trigger = [0, 0]; return; }
+  for (let i = 0; i < g.buttons.length; i++) PAD.jetzt[i] = !!(g.buttons[i].pressed || g.buttons[i].value > .5);
+  PAD.trigger = [g.buttons[6]?.value || 0, g.buttons[7]?.value || 0];
+  const tz = v => Math.abs(v) < .2 ? 0 : (v - Math.sign(v) * .2) / .8;   // tote Zone gegen Driften der Sticks
+  PAD.achsen = [tz(g.axes[0] || 0), tz(g.axes[1] || 0), tz(g.axes[2] || 0), tz(g.axes[3] || 0)];
+  PAD.art = /xbox|045e|xinput/i.test(g.id) ? "xbox" : /054c|playstation|dualshock|dualsense|sony|wireless controller/i.test(g.id) ? "ps" : "xbox";   // Sony-Controller melden sich oft nur als „Wireless Controller“
+  if (PAD.jetzt.some(Boolean) || PAD.achsen.some(Boolean)) { if (!PAD.aktiv) { PAD.aktiv = true; document.body.classList.add("pad"); } }
+}
+const padDruck = i => !!PAD.jetzt[i] && !PAD.alt[i];
+const padHalt = i => !!PAD.jetzt[i];
+function padRumpeln(stark = .5, schwach = .3, ms = 120) { try { PAD.gp?.vibrationActuator?.playEffect?.("dual-rumble", {duration: ms, startDelay: 0, strongMagnitude: stark, weakMagnitude: schwach}); } catch {} }
+// Tastensymbol passend zum Gerät (PlayStation-Formen, Xbox-Buchstaben oder Tastatur)
+const TASTEN_SYMBOL = {A: ["A", "✕", "Leertaste"], B: ["B", "○", "E"], X: ["X", "□", "J"], Y: ["Y", "△", "K"], LB: ["LB", "L1", "Shift"], RB: ["RB", "R1", "Tab"], LT: ["LT", "L2", "S"], RT: ["RT", "R2", "Q"],
+  START: ["☰", "OPTIONS", "Esc"], BACK: ["⧉", "SHARE", "B"], HOCH: ["▲", "▲", "1"], LINKS: ["◀", "◀", "2"], RECHTS: ["▶", "▶", "3"], RUNTER: ["▼", "▼", "4"]};
+function taste(k, tastatur) { const t = TASTEN_SYMBOL[k] || [k, k, k]; const pad = PAD.aktiv; const txt = pad ? (PAD.art === "ps" ? t[1] : t[0]) : (tastatur || t[2]); return `<span class="vr-taste ${pad ? PAD.art : "tast"} t-${k}">${esc(txt)}</span>`; }
+
 // ----- Eingabe -----
 const tasten = new Set(), touch = new Set();
 function eingabeLesen() {
-  const t = k => tasten.has(k);
+  const t = k => tasten.has(k), ax = PAD.achsen, tr = PAD.trigger;
   const links = t("ArrowLeft") || t("KeyA") || touch.has("links"), rechts = t("ArrowRight") || t("KeyD") || touch.has("rechts");
-  vr.ein = {gas: t("ArrowUp") || t("KeyW") || touch.has("gas") ? 1 : 0, bremse: t("ArrowDown") || t("KeyS") || touch.has("bremse") ? 1 : 0,
-    lenk: (links ? 1 : 0) - (rechts ? 1 : 0), drift: false, boost: t("ShiftLeft") || t("ShiftRight") || touch.has("boost")};
+  const lenkPad = -ax[0] - (padHalt(KN.LINKS) ? -1 : 0) - (padHalt(KN.RECHTS) ? 1 : 0);
+  vr.ein = {gas: Math.max(t("ArrowUp") || t("KeyW") || touch.has("gas") ? 1 : 0, tr[1] > .08 ? Math.min(1, tr[1] * 1.15) : 0), bremse: Math.max(t("ArrowDown") || t("KeyS") || touch.has("bremse") ? 1 : 0, tr[0] > .08 ? Math.min(1, tr[0] * 1.15) : 0),
+    lenk: kl((links ? 1 : 0) - (rechts ? 1 : 0) + lenkPad, -1, 1), drift: false, boost: t("ShiftLeft") || t("ShiftRight") || touch.has("boost") || padHalt(KN.X)};
+}
+// Controller-Knöpfe beim Fahren: A springen, X Boost (gehalten), RB Fähigkeit, B Hupe, ☰ Pause, ⧉ Karte, ▲ Kamera
+function padFahren() {
+  if (!PAD.gp) return;
+  if (padDruck(KN.A)) springen();
+  if (padDruck(KN.RB)) faehigkeitAusloesen();
+  if (padDruck(KN.B)) { tonEffekt("hupe"); if (Math.random() < .3) setTimeout(() => tonEffekt("miau"), 250); }
+  if (padDruck(KN.HOCH)) vr.kamNah = !vr.kamNah;
+  if (padDruck(KN.BACK) && ohneUhr()) karteUmschalten();
+  if (padDruck(KN.Y) && vr.modus === "kampf") window.KAMPF?.aussteigen();
+  if (padDruck(KN.START)) pause(true);
 }
 function tasteRunter(e) {
+  if (PAD.aktiv) { PAD.aktiv = false; document.body.classList.remove("pad"); }
+  if (vr.fokus && vr.zustand === "spiel") {   // Straßenkampf zu Fuß: die Katze hat eigene Tasten
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) e.preventDefault();
+    if (e.code === "Escape" || e.code === "KeyP") { pause(true); return; }
+    if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(true); }
+    tasten.add(e.code); return;
+  }
+  if (e.code === "KeyF" && vr.modus === "kampf" && vr.zustand === "spiel" && !e.repeat) { window.KAMPF?.aussteigen(); return; }
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && vr.zustand === "spiel") e.preventDefault();
   if ((e.code === "Escape" || e.code === "KeyP") && vr.zustand === "karte") { pause(false); return; }
   if (e.code === "Escape" || e.code === "KeyP") { if (vr.zustand === "spiel") pause(true); else if (vr.zustand === "pause") pause(false); return; }
@@ -2525,7 +2631,7 @@ function tasteRunter(e) {
   if (e.code === "KeyC") vr.kamNah = !vr.kamNah;
   if (e.code === "KeyE" && !e.repeat) faehigkeitAusloesen();
   if ((e.code === "Space" || e.code === "KeyQ" || e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
-  if (e.code === "KeyT" && !e.repeat && vr.modus === "frei" && (vr.zustand === "spiel" || vr.zustand === "karte")) karteUmschalten();
+  if (e.code === "KeyT" && !e.repeat && ohneUhr() && (vr.zustand === "spiel" || vr.zustand === "karte")) karteUmschalten();
   tasten.add(e.code);
 }
 const tasteHoch = e => tasten.delete(e.code);
@@ -2538,9 +2644,14 @@ function schleife(jetzt) {
   const echt = Math.min(.05, (jetzt - (vr.letzt || jetzt)) / 1000); vr.letzt = jetzt;
   const lupe = vr.zeitlupe > 0 ? .35 : 1, dt = echt * lupe, dtAuto = echt * (vr.zeitlupe > 0 ? .8 : 1);
   vr.uhr += dt;
-  const a = vr.auto;
-  if (vr.zustand === "spiel") {
-    eingabeLesen();
+  padUpdate(); if (vr.zustand !== "spiel") padMenue();
+  const a = vr.auto, zuFuss = vr.zustand === "spiel" && vr.modus === "kampf" && !!window.KAMPF?.zuFuss;
+  if (zuFuss) {   // Straßenkampf: die Katze ist zu Fuß unterwegs, der Volvo parkt
+    window.KAMPF.update(echt);
+    vr.fahrzeit = (vr.fahrzeit || 0) + echt; vr.combo.t -= dt;
+    passantenUpdate(dt); gaesteAnimieren(dt);
+  } else if (vr.zustand === "spiel") {
+    eingabeLesen(); padFahren(); if (vr.zustand !== "spiel") return;
     const fa = vr.fae, fx_ = {nitro: fa?.id === "nitro", panzer: fa?.id === "panzer"};
     if (fa) fa.cd = Math.max(0, fa.cd - echt);
     vr.zeitlupe = Math.max(0, (vr.zeitlupe || 0) - echt); a.schweben = Math.max(0, (a.schweben || 0) - echt); a.geist = Math.max(0, (a.geist || 0) - echt);
@@ -2579,18 +2690,18 @@ function schleife(jetzt) {
     const z = vr.welt.zug; if (z && z.teile.length && Math.hypot(a.x - z.teile[4][0], a.z - z.teile[4][1]) < 34 && !(a.geist > 0)) {
       for (const [px, pz] of z.teile) { const d = Math.hypot(a.x - px, a.z - pz); if (d < 3.4 && Math.abs(a.y - z.y) < 4.5) { const nx = (a.x - px) / (d || 1), nz = (a.z - pz) / (d || 1); a.x += nx * (3.4 - d); a.z += nz * (3.4 - d); a.vx = nx * 18 + z.vx; a.vz = nz * 18 + z.vz; if (!z.getroffen) { tonEffekt("crash", 30); vr.wackeln = 1; trick("VOM ZUG ERWISCHT", 0); } z.getroffen = 2; } }
     }
-    if (vr.modus !== "frei") vr.zeit -= dt;
+    if (!ohneUhr()) vr.zeit -= dt;
     vr.fahrzeit = (vr.fahrzeit || 0) + echt;
-    fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); passantenUpdate(dt); gaesteAnimieren(dt);
-    if (vr.modus !== "frei" && vr.zeit <= 0) spielEnde();
+    if (vr.modus !== "kampf") { fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); } passantenUpdate(dt); gaesteAnimieren(dt);
+    if (!ohneUhr() && vr.zeit <= 0) spielEnde();
   }
   if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); staubUpdate(dt); }
-  autoZeichnen(echt); kameraUpdate(echt);
+  autoZeichnen(echt); kameraUpdate(echt); if (vr.modus === "kampf" && window.KAMPF && vr.zustand !== "menue") window.KAMPF.zeichnen(echt);
   kachelnSichtbar();
   const hs = vr.kam.far * .92; for (const h of [vr.himmel.himmel, vr.himmel.wolken]) { h.position.copy(vr.kam.position); h.scale.setScalar(hs); }
   vr.himmel.wolken.rotation.y += dt * .004; vr.himmel.himmel.material.uniforms.zeit.value = vr.uhr;
   if (vr.sonne?.castShadow) {   // Schattenkamera folgt dem Auto (in Texel-Schritten, damit Schatten nicht flimmern)
-    const a = vr.auto, st = 190 / 2048, x = Math.round(a.x / st) * st, z = Math.round(a.z / st) * st, y = a.y;
+    const a = vr.fokus || vr.auto, st = 190 / 2048, x = Math.round(a.x / st) * st, z = Math.round(a.z / st) * st, y = a.y;
     vr.sonne.target.position.set(x, y, z); vr.sonne.position.set(x + SONNE_DIR[0] * 300, y + SONNE_DIR[1] * 300, z + SONNE_DIR[2] * 300); vr.sonne.target.updateMatrixWorld();
   }
   vr.renderer.render(vr.szene, vr.kam);
@@ -2632,7 +2743,7 @@ function weltAnimieren(dt) {
     });
   }
   for (const p of w.katzen || []) {
-    const a = vr.auto, d = Math.hypot(a.x - p.x, a.z - p.z), k = p.katze.userData;
+    const a = vr.fokus || vr.auto, d = Math.hypot(a.x - p.x, a.z - p.z), k = p.katze.userData;
     if (d > 160) continue;
     if (d < 60) { const ziel = Math.atan2(-(a.x - p.x), -(a.z - p.z)); let dw = ziel - p.g.rotation.y; dw -= Math.round(dw / (2 * Math.PI)) * 2 * Math.PI; p.g.rotation.y += dw * Math.min(1, dt * 2); }
     if (k.schwanz) k.schwanz.rotation.y = Math.sin(vr.uhr * 2.2 + p.x) * .5;
@@ -2731,6 +2842,7 @@ function kameraUpdate(dt) {
     const w = vr.uhr * .05, [mx, mz] = W.orte["Stiftskirche"];
     k.position.set(mx + Math.cos(w) * 230, 85, mz + Math.sin(w) * 200); k.lookAt(mx, 8, mz); k.fov = 55; k.updateProjectionMatrix(); return;
   }
+  if (vr.fokus && window.KAMPF) { window.KAMPF.kamera(dt); return; }   // Straßenkampf zu Fuß: eigene Kamera
   if (vr.platsch > 0 && vr.kamPos) { k.lookAt(a.x, a.y, a.z); return; }   // beim Platscher bleibt die Kamera oben
   const v = Math.hypot(a.vx, a.vz), fx = -Math.sin(a.th), fz = -Math.cos(a.th);
   vr.kamTh = vr.kamTh == null ? a.th : vr.kamTh + winkelDiff(vr.kamTh, a.th) * Math.min(1, 4.2 * dt);
@@ -2826,7 +2938,7 @@ function menueZeigen(art, daten = {}) {
       <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Schicht starten 🚕</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${vr.modus === "frei" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}<button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${vr.modus === "frei" ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button>` : ""}${ohneUhr() ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}<button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
   } else if (art === "ende") {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
@@ -2837,8 +2949,19 @@ function menueZeigen(art, daten = {}) {
   }
 }
 function menueAktualisieren() { if (vr.menueArt === "start" && vr.zustand === "menue") menueZeigen("start"); }
+// Straßenkampf liegt in einer eigenen Datei und wird erst geladen, wenn man ihn spielt
+function kampfLaden() {
+  return window.KAMPF ? Promise.resolve() : new Promise((ok, fehler) => {
+    const sc = document.createElement("script"); sc.src = `taxi/kampf.js${V ? "?v=" + V : ""}`; sc.onload = () => window.KAMPF ? ok() : fehler(new Error("kampf")); sc.onerror = fehler; document.body.appendChild(sc);
+  });
+}
 function spielStarten() {
-  tonStart();
+  if ((vr.modusWahl || "arcade") === "kampf" && !window.KAMPF) {
+    const b = document.querySelector('[data-vr="start"]'); if (b) { b.disabled = true; b.textContent = "Lädt Straßenkampf …"; }
+    kampfLaden().then(() => spielStarten()).catch(() => { if (b) { b.disabled = false; b.textContent = "Schicht starten 🚕"; } meldungZeigen("Der Straßenkampf konnte nicht geladen werden – prüf die Verbindung.", "rot"); });
+    return;
+  }
+  tonStart(); window.KAMPF?.beenden();
   const karte = gewaehlteKarte();
   vr.fae = karte ? {id: faehigkeitFuer(karte), karte, cd: 0} : null;
   const fk = $("#vrFae");
@@ -2857,15 +2980,15 @@ function spielStarten() {
   for (const f of vr.fahrgaeste || []) entsorgen(f.g);
   vr.fahrgaeste = []; fahrtEnde();
   tasten.clear(); touch.clear();
-  vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.activeElement?.blur?.(); document.body.classList.toggle("frei", vr.modus === "frei");
+  vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.activeElement?.blur?.(); document.body.classList.toggle("frei", ohneUhr());
   musikSpielen(true);
   const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" :  " · <b>Leertaste</b> springt (2×)";
-  meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
-  tonEffekt("miau"); setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
+  if (vr.modus !== "kampf") meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
+  tonEffekt("miau"); if (vr.modus === "kampf") window.KAMPF.starten(); else setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
 }
 function spielEnde() {
-  vr.zustand = "ende"; fahrtEnde(); gaesteAufraeumen();
-  const geld = vr.geld, frei = vr.modus === "frei", dauer = vr.fahrzeit || (performance.now() - vr.startUhr) / 1000;
+  vr.zustand = "ende"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden();
+  const geld = vr.geld, frei = ohneUhr(), dauer = vr.fahrzeit || (performance.now() - vr.startUhr) / 1000;
   if (frei) { musikSpielen(true); menueZeigen("ende", {...vr.statistik, geld, frei, dauer}); return; }
   const rekord = lsGet(rekordKey(vr.modus), 0), neuerRekord = geld > rekord;
   if (neuerRekord) lsSet(rekordKey(vr.modus), geld);
@@ -2884,7 +3007,7 @@ function spielEnde() {
 }
 function pause(an) {
   if (an && vr.zustand === "spiel") { vr.zustand = "pause"; menueZeigen("pause"); ton.ctx?.suspend?.(); musik.el?.pause(); }
-  else if (!an && (vr.zustand === "pause" || vr.zustand === "karte")) { vr.zustand = "spiel"; document.activeElement?.blur?.(); $("#vrMenue").hidden = true; tasten.clear(); touch.clear(); ton.ctx?.resume?.(); musikSpielen(true); vr.letzt = 0; }
+  else if (!an && (vr.zustand === "pause" || vr.zustand === "karte")) { const km = $("#kampfMenue"); if (km) km.hidden = true; vr.zustand = "spiel"; document.activeElement?.blur?.(); $("#vrMenue").hidden = true; tasten.clear(); touch.clear(); ton.ctx?.resume?.(); musikSpielen(true); vr.letzt = 0; }
 }
 function groesse() {
   if (!vr.renderer) return;
@@ -2900,7 +3023,7 @@ async function taxiStarten() {
   vr.fahrerSkin = UEBERGABE?.skin && SKINS[UEBERGABE.skin === "volvo" ? "standard" : UEBERGABE.skin] ? UEBERGABE.skin : "standard";
   const lade = $("#vrLaden");
   musikVorbereiten();
-  $("#vrKarte").addEventListener("click", () => { if (vr.modus === "frei" && vr.zustand === "spiel") karteUmschalten(); });
+  $("#vrKarte").addEventListener("click", () => { if (ohneUhr() && vr.zustand === "spiel") karteUmschalten(); });
   // Bedienung
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-vr],[data-karte],[data-fahrer],[data-grafik],[data-musik],[data-modus]"); if (!b) return;
@@ -2911,7 +3034,9 @@ async function taxiStarten() {
     if (b.hasAttribute("data-musik")) { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(true); menueZeigen("start"); return; }
     const was = b.dataset.vr;
     if (was === "start") spielStarten(); else if (was === "pause") pause(true); else if (was === "weiter") pause(false);
-    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); menueZeigen("start"); musikSpielen(true); }
+    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); menueZeigen("start"); musikSpielen(true); }
+    else if (was === "kampfskills") window.KAMPF?.menue("skills");
+    else if (was === "kampfhilfe") window.KAMPF?.menue("hilfe");
     else if (was === "fae") faehigkeitAusloesen();
     else if (was === "karte") { vr.zustand = "karte"; menueZeigen("karte"); }
     else if (was === "tp") teleport(b.dataset.ort);
@@ -2950,8 +3075,33 @@ async function taxiStarten() {
   vr.zustand = "menue"; menueZeigen("start");
   vr.raf = requestAnimationFrame(schleife);
 }
+// ----- Menüs mit dem Controller bedienen: Steuerkreuz/Stick wählt, A bestätigt, B zurück -----
+function padMenue() {
+  if (!PAD.gp) return;
+  const boxen = [...document.querySelectorAll("#kampfMenue:not([hidden]), #vrMenue:not([hidden])")]; const box = boxen[boxen.length - 1]; if (!box) return;
+  const ziele = [...box.querySelectorAll("button:not([disabled]), a.vr-grau, a.vr-los, [data-pad]")].filter(e => e.offsetParent !== null);
+  if (!ziele.length) return;
+  let akt = ziele.includes(document.activeElement) ? document.activeElement : null;
+  if (!akt && (PAD.achsen.some(Boolean) || PAD.jetzt.some(Boolean))) { akt = box.querySelector(".vr-los:not([disabled]), [data-pad].an, [data-pad]") || ziele[0]; akt.focus({preventScroll: true}); akt.classList.add("pad-fokus"); return; }
+  PAD.navT = Math.max(0, PAD.navT - 1 / 60);
+  let dx = (padDruck(KN.RECHTS) ? 1 : 0) - (padDruck(KN.LINKS) ? 1 : 0), dy = (padDruck(KN.RUNTER) ? 1 : 0) - (padDruck(KN.HOCH) ? 1 : 0);
+  if (!dx && !dy && PAD.navT <= 0) { const [sx, sy] = PAD.achsen; if (Math.abs(sx) > .6 || Math.abs(sy) > .6) { if (Math.abs(sx) > Math.abs(sy)) dx = Math.sign(sx); else dy = Math.sign(sy); PAD.navT = .22; } }
+  if (!PAD.achsen[0] && !PAD.achsen[1]) PAD.navT = 0;
+  if ((dx || dy) && akt) {
+    const r0 = akt.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let best = null, bw = 1e9;
+    for (const e of ziele) { if (e === akt) continue; const r = e.getBoundingClientRect(), ex = r.left + r.width / 2 - cx, ey = r.top + r.height / 2 - cy;
+      const haupt = dx ? ex * dx : ey * dy, neben = dx ? Math.abs(ey) : Math.abs(ex); if (haupt <= 4) continue; const w = haupt + neben * 2.2; if (w < bw) { bw = w; best = e; } }
+    if (best) { akt.classList.remove("pad-fokus"); best.focus({preventScroll: true}); best.classList.add("pad-fokus"); best.scrollIntoView({block: "nearest", inline: "nearest"}); best.dispatchEvent(new CustomEvent("padfokus", {bubbles: true})); }
+  }
+  if (padDruck(KN.A) && akt) akt.click();
+  if (padDruck(KN.B) || padDruck(KN.START)) {
+    if (box.id === "kampfMenue") window.KAMPF?.menueZurueck();
+    else if (vr.zustand === "pause" || vr.zustand === "karte") pause(false);
+  }
+  if (padDruck(KN.LB) || padDruck(KN.RB)) box.dispatchEvent(new CustomEvent("padreiter", {detail: padDruck(KN.RB) ? 1 : -1}));
+}
 // nur für Tests
-window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, naechsteStrasse, wasserBei, kollNahe, dachHoehe, gelaende, dachBei, gehwegZiel, staubPuff, einsteigen, aussteigen, hindernisBei, kamSicht, get T() { return T; }};
+window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, PAD, KN, kampfLaden, naechsteStrasse, wasserBei, kollNahe, dachHoehe, gelaende, dachBei, gehwegZiel, staubPuff, einsteigen, aussteigen, hindernisBei, kamSicht, get T() { return T; }};
 taxiStarten();
 
 // ---------- Große Karte (Freie Fahrt): zu wichtigen Orten teleportieren ----------
@@ -2997,6 +3147,7 @@ function teleport(ort, x, z) {
   const p = strassenPunkt(x, z); if (!p) return;
   const a = vr.auto; Object.assign(a, autoNeu(p.x, p.z, p.th)); a.sicher = {x: p.x, z: p.z, th: p.th}; vr.verlauf.length = 0; vr.platsch = 0;
   if (vr.auto3d) vr.auto3d.pitch = 0;
+  window.KAMPF?.nachTeleport();
   pause(false); effekt("zeitsprung"); tonEffekt("kraft"); vr.kamPos = null; vr.kamTh = null; staubPuff(p.x, bodenY(p.x, p.z) + .4, p.z, 10, "#c9f2ff", 1, 4, 2);
   meldungZeigen(ort ? `Teleportiert: <b>${esc(ort === "Alter Botanischer Garten" ? "Pippin im Botanischen Garten" : ort)}</b>` : "Teleportiert!", "gruen");
 }
