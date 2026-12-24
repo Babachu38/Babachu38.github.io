@@ -176,7 +176,10 @@ function kontoKonflikt(server) {
 // ----- Öffentliches Profil -----
 async function kontoProfilSenden(sofort) {
   if (!ko.user || !ko.profil || typeof fMeinProfil !== "function") return;
-  if (!sofort && Date.now() - ko.profilZeit < 30000) return;
+  if (!sofort && Date.now() - ko.profilZeit < 30000) {   // gerade erst gesendet → Änderung kurz danach nachreichen (z. B. fürs Zimmer-Wallpaper)
+    if (!ko.profilNach) ko.profilNach = setTimeout(() => { ko.profilNach = null; kontoProfilSenden(); }, 30000 - (Date.now() - ko.profilZeit) + 500);
+    return;
+  }
   ko.profilZeit = Date.now();
   try { if (typeof gLaden === "function") await gLaden(); } catch {}
   const me = typeof fStand === "function" ? fStand() : {};

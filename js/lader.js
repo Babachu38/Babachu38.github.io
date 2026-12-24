@@ -73,6 +73,40 @@ document.addEventListener("click", async e => {
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
   window.kspielOeffnen?.(b.dataset.kspiel);
 }, true);
+// ---------- Wallpaper-Modus (Wallpaper Engine): ?wallpaper=zimmer&name=Spieler zeigt das Katzenzimmer aus dem öffentlichen Profil ----------
+const WALLPAPER = (() => {
+  try { const q = new URLSearchParams(location.search); return q.get("wallpaper") === "zimmer" ? {name: (q.get("name") || "").trim().slice(0, 20), drehen: q.get("drehen") !== "0"} : null; } catch { return null; }
+})();
+if (WALLPAPER) {
+  document.documentElement.classList.add("wallpaper-modus");
+  window.krDrehen = WALLPAPER.drehen;
+  document.addEventListener("DOMContentLoaded", wallpaperStart);
+}
+async function wallpaperStart() {
+  const hinweis = text => {
+    let e = document.getElementById("wpHinweis");
+    if (!e) { e = document.createElement("p"); e.id = "wpHinweis"; document.body.append(e); }
+    e.textContent = text; e.hidden = !text;
+  };
+  if (!WALLPAPER.name) return hinweis("Trag in den Wallpaper-Einstellungen deinen Spielernamen ein.");
+  if (typeof kontoAktiv === "function" && !kontoAktiv()) return hinweis("Accounts sind auf der Seite gerade nicht eingerichtet.");
+  let zuletzt = "", stunde = -1, offen = false;
+  const holen = async () => {
+    let p;
+    try { p = await kontoRpc("profil_holen", {p_name: WALLPAPER.name}); } catch { if (!offen) hinweis("Keine Verbindung – neuer Versuch in 5 Minuten …"); return; }
+    if (!p) { if (!offen) hinweis(`Kein öffentliches Profil „${WALLPAPER.name}“ gefunden. Prüf den Namen und ob dein Profil öffentlich ist.`); return; }
+    const d = p.daten || {}, gast = {name: p.name, raum: d.raum, vitrine: d.vitrine};
+    const sig = JSON.stringify([d.raum || null, d.vitrine || null]), h = new Date().getHours();
+    if (offen && sig === zuletzt && h === stunde) return;   // nichts geändert (Stunde zählt fürs Fenster: Tag/Abend/Nacht)
+    zuletzt = sig; stunde = h;
+    if (!offen) {
+      try { await gLaden(); await katzenraumLaden(); } catch { hinweis("Das Katzenzimmer konnte nicht geladen werden."); return; }
+      offen = true; hinweis(""); window.katzenraumOeffnen?.(gast);
+    } else window.katzenraumAktualisieren?.(gast);
+  };
+  await holen();
+  setInterval(holen, 5 * 60000);   // alle 5 Minuten nachsehen, ob das Zimmer umgestaltet wurde
+}
 // ---------- Widget-Modus (z. B. Rainmeter): ?widget=angeln zeigt nur das Angel-Minispiel ----------
 const WIDGET = (() => {
   let w = null;

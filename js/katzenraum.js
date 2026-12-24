@@ -527,14 +527,14 @@ function oeffnen(gast) {
         <div class="kr-store-inhalt"></div></div></aside>`}`;
   document.body.appendChild(el); document.body.style.overflow = "hidden";
   welt = el.querySelector(".kr-welt");
-  raumNeu(); if (!besuch) { storeZeigen(); gaesteZeigen(); } idle();
+  raumNeu(); if (!besuch) { storeZeigen(); gaesteZeigen(); } idle(); drift(4000);
   requestAnimationFrame(() => el.classList.add("da"));
   // Kamera ziehen
   const szene = el.querySelector(".kr-szene");
   let zug = null, plan = false;
   szene.addEventListener("pointerdown", e => {
     if (e.target.closest(".kr-poster-knopf")) return;
-    zug = {x: e.clientX, y: e.clientY, th: kam.th, ph: kam.ph, bewegt: false}; szene.setPointerCapture(e.pointerId); welt.classList.add("zieht");
+    driftPause(); zug = {x: e.clientX, y: e.clientY, th: kam.th, ph: kam.ph, bewegt: false}; szene.setPointerCapture(e.pointerId); welt.classList.add("zieht");
   });
   szene.addEventListener("pointermove", e => {
     if (zug) {
@@ -552,7 +552,7 @@ function oeffnen(gast) {
     });
   });
   const ende = e => {
-    if (!zug) return; const z = zug; zug = null; welt.classList.remove("zieht");
+    if (!zug) return; const z = zug; zug = null; welt.classList.remove("zieht"); drift(30000);
     if (!z.bewegt) { const ziel = document.elementsFromPoint(e.clientX, e.clientY); if (ziel.some(x => x.closest?.(".kr-katze"))) katzeFreut(); else if (!besuch) { const p = ziel.find(x => x.dataset?.krPoster); if (p) posterWahl(+p.dataset.krPoster); } }
   };
   szene.addEventListener("pointerup", ende); szene.addEventListener("pointercancel", () => { zug = null; welt.classList.remove("zieht"); });
@@ -573,13 +573,31 @@ function oeffnen(gast) {
   });
   document.addEventListener("keydown", taste);
 }
-const taste = e => { if (e.key === "Escape" && el && !el.querySelector(".kr-dialog")) schliessen(); else if (e.key === "Escape") el?.querySelector(".kr-dialog")?.remove(); };
-function schliessenSofort() { if (!el) return; clearTimeout(idleT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen); el.remove(); el = null; welt = null; }
+const taste = e => { if (wallpaper()) return; if (e.key === "Escape" && el && !el.querySelector(".kr-dialog")) schliessen(); else if (e.key === "Escape") el?.querySelector(".kr-dialog")?.remove(); };
+function schliessenSofort() { if (!el) return; clearTimeout(idleT); clearTimeout(driftT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen); el.remove(); el = null; welt = null; }
 function schliessen() {
-  if (!el) return;
+  if (!el || wallpaper()) return;
   clearTimeout(idleT); document.removeEventListener("keydown", taste); removeEventListener("resize", kameraSetzen);
   const alt = el; el = null; welt = null; alt.classList.remove("da"); document.body.style.overflow = "";
   setTimeout(() => alt.remove(), 300);
 }
 window.katzenraumOeffnen = oeffnen;
+// Wallpaper: Zimmer neu zeichnen, ohne das Fenster neu aufzubauen
+window.katzenraumAktualisieren = gast => {
+  if (!el || !besuch) return oeffnen(gast);
+  besuch = besuchPruefen(gast.name, gast.raum, gast.vitrine, gast.id); raumNeu();
+};
+// Wallpaper: Kamera schwenkt langsam durchs Zimmer (CSS-Übergang, kostet kaum Leistung)
+let driftT = null;
+const wallpaper = () => document.documentElement.classList.contains("wallpaper-modus");
+function drift(warten) {
+  clearTimeout(driftT);
+  if (!el || !wallpaper() || window.krDrehen === false) return;
+  driftT = setTimeout(() => {
+    if (!el || !welt) return;
+    kam.th = Math.round(-30 + Math.random() * 70); kam.ph = Math.round(11 + Math.random() * 12);
+    welt.classList.add("drift"); kameraSetzen(); drift(24000);
+  }, warten);
+}
+function driftPause() { clearTimeout(driftT); welt?.classList.remove("drift"); }
 })();

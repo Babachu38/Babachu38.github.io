@@ -164,3 +164,6 @@ img.katze{cursor:pointer}
 .kr-gaeste[hidden]{display:none}
 .kr-angeln-knopf{width:100%;min-height:38px;margin:0 0 8px;border-radius:10px;border:1px solid rgba(95,212,255,.5);background:rgba(95,212,255,.12);color:#cfefff;font:800 13.5px system-ui;cursor:pointer}
 @media(max-width:700px){.kr-gaeste{display:none}.kr-kopf{flex-wrap:wrap;right:64px}}
+/* ===== Wallpaper-Modus (Wallpaper Engine): nur das Zimmer ===== */
+.kr-welt.drift{transition:transform 22s cubic-bezier(.45,0,.55,1)}
+.wallpaper-modus .kr-kopf,.wallpaper-modus .kr-ui,.wallpaper-modus .kr-store{display:none!important}

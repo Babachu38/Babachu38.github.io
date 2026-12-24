@@ -160,14 +160,14 @@ function fMeinProfil() {
   const s = gStand(), sp = typeof dSpeicher === "function" ? dSpeicher() : {};
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
     shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length,
-    raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 8)} : null};
+    raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 12)} : null};
 }
 // Katzenzimmer eines anderen: nur kurze Kennungen (die genaue Prüfung macht katzenraum.js beim Anzeigen)
 function fRaumPruefen(r) {
   if (!r || typeof r !== "object") return null;
   const kurz = x => typeof x === "string" && x.length <= 200 && !/[<>"'`\\]/.test(x);
   const a = {}; for (const [k, v] of Object.entries(r.a && typeof r.a === "object" ? r.a : {}).slice(0, 30)) if (/^[a-z]{2,12}$/.test(k) && kurz(v)) a[k] = v;
-  return {a, p: (Array.isArray(r.p) ? r.p : []).slice(0, 3).map(x => kurz(x) ? x : null), d: (Array.isArray(r.d) ? r.d : []).filter(kurz).slice(0, 8)};
+  return {a, p: (Array.isArray(r.p) ? r.p : []).slice(0, 3).map(x => kurz(x) ? x : null), d: (Array.isArray(r.d) ? r.d : []).filter(kurz).slice(0, 12)};
 }
 function fProfilPruefen(p) {
   if (!p || typeof p !== "object") return null;

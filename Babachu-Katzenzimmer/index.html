@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Babachu – Katzenzimmer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14101e; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  #info { position: fixed; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center;
+          color: #e8e4ff; font: 600 20px/1.5 "Segoe UI", system-ui, sans-serif;
+          background: radial-gradient(circle at 50% 40%, #2a2140, #14101e); }
+  #info[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="info">🐱 Katzenzimmer lädt …</div>
+<iframe id="seite" title="Katzenzimmer" hidden></iframe>
+<script>
+// Zeigt das Katzenzimmer von babachu38.github.io. Die Seite holt das Zimmer aus deinem öffentlichen Profil
+// und schaut jede Minute nach, ob du etwas umgestellt hast.
+const SEITE = "https://babachu38.github.io/";
+const einst = { name: "Babachu", drehen: true };
+const info = document.getElementById("info"), rahmen = document.getElementById("seite");
+let ladeTimer = null, versuchTimer = null, aktuell = "";
+
+function zeigeInfo(text) { info.textContent = text; info.hidden = !text; }
+
+async function online() {
+  try { const r = await fetch(SEITE + "top.json", { cache: "no-store" }); return r.ok; } catch { return false; }
+}
+
+async function laden() {
+  clearTimeout(versuchTimer);
+  const url = SEITE + "?wallpaper=zimmer&name=" + encodeURIComponent(einst.name.trim()) + "&drehen=" + (einst.drehen ? 1 : 0);
+  if (!(await online())) {
+    zeigeInfo("Keine Internetverbindung – neuer Versuch in einer Minute …");
+    versuchTimer = setTimeout(laden, 60000);
+    return;
+  }
+  if (url !== aktuell) { aktuell = url; rahmen.src = url; }
+  rahmen.hidden = false;
+  zeigeInfo("");
+}
+function spaeterLaden() { clearTimeout(ladeTimer); ladeTimer = setTimeout(laden, 600); }
+
+// Einstellungen aus Wallpaper Engine (rechte Seite bei „Installiert“)
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    let neu = false;
+    if (p.spielername) { einst.name = String(p.spielername.value || ""); neu = true; }
+    if (p.kameradrehen) { einst.drehen = !!p.kameradrehen.value; neu = true; }
+    if (neu) spaeterLaden();
+  }
+};
+
+// Außerhalb von Wallpaper Engine (z. B. zum Testen im Browser) trotzdem starten
+setTimeout(() => { if (!aktuell) laden(); }, 1500);
+// Alle 6 Stunden frisch laden, damit Updates der Seite ankommen
+setInterval(() => { aktuell = ""; laden(); }, 6 * 3600 * 1000);
+</script>
+</body>
+</html>
