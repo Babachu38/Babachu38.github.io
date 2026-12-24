@@ -556,7 +556,7 @@ function weltBauen(szene) {
     const proKachel = new Map();
     for (let i = 0; i < W.baeume.length; i += 4) {
       const x = W.baeume[i], z = W.baeume[i + 1], s = W.baeume[i + 2], typ = W.baeume[i + 3], key = kachelKey(x, z) + "|" + typ;
-      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, kollKreis(x, z, .55 * s, -50, 500)]);
+      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, kollKreis(x, z, .55 * s, -50, gelaende(x, z) + 7.5 * s)]);
     }
     const o = new T.Object3D(), c = new T.Color(), mat = toon("#ffffff", {vertexColors: true});
     const geos = formen.map(b => [b.geometrie(), b.konturGeometrie()]);
@@ -590,9 +590,21 @@ function wahrzeichenBauen(szene, welt, kachel) {
     const m = bau.mesh(dicke); m.rotation.y = ry; m.updateMatrixWorld(true);
     const bb = new T.Box3().setFromObject(m), mitte = gelaende(x, z); let tief = mitte;
     for (let u = 0; u <= 4; u++) for (let v = 0; v <= 4; v++) tief = Math.min(tief, gelaende(x + lerp(bb.min.x, bb.max.x, u / 4) * .9, z + lerp(bb.min.z, bb.max.z, v / 4) * .9));
-    m.position.set(x, Math.max(tief, mitte - 7) - .3, z); kachel(kachelKey(x, z)).add(m); return m;
+    m.position.set(x, Math.max(tief, mitte - 7) - .3, z); m.updateMatrixWorld(true); kachel(kachelKey(x, z)).add(m); letzte = m; return m;
   };
-  const box = (x, z, hx, hz, ry, y1 = 60) => kollBox(x, z, hx, hz, ry, gelaende(x, z) - 5, gelaende(x, z) + y1);
+  // Kollisionshöhe = echte Oberkante des Wahrzeichens an dieser Stelle (sonst gibt es unsichtbare Wände in der Luft)
+  let letzte = null; const strahl = new T.Raycaster(), unten = new T.Vector3(0, -1, 0), start = new T.Vector3();
+  const oberkante = (punkte, ersatz) => {
+    if (!letzte) return ersatz; let top = -Infinity;
+    for (const [px, pz] of punkte) { start.set(px, 600, pz); strahl.set(start, unten); const h = strahl.intersectObject(letzte, true)[0]; if (h) top = Math.max(top, h.point.y); }
+    return top > -Infinity ? top + .3 : ersatz;
+  };
+  const box = (x, z, hx, hz, ry, y1 = 60) => {
+    const ca = Math.cos(ry), sa = Math.sin(ry), p = [[0, 0]];
+    for (const u of [-.8, 0, .8]) for (const v of [-.8, 0, .8]) p.push([u * hx * ca + v * hz * sa, -u * hx * sa + v * hz * ca]);
+    return kollBox(x, z, hx, hz, ry, gelaende(x, z) - 5, oberkante(p.map(([dx, dz]) => [x + dx, z + dz]), gelaende(x, z) + y1));
+  };
+  const kreis = (x, z, r) => kollKreis(x, z, r, -50, oberkante([[x, z], [x + r * .7, z], [x - r * .7, z], [x, z + r * .7], [x, z - r * .7]], gelaende(x, z) + 12));
   const SAND = "#dcc59a", SCHIEFER = "#4f5868", ZIEGEL = "#a8442f";
   // Stiftskirche (Turm im Westen)
   { const [x, z] = O["Stiftskirche"], b = new Bau();
@@ -613,7 +625,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     setzen(r, x, z + 15, 0); box(x, z + 15, 9.7, 5.7, 0, 25);
     b.zyl(14, 14, .3, 28, "#a99a86", 0, .32, 0, false);
     b.zyl(3.2, 3.4, .9, 8, "#9a9186", 0, .7, 0).zyl(2.7, 2.7, .3, 8, "#3f8fd0", 0, 1.1, 0, false).zyl(.5, .6, 3.4, 8, "#7f8a7c", 0, 2.6, 0).kugel(.7, "#4f7a66", 0, 4.6, 0, .8, 1.4, .8);
-    setzen(b, x, z); kollKreis(x, z, 3.4, -50, gelaende(x, z) + 4);
+    setzen(b, x, z); kreis(x, z, 3.4);
   }
   // Schloss Hohentübingen
   { const [x, z] = O["Schloss Hohentübingen"], b = new Bau(), W2 = "#ece4d4";
@@ -629,7 +641,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     b.zyl(3.4, 3.4, 10, 14, "#ebc05a", 0, 5, 0).teil(new T.ConeGeometry(4, 6, 14), "#b84a32", 0, 13, 0);
     b.box(8, 9, 7, "#f2dc8c", -5.5, 4.5, -1).dach(8.4, 7.4, 4, "#b84a32", -5.5, 9, -1);
     for (let i = 0; i < 4; i++) { const w = i / 4 * Math.PI * 2 + .4; b.box(1, 1.4, .2, "#2b3b4f", Math.cos(w) * 3.45, 6.5, Math.sin(w) * 3.45, -w + Math.PI / 2, false); }
-    setzen(b, x, z); kollKreis(x, z, 3.5, -50, 40); box(x - 5.5, z - 1, 4, 3.5, 0, 14);
+    setzen(b, x, z); kreis(x, z, 3.5); box(x - 5.5, z - 1, 4, 3.5, 0, 14);
   }
   // Neue Aula (Säulenportal nach Westen)
   { const [x, z] = O["Neue Aula"], b = new Bau();
@@ -663,7 +675,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
   // Wassersilo auf WHO
   { const [x, z] = O["Wassersilo"], b = new Bau();
     b.zyl(4.5, 5, 40, 16, "#c9c4ba", 0, 20, 0).zyl(7, 5, 5, 16, "#bdb7ab", 0, 42, 0).zyl(7.2, 7.2, 1, 16, "#8f8a80", 0, 45, 0).zyl(.15, .15, 6, 5, "#e33", 0, 48.5, 0);
-    setzen(b, x, z); kollKreis(x, z, 5, -50, 500);
+    setzen(b, x, z); kreis(x, z, 5);
   }
   // Morgenstelle: Hörsaalzentrum + Türme
   { const [x, z] = O["Morgenstelle"], b = new Bau();
@@ -684,26 +696,26 @@ function wahrzeichenBauen(szene, welt, kachel) {
     b.zyl(11, 11, .3, 32, "#c9b99d", 0, .3, 0, false);
     for (let i = 0; i < 8; i++) { const w = i / 8 * Math.PI * 2; b.teil(new T.ConeGeometry(1.6, 9, 3).rotateZ(-Math.PI / 2).scale(1, .08, 1), i % 2 ? "#f4c430" : "#e2001a", Math.cos(w) * 4.5, .48, Math.sin(w) * 4.5, -w, 0, 0, false); }
     b.zyl(.25, .3, 6, 8, "#6c6f78", 0, 3, 0).teil(new T.OctahedronGeometry(1.1), "#f4c430", 0, 6.8, 0);
-    setzen(b, x, z); kollKreis(x, z, .5, -50, 500);
+    setzen(b, x, z); kreis(x, z, .5);
   }
   // Französisches Viertel: Platz + Panzerhalle
   { const [x, z] = O["Französisches Viertel"], b = new Bau();
     b.zyl(10, 10, .3, 24, "#d9cbb0", 0, .3, 0, false).zyl(.8, .8, 2.4, 10, "#3a7bd5", 0, 1.2, 0).kugel(1, "#ffc145", 0, 3, 0);
     b.box(30, 9, 18, "#8a9a7a", 22, 4.5, -18).teil(new T.CylinderGeometry(9, 9, 30, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), "#7d8b6e", 22, 9, -18);
     for (const [cx, col] of [[-6, "#002395"], [-4, "#ffffff"], [-2, "#ed2939"]]) b.box(2, 1.4, .1, col, cx + 22, 6, -27.05, 0, false);
-    setzen(b, x, z); kollKreis(x, z, 1, -50, 500); box(x + 22, z - 18, 15, 9, 0, 20);
+    setzen(b, x, z); kreis(x, z, 1); box(x + 22, z - 18, 15, 9, 0, 20);
   }
   // Lorettoplatz: Karussell
   { const [x, z] = O["Loretto"], b = new Bau();
     b.zyl(9, 9, .3, 24, "#d6c7aa", 0, .3, 0, false).zyl(4, 4, .5, 16, "#e85d9a", 0, .8, 0).zyl(.3, .3, 4, 8, "#ffc145", 0, 3, 0).teil(new T.ConeGeometry(4.6, 2.4, 16), "#4fb0c6", 0, 6, 0);
     for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2; b.box(.8, 1, 1.4, ["#ff7a59", "#8bc34a", "#9575cd"][i % 3], Math.cos(w) * 3, 1.6, Math.sin(w) * 3, -w); }
-    const m = setzen(b, x, z); welt.animiert.push({o: m, rot: .6}); kollKreis(x, z, 4.2, -50, 500);
+    const m = setzen(b, x, z); welt.animiert.push({o: m, rot: .6}); kreis(x, z, 4.2);
   }
   // Alter Botanischer Garten: große Bäume + Pavillon
   { const [x, z] = O["Alter Botanischer Garten"], b = new Bau();
     b.zyl(3, 3, 3.5, 8, "#f1ece0", 0, 1.75, 0).teil(new T.ConeGeometry(3.6, 2.2, 8), "#4f7a66", 0, 4.6, 0);
-    for (let i = 0; i < 9; i++) { const w = i / 9 * Math.PI * 2, r = 12 + (i % 3) * 5, tx = Math.cos(w) * r, tz = Math.sin(w) * r; b.zyl(.5, .7, 5, 6, "#6b4a32", tx, 2.5, tz).kugel(3.6, i % 2 ? "#3f9a48" : "#4fae4f", tx, 7, tz, 1, .85, 1); kollKreis(x + tx, z + tz, .8, -50, 500); }
-    setzen(b, x, z); kollKreis(x, z, 3.1, -50, 500);
+    for (let i = 0; i < 9; i++) { const w = i / 9 * Math.PI * 2, r = 12 + (i % 3) * 5, tx = Math.cos(w) * r, tz = Math.sin(w) * r; b.zyl(.5, .7, 5, 6, "#6b4a32", tx, 2.5, tz).kugel(3.6, i % 2 ? "#3f9a48" : "#4fae4f", tx, 7, tz, 1, .85, 1); kollKreis(x + tx, z + tz, .8, -50, gelaende(x + tx, z + tz) + 10); }
+    setzen(b, x, z); kreis(x, z, 3.1);
     // Pippin sitzt auf einem Kissen vor dem Pavillon und schaut den Autos zu
     const px = x + 5.5, pz = z + 4.5, py = gelaende(px, pz), pip = new T.Group();
     const kissen = new Bau(); kissen.zyl(1.25, 1.35, .45, 10, "#7a4fa0", 0, .22, 0).zyl(1.05, 1.05, .08, 10, "#f2c14e", 0, .48, 0); pip.add(kissen.mesh(.04));
@@ -715,7 +727,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
   // Uhlanddenkmal
   { const [x, z] = O["Uhlanddenkmal"], b = new Bau();
     b.box(2.4, 3, 2.4, "#cfc7b5", 0, 1.5, 0).zyl(.55, .7, 2.6, 8, "#4f7a66", 0, 4.3, 0).kugel(.45, "#4f7a66", 0, 6, 0);
-    setzen(b, x, z); kollKreis(x, z, 1.5, -50, 500);
+    setzen(b, x, z); kreis(x, z, 1.5);
   }
   // Kunsthalle, Alte Burse, Clubhaus
   { const [x, z] = O["Kunsthalle"], b = new Bau(); b.box(30, 9, 20, "#f6f6f2", 0, 4.5, 0).box(30.2, 1, 20.2, "#e2001a", 0, 8, 0, 0, false); setzen(b, x, z); box(x, z, 15, 10, 0, 12); }
@@ -865,22 +877,22 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     a.vx = b.ax * g.dir * g.v; a.vz = b.az * g.dir * g.v; a.vy = 0; a.om = 0; a.th = Math.atan2(-b.ax * g.dir, -b.az * g.dir); a.lp = a.pv = 0; a.luft = 0;
     if (Math.abs(g.s) > b.hx + .2) {   // Ende vom First: Boost nach oben wie nach der Wandfahrt
       a.grind = null; a.boden = false; a.vy = 20; a.vx *= .8; a.vz *= .8; a.lp = .5; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1;
-      a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; ereignis("grindEnde", g.t);
+      a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; a.dives = 0; a.diveCd = 0; ereignis("grindEnde", g.t);
     }
     return;
   }
   // Wandfahrt: mit gedrücktem W eine Hauswand hoch
   if (a.wand) {
     const w = a.wand;
-    if (!ein.gas) {
+    if (!ein.gas && !ein.bremse) {
       a.wand = null; a.x += w.nx * 1.4; a.z += w.nz * 1.4; a.vx = w.nx * 5; a.vz = w.nz * 5; a.vy = Math.min(a.vy, 1);
-      a.boden = false; a.luft = 0; a.lp = 1.1; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; ereignis("wandab"); return;
+      a.boden = false; a.luft = 0; a.lp = 1.1; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.dives = 0; a.diveCd = 0; ereignis("wandab"); return;
     }
     a.vy = 17; a.y += a.vy * dt; a.vx = a.vz = 0; a.om = 0; a.luft = 0;
     if (a.y >= w.top - .1) {
       // oben angekommen: über die Kante hinaus in die Luft schießen, Nase noch oben, dann kippt der Volvo zurück aufs Dach
       a.wand = null; a.y = w.top + .3; a.x -= w.nx * .9; a.z -= w.nz * .9; a.vx = -w.nx * 3.2; a.vz = -w.nz * 3.2; a.vy = 21;
-      a.boden = false; a.luft = 0; a.lp = Math.PI / 2; a.pv = -1.5; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse;
+      a.boden = false; a.luft = 0; a.lp = Math.PI / 2; a.pv = -1.5; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse; a.dives = 0; a.diveCd = 0;
       ereignis("wandoben", w.hoehe);
     }
     return;
@@ -990,7 +1002,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
           else if (typ === 0) {
             const b = KOLL.boxen[idx], rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI;
             const kurzGelandet = a.boden && (a.seitLandung ?? 9) < 1.0;   // gerade erst aufgekommen zählt noch als Sprung
-            if ((!a.boden || kurzGelandet) && ein.gas && b.wand != null && a.y < b.wand - .8 && -(fx * nx + fz * nz) > .02 && rest > -1.7 && rest < 3.0) {
+            if ((!a.boden || kurzGelandet) && (ein.gas || ein.bremse) && b.wand != null && a.y < b.wand - .8 && -(fx * nx + fz * nz) > .02 && rest > -1.7 && rest < 3.0) {
               a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top: b.wand, hoehe: b.wand - a.y}; a.boden = false; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
             }
             hx_ += nx; hz_ += nz; hit++; continue;
@@ -1408,6 +1420,7 @@ function trick(name, wert) {
   tippZeigen(name + (vr.combo.n > 1 ? ` ×${vr.combo.n}` : ""), geld);
 }
 function ereignis(art, x, y, extra) {
+  if (art === "wandoben" || art === "grindEnde" || art === "wandab") vr.boostAlt = false;   // danach sofort wieder diven
   if (art === "crash") { if (x > 7) { tonEffekt("crash", x); vr.wackeln = Math.min(1, x / 25); vr.combo.t = 0; } }
   else if (art === "boing") { if (x > 6) { tonEffekt("boing", x); vr.wackeln = Math.min(.6, x / 40); } }
   else if (art === "wand") { tonEffekt("boost"); vr.wackeln = .4; tippZeigen("WANDFAHRT!", 0); }
@@ -1491,10 +1504,10 @@ function springen() {
   const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch) return;
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
   a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
-  if (a.grind) { a.grind = null; a.boden = false; a.vy = 15 * kraft; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.luft = 0; tonEffekt("sprung", 1); return; }
+  if (a.grind) { a.grind = null; a.boden = false; a.vy = 15 * kraft; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.luft = 0; a.dives = 0; a.diveCd = 0; tonEffekt("sprung", 1); return; }
   if (a.wand) {   // Wandsprung: von der Hauswand abstoßen
     const w = a.wand; a.wand = null; a.x += w.nx * 1.6; a.z += w.nz * 1.6; a.vx = w.nx * 11; a.vz = w.nz * 11; a.vy = 12 * kraft;
-    a.th = Math.atan2(-w.nx, -w.nz); a.lp = -1.2; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; tonEffekt("sprung", 2); effekt("sprung"); trick("WANDSPRUNG", 2); return;
+    a.th = Math.atan2(-w.nx, -w.nz); a.lp = -1.2; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; a.dives = 0; a.diveCd = 0; tonEffekt("sprung", 2); effekt("sprung"); trick("WANDSPRUNG", 2); return;
   }
   if (a.boden) { a.boden = false; a.y += .1; a.vy = 15 * kraft; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; tonEffekt("sprung", 1); }
   else if ((a.sprungZahl || 0) < max) { a.sprungZahl = Math.max(1, a.sprungZahl || 0) + 1; a.vy = Math.max(a.vy, 0) * .3 + 13 * kraft; tonEffekt("sprung", a.sprungZahl); effekt("sprung"); }
@@ -1627,12 +1640,13 @@ function schleife(jetzt) {
       if (vr.platsch <= 0) { vr.platsch = 0; zuruecksetzen(); }
     } else {
       if (vr.ein.boost && a.boostCd <= 0 && a.boden && !a.grind) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); }
-      else if (vr.ein.boost && a.boostCd <= 0 && !a.boden && !a.wand && !a.grind) {   // Boost in der Luft: Dive nach vorne mit Drehung um die eigene Achse
-        const fx = -Math.sin(a.th), fz = -Math.cos(a.th), sp = Math.max(Math.hypot(a.vx, a.vz), 18) + 16;
-        a.vx = fx * sp; a.vz = fz * sp; a.vy = Math.min(a.vy, 2) - 5; a.dive = .75; a.boost = .9; a.boostCd = fx_.nitro ? 1.7 : 3;
+      else if (vr.ein.boost && !vr.boostAlt && !a.boden && !a.wand && !a.grind && (a.diveCd || 0) <= 0 && (a.dives || 0) < 4) {   // Boost in der Luft: Dive nach vorne (leicht nach oben) mit Drehung um die eigene Achse
+        const fx = -Math.sin(a.th), fz = -Math.cos(a.th), sp = Math.min(60, Math.max(Math.hypot(a.vx, a.vz), 18) + 12);
+        a.vx = fx * sp; a.vz = fz * sp; a.vy = Math.max(a.vy, 0) + 6; a.dive = .75; a.boost = .9; a.diveCd = .45; a.dives = (a.dives || 0) + 1;
         tonEffekt("boost"); effekt("sprung"); trick("SPIRAL-DIVE", 2);
       }
       if (a.dive > 0) a.dive = Math.max(0, a.dive - dtAuto);
+      a.diveCd = Math.max(0, (a.diveCd || 0) - dtAuto); if (a.boden) a.dives = 0; vr.boostAlt = !!vr.ein.boost;
       const n = Math.ceil(dtAuto / (1 / 120));
       for (let i = 0; i < n; i++) physikSchritt(a, vr.ein, dtAuto / n, ereignis, fx_);
     }
@@ -1730,7 +1744,7 @@ function autoZeichnen(dt) {
   const hv = bodenFuer(a, a.x + fx * 1.6, a.z + fz * 1.6), hh = bodenFuer(a, a.x - fx * 1.6, a.z - fz * 1.6);
   const hl = bodenFuer(a, a.x - fz * .9, a.z + fx * .9), hr = bodenFuer(a, a.x + fz * .9, a.z - fx * .9);
   if (a.boden && Math.abs(m.pitch || 0) > Math.PI) m.pitch -= Math.round(m.pitch / (2 * Math.PI)) * 2 * Math.PI;
-  const pitchZiel = a.grind ? 0 : a.wand ? Math.PI / 2 : a.dive > 0 ? (a.lp || 0) - .35 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
+  const pitchZiel = a.grind ? 0 : a.wand ? Math.PI / 2 : a.dive > 0 ? (a.lp || 0) + .2 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
   const vR = a.vx * Math.cos(a.th) - a.vz * Math.sin(a.th);
   m.pitch = lerp(m.pitch || 0, pitchZiel, Math.min(1, (a.boden ? 12 : 22) * dt)); m.roll = lerp(m.roll || 0, rollZiel + kl(vR * .012, -.12, .12), Math.min(1, 8 * dt));
   m.g.rotation.order = "YXZ"; m.g.rotation.set(m.pitch, a.th, -m.roll + (a.dive > 0 ? (1 - a.dive / .75) * Math.PI * 2 : 0));
@@ -1828,7 +1842,7 @@ function menueZeigen(art, daten = {}) {
       <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
       <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
       <h3>Legendäre Karte</h3>${kartenHTML}
-      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> gerade gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
+      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 4× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
