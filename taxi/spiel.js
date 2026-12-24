@@ -95,8 +95,8 @@ function inGitter(typ, idx, x, z, r) {
   }
 }
 // a = Drehung um y (wie object.rotation.y); y0/y1 = Höhe, in der der Kasten im Weg ist
-function kollBox(x, z, hx, hz, a = 0, y0 = -50, y1 = 500) {
-  const b = {x, z, hx, hz, ax: Math.cos(a), az: -Math.sin(a), bx: Math.sin(a), bz: Math.cos(a), y0, y1};
+function kollBox(x, z, hx, hz, a = 0, y0 = -50, y1 = 500, extra = null) {
+  const b = {x, z, hx, hz, ax: Math.cos(a), az: -Math.sin(a), bx: Math.sin(a), bz: Math.cos(a), y0, y1, ...extra};
   KOLL.boxen.push(b); inGitter(0, KOLL.boxen.length - 1, x, z, Math.hypot(hx, hz)); return KOLL.boxen.length - 1;
 }
 function kollKreis(x, z, r, y0 = -50, y1 = 500, extra = null) {
@@ -502,7 +502,8 @@ function weltBauen(szene) {
     for (let i = 0; i < W.haeuser.length; i += 9) {
       const [x, z, b, t, h, a, typ, y0, hang] = W.haeuser.slice(i, i + 9), key = kachelKey(x, z);
       let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push({x, z, b, t, h, a, typ, y0, hang});
-      kollBox(x, z, b / 2, t / 2, -a, y0 - 5, y0 + hang + h + .6 + t * FARBEN.dachForm[typ]);
+      const hatDach = FARBEN.dachForm[typ] > 0 && !(typ === 2 && x * 7 % 10 > 6), wand = y0 + hang + h + .6, dh = hatDach ? t * FARBEN.dachForm[typ] : 0;
+      kollBox(x, z, b / 2, t / 2, -a, y0 - 5, wand + dh, {wand, dach: dh});
     }
     const o = new T.Object3D(), c = new T.Color();
     for (const [key, l] of proKachel) {
@@ -540,15 +541,15 @@ function weltBauen(szene) {
     const proKachel = new Map();
     for (let i = 0; i < W.baeume.length; i += 4) {
       const x = W.baeume[i], z = W.baeume[i + 1], s = W.baeume[i + 2], typ = W.baeume[i + 3], key = kachelKey(x, z) + "|" + typ;
-      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s]);
-      kollKreis(x, z, .55 * s, -50, 500);
+      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, kollKreis(x, z, .55 * s, -50, 500)]);
     }
     const o = new T.Object3D(), c = new T.Color(), mat = toon("#ffffff", {vertexColors: true});
     const geos = formen.map(b => [b.geometrie(), b.konturGeometrie()]);
     for (const [key, l] of proKachel) {
       const [kk, ts] = key.split("|"), typ = +ts, [g, kg] = geos[typ], m = new T.InstancedMesh(g, mat, l.length), km = new T.InstancedMesh(kg, konturMat(.05), l.length);
-      l.forEach(([x, z, s], i) => {
-        o.position.set(x, gelaende(x, z) - .2, z); o.rotation.set(0, (x * 3.1 + z) % 6.28, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+      l.forEach(([x, z, s, ki], i) => {
+        const ry = (x * 3.1 + z) % 6.28; KOLL.kreise[ki].baum = {m, i, x, z, s, ry};
+        o.position.set(x, gelaende(x, z) - .2, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
         const v = .86 + (Math.abs(Math.sin(x * 3 + z)) % 1) * .28; m.setColorAt(i, c.setRGB(v, v * (.95 + (z % 3) * .02), v * .9));
       });
       km.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); km.computeBoundingSphere();
@@ -693,7 +694,8 @@ function wahrzeichenBauen(szene, welt, kachel) {
     const kissen = new Bau(); kissen.zyl(1.25, 1.35, .45, 10, "#7a4fa0", 0, .22, 0).zyl(1.05, 1.05, .08, 10, "#f2c14e", 0, .48, 0); pip.add(kissen.mesh(.04));
     const katze = katzeBauen("simba", {sitzend: true}); katze.scale.setScalar(2.3); katze.position.y = .5; pip.add(katze);
     pip.position.set(px, py, pz); kachel(kachelKey(px, pz)).add(pip);
-    welt.pippin = {g: pip, katze, x: px, z: pz, y: py, koll: kollKreis(px, pz, 1.4, py - 2, py + 3), t: 0};
+    welt.pippin = {name: "Pippin", g: pip, katze, x: px, z: pz, y: py, koll: kollKreis(px, pz, 1.4, py - 2, py + 3), t: 0};
+    (welt.katzen ??= []).push(welt.pippin);
   }
   // Uhlanddenkmal
   { const [x, z] = O["Uhlanddenkmal"], b = new Bau();
@@ -809,13 +811,40 @@ function katzeBauen(skinName, opt = {}) {
 
 // ---------- Arcade-Physik (Crazy-Taxi-Gefühl: viel Grip, lässiger Drift, große Sprünge) ----------
 const P = {MAX: 38, BOOST_MAX: 52, MOTOR: 23, BREMSE: 36, RUECK: 13, GRIP: 9, DRIFT_GRIP: 1.25, LENK: 2.6, G: 27, R: 1.02, ABST: 1.45};
-function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0}; }
+function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0, wand: null, gasSperre: false, bremsSperre: false, lp: 0, pv: 0}; }
+// Dachhöhe an (x, z), wenn das Auto von oben kommt (Satteldach: First längs der Hausbreite)
+function dachHoehe(b, lz) { return b.wand + b.dach * (1 - Math.min(1, Math.abs(lz) / b.hz)); }
+function dachBei(x, z, yAuto) {
+  let best = -Infinity;
+  for (const code of kollNahe(x, z)) {
+    if (code >= 1e6) continue; const b = KOLL.boxen[code]; if (b.wand == null) continue;
+    const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+    if (Math.abs(lx) > b.hx + .2 || Math.abs(lz) > b.hz + .2) continue;
+    const h = dachHoehe(b, lz); if (yAuto >= h - 1.3 && h > best) best = h;
+  }
+  return best;
+}
 function bodenFuer(a, x, z) {
   let H = bodenY(x, z);
+  if (a.y > H + 2) { const d = dachBei(x, z, a.y); if (d > H) H = d; }
   if (a.schweben > 0) { const wy = wasserBei(x, z); if (wy != null) H = Math.max(H, wy + .4); }
   return H;
 }
 function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
+  // Wandfahrt: mit gedrücktem W eine Hauswand hoch
+  if (a.wand) {
+    const w = a.wand;
+    if (!ein.gas) {
+      a.wand = null; a.x += w.nx * 1.4; a.z += w.nz * 1.4; a.vx = w.nx * 5; a.vz = w.nz * 5; a.vy = Math.min(a.vy, 1);
+      a.boden = false; a.luft = 0; a.lp = 1.1; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; ereignis("wandab"); return;
+    }
+    a.vy = 17; a.y += a.vy * dt; a.vx = a.vz = 0; a.om = 0; a.luft = 0;
+    if (a.y >= w.top - .1) {
+      a.wand = null; a.y = w.top + .5; a.x -= w.nx * 2.4; a.z -= w.nz * 2.4; a.vx = -w.nx * 13; a.vz = -w.nz * 13; a.vy = 3;
+      a.boden = false; a.lp = .35; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 0; ereignis("wandoben", w.hoehe);
+    }
+    return;
+  }
   let fx = -Math.sin(a.th), fz = -Math.cos(a.th), rx = Math.cos(a.th), rz = -Math.sin(a.th);
   let vF = a.vx * fx + a.vz * fz, vR = a.vx * rx + a.vz * rz;
   const schnell = Math.abs(vF), boost = a.boost > 0, MAX = P.MAX * (fx_.nitro ? 1.15 : 1), BMAX = P.BOOST_MAX * (fx_.nitro ? 1.12 : 1);
@@ -837,7 +866,8 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
   } else {
     // In der Luft: A/D drehen, W/S Salto vor/zurück
     a.om += ((ein.lenk || 0) * 6.8 - a.om) * Math.min(1, (ein.lenk ? 9 : 3) * dt);
-    const pz = (ein.bremse || 0) - (ein.gas || 0);   // W = Salto vorwärts (Nase runter), S = rückwärts
+    if (!ein.gas) a.gasSperre = false; if (!ein.bremse) a.bremsSperre = false;   // schon vor dem Absprung gehalten? Erst loslassen
+    const pz = (a.bremsSperre ? 0 : ein.bremse || 0) - (a.gasSperre ? 0 : ein.gas || 0);   // W = Salto vorwärts (Nase runter), S = rückwärts
     a.lp = a.lp || 0;
     let ziel = pz * 6.5;
     if (!pz) { const rest = a.lp - Math.round(a.lp / (2 * Math.PI)) * 2 * Math.PI; ziel = -rest * 3.2; }   // ohne Eingabe richtet sich der Volvo langsam auf
@@ -857,7 +887,10 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     if (H - a.y > 1.1) { a.x = ax; a.z = az; const vn = Math.hypot(a.vx, a.vz); a.vx *= -.3; a.vz *= -.3; ereignis("crash", vn); }
     else {
       const vorher = a.y + a.vy * dt - .5 * P.G * dt * dt;
-      if (vorher > H + .06 && schnell > 9) { a.boden = false; a.y = vorher; a.vy -= P.G * dt; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 0; }
+      if ((vorher > H + .06 && schnell > 9) || a.y - H > 1.2) {   // abheben (Kuppe) oder vom Dach fallen
+        a.boden = false; if (a.y - H <= 1.2) { a.y = vorher; a.vy -= P.G * dt; } else a.vy = Math.min(a.vy, 0);
+        a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 0; a.gasSperre = !!ein.gas; a.bremsSperre = !!ein.bremse;
+      }
       else { a.vy = kl((H - a.y) / dt, -30, 30); a.y = H; }
     }
   } else {
@@ -885,6 +918,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
         if (typ === 0) {
           const b = KOLL.boxen[idx]; if (a.y + .6 < b.y0 || a.y > b.y1) continue;
           const dx = cx - b.x, dz = cz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+          if (b.wand != null && a.y >= dachHoehe(b, lz) - .6) continue;   // auf dem Dach: keine Wand
           const qx = kl(lx, -b.hx, b.hx), qz = kl(lz, -b.hz, b.hz);
           if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) {
             const px = b.hx - Math.abs(lx), pz = b.hz - Math.abs(lz);
@@ -897,6 +931,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
         } else {
           const k = KOLL.kreise[idx]; if (k.aus || k.zug || a.y + .6 < k.y0 || a.y > k.y1) continue;
           const d = Math.hypot(cx - k.x, cz - k.z); if (d >= P.R + k.r) continue;
+          if (k.baum && a.boost > 0 && Math.hypot(a.vx, a.vz) > 10) { ereignis("baum", k, Math.hypot(a.vx, a.vz)); continue; }
           if (k.prop != null) { ereignis("prop", k, Math.hypot(a.vx, a.vz)); if (Math.hypot(a.vx, a.vz) > 4) continue; }
           nx = (cx - k.x) / (d || 1); nz = (cz - k.z) / (d || 1); tief = P.R + k.r - d;
         }
@@ -904,7 +939,13 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
         const vn = a.vx * nx + a.vz * nz;
         if (vn < 0) {
           if (fx_.panzer) { a.vx -= 1.0 * vn * nx; a.vz -= 1.0 * vn * nz; }   // gleitet ab, ohne Tempo zu verlieren
-          else if (typ === 0) { hx_ += nx; hz_ += nz; hit++; continue; }
+          else if (typ === 0) {
+            const b = KOLL.boxen[idx], rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI;
+            if (!a.boden && ein.gas && b.wand != null && a.y < b.wand - 1.2 && -(fx * nx + fz * nz) > .7 && rest > -.8 && rest < 2.4) {
+              a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top: b.wand, hoehe: b.wand - a.y}; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
+            }
+            hx_ += nx; hz_ += nz; hit++; continue;
+          }
           else { a.vx -= 1.25 * vn * nx; a.vz -= 1.25 * vn * nz; a.vx *= .92; a.vz *= .92; }
           a.om += (fx * nz - fz * nx) * vn * .04 * s; if (-vn > 4) ereignis("crash", -vn);
         }
@@ -936,7 +977,7 @@ const FAEHIGKEITEN = {
   zeitsprung: {name: "Zeitsprung", icon: "⏪", aktiv: true, cd: 12, text: "Spult den Volvo 4 Sekunden zurück – perfekt nach einem Sturz in den Neckar."},
   schweben: {name: "Schwebeflug", icon: "🫧", aktiv: true, cd: 14, dauer: 4.5, text: "4,5 Sekunden schweben: leichte Sprünge, und du gleitest übers Wasser."},
   nitro: {name: "Turbo-Nitro", icon: "🔥", aktiv: false, text: "Mehr Höchstgeschwindigkeit, mehr Beschleunigung und der Boost lädt fast doppelt so schnell."},
-  sprung: {name: "Dreifachsprung", icon: "🦘", aktiv: false, text: "Ein dritter Sprung in der Luft und alle Sprünge gehen höher – perfekt für Saltos."},
+  sprung: {name: "Dreifachsprung", icon: "🦘", aktiv: false, text: "Doppelsprung kann jeder – mit dieser Karte gibt es einen dritten Sprung in der Luft, und alle Sprünge gehen höher."},
   zeitlupe: {name: "Zeitlupe", icon: "🌀", aktiv: true, cd: 16, dauer: 4, text: "4 Sekunden Bullet-Time: Welt und Uhr laufen langsam, du nicht."},
   magnet: {name: "Fahrgast-Magnet", icon: "🧲", aktiv: false, text: "Fahrgäste steigen aus viel größerem Abstand und auch bei voller Fahrt ein und aus."},
   geist: {name: "Geisterfahrt", icon: "👻", aktiv: true, cd: 15, dauer: 5, text: "5 Sekunden durch Häuser, Bäume und Verkehr fahren."},
@@ -1009,6 +1050,7 @@ function tonEffekt(art, staerke = 1) {
   else if (art === "flattern") rausch(.5, "bandpass", 2400, .12);
   else if (art === "miau") { piep(700, 0, .32, "triangle", .14, 1100); piep(1100, .3, .35, "triangle", .1, 600); }
   else if (art === "sprung") { piep(180 + staerke * 90, 0, .22, "square", .1, 520 + staerke * 160); rausch(.15, "highpass", 1500, .12); }
+  else if (art === "knack") { piep(160, 0, .3, "sawtooth", .18, 60); rausch(.35, "bandpass", 1200, .3); }
   else if (art === "boing") { piep(140, 0, .35, "sine", .4, 420); piep(90, .02, .25, "triangle", .2, 260); }
   else if (art === "kraft") { piep(220, 0, .5, "sawtooth", .12, 880); rausch(.4, "highpass", 2500, .15); }
 }
@@ -1055,7 +1097,7 @@ function szeneBauen() {
   ring.position.y = .4; ziel.add(ring); ziel.visible = false; s.add(ziel); vr.zielMarke = ziel;
   vr.kam = new T.PerspectiveCamera(68, 1, .5, 900);
   vr.konturen = []; s.traverse(o => { if (o.material?.type === "ShaderMaterial" && o.material.uniforms?.dicke) vr.konturen.push(o); });
-  zieleVorbereiten(); fahrgastPunkteSammeln(); verkehrBauen(); requisitenBauen(); taubenBauen(); booteBauen();
+  zieleVorbereiten(); katzenSetzen(); fahrgastPunkteSammeln(); verkehrBauen(); requisitenBauen(); taubenBauen(); booteBauen();
 }
 function fahrerSetzen(skin) {
   const m = vr.auto3d; if (!m) return;
@@ -1318,11 +1360,16 @@ function trick(name, wert) {
 function ereignis(art, x, y, extra) {
   if (art === "crash") { if (x > 7) { tonEffekt("crash", x); vr.wackeln = Math.min(1, x / 25); vr.combo.t = 0; } }
   else if (art === "boing") { if (x > 6) { tonEffekt("boing", x); vr.wackeln = Math.min(.6, x / 40); } }
+  else if (art === "wand") { tonEffekt("boost"); vr.wackeln = .4; tippZeigen("WANDFAHRT!", 0); }
+  else if (art === "wandoben") { tonEffekt("landung"); trick("AUFS DACH!", 3 + Math.round((x || 0) / 4)); vr.statistik.daecher = (vr.statistik.daecher || 0) + 1; }
+  else if (art === "wandab") {}
+  else if (art === "baum") baumFaellen(x, y);
   else if (art === "bruch") { tonEffekt("crash", 30); vr.wackeln = 1; vr.combo.t = 0; tippZeigen("BRUCHLANDUNG", 0); }
   else if (art === "landung") {
     const e = extra || {}, teile = [];
     if (e.salti) teile.push(e.salti === 1 ? (e.saltoRichtung < 0 ? "SALTO" : "RÜCKWÄRTSSALTO") : `${e.salti}× SALTO`);
     if (e.drehs) teile.push(`${e.drehs * 360}°`);
+    const aa = vr.auto; if (aa.y > bodenY(aa.x, aa.z) + 2.5) teile.push("DACHLANDUNG");
     if (teile.length) { tonEffekt("landung"); vr.wackeln = .5; trick(teile.join(" + "), 2 + e.salti * 3 + e.drehs * 2); vr.statistik.salti = (vr.statistik.salti || 0) + e.salti + e.drehs; vr.statistik.sprung = Math.max(vr.statistik.sprung, x); }
     else if (x > .45) { tonEffekt("landung"); vr.wackeln = Math.min(.8, y / 30); trick("CRAZY JUMP", Math.round(1 + x * 3)); vr.statistik.sprung = Math.max(vr.statistik.sprung, x); }
   }
@@ -1331,14 +1378,71 @@ function ereignis(art, x, y, extra) {
 }
 function platsch() {
   if (vr.platsch) return;
-  vr.platsch = 1.6; tonEffekt("platsch"); meldungZeigen(vr.fae?.id === "zeitsprung" ? "Platsch! Tipp: <b>Q</b> spult zurück!" : "Platsch! Ab in den Neckar …", "blau");
+  vr.platsch = 1.6; tonEffekt("platsch"); meldungZeigen(vr.fae?.id === "zeitsprung" ? "Platsch! Tipp: <b>E</b> spult zurück!" : "Platsch! Ab in den Neckar …", "blau");
   vr.statistik.baden++;
+}
+
+// ----- Bäume mit dem Boost umfahren -----
+function baumFaellen(k, v) {
+  if (k.aus) return; k.aus = true;
+  const a = vr.auto, l = Math.hypot(a.vx, a.vz) || 1;
+  (vr.faellen ??= []).push({k, t: 0, dx: a.vx / l, dz: a.vz / l});
+  a.vx *= .93; a.vz *= .93; vr.wackeln = Math.max(vr.wackeln || 0, .5);
+  tonEffekt("crash", 22); tonEffekt("knack");
+  vr.statistik.baeume = (vr.statistik.baeume || 0) + 1; trick("BAUMFÄLLER", 1);
+}
+
+// ----- Katzen in Tübingen: jede einmal begrüßen -----
+const KATZEN_ORTE = [["standard", "Marktplatz", "#d94a4a"], ["anton", "Hölderlinturm", "#3f7fd0"], ["mochi", "Stiftskirche", "#e9a23b"], ["mia", "Neckarinsel", "#e56fb0"],
+  ["rasiert", "Hauptbahnhof", "#5aa06a"], ["pissende", "Schloss Hohentübingen", "#8a6ad1"]];
+function katzenSetzen() {
+  const w = vr.welt; w.katzen ??= [];
+  const imKasten = (x, z) => { for (const c of kollNahe(x, z)) { if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; if (!k.aus && Math.hypot(x - k.x, z - k.z) < k.r + 1.2) return true; continue; }
+    const b = KOLL.boxen[c], dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ax + dz * b.az) < b.hx + 1.2 && Math.abs(dx * b.bx + dz * b.bz) < b.hz + 1.2) return true; } return false; };
+  for (const [skin, ort, farbe] of KATZEN_ORTE) {
+    if (!W.orte[ort] || !SKINS[skin]) continue;
+    const [ox, oz] = W.orte[ort]; let pos = null;
+    if (ort === "Neckarinsel") pos = [ox, oz];
+    else {   // nah am Wahrzeichen, am Straßenrand, nicht in Häusern oder im Wasser
+      let best = null, bd = 1e9;
+      for (let r = 8; r <= 40 && !best; r += 3) for (let i = 0; i < 24; i++) {
+        const w = i / 24 * Math.PI * 2, x = ox + Math.cos(w) * r, z = oz + Math.sin(w) * r, n = naechsteStrasse(x, z);
+        if (!n.s || n.rand < 1.2 || n.rand > 5 || imKasten(x, z) || wasserBei(x, z) != null || Math.abs(gelaende(x, z) - gelaende(ox, oz)) > 6) continue;
+        if (r < bd) { bd = r; best = [x, z]; }
+      }
+      pos = best;
+    }
+    if (!pos) continue;
+    const [x, z] = pos, y = gelaende(x, z), g = new T.Group();
+    const kissen = new Bau(); kissen.zyl(1.25, 1.35, .45, 10, farbe, 0, .22, 0).zyl(1.05, 1.05, .08, 10, "#f2c14e", 0, .48, 0); g.add(kissen.mesh(.04));
+    const katze = katzeBauen(skin, {sitzend: true}); katze.scale.setScalar(2.3); katze.position.y = .5; g.add(katze);
+    g.position.set(x, y, z); vr.szene.add(g);
+    w.katzen.push({name: SKIN_NAMEN[skin] || skin, g, katze, x, z, y, ort, koll: kollKreis(x, z, 1.4, y - 2, y + 3), t: 0});
+  }
+}
+function katzeBegruessen(p) {
+  p.t = 25; tonEffekt("miau");
+  sprechblase(wahl([`${p.name}: „Miau!“`, `${p.name} schnurrt.`, `${p.name} will gestreichelt werden.`, `${p.name}: „Mrrrp?“`]));
+  const hallo = new Set(lsGet("vrKatzenHallo", [])), alle = vr.welt.katzen.length, neu = !hallo.has(p.name);
+  trick(`HALLO ${p.name.toUpperCase()}`, neu ? 3 : 1);
+  if (!neu) return;
+  hallo.add(p.name); lsSet("vrKatzenHallo", [...hallo]);
+  const n = vr.welt.katzen.filter(k => hallo.has(k.name)).length;
+  if (n >= alle && !lsGet("vrKatzenAlle", false)) {
+    lsSet("vrKatzenAlle", true); tonEffekt("kraft"); setTimeout(() => tonEffekt("kasse"), 300);
+    meldungZeigen(`🏆 Erfolg: <b>Katzenflüsterer</b> – du hast allen ${alle} Katzen Hallo gesagt!`, "gruen");
+  } else meldungZeigen(`🐈 Neue Katze getroffen: <b>${esc(p.name)}</b> (${n}/${alle})`, "gelb");
 }
 
 // ----- Springen: immer Doppelsprung, mit Dreifachsprung-Fähigkeit ein dritter -----
 function springen() {
   const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch) return;
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
+  a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
+  if (a.wand) {   // Wandsprung: von der Hauswand abstoßen
+    const w = a.wand; a.wand = null; a.x += w.nx * 1.6; a.z += w.nz * 1.6; a.vx = w.nx * 11; a.vz = w.nz * 11; a.vy = 12 * kraft;
+    a.th = Math.atan2(-w.nx, -w.nz); a.lp = -1.2; a.pv = 0; a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; tonEffekt("sprung", 2); effekt("sprung"); trick("WANDSPRUNG", 2); return;
+  }
   if (a.boden) { a.boden = false; a.y += .1; a.vy = 15 * kraft; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; tonEffekt("sprung", 1); }
   else if ((a.sprungZahl || 0) < max) { a.sprungZahl = Math.max(1, a.sprungZahl || 0) + 1; a.vy = Math.max(a.vy, 0) * .3 + 13 * kraft; tonEffekt("sprung", a.sprungZahl); effekt("sprung"); }
   else return;
@@ -1351,7 +1455,7 @@ function faehigkeitAusloesen() {
   const def = FAEHIGKEITEN[f.id]; if (!def.aktiv || f.cd > 0) return;
   if (f.id === "zeitsprung") {
     const alt = vr.verlauf[Math.max(0, vr.verlauf.length - 40)]; if (!alt) return;
-    Object.assign(a, alt); a.boden = true; a.vy = 0; a.lp = a.pv = 0; vr.platsch = 0; vr.verlauf.length = Math.max(0, vr.verlauf.length - 40);
+    Object.assign(a, alt); a.boden = true; a.vy = 0; a.lp = a.pv = 0; a.wand = null; vr.platsch = 0; vr.verlauf.length = Math.max(0, vr.verlauf.length - 40);
     effekt("zeitsprung");
   } else if (f.id === "schweben") { a.schweben = def.dauer; if (a.boden) { a.boden = false; a.vy = 7; a.luft = 0; } effekt("schweben"); }
   else if (f.id === "zeitlupe") { vr.zeitlupe = def.dauer; effekt("zeitlupe"); }
@@ -1400,6 +1504,7 @@ function hudUpdate() {
   $("#vrGeld").textContent = `${vr.geld} €`;
   const z = Math.max(0, vr.zeit), frei = vr.modus === "frei"; const uhr = Math.floor(vr.fahrzeit || 0); $("#vrZeit").textContent = frei ? `⏱ ${Math.floor(uhr / 60)}:${String(uhr % 60).padStart(2, "0")}` : z >= 60 ? `${Math.floor(Math.ceil(z) / 60)}:${String(Math.ceil(z) % 60).padStart(2, "0")}` : Math.ceil(z); $("#vrZeit").classList.toggle("knapp", !frei && z < 10);
   $("#vrTacho").textContent = Math.round(v * 3.6);
+  const kz = $("#vrKatzen"); if (kz && vr.welt?.katzen) { const h = new Set(lsGet("vrKatzenHallo", [])), n = vr.welt.katzen.filter(k => h.has(k.name)).length; kz.textContent = `🐈 ${n}/${vr.welt.katzen.length}`; kz.classList.toggle("alle", n >= vr.welt.katzen.length); }
   const bcd = vr.fae?.id === "nitro" ? 1.7 : 3;
   $("#vrBoost").style.width = (a.boostCd > 0 ? (1 - a.boostCd / bcd) * 100 : 100) + "%"; $("#vrBoost").classList.toggle("an", a.boost > 0);
   const f = vr.fahrt, box = $("#vrFahrt");
@@ -1443,8 +1548,8 @@ function tasteRunter(e) {
   if (e.code === "KeyN") { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(vr.zustand !== "laden"); menueAktualisieren(); }
   if (e.code === "KeyR" && vr.zustand === "spiel") zuruecksetzen();
   if (e.code === "KeyC") vr.kamNah = !vr.kamNah;
-  if ((e.code === "KeyQ" || e.code === "KeyE") && !e.repeat) faehigkeitAusloesen();
-  if ((e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
+  if (e.code === "KeyE" && !e.repeat) faehigkeitAusloesen();
+  if ((e.code === "KeyQ" || e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
   if (e.code === "KeyT" && !e.repeat && vr.modus === "frei" && (vr.zustand === "spiel" || vr.zustand === "karte")) karteUmschalten();
   tasten.add(e.code);
 }
@@ -1539,13 +1644,24 @@ function weltAnimieren(dt) {
       for (const o of [-5, 0, 5]) z.teile.push([cx - Math.sin(th) * o, cz - Math.cos(th) * o]); if (i === 0) { z.x = cx; z.z = cz; z.y = y; z.vx = -Math.sin(th) * z.v; z.vz = -Math.cos(th) * z.v; }
     });
   }
-  if (w.pippin) {
-    const p = w.pippin, a = vr.auto, d = Math.hypot(a.x - p.x, a.z - p.z), k = p.katze.userData;
-    p.g.rotation.y = lerp(p.g.rotation.y, Math.atan2(-(a.x - p.x), -(a.z - p.z)) * (d < 60 ? 1 : 0), Math.min(1, dt * 2));
-    if (k.schwanz) k.schwanz.rotation.y = Math.sin(vr.uhr * 2.2) * .5;
-    if (k.kopf) k.kopf.rotation.z = Math.sin(vr.uhr * .9) * .12;
+  for (const p of w.katzen || []) {
+    const a = vr.auto, d = Math.hypot(a.x - p.x, a.z - p.z), k = p.katze.userData;
+    if (d > 160) continue;
+    if (d < 60) { const ziel = Math.atan2(-(a.x - p.x), -(a.z - p.z)); let dw = ziel - p.g.rotation.y; dw -= Math.round(dw / (2 * Math.PI)) * 2 * Math.PI; p.g.rotation.y += dw * Math.min(1, dt * 2); }
+    if (k.schwanz) k.schwanz.rotation.y = Math.sin(vr.uhr * 2.2 + p.x) * .5;
+    if (k.kopf) k.kopf.rotation.z = Math.sin(vr.uhr * .9 + p.z) * .12;
     p.t = Math.max(0, p.t - dt);
-    if (vr.zustand === "spiel" && d < 10 && !p.t) { p.t = 25; tonEffekt("miau"); sprechblase(wahl(["Pippin: „Miau!“", "Pippin schnurrt.", "Pippin will gestreichelt werden.", "Pippin: „Mrrrp?“"])); trick("PIPPIN GESAGT HALLO", 1); }
+    if (vr.zustand === "spiel" && d < 10 && Math.abs(a.y - p.y) < 6 && !p.t) katzeBegruessen(p);
+  }
+  if (vr.faellen?.length) {
+    const o = vr.faellO ??= new T.Object3D(), q = new T.Quaternion(), ach = new T.Vector3();
+    vr.faellen = vr.faellen.filter(f => {
+      f.t += dt; const b = f.k.baum, w = Math.min(1.5, f.t * f.t * 2.6), sc = f.t > 2.4 ? Math.max(0, 1 - (f.t - 2.4) / .5) : 1;
+      o.position.set(b.x, gelaende(b.x, b.z) - .2, b.z); ach.set(f.dz, 0, -f.dx).normalize(); q.setFromAxisAngle(ach, w);
+      o.quaternion.setFromEuler(new T.Euler(0, b.ry, 0)).premultiply(q); o.scale.setScalar(b.s * sc); o.updateMatrix();
+      b.m.setMatrixAt(b.i, o.matrix); b.m.instanceMatrix.needsUpdate = true;
+      return f.t < 2.9;
+    });
   }
   vr.zielMarke.rotation.y += dt * .6;
   const wm = MAT.wasser; if (wm) { wm.uniforms.zeit.value = vr.uhr; wm.uniforms.fogColor.value.copy(vr.szene.fog.color); wm.uniforms.fogNear.value = vr.szene.fog.near; wm.uniforms.fogFar.value = vr.szene.fog.far; }
@@ -1555,7 +1671,7 @@ function autoZeichnen(dt) {
   const hv = bodenFuer(a, a.x + fx * 1.6, a.z + fz * 1.6), hh = bodenFuer(a, a.x - fx * 1.6, a.z - fz * 1.6);
   const hl = bodenFuer(a, a.x - fz * .9, a.z + fx * .9), hr = bodenFuer(a, a.x + fz * .9, a.z - fx * .9);
   if (a.boden && Math.abs(m.pitch || 0) > Math.PI) m.pitch -= Math.round(m.pitch / (2 * Math.PI)) * 2 * Math.PI;
-  const pitchZiel = a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden ? Math.atan2(hl - hr, 1.8) : 0;
+  const pitchZiel = a.wand ? Math.PI / 2 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
   const vR = a.vx * Math.cos(a.th) - a.vz * Math.sin(a.th);
   m.pitch = lerp(m.pitch || 0, pitchZiel, Math.min(1, (a.boden ? 12 : 22) * dt)); m.roll = lerp(m.roll || 0, rollZiel + kl(vR * .012, -.12, .12), Math.min(1, 8 * dt));
   m.g.rotation.order = "YXZ"; m.g.rotation.set(m.pitch, a.th, -m.roll);
@@ -1602,6 +1718,15 @@ function kameraUpdate(dt) {
   const f = 1 - Math.exp(-7 * dt);
   vr.kamPos ??= new T.Vector3(zx, zy, zz);
   vr.kamPos.set(lerp(vr.kamPos.x, zx, f), lerp(vr.kamPos.y, zy, f * .8), lerp(vr.kamPos.z, zz, f));
+  // nicht in Häuser hineinschauen: Kamera vor die Wand ziehen
+  { const sx = a.x, sy = a.y + 1.6, sz = a.z, kp = vr.kamPos;
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12, px = lerp(sx, kp.x, t), py = lerp(sy, kp.y, t), pz = lerp(sz, kp.z, t); let drin = false;
+      for (const c of kollNahe(px, pz)) { if (c >= 1e6) continue; const b = KOLL.boxen[c]; if (b.wand == null || py > b.y1 || py < b.y0) continue;
+        const dx = px - b.x, dz = pz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+        if (Math.abs(lx) < b.hx + .4 && Math.abs(lz) < b.hz + .4 && py < dachHoehe(b, lz) + .4) { drin = true; break; } }
+      if (drin) { const tt = Math.max(.25, t - 1 / 12); kp.set(lerp(sx, kp.x, tt), lerp(sy, kp.y, tt) + .6, lerp(sz, kp.z, tt)); break; }
+    } }
   const w = vr.wackeln || 0; vr.wackeln = Math.max(0, w - dt * 2.5);
   k.position.set(vr.kamPos.x + (Math.random() - .5) * w * .6, vr.kamPos.y + (Math.random() - .5) * w * .6, vr.kamPos.z);
   k.lookAt(a.x + fx * 3, a.y + 1.4, a.z + fz * 3);
@@ -1635,7 +1760,7 @@ function menueZeigen(art, daten = {}) {
     const kartenHTML = karten.length ? `<div class="vr-karten">${[{id: "", titel: "Ohne Karte"}, ...karten].map(k => {
         const f = k.id ? FAEHIGKEITEN[faehigkeitFuer(k)] : null, an = (wahl?.id || "") === k.id;
         return `<button type="button" class="vr-kk${an ? " an" : ""}" data-karte="${esc(k.id)}" aria-pressed="${an}">${k.bild ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : `<span class="vr-kk-leer">—</span>`}<b>${esc(k.titel)}</b>${f ? `<small>${f.icon} ${esc(f.name)}</small>` : ""}</button>`;
-      }).join("")}</div>${wahl ? (() => { const f = FAEHIGKEITEN[faehigkeitFuer(wahl)]; return `<p class="vr-fae-text"><b>${f.icon} ${esc(f.name)}</b> ${esc(f.text)}${f.aktiv ? ` <kbd>Q</kbd>` : " <em>(wirkt immer)</em>"}</p>`; })() : ""}`
+      }).join("")}</div>${wahl ? (() => { const f = FAEHIGKEITEN[faehigkeitFuer(wahl)]; return `<p class="vr-fae-text"><b>${f.icon} ${esc(f.name)}</b> ${esc(f.text)}${f.aktiv ? ` <kbd>E</kbd>` : " <em>(wirkt immer)</em>"}</p>`; })() : ""}`
       : `<p class="vr-klein">${UEBERGABE ? "Du hast noch keine legendäre Karte – jede legendäre Karte schaltet hier eine Fähigkeit frei (Zeitsprung, Schwebeflug, Nitro …)." : "Öffne das Taxi über die Startseite, dann kannst du hier eine legendäre Karte als Fähigkeit mitnehmen."}</p>`;
     const fahrerHTML = fahrer.length > 1 ? `<div class="vr-fahrer">${fahrer.map(s => `<button type="button" data-fahrer="${s}" class="${vr.fahrerSkin === s ? "an" : ""}">${esc(SKIN_NAMEN[s] || s)}</button>`).join("")}</div>` : "";
     box.innerHTML = `<div class="vr-karte-box"><h2>VOLVO<span>TAXI</span><small>Tübingen</small></h2>
@@ -1644,7 +1769,7 @@ function menueZeigen(art, daten = {}) {
       <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
       <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
       <h3>Legendäre Karte</h3>${kartenHTML}
-      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Leertaste</kbd> Drift</li><li><kbd>Shift</kbd> Boost</li><li><kbd>F</kbd> Springen (2× in der Luft)</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li><kbd>Q</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
+      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Leertaste</kbd> Drift</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Q</kbd> oder <kbd>F</kbd> Springen – immer Doppelsprung</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> gerade gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
@@ -1668,7 +1793,7 @@ function spielStarten() {
   vr.fae = karte ? {id: faehigkeitFuer(karte), karte, cd: 0} : null;
   const fk = $("#vrFae");
   fk.hidden = !vr.fae;
-  if (vr.fae) { const f = FAEHIGKEITEN[vr.fae.id]; fk.innerHTML = `${karte.bild ? `<img src="${esc(karte.bild)}" alt="">` : ""}<b>${f.icon}</b><small>${esc(f.name)}${f.aktiv ? " · Q" : ""}</small>`; fk.classList.toggle("passiv", !f.aktiv); }
+  if (vr.fae) { const f = FAEHIGKEITEN[vr.fae.id]; fk.innerHTML = `${karte.bild ? `<img src="${esc(karte.bild)}" alt="">` : ""}<b>${f.icon}</b><small>${esc(f.name)}${f.aktiv ? " · E" : ""}</small>`; fk.classList.toggle("passiv", !f.aktiv); }
   $("#vrFaeTouch").hidden = !(vr.fae && FAEHIGKEITEN[vr.fae.id].aktiv);
   const start = vr.ziele.find(z => z.n === "Hauptbahnhof") || vr.ziele[0], n = naechsteStrasse(start.x, start.z);
   vr.auto = autoNeu(start.x, start.z, n.s ? Math.atan2(-n.s.dx, -n.s.dz) : 0);
@@ -1681,7 +1806,7 @@ function spielStarten() {
   tasten.clear(); touch.clear();
   vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.body.classList.toggle("frei", vr.modus === "frei");
   musikSpielen(true);
-  const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt" : " · <b>F</b> springt";
+  const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" : " · <b>Q</b> springt (2×)";
   meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
   tonEffekt("miau");
 }
@@ -1792,10 +1917,13 @@ function brueckeBei(x, z) { return W.bruecken.some(b => Math.hypot(x - (b.a[0] +
 function grosseKarte(box) {
   const {c} = vr.karteBg ??= karteHintergrund(), a = vr.auto, B = G.x1 - G.x0, H = G.z1 - G.z0, pc = (x, z) => [(x - G.x0) / B * 100, (z - G.z0) / H * 100];
   const punkte = TP_ORTE.filter(([n]) => W.orte[n]).map(([n, ic, label]) => { const [l, t] = pc(...W.orte[n]); return `<button type="button" class="vr-gk-ort" data-vr="tp" data-ort="${esc(n)}" style="left:${l}%;top:${t}%" title="${esc(label || n)}"><i>${ic}</i><span>${esc(label || n)}</span></button>`; }).join("");
+  const hallo = new Set(lsGet("vrKatzenHallo", []));
+  const katzenPunkte = (vr.welt.katzen || []).filter(k => k.name !== "Pippin").map(k => { const [l, t] = pc(k.x, k.z), da = hallo.has(k.name);
+    return `<button type="button" class="vr-gk-ort katze${da ? "" : " fremd"}" data-vr="tp" data-ort="katze:${esc(k.name)}" style="left:${l}%;top:${t}%" title="${da ? esc(k.name) : "Unbekannte Katze"}"><i>${da ? "🐈" : "❔"}</i><span>${da ? esc(k.name) : "Unbekannte Katze"}</span></button>`; }).join("");
   const [al, at] = pc(a.x, a.z);
   box.innerHTML = `<div class="vr-karte-box vr-gk"><h2>TÜBINGEN<span>KARTE</span></h2>
-    <p class="vr-klein">Tipp auf einen Ort zum Hinteleportieren – oder irgendwo auf eine Straße. <b>T</b> oder <b>Esc</b> schließt die Karte.</p>
-    <div class="vr-gk-feld" style="aspect-ratio:${B}/${H}"><img alt="" src="${c.toDataURL("image/jpeg", .82)}">${punkte}<b class="vr-gk-ich" style="left:${al}%;top:${at}%;transform:translate(-50%,-50%) rotate(${-a.th}rad)">▲</b></div>
+    <p class="vr-klein">Tipp auf einen Ort zum Hinteleportieren – oder irgendwo auf eine Straße. ❔ = eine Katze, der du noch nicht Hallo gesagt hast. <b>T</b> oder <b>Esc</b> schließt die Karte.</p>
+    <div class="vr-gk-feld" style="aspect-ratio:${B}/${H}"><img alt="" src="${c.toDataURL("image/jpeg", .82)}">${punkte}${katzenPunkte}<b class="vr-gk-ich" style="left:${al}%;top:${at}%;transform:translate(-50%,-50%) rotate(${-a.th}rad)">▲</b></div>
     <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="weiter">Weiterfahren</button></div></div>`;
   box.querySelector(".vr-gk-feld").addEventListener("click", e => {
     if (e.target.closest(".vr-gk-ort")) return;
@@ -1808,7 +1936,9 @@ function karteUmschalten() {
   else if (vr.zustand === "karte") pause(false);
 }
 function teleport(ort, x, z) {
-  if (ort) [x, z] = ort === "Alter Botanischer Garten" && vr.welt.pippin ? [vr.welt.pippin.x, vr.welt.pippin.z] : W.orte[ort];
+  const katze = ort?.startsWith("katze:") ? vr.welt.katzen.find(k => k.name === ort.slice(6)) : null;
+  if (katze) { x = katze.x; z = katze.z; ort = katze.name; }
+  else if (ort) [x, z] = ort === "Alter Botanischer Garten" && vr.welt.pippin ? [vr.welt.pippin.x, vr.welt.pippin.z] : W.orte[ort];
   const p = strassenPunkt(x, z); if (!p) return;
   const a = vr.auto; Object.assign(a, autoNeu(p.x, p.z, p.th)); a.sicher = {x: p.x, z: p.z, th: p.th}; vr.verlauf.length = 0; vr.platsch = 0;
   if (vr.auto3d) vr.auto3d.pitch = 0;

@@ -150,3 +150,8 @@ body.touch .vr-touch{left:env(safe-area-inset-left);right:env(safe-area-inset-ri
 @media (max-width:640px){.vr-zeit{font-size:34px;padding:4px 14px}}
 @media (max-width:400px){.vr-zeit{font-size:28px;padding:3px 10px;border-width:3px}}
 @media (max-height:480px){body.touch .vr-tacho{right:auto;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center}body.touch .vr-tacho b{font-size:30px}}
+.vr-links{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.vr-katzen{font:italic 900 16px/1 system-ui;color:#fff;background:var(--tinte);padding:3px 8px;border-radius:999px;border:2px solid #fff6}
+.vr-katzen.alle{background:var(--pink);border-color:var(--gelb)}
+.vr-katzen:empty{display:none}
+.vr-gk-ort.katze{background:#ffe1f0}.vr-gk-ort.fremd{background:#ddd;opacity:.85}

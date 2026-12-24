@@ -145,6 +145,7 @@ const ERFOLGE = [
   {id: "dle7", s: "📆", n: "dle-Serie", t: "Schaff eine 7er-Serie beim Babachu-dle.", ok: k => k.dleBeste >= 7},
   {id: "hol30", s: "🚀", n: "Ab in den Orbit", t: "Schaff eine Serie von 30 bei Higher or Lower.", ok: k => k.z.holMax >= 30},
   {id: "serie30", s: "🗓", n: "Eiserner Wille", t: "Erledige 30 Tage in Folge alle täglichen Aufgaben.", ok: k => k.serie >= 30},
+  {id: "taxiKatzen", s: "🐈", n: "Katzenflüsterer", t: "Sag im Volvo-Taxi allen Katzen in Tübingen Hallo.", ok: () => lsGet("vrKatzenAlle", false) === true},
   {id: "meta40", s: "🏆", n: "Erfolgsjäger", t: "Schalte 40 Erfolge frei.", ok: k => k.frei >= 40}
 ];
 // Siegesserien (Kartenduell, Schach)
