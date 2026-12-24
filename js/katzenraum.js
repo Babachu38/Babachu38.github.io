@@ -62,6 +62,12 @@ const KATALOG = [
   {id: "brille", kat: "katze", slot: "augen", name: "Coole Sonnenbrille", icon: "😎", preis: 400},
   {id: "schleife", kat: "katze", slot: "hals", name: "Rote Schleife", icon: "🎀", preis: 200},
   {id: "halsband", kat: "katze", slot: "hals", name: "Halsband mit Glöckchen", icon: "🔔", preis: 250},
+  // Fell: die Katze sieht aus wie eine andere echte Katze – frei, solange du ihre Karte besitzt
+  {id: "fell-anton", kat: "katze", slot: "fell", name: "Anton", icon: "🐯", preis: 0, karten: ["anton"], skin: "anton"},
+  {id: "fell-simba", kat: "katze", slot: "fell", name: "Simba", icon: "🦁", preis: 0, karten: ["simba"], skin: "simba"},
+  {id: "fell-rasiert", kat: "katze", slot: "fell", name: "Der Rasierte", icon: "✂️", preis: 0, karten: ["simba2"], skin: "rasiert"},
+  {id: "fell-pissende", kat: "katze", slot: "fell", name: "Der Pissende", icon: "🐈", preis: 0, karten: ["katze kanacke"], skin: "pissende"},
+  {id: "fell-mia", kat: "katze", slot: "fell", name: "Mia", icon: "🐈‍⬛", preis: 0, karten: ["diemia"], skin: "mia"},
   // Möbel
   {id: "teppich", kat: "moebel", slot: "teppich", name: "Orient-Teppich", icon: "🟥", preis: 300},
   {id: "bett", kat: "moebel", slot: "bett", name: "Katzenbett", icon: "🛏", preis: 500},
@@ -141,7 +147,7 @@ const angel = () => { const a = lsGet("angeln", {}) || {}; return {gefangen: a.g
 const angelWert = key => { const a = angel(); return key === "angelArten" ? Object.keys(a.gefangen).length : key === "angelGegeben" ? a.gegeben : key === "angelGesamt" ? a.gesamt : key.startsWith("fisch:") ? a.gefangen[key.slice(6)] || 0 : 0; };
 const freiWert = x => x.frei ? (B_WERT[x.frei[0]] ? B_WERT[x.frei[0]]() : angelWert(x.frei[0])) : 0;
 const istFrei = x => x.karten ? kartenDa(x) : !x.frei || freiWert(x) >= x.frei[1];
-const hat = x => x.std || !!raumStand().gekauft[x.id] || (!x.karten && x.frei && istFrei(x));
+const hat = x => x.std || (x.slot === "fell" ? kartenDa(x) : !!raumStand().gekauft[x.id] || (!x.karten && x.frei && istFrei(x)));
 
 // ---------- Möbel (Voxel) ----------
 const MOEBEL = {
@@ -316,8 +322,9 @@ function fensterHTML() {
 // ---------- Zusammenbauen ----------
 let el = null, welt = null, kam = {th: -12, ph: 16, zoom: 1}, idleT = null, kopfT = null;
 function katzeHTML() {
-  const r = daten(), kopf = [r.aktiv.kopf, r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
-  return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze().replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
+  const r = daten(), f = NACH_ID[r.aktiv.fell], skin = f?.slot === "fell" && (besuch || hat(f)) ? f.skin : "standard";
+  const kopf = [r.aktiv.kopf, r.aktiv.augen].filter(id => ZUBEHOER[id]).map(id => ZUBEHOER[id]()).join(""), hals = ZUBEHOER[r.aktiv.hals] ? ZUBEHOER[r.aktiv.hals]() : "";
+  return `<div class="kf-vp kr-katze" style="transform:translate3d(0,0,40px)">${V.raumKatze(skin).replace("§KOPF§", kopf).replace("§HALS§", hals)}</div>`;
 }
 function weltHTML() {
   const r = daten(), wandM = WAND_M[r.aktiv.wand] || maler.tapete, bodenM = BODEN_M[r.aktiv.boden] || maler.holz;
@@ -387,7 +394,15 @@ function storeZeigen() {
   }
   const liste = KATALOG.filter(x => x.kat === storeTab);
   const slotName = {kopf: "Kopf", augen: "Augen", hals: "Hals", wand: "Tapete", boden: "Boden"};
-  box.innerHTML = liste.map(x => {
+  const fellHTML = x => {
+    const frei = hat(x), aktiv = r.aktiv.fell === x.id, k = g.nachId["ORIG:" + x.karten[0]];
+    const bild = k?.bild ? `<img src="${esc(k.bild)}" alt="">` : x.icon;
+    const knopf = frei ? `<button type="button" class="${aktiv ? "grau" : ""}" data-kr-an="${x.id}">${aktiv ? "Ablegen" : "Anziehen"}</button>` : `<span class="kr-schloss">🔒</span>`;
+    const info = frei ? `<small>Fell${aktiv ? " · trägt sie gerade" : ""}</small>` : `<small class="kr-frei">Besitze „${esc(k?.titel || x.name)}“</small>`;
+    return `<div class="kr-item${aktiv ? " aktiv" : ""}${frei ? "" : " gesperrt"}"><span class="kr-item-bild">${bild}</span><div><b>${esc(x.name)}</b>${info}</div><div class="kr-item-k">${knopf}</div></div>`;
+  };
+  const felle = storeTab === "katze" ? `<p class="kr-tipp">🐾 Fell: Deine Katze sieht aus wie eine andere echte Katze – auch auf der Startseite. Frei, solange du ihre Karte besitzt.</p>${liste.filter(x => x.slot === "fell").map(fellHTML).join("")}<p class="kr-tipp">🎩 Zubehör</p>` : "";
+  box.innerHTML = felle + liste.filter(x => x.slot !== "fell").map(x => {
     const besitz = hat(x), aktiv = r.aktiv[x.slot] === x.id, gesperrt = x.frei && !istFrei(x);
     let knopf;
     if (besitz) knopf = x.kat === "wand" ? (aktiv ? `<span class="kr-aktiv">✓ aktiv</span>` : `<button type="button" data-kr-an="${x.id}">Benutzen</button>`)
@@ -414,6 +429,7 @@ function umschalten(id) {
   if (x.kat === "wand") r.aktiv[x.slot] = x.id;
   else if (r.aktiv[x.slot] === x.id) delete r.aktiv[x.slot]; else r.aktiv[x.slot] = x.id;
   gSpeichern(s); raumNeu(); storeZeigen();
+  if (x.slot === "fell") window.katzeBildZeigen?.();
   if (x.kat === "katze" && r.aktiv[x.slot] === x.id) katzeFreut();
 }
 

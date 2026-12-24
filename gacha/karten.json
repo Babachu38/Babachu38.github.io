@@ -695,6 +695,13 @@
       "text": "So fett"
     },
     {
+      "id": "anton",
+      "titel": "Der Anton",
+      "bild": "gacha/anton.webp",
+      "seltenheit": "mythisch",
+      "text": "Schläft wie ein Engel. Träumt vermutlich von Thunfisch."
+    },
+    {
       "id": "dielissy",
       "titel": "Die Lissy",
       "bild": "gacha/dielissy.webp",

@@ -21,8 +21,29 @@ const sanft = f => f * f * (3 - 2 * f), raus = f => 1 - (1 - f) ** 3;
 // die scharf vergrößert wird. Gelenke (Kopf, Kiefer, Ohren, Beine, Schwanz) sind eigene Gruppen und werden per CSS bewegt.
 // Gesichtsausdrücke tauschen nur die Textur der Kopf-Vorderseite. Farben wie auf dem Foto: getigert, weiße Brust, gelbgrüne Augen.
 const VX = 10;
-const FELL = ["#8c8173", "#998d7d", "#7d7265", "#a39784", "#91877a"], STREIF = "#4d443c", WEISS = ["#f3eee6", "#e8e1d5", "#fbf7f0"];
-const ROSA = "#f0a0ab", NASE = "#e5808f", AUGE = "#cfc75a", PUPILLE = "#17120f", ROTMUND = "#3a0e14", ZUNGE = "#e8798a";
+let FELL, STREIF, WEISS, ROSA, NASE, AUGE;
+const PUPILLE = "#17120f", ROTMUND = "#3a0e14", ZUNGE = "#e8798a";
+// Skins (Fell im Katzen-Store): jede Katze hat ihre Farben, dazu Muster-Schalter
+//  streifen: getigert · punkte: Siam-Abzeichen (dunkles Gesicht, Ohren, Pfoten, Schwanz) · flecken: Schildpatt · dick: extra Bauch
+const SKINS = {
+  standard: {FELL: ["#8c8173", "#998d7d", "#7d7265", "#a39784", "#91877a"], STREIF: "#4d443c", WEISS: ["#f3eee6", "#e8e1d5", "#fbf7f0"], ROSA: "#f0a0ab", NASE: "#e5808f", AUGE: "#cfc75a", streifen: true},
+  anton: {FELL: ["#a8865f", "#b39169", "#9a7a55", "#bd9b72", "#a38260", "#c4a67e"], STREIF: "#3b2d21", WEISS: ["#f1e9dc", "#e9dfcf", "#f7f1e6"], ROSA: "#eea5a8", NASE: "#d9787f", AUGE: "#8fb6d6", streifen: true},
+  simba: {FELL: ["#e2aa6a", "#d99d5d", "#e9b77b", "#d0955a", "#edc28d", "#dca465"], STREIF: "#c07a3e", WEISS: ["#f8efe2", "#f2e6d4", "#fcf6ec"], ROSA: "#f2a5a8", NASE: "#e8908f", AUGE: "#bba64a", streifen: true},
+  rasiert: {FELL: ["#e5d8c8", "#ddd0bf", "#e9ddce", "#d9cbb9"], KOPF: ["#ecc99c", "#e3bb88", "#f1d4ab", "#dcb07a", "#e8c393"], STREIF: "#d4ad7e", WEISS: ["#f5efe7", "#efe8de", "#f9f4ee"],
+    ROSA: "#f0a3a6", NASE: "#e8908f", AUGE: "#b7b25a", loewe: true, maehne: true},
+  pissende: {FELL: ["#e6dac4", "#ede3d0", "#dfd2ba", "#e9ddc9"], STREIF: "#33251e", WEISS: ["#f1e9da", "#ece3d2", "#f4eee3"], PUNKT: ["#3b2b23", "#33251e", "#43322a", "#2d211b"],
+    ROSA: "#7a564b", NASE: "#2a1d18", AUGE: "#7db7e8", punkte: true},
+  mia: {FELL: ["#1f1a18", "#26201d", "#181412", "#2b2420"], FLECK: ["#7a4220", "#94532a", "#6b3a1d", "#a8652f"], STREIF: "#120e0c", WEISS: ["#f5f1ea", "#ebe6dd", "#fbf8f2"],
+    ROSA: "#d79aa0", NASE: "#d9868a", AUGE: "#c8c047", flecken: true, dick: true}
+};
+let S = SKINS.standard, skinName = "standard";
+function skinSetzen(name) {
+  name = SKINS[name] ? name : "standard";
+  if (name === skinName && FELL) return;
+  skinName = name; S = SKINS[name];
+  ({FELL, STREIF, WEISS, ROSA, NASE, AUGE} = S);
+  for (const k of Object.keys(GESICHT)) delete GESICHT[k];   // Gesichter mit den neuen Farben neu malen
+}
 const zufS = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const tonen = (hex, f) => { let h = hex.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(""); const n = parseInt(h, 16); return `rgb(${[n >> 16, n >> 8 & 255, n & 255].map(v => Math.min(255, Math.round(v * f)))})`; };
 function textur(sp, ze, maler, schatten = 1, seed = 1) {
@@ -33,7 +54,22 @@ function textur(sp, ze, maler, schatten = 1, seed = 1) {
   return `url(${cv.toDataURL()})`;
 }
 const zufFarbe = (l, rnd) => l[Math.floor(rnd() * l.length)];
-const fell = (px, sp, ze, rnd, streifen = true) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, streifen && y % 4 === 1 && rnd() < .75 ? STREIF : zufFarbe(FELL, rnd)); };
+const fell = (px, sp, ze, rnd, streifen = true) => {
+  if (S.flecken) {   // Schildpatt: zusammenhängende Flecken auf dunklem Grund
+    const zellen = Array.from({length: Math.ceil(ze / 3) + 1}, () => Array.from({length: Math.ceil(sp / 3) + 1}, () => rnd() < .36));
+    for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zellen[Math.floor(y / 3)][Math.floor(x / 3)] && rnd() < .85 ? zufFarbe(S.FLECK, rnd) : zufFarbe(FELL, rnd));
+    return;
+  }
+  for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, S.streifen && streifen && y % 4 === 1 && rnd() < .75 ? STREIF : zufFarbe(FELL, rnd));
+};
+// Löwenschnitt: Kopf, Mähne, Pfoten-Stiefel und Schwanzquaste behalten das lange Fell (S.KOPF)
+const mitFell = (liste, f) => (px, sp, ze, rnd) => { const alt = FELL; FELL = liste; try { f(px, sp, ze, rnd); } finally { FELL = alt; } };
+const kopfFell = (px, sp, ze, rnd) => (S.KOPF ? mitFell(S.KOPF, fell) : fell)(px, sp, ze, rnd);
+const punkt = (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(S.PUNKT, rnd)); };
+// Teile, die bei Siam-Katzen dunkel sind
+const ohrFell = (px, sp, ze, rnd) => (S.punkte ? punkt : kopfFell)(px, sp, ze, rnd);
+const schnauzeFell = (px, sp, ze, rnd) => (S.punkte ? punkt : weiss)(px, sp, ze, rnd);
+const schwanzFell = (px, sp, ze, rnd) => (S.punkte ? punkt : fell)(px, sp, ze, rnd);
 const weiss = (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); };
 const fuellen = farbe => (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, farbe); };
 
@@ -58,21 +94,32 @@ function augen(px, art) {
     }
   }
 }
-const kopfVorne = art => (px, sp, ze, rnd) => {
+const kopfVorne = art => (px, sp, ze, rnd) => (S.KOPF ? mitFell(S.KOPF, kopfVorneRoh(art)) : kopfVorneRoh(art))(px, sp, ze, rnd);
+const kopfVorneRoh = art => (px, sp, ze, rnd) => {
   fell(px, sp, ze, rnd, false);
-  for (const [x, y] of [[7, 0], [7, 1], [7, 2], [10, 0], [10, 1], [10, 2], [10, 3], [13, 0], [13, 1], [13, 2], [8, 3], [12, 3]]) px(x, y, STREIF);
-  for (const [x, y] of [[0, 8], [1, 8], [18, 8], [19, 8], [0, 10], [1, 10], [18, 10], [19, 10]]) px(x, y, STREIF);
-  for (let y = 10; y < 15; y++) for (let x = 3; x < 17; x++) if (!(y === 10 && (x < 5 || x > 14))) px(x, y, zufFarbe(WEISS, rnd));
+  if (S.streifen || S.KOPF) {
+    for (const [x, y] of [[7, 0], [7, 1], [7, 2], [10, 0], [10, 1], [10, 2], [10, 3], [13, 0], [13, 1], [13, 2], [8, 3], [12, 3]]) px(x, y, STREIF);
+    for (const [x, y] of [[0, 8], [1, 8], [18, 8], [19, 8], [0, 10], [1, 10], [18, 10], [19, 10]]) px(x, y, STREIF);
+  }
+  if (S.punkte) {   // Siam-Maske: dunkel um Augen, Nase und Maul, nach außen weich auslaufend
+    for (let y = 2; y < 15; y++) for (let x = 0; x < 20; x++) {
+      const d = ((x - 9.5) / 8.2) ** 2 + ((y - 9.5) / 6.6) ** 2;
+      if (d < .75 || (d < 1.15 && rnd() < (1.15 - d) / .4)) px(x, y, zufFarbe(S.PUNKT, rnd));
+    }
+  } else for (let y = 10; y < 15; y++) for (let x = 3; x < 17; x++) if (!(y === 10 && (x < 5 || x > 14))) px(x, y, zufFarbe(WEISS, rnd));
   augen(px, art);
   if (["herz", "glitzer", "freude"].includes(art)) for (const [x, y] of [[2, 10], [3, 10], [16, 10], [17, 10]]) px(x, y, "#ff8fa3");
 };
 // Teile
 const torsoVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); for (let y = 2; y < ze; y++) { const b = Math.min(4, 1 + Math.floor(y / 3)); for (let x = 8 - b; x < 8 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } };
-const beinVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); for (let y = ze - 3; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); px(1, ze - 1, "#c9c0b2"); px(2, ze - 1, "#c9c0b2"); };
+const beinVorne = (px, sp, ze, rnd) => {
+  if (S.loewe) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .6 || (y > ze * .5 && rnd() < .45) ? zufFarbe(S.KOPF, rnd) : zufFarbe(FELL, rnd)); return; }
+  if (S.punkte) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .45 || (y > ze * .3 && rnd() < .5) ? zufFarbe(S.PUNKT, rnd) : zufFarbe(FELL, rnd)); return; }
+  fell(px, sp, ze, rnd); for (let y = ze - 3; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); px(1, ze - 1, "#c9c0b2"); px(2, ze - 1, "#c9c0b2"); };
 const schwanzTexe = [];
-const schwanzTex = dunkel => schwanzTexe[dunkel] ||= (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
-const ohrVorne = (px, sp, ze, rnd) => { fell(px, sp, ze, rnd, false); for (let x = 1; x < sp - 1; x++) px(x, 1, ROSA), px(x, 2, ROSA); };
-const schnauzeVorne = (px, sp, ze, rnd) => { weiss(px, sp, ze, rnd); px(3, 0, NASE); px(2, 0, ROSA); px(4, 0, ROSA); px(3, 1, STREIF); px(2, 2, STREIF); px(4, 2, STREIF); };
+const schwanzTex = dunkel => schwanzTexe[dunkel] ||= (px, sp, ze, rnd) => { if (S.loewe) return (dunkel === 4 ? kopfFell : fell)(px, sp, ze, rnd); if (!S.streifen) return schwanzFell(px, sp, ze, rnd); for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
+const ohrVorne = (px, sp, ze, rnd) => { ohrFell(px, sp, ze, rnd); for (let x = 1; x < sp - 1; x++) px(x, 1, ROSA), px(x, 2, ROSA); };
+const schnauzeVorne = (px, sp, ze, rnd) => { schnauzeFell(px, sp, ze, rnd); px(3, 0, NASE); px(2, 0, ROSA); px(4, 0, ROSA); px(3, 1, STREIF); px(2, 2, STREIF); px(4, 2, STREIF); };
 const schnauzeUnten = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); px(1, 0, "#ffffff"); px(5, 0, "#ffffff"); };
 const kieferOben = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); for (let x = 1; x < sp - 1; x++) px(x, 0, ZUNGE), px(x, 1, ZUNGE); };
 const rachen = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); px(1, 0, "#ffffff"); px(sp - 2, 0, "#ffffff"); for (let y = ze - 2; y < ze; y++) for (let x = 1; x < sp - 1; x++) px(x, y, ZUNGE); };
@@ -90,7 +137,7 @@ let seedZ = 7;
 const malerId = new WeakMap(); let malerNr = 0; const texCache = new Map();
 const texGeteilt = (sp, ze, maler, schatten) => {
   if (!malerId.has(maler)) malerId.set(maler, ++malerNr);
-  const k = `${malerId.get(maler)}|${sp}|${ze}|${schatten}`;
+  const k = `${skinName}|${malerId.get(maler)}|${sp}|${ze}|${schatten}`;
   if (!texCache.has(k)) texCache.set(k, textur(sp, ze, maler, schatten, seedZ++));
   return texCache.get(k);
 };
@@ -110,27 +157,33 @@ const gelenk = (cls, tr, innen) => `<div class="kf-vp" style="transform:${tr}"><
 const platte = (cls, x, y, z, w, h, maler, tr = "") => `<i class="kf-vf ${cls}" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform:translate3d(${x}px,${y}px,${z}px) ${tr};background-image:${textur(Math.round(w / VX), Math.round(h / VX), maler, 1, seedZ++)}"></i>`;
 
 // Die Katze wird nur einmal pro Sitzung gebaut (Texturen erzeugen kostet Zeit) und danach wiederverwendet
-let katzeFertig = "", stuhlFertig = "";
-const katzeHTML = note => (katzeFertig ||= voxelKatze("§NOTE§")).replace("§NOTE§", note);
+let stuhlFertig = "";
+const katzeFertig = {};
+// Eigener Skin (aus dem Katzenzimmer) – nur wenn die passende Karte noch da ist
+const eigenerSkin = () => { try { return window.katzeSkin?.() || "standard"; } catch { return "standard"; } };
+const katzeHTML = note => { skinSetzen(eigenerSkin()); gesichterBauen(); return (katzeFertig[skinName] ||= voxelKatze("§NOTE§")).replace("§NOTE§", note); };
 const stuhlHTML = () => stuhlFertig ||= stuhl();
 // Wird schon beim Öffnen des Futter-Tabs im Leerlauf aufgerufen, damit der Film sofort startet
-window.katzenFilmVorbereiten = () => { gesichterBauen(); katzeHTML(""); stuhlHTML(); };
+window.katzenFilmVorbereiten = () => { katzeHTML(""); stuhlHTML(); };
+const schwanzSpitze = (px, sp, ze, rnd) => (S.punkte ? punkt : S.loewe ? kopfFell : fuellen(STREIF))(px, sp, ze, rnd);
 function voxelKatze(note, raum) {
   const fellAlle = {alle: fell};
   // Schwanz: Kette aus 5 Gliedern, jedes wedelt ein wenig nach (Welle)
   const glied = (i, rest) => gelenk(`kf-vschw kf-vschw${i}`, `translate3d(0,${i ? -40 : 0}px,0) rotateZ(${[34, -14, -22, -26, -20][i]}deg)`,
-    vbox("", 0, -20, 0, 22, 42, 22, {alle: schwanzTex(i), o: i === 4 ? fuellen(STREIF) : null}) + rest);
+    (S.loewe && i === 4 ? vbox("", 0, -24, 0, 36, 50, 36, {alle: schwanzTex(i), o: schwanzSpitze}) : vbox("", 0, -20, 0, 22, 42, 22, {alle: schwanzTex(i), o: i === 4 ? schwanzSpitze : null})) + rest);
   let schwanz = ""; for (let i = 4; i >= 0; i--) schwanz = glied(i, schwanz);
   const ohr = s => gelenk(`kf-vohr ${s < 0 ? "kf-vohrL" : "kf-vohrR"}`, `translate3d(${s * 66}px,-150px,-8px) rotateZ(${s * 9}deg)`,
-    vbox("", 0, -13, 0, 46, 26, 18, {v: ohrVorne, alle: fell}) + vbox("", s * -2, -36, 0, 26, 20, 14, fellAlle));
+    vbox("", 0, -13, 0, 46, 26, 18, {v: ohrVorne, alle: ohrFell}) + vbox("", s * -2, -36, 0, 26, 20, 14, {alle: ohrFell}));
   const bein = s => gelenk(`kf-vbein ${s < 0 ? "kf-vbeinL" : "kf-vbeinR"}`, `translate3d(${s * 40}px,-130px,62px)`,
-    vbox("", 0, 65, 0, 34, 130, 34, {v: beinVorne, s: beinVorne, u: weiss, alle: fell})
+    vbox("", 0, 65, 0, 34, 130, 34, {v: beinVorne, s: beinVorne, h: beinVorne, u: S.punkte ? punkt : weiss, alle: fell})
+    + (S.loewe ? vbox("kf-vstiefel", 0, 106, 0, 44, 48, 44, {u: kopfFell, alle: kopfFell}) : "")
     + (raum ? "" : platte("kf-vbesteck", s * -2, 66, 19, 30, 110, s < 0 ? gabel : messer)));
   const kopf = gelenk("kf-vkopf", "translate3d(0,-180px,8px)", gelenk("kf-vdick", "translate3d(0,0,0)", gelenk("kf-vbacken", "translate3d(0,0,0)",
-      vbox("kf-vkopfbox", 0, -75, 0, 200, 150, 150, {v: GESICHT.normal, o: (px, sp, ze, rnd) => { fell(px, sp, ze, rnd); }, alle: fell}, {vK: "kf-vgesicht"})
+      vbox("kf-vkopfbox", 0, -75, 0, 200, 150, 150, {v: GESICHT.normal, o: kopfFell, alle: kopfFell}, {vK: "kf-vgesicht"})
+      + (S.maehne ? vbox("kf-vmaehne", 0, -30, -6, 228, 96, 136, {alle: kopfFell}) : "")
       + ohr(-1) + ohr(1)
-      + vbox("kf-vschnauze", 0, -40, 88, 72, 28, 26, {v: schnauzeVorne, u: schnauzeUnten, alle: weiss})
-      + gelenk("kf-vkiefer", "translate3d(0,-26px,75px)", vbox("", 0, 8, 13, 62, 16, 26, {o: kieferOben, alle: weiss}))
+      + vbox("kf-vschnauze", 0, -40, 88, 72, 28, 26, {v: schnauzeVorne, u: schnauzeUnten, alle: schnauzeFell})
+      + gelenk("kf-vkiefer", "translate3d(0,-26px,75px)", vbox("", 0, 8, 13, 62, 16, 26, {o: kieferOben, alle: schnauzeFell}))
       + gelenk("kf-vmaul", "translate3d(0,-26px,76px)", `<i class="kf-vf kf-vrachen" style="width:60px;height:60px;margin:0 0 0 -30px;background-image:${textur(6, 6, rachen, 1, 3)}"></i>`)
       + `<i class="kf-vmund" style="transform:translate3d(0,-12px,104px)"></i>`
       + gelenk("kf-vschein", "translate3d(0,-200px,0)", Array.from({length: 8}, (_, i) => { const a = i / 8 * Math.PI * 2; return vbox("", Math.round(Math.cos(a) * 70), 0, Math.round(Math.sin(a) * 70), 16, 10, 16, {alle: gold}); }).join(""))
@@ -140,6 +193,7 @@ function voxelKatze(note, raum) {
   return `<div class="kf-vp kf-v" style="transform:translate3d(0,-150px,-215px) scale3d(1.15,1.15,1.15)">` + gelenk("kf-vganz", "translate3d(0,0,0)",
       gelenk("kf-vschwanz", "translate3d(52px,-12px,-48px)", schwanz)
     + gelenk("kf-vbauch", "translate3d(0,0,0)", vbox("", 0, -90, 0, 130, 180, 120, {v: torsoVorne, alle: fell})
+        + (S.dick ? vbox("kf-vwampe", 0, -52, 4, 176, 104, 132, {v: torsoVorne, alle: fell}) : "")
         + (raum ? "§HALS§" : platte("kf-vserviette", 0, -128, 61.5, 100, 90, serviette)))
     + bein(-1) + bein(1) + kopf
     + (raum ? "" : gelenk("kf-vschild", "translate3d(205px,40px,70px)", vbox("", 0, -140, 0, 10, 280, 10, {alle: holz})
@@ -411,7 +465,9 @@ window.katzenFilm = function (daten, fertig) {
   raf = requestAnimationFrame(bild);
 };
 // Werkzeuge für den Katzenraum (katzenraum.js)
-let raumKatzeFertig = "";
-window.kfVoxel = {vbox, gelenk, textur, fell, holz, gold, weiss, fuellen, GESICHT, gesichterBauen, VX,
-  raumKatze: () => { gesichterBauen(); return raumKatzeFertig ||= voxelKatze("", true); }};
+const raumKatzeFertig = {};
+window.kfVoxel = {vbox, gelenk, textur, fell, holz, gold, weiss, fuellen, GESICHT, gesichterBauen, VX, SKINS: Object.keys(SKINS),
+  // skin: Name aus SKINS (z. B. beim Besuch der Skin des anderen); ohne Angabe die Standard-Katze
+  raumKatze: skin => { skinSetzen(skin); gesichterBauen(); return raumKatzeFertig[skinName] ||= voxelKatze("", true); }};
+skinSetzen("standard");
 })();

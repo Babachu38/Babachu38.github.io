@@ -73,6 +73,31 @@ document.addEventListener("click", async e => {
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
   window.kspielOeffnen?.(b.dataset.kspiel);
 }, true);
+// ---------- Fell der Katze (Skin aus dem Katzen-Store): Foto auf der Startseite + Voxel-Katze im Film ----------
+// Gilt nur, solange die passende Karte noch in der Sammlung ist.
+const KATZEN_FELLE = {
+  "fell-anton": {skin: "anton", karte: "ORIG:anton", bild: "gacha/anton-gross.webp", alt: "Anton, ein getigertes Kätzchen, schläft auf einer Decke"},
+  "fell-simba": {skin: "simba", karte: "ORIG:simba", bild: "gacha/simba.webp", alt: "Simba: ein rotblonder Kater mit weißer Brust"},
+  "fell-rasiert": {skin: "rasiert", karte: "ORIG:simba2", bild: "gacha/simba2.webp", alt: "Der Rasierte: Simba mit Löwenschnitt"},
+  "fell-pissende": {skin: "pissende", karte: "ORIG:katze kanacke", bild: "gacha/katzekanacke.webp", alt: "Der Pissende: eine Siamkatze mit dunklem Gesicht"},
+  "fell-mia": {skin: "mia", karte: "ORIG:diemia", bild: "gacha/diemia.webp", alt: "Mia: eine rundliche Schildpatt-Katze"}
+};
+function katzeFellEintrag() {
+  try { const s = gStand(), e = KATZEN_FELLE[s.raum?.aktiv?.fell]; return e && (s.karten?.[e.karte] || 0) > 0 ? e : null; } catch { return null; }
+}
+window.katzeSkin = () => katzeFellEintrag()?.skin || "standard";
+function katzeBildZeigen() {
+  const img = document.querySelector("img.katze"); if (!img) return;
+  const e = katzeFellEintrag(), src = e?.bild || "katze.png";
+  if (img.getAttribute("src") === src) return;
+  img.src = src; img.alt = e?.alt || "Getigerte Katze, die auf einer Decke liegt";
+  img.closest(".katze-rahmen")?.classList.toggle("fell-hoch", !!e && e.skin !== "anton");   // Karten-Fotos sind hochkant
+}
+window.katzeBildZeigen = katzeBildZeigen;
+if (!new URLSearchParams(location.search).has("wallpaper")) {
+  document.addEventListener("DOMContentLoaded", katzeBildZeigen);
+  setInterval(katzeBildZeigen, 10000);   // z. B. nach dem Laden des Cloud-Spielstands
+}
 // ---------- Wallpaper-Modus (Wallpaper Engine): ?wallpaper=zimmer&name=Spieler zeigt das Katzenzimmer aus dem öffentlichen Profil ----------
 const WALLPAPER = (() => {
   try { const q = new URLSearchParams(location.search); return q.get("wallpaper") === "zimmer" ? {name: (q.get("name") || "").trim().slice(0, 20), drehen: q.get("drehen") !== "0"} : null; } catch { return null; }
