@@ -1339,8 +1339,8 @@ function platsch() {
 function springen() {
   const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch) return;
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
-  if (a.boden) { a.boden = false; a.y += .1; a.vy = 12.5 * kraft; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; tonEffekt("sprung", 1); }
-  else if ((a.sprungZahl || 0) < max) { a.sprungZahl = Math.max(1, a.sprungZahl || 0) + 1; a.vy = Math.max(a.vy, 0) * .3 + 11 * kraft; tonEffekt("sprung", a.sprungZahl); effekt("sprung"); }
+  if (a.boden) { a.boden = false; a.y += .1; a.vy = 15 * kraft; a.luft = 0; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; tonEffekt("sprung", 1); }
+  else if ((a.sprungZahl || 0) < max) { a.sprungZahl = Math.max(1, a.sprungZahl || 0) + 1; a.vy = Math.max(a.vy, 0) * .3 + 13 * kraft; tonEffekt("sprung", a.sprungZahl); effekt("sprung"); }
   else return;
   vr.sprungAnzeige = a.sprungZahl;
 }
@@ -1681,7 +1681,8 @@ function spielStarten() {
   tasten.clear(); touch.clear();
   vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.body.classList.toggle("frei", vr.modus === "frei");
   musikSpielen(true);
-  meldungZeigen(vr.modus === "frei" ? "Freie Fahrt – Tübingen gehört dir! (Pause → Fahrt beenden)" : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!", "gruen");
+  const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt" : " · <b>F</b> springt";
+  meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
   tonEffekt("miau");
 }
 function spielEnde() {

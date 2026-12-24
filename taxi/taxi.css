@@ -57,7 +57,7 @@ body.touch .vr-touch{display:flex;position:absolute;left:0;right:0;bottom:calc(1
 .vr-touch button.gas{width:86px;height:86px;background:var(--gruen)}
 .vr-touch button.an{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--tinte);background:var(--gelb)}
 .vr-touch button[hidden]{display:none}
-body.touch .vr-tacho{bottom:120px}
+body.touch .vr-tacho{bottom:160px}
 body.touch .vr-fae{bottom:120px;width:78px}
 body.touch .vr-fae img{height:44px}
 body.touch .vr-meldung{bottom:200px}
@@ -137,4 +137,16 @@ body.frei .vr-karte{cursor:pointer;pointer-events:auto}
 .vr-gk-ort:hover span,.vr-gk-ort:focus-visible span{max-width:220px}
 .vr-gk-ich{position:absolute;color:#ff2e88;font-size:22px;text-shadow:0 0 3px #fff,0 0 6px #fff;pointer-events:none;z-index:2}
 @media (pointer:coarse){.vr-gk-ort span{max-width:220px;font-size:10px}}
-@media (max-width:560px){.vr-touch div{gap:6px}.vr-touch button{width:58px;height:58px;font-size:22px}.vr-touch button.klein{width:42px;height:42px;font-size:16px}.vr-touch button.gas{width:68px;height:68px}}
+/* Touch: rechts zwei Reihen, damit nichts aus dem Bild rutscht */
+body.touch .vr-touch{left:env(safe-area-inset-left);right:env(safe-area-inset-right);box-sizing:border-box}
+.vr-touch .vr-touch-r{flex-direction:column;align-items:flex-end;gap:8px}
+.vr-touch .vr-touch-reihe{display:flex;gap:10px;align-items:flex-end;justify-content:flex-end}
+.vr-touch button.spr{background:#ffd23f}
+.vr-touch button{flex:none}
+@media (max-width:560px),(max-height:430px){.vr-touch{padding:0 10px}.vr-touch div{gap:7px}.vr-touch .vr-touch-r{gap:7px}.vr-touch button{width:60px;height:60px;font-size:22px}.vr-touch button.klein{width:44px;height:44px;font-size:17px}.vr-touch button.gas{width:70px;height:70px}}
+@media (max-width:360px){.vr-touch button{width:52px;height:52px}.vr-touch button.gas{width:60px;height:60px}.vr-touch button.klein{width:40px;height:40px}}
+/* Handy: Uhr bleibt einzeilig, Tacho kollidiert nicht mit Minikarte/Knöpfen */
+.vr-zeit{white-space:nowrap}
+@media (max-width:640px){.vr-zeit{font-size:34px;padding:4px 14px}}
+@media (max-width:400px){.vr-zeit{font-size:28px;padding:3px 10px;border-width:3px}}
+@media (max-height:480px){body.touch .vr-tacho{right:auto;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center}body.touch .vr-tacho b{font-size:30px}}
