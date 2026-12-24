@@ -188,13 +188,15 @@ function glatteNormalen(geo) {
 }
 // Baukasten: viele Teile mit Farben zu EINEM Mesh (+ Kontur) zusammenfügen
 class Bau {
-  constructor() { this.p = []; this.n = []; this.c = []; this.op = []; this.on = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.op = []; this.on = []; this.gl = []; this.ogl = []; this.gid = 0; this.gp = [0, 0, 0]; this.mitGlied = false; }
+  // Gelenk für Figuren: alle folgenden Teile gehören zu Glied id (1/2 Arme, 3/4 Beine) und drehen sich um den Punkt (px, py, pz)
+  gelenk(id = 0, px = 0, py = 0, pz = 0) { this.gid = id; this.gp = [px, py, pz]; if (id) this.mitGlied = true; return this; }
   teil(geo, farbe, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, kontur = true) {
     const m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, "YXZ")), new T.Vector3(1, 1, 1));
     let g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m);
-    const col = new T.Color(farbe), pos = g.attributes.position, nor = g.attributes.normal;
-    for (let i = 0; i < pos.count; i++) { this.p.push(pos.getX(i), pos.getY(i), pos.getZ(i)); this.n.push(nor.getX(i), nor.getY(i), nor.getZ(i)); this.c.push(col.r, col.g, col.b); }
-    if (kontur) { const o = glatteNormalen(g), op = o.attributes.position, on = o.attributes.normal; for (let i = 0; i < op.count; i++) { this.op.push(op.getX(i), op.getY(i), op.getZ(i)); this.on.push(on.getX(i), on.getY(i), on.getZ(i)); } }
+    const col = new T.Color(farbe), pos = g.attributes.position, nor = g.attributes.normal, [gx, gy, gz] = this.gp;
+    for (let i = 0; i < pos.count; i++) { this.p.push(pos.getX(i), pos.getY(i), pos.getZ(i)); this.n.push(nor.getX(i), nor.getY(i), nor.getZ(i)); this.c.push(col.r, col.g, col.b); this.gl.push(this.gid, gx, gy, gz); }
+    if (kontur) { const o = glatteNormalen(g), op = o.attributes.position, on = o.attributes.normal; for (let i = 0; i < op.count; i++) { this.op.push(op.getX(i), op.getY(i), op.getZ(i)); this.on.push(on.getX(i), on.getY(i), on.getZ(i)); this.ogl.push(this.gid, gx, gy, gz); } }
     return this;
   }
   box(b, h, t, farbe, x, y, z, ry = 0, kontur = true) { return this.teil(new T.BoxGeometry(b, h, t), farbe, x, y, z, ry, 0, 0, kontur); }
@@ -202,20 +204,77 @@ class Bau {
   kugel(r, farbe, x, y, z, sx = 1, sy = 1, sz = 1, kontur = true) { const g = new T.IcosahedronGeometry(r, 1); g.scale(sx, sy, sz); return this.teil(g, farbe, x, y, z, 0, 0, 0, kontur); }
   dach(b, t, h, farbe, x, y, z, ry = 0, kontur = true) { return this.teil(satteldach(b, t, h), farbe, x, y, z, ry, 0, 0, kontur); }
   pyramide(b, t, h, farbe, x, y, z, ry = 0, kontur = true) { const g = new T.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4); g.scale(b, h, t); return this.teil(g, farbe, x, y + h / 2, z, ry, 0, 0, kontur); }
+  static glieder(g, liste) {   // Glied-Nummer und Drehpunkt als Attribute (nur bei Figuren)
+    const n = liste.length / 4, id = new Float32Array(n), pv = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { id[i] = liste[i * 4]; pv[i * 3] = liste[i * 4 + 1]; pv[i * 3 + 1] = liste[i * 4 + 2]; pv[i * 3 + 2] = liste[i * 4 + 3]; }
+    g.setAttribute("aGlied", new T.BufferAttribute(id, 1)); g.setAttribute("aPivot", new T.BufferAttribute(pv, 3));
+  }
   geometrie() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(this.n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(this.c, 3));
+    if (this.mitGlied) Bau.glieder(g, this.gl);
     g.computeBoundingSphere(); return g;
   }
   konturGeometrie() {
     if (!this.op.length) return null;
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(this.op, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(this.on, 3)); g.computeBoundingSphere(); return g;
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(this.op, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(this.on, 3));
+    if (this.mitGlied) Bau.glieder(g, this.ogl);
+    g.computeBoundingSphere(); return g;
   }
   mesh(dicke = .05, matExtra = {}) {
     const grp = new T.Group(), m = new T.Mesh(this.geometrie(), toon("#ffffff", {vertexColors: true, ...matExtra}));
     grp.add(m); const kg = this.konturGeometrie(); if (kg) grp.add(new T.Mesh(kg, konturMat(dicke)));
     grp.userData.haupt = m; return grp;
   }
+  // Figur mit beweglichen Gliedern: userData.glied (Vector4) = x Schwung (Gehen), y/z Arm links/rechts heben, w Beine spreizen
+  figur(dicke = .035) {
+    const {m, k, u} = figurMaterialien(dicke), grp = new T.Group(), haupt = new T.Mesh(this.geometrie(), m); grp.add(haupt);
+    const kg = this.konturGeometrie(); let km = null; if (kg) { km = new T.Mesh(kg, k); grp.add(km); }
+    grp.userData = {haupt, kontur: km, glied: u.value, figur: true}; return grp;
+  }
+}
+// Glieder drehen sich im Vertex-Shader (eine Figur bleibt so bei zwei Draw-Calls, egal wie viele Glieder sie hat)
+const GLIED_GLSL = `attribute float aGlied; attribute vec3 aPivot; uniform vec4 uGlied;
+  mat3 gRotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+  mat3 gRotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+  mat3 gliedR() { int g = int(aGlied + .5);
+    if (g == 1) return gRotZ(-uGlied.y) * gRotX(-uGlied.x);
+    if (g == 2) return gRotZ(uGlied.z) * gRotX(uGlied.x);
+    if (g == 3) return gRotZ(-uGlied.w) * gRotX(uGlied.x);
+    if (g == 4) return gRotZ(uGlied.w) * gRotX(-uGlied.x);
+    return mat3(1.); }`;
+function figurMaterialien(dicke) {
+  konturMat(dicke);   // gemeinsame Kontur-Uniforms anlegen
+  const u = {value: new T.Vector4()};
+  const m = new T.MeshToonMaterial({color: "#ffffff", vertexColors: true, gradientMap: stufen()});
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uGlied = u;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + GLIED_GLSL)
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nmat3 gR = gliedR(); objectNormal = gR * objectNormal;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = gR * (transformed - aPivot) + aPivot;");
+  };
+  m.customProgramCacheKey = () => "figur";
+  const k = new T.ShaderMaterial({
+    uniforms: {...KONTUR.uniforms, dicke: {value: dicke}, uGlied: u},
+    vertexShader: `uniform float dicke; uniform float breite; varying float vDist; ${GLIED_GLSL}
+      void main() {
+        mat3 gR = gliedR(); vec3 pos = gR * (position - aPivot) + aPivot; vec3 nor = gR * normal;
+        vec4 wp = modelMatrix * vec4(pos, 1.0); vec3 wn = normalize(mat3(modelMatrix) * nor);
+        float d = length((viewMatrix * wp).xyz); wp.xyz += wn * (dicke + d * .0021) * breite;
+        vec4 vp = viewMatrix * wp; vDist = -vp.z; gl_Position = projectionMatrix * vp;
+      }`,
+    fragmentShader: MAT["kontur" + dicke].fragmentShader, side: T.BackSide
+  });
+  return {m, k, u};
+}
+// Dynamisch erzeugte Objekte sauber freigeben (sonst wächst der Grafikspeicher bei jedem Passanten)
+function entsorgen(o) {
+  o.parent?.remove(o);
+  o.traverse(x => {
+    if (x.geometry && !x.geometry.userData?.geteilt) x.geometry.dispose();
+    const ms = x.material ? (Array.isArray(x.material) ? x.material : [x.material]) : [];
+    for (const m of ms) if (!Object.values(MAT).includes(m) && !m.userData?.geteilt) m.dispose();
+  });
 }
 // Einheits-Satteldach: Grundfläche b×t, First entlang x in Höhe h (Ursprung = Mitte der Grundfläche)
 function satteldach(b = 1, t = 1, h = 1) {
@@ -319,6 +378,7 @@ const FARBEN = {
 // ---------- Straßen als Maske direkt auf dem Gelände ----------
 // Alle Straßen werden in ein Bild gemalt (eine Fläche pro Belag, runde Enden und Ecken), das der Gelände-Shader liest.
 // So gibt es keine übereinanderliegenden Straßenbänder mehr: Kreuzungen, Kurven und Einmündungen verschmelzen sauber.
+let MASKE = null;
 function strassenMaske() {
   const PX = .7, B = Math.ceil((G.x1 - G.x0) / PX), H = Math.ceil((G.z1 - G.z0) / PX);
   const neu = () => { const c = document.createElement("canvas"); c.width = B; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, B, H);
@@ -352,7 +412,7 @@ function strassenAufGelaende(mat, welt) {
     for (let i = 0; i < 1400; i++) { const x = Math.random() * b, y = Math.random() * h, l = 3 + Math.random() * 6, v = 95 + Math.random() * 90 | 0; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 3, y - l); g.stroke(); } });
   const makro = kachelTex(64, (g, b, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, b, h); for (let i = 0; i < 26; i++) { const x = Math.random() * b, y = Math.random() * h, r = 6 + Math.random() * 16, v = Math.random() < .5 ? 40 : 215;
     for (const [ox, oy] of [[0, 0], [b, 0], [-b, 0], [0, h], [0, -h]]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, `rgba(${v},${v},${v},.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); } } });
-  welt.strassenMaske = m;
+  welt.strassenMaske = m; MASKE = m;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, {tMaske: {value: m.tex}, tAsph: {value: asph}, tPfl: {value: pfl}, tGeh: {value: geh}, tGras: {value: gras}, tMakro: {value: makro}, uMaske: {value: new T.Vector4(m.x0, m.z0, m.sx, m.sz)}});
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWeltXZ = (modelMatrix * vec4(position, 1.)).xz;");
@@ -552,8 +612,8 @@ function weltBauen(szene) {
       const pfad = abtasten(lang.p, 2), wagen = [];
       for (let w = 0; w < 3; w++) {
         const zb = new Bau();
-        zb.box(3, 3.4, 14, w === 0 ? "#e2001a" : "#f2f2f2", 0, 2.2, 0).box(3.05, .9, 14.05, "#e2001a", 0, 1.1, 0).box(3.06, 1.1, 12, "#2b3b4f", 0, 2.7, 0, 0, false);
-        if (w === 0) zb.box(2.6, 1.2, .2, "#2b3b4f", 0, 2.9, -7.05, 0, false);
+        zb.box(3, 3.4, 14, w !== 1 ? "#e2001a" : "#f2f2f2", 0, 2.2, 0).box(3.05, .9, 14.05, "#e2001a", 0, 1.1, 0).box(3.06, 1.1, 12, "#2b3b4f", 0, 2.7, 0, 0, false);
+        if (w !== 1) zb.box(2.6, 1.2, .2, "#2b3b4f", 0, 2.9, w === 0 ? -7.05 : 7.05, 0, false).box(2.2, .3, .12, "#fff6c8", 0, 1.3, w === 0 ? -7.06 : 7.06, 0, false);   // Steuerwagen vorne und hinten
         const m = zb.mesh(.06); m.rotation.order = "YXZ"; szene.add(m); wagen.push(m);
       }
       welt.zug = {wagen, pfad, py: bahnProfil(pfad, 2), pos: 20, dir: 1, v: 17, teile: []};
@@ -659,8 +719,9 @@ function weltBauen(szene) {
           const dh = hs.t * FARBEN.dachForm[hs.typ], dp = FARBEN.dach[hs.typ];
           o.position.set(hs.x, hs.y0 + hoch, hs.z); o.scale.set(hs.b + .5, dh, hs.t + .7); o.updateMatrix(); dm.setMatrixAt(di, o.matrix); dk.setMatrixAt(di, o.matrix);
           dm.setColorAt(di, c.set(dp[Math.floor(s * 97) % dp.length])); di++;
-          if (s > .3 && hs.b > 5) {   // Schornstein auf der Dachschräge
-            const lz = hs.t * .16 * (s > .65 ? 1 : -1), lx = hs.b * (s - .5) * .6, ry = hs.y0 + hoch + dh * (1 - Math.abs(lz) / (hs.t / 2));
+          const lzS = Math.max(hs.t * .2, 1.75);
+          if (s > .3 && hs.b > 5 && hs.t / 2 - lzS > .7) {   // Schornstein auf der Dachschräge – mit Abstand zum First (dort wird gegrindet)
+            const lz = lzS * (s > .65 ? 1 : -1), lx = hs.b * (s - .5) * .6, ry = hs.y0 + hoch + dh * (1 - Math.abs(lz) / (hs.t / 2));
             o.position.set(hs.x, ry - .5, hs.z); o.rotation.set(0, -hs.a, 0); o.scale.set(1, 1, 1); o.translateX(lx); o.translateZ(lz); o.updateMatrix(); sch.setMatrixAt(sch.count++, o.matrix);
           }
         }
@@ -673,28 +734,31 @@ function weltBauen(szene) {
     }
   }
 
-  // ----- Dachfirst-Stege: Häuser in einer Reihe sind über ihre Firste verbunden (für lange Grinds) -----
+  // ----- Bäume -----
   {
-    const stege = [], gesehen = new Set(), o = new T.Object3D();
-    KOLL.boxen.forEach((b, i) => {
-      if (!(b.dach > 1.2)) return;
-      for (const dir of [1, -1]) {
-        const n = firstNachbar(i, dir); if (!n) continue;
-        const key = Math.min(i, n.i) + "|" + Math.max(i, n.i); if (gesehen.has(key)) continue; gesehen.add(key);
-        const c = KOLL.boxen[n.i], x0 = b.x + b.ax * b.hx * dir, z0 = b.z + b.az * b.hx * dir, y0 = b.wand + b.dach;
-        const x1 = c.x + c.ax * n.s, z1 = c.z + c.az * n.s, y1 = c.wand + c.dach, L = Math.hypot(x1 - x0, z1 - z0, y1 - y0);
-        if (L > .6) stege.push([x0, y0, z0, x1, y1, z1, L]);
-      }
-    });
-    if (stege.length) {
-      const m = new T.InstancedMesh(new T.BoxGeometry(1, .22, .42), toon("#7a5232"), stege.length), mk = new T.InstancedMesh(glatteNormalen(new T.BoxGeometry(1, .22, .42)), konturMat(.04), stege.length);
-      stege.forEach(([x0, y0, z0, x1, y1, z1, L], i) => {
-        o.position.set((x0 + x1) / 2, (y0 + y1) / 2 + .08, (z0 + z1) / 2); o.rotation.set(0, Math.atan2(-(z1 - z0), x1 - x0), Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0)), "YZX"); o.scale.set(L + .3, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    const formen = [];
+    { const b = new Bau(); b.zyl(.28, .38, 3.2, 5, "#6b4a32", 0, 1.6, 0, false); b.teil(new T.IcosahedronGeometry(2.6, 0), "#4fa24a", 0, 4.6, 0); b.teil(new T.IcosahedronGeometry(1.7, 0), "#62b552", .9, 5.6, .5, 0, 0, 0, false); formen.push(b); }
+    { const b = new Bau(); b.zyl(.25, .32, 2.4, 5, "#5e4230", 0, 1.2, 0, false); b.teil(new T.ConeGeometry(2.3, 4.2, 6), "#2f7d4a", 0, 4, 0); b.teil(new T.ConeGeometry(1.7, 3.4, 6), "#38905a", 0, 6.2, 0, 0, 0, 0, false); formen.push(b); }
+    { const b = new Bau(); b.zyl(.3, .4, 3.6, 5, "#b9ad8f", 0, 1.8, 0, false); b.teil(new T.IcosahedronGeometry(2.4, 0).scale(1, .8, 1), "#78bd4c", 0, 5, 0); formen.push(b); }
+    const proKachel = new Map();
+    for (let i = 0; i < W.baeume.length; i += 4) {
+      const x = W.baeume[i], z = W.baeume[i + 1], s = W.baeume[i + 2], typ = W.baeume[i + 3], key = kachelKey(x, z) + "|" + typ;
+      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, kollKreis(x, z, .55 * s, -50, gelaende(x, z) + 7.5 * s, {krone: {y: gelaende(x, z) + 4.6 * s, r: 2.8 * s}})]);
+    }
+    const o = new T.Object3D(), c = new T.Color(), mat = toon("#ffffff", {vertexColors: true});
+    const geos = formen.map(b => [b.geometrie(), b.konturGeometrie()]);
+    for (const [key, l] of proKachel) {
+      const [kk, ts] = key.split("|"), typ = +ts, [g, kg] = geos[typ], m = new T.InstancedMesh(g, mat, l.length), km = new T.InstancedMesh(kg, konturMat(.05), l.length);
+      l.forEach(([x, z, s, ki], i) => {
+        const ry = (x * 3.1 + z) % 6.28; KOLL.kreise[ki].baum = {m, i, x, z, s, ry};
+        o.position.set(x, gelaende(x, z) - .2, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+        const v = .86 + (Math.abs(Math.sin(x * 3 + z)) % 1) * .28; m.setColorAt(i, c.setRGB(v, v * (.95 + (z % 3) * .02), v * .9));
       });
-      mk.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); mk.computeBoundingSphere(); szene.add(m, mk); welt.stege = stege.length;
+      km.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); km.computeBoundingSphere();
+      kachel(+kk).add(m, km);
     }
   }
-
+  wahrzeichenBauen(szene, welt, kachel);
   // ----- Grasbüschel und Wiesenblumen (Instanzen, pro Kachel) -----
   {
     const halm = new T.BufferGeometry(), pos = [], col = [], hell = new T.Color("#9fdc62"), dunkel = new T.Color("#4f9a3c");
@@ -706,9 +770,14 @@ function weltBauen(szene) {
     const halmMat = new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide});
     const bluete = new T.IcosahedronGeometry(.13, 0).translate(0, .42, 0), stiel = new T.CylinderGeometry(.02, .02, .42, 3).translate(0, .21, 0);
     const BLUMEN = ["#ffffff", "#ffe14d", "#ff7eb6", "#8fb8ff", "#ff6b4a"];
+    // Plätze der Wahrzeichen und Gleise freihalten (dort wächst kein Gras durch den Belag)
+    const imPlatz = (x, z) => (welt.plaetze || []).some(p => { const dx = x - p.x, dz = z - p.z; if (p.r) return dx * dx + dz * dz < (p.r + .6) ** 2;
+      const c = Math.cos(p.ry), sn = Math.sin(p.ry); return Math.abs(dx * c - dz * sn) < p.hx + .6 && Math.abs(dx * sn + dz * c) < p.hz + .6; });
+    const gleisZ = 8, gleise = new Map(); for (const L of GRIND.linien) if (L.typ === "schiene") for (const [x, z] of abtasten(L.pts.map(q => [q[0], q[1]]), 2)) { const k = zk(Math.floor(x / gleisZ), Math.floor(z / gleisZ)); let l = gleise.get(k); if (!l) gleise.set(k, l = []); l.push(x, z); }
+    const gleisNah = (x, z) => { for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const l = gleise.get(zk(Math.floor(x / gleisZ) + i, Math.floor(z / gleisZ) + k)); if (l) for (let j = 0; j < l.length; j += 2) if ((x - l[j]) ** 2 + (z - l[j + 1]) ** 2 < 10) return true; } return false; };
     const proK = new Map(), rnd = (() => { let a = 1234567; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
     const M = welt.strassenMaske, frei = (x, z) => {
-      if (M.belegt(x, z) || wasserBei(x, z) != null) return false;
+      if (M.belegt(x, z) || wasserBei(x, z) != null || imPlatz(x, z) || gleisNah(x, z)) return false;
       for (const c of kollNahe(x, z)) { if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; if (Math.hypot(x - k.x, z - k.z) < k.r + .3) return false; continue; }
         const b = KOLL.boxen[c], dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ax + dz * b.az) < b.hx + .4 && Math.abs(dx * b.bx + dz * b.bz) < b.hz + .4) return false; }
       return true;
@@ -736,31 +805,28 @@ function weltBauen(szene) {
     }
   }
 
-  // ----- Bäume -----
+  // ----- Dachfirst-Stege: Häuser in einer Reihe sind über ihre Firste verbunden (für lange Grinds) -----
   {
-    const formen = [];
-    { const b = new Bau(); b.zyl(.28, .38, 3.2, 5, "#6b4a32", 0, 1.6, 0, false); b.teil(new T.IcosahedronGeometry(2.6, 0), "#4fa24a", 0, 4.6, 0); b.teil(new T.IcosahedronGeometry(1.7, 0), "#62b552", .9, 5.6, .5, 0, 0, 0, false); formen.push(b); }
-    { const b = new Bau(); b.zyl(.25, .32, 2.4, 5, "#5e4230", 0, 1.2, 0, false); b.teil(new T.ConeGeometry(2.3, 4.2, 6), "#2f7d4a", 0, 4, 0); b.teil(new T.ConeGeometry(1.7, 3.4, 6), "#38905a", 0, 6.2, 0, 0, 0, 0, false); formen.push(b); }
-    { const b = new Bau(); b.zyl(.3, .4, 3.6, 5, "#b9ad8f", 0, 1.8, 0, false); b.teil(new T.IcosahedronGeometry(2.4, 0).scale(1, .8, 1), "#78bd4c", 0, 5, 0); formen.push(b); }
-    const proKachel = new Map();
-    for (let i = 0; i < W.baeume.length; i += 4) {
-      const x = W.baeume[i], z = W.baeume[i + 1], s = W.baeume[i + 2], typ = W.baeume[i + 3], key = kachelKey(x, z) + "|" + typ;
-      let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, kollKreis(x, z, .55 * s, -50, gelaende(x, z) + 7.5 * s)]);
-    }
-    const o = new T.Object3D(), c = new T.Color(), mat = toon("#ffffff", {vertexColors: true});
-    const geos = formen.map(b => [b.geometrie(), b.konturGeometrie()]);
-    for (const [key, l] of proKachel) {
-      const [kk, ts] = key.split("|"), typ = +ts, [g, kg] = geos[typ], m = new T.InstancedMesh(g, mat, l.length), km = new T.InstancedMesh(kg, konturMat(.05), l.length);
-      l.forEach(([x, z, s, ki], i) => {
-        const ry = (x * 3.1 + z) % 6.28; KOLL.kreise[ki].baum = {m, i, x, z, s, ry};
-        o.position.set(x, gelaende(x, z) - .2, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
-        const v = .86 + (Math.abs(Math.sin(x * 3 + z)) % 1) * .28; m.setColorAt(i, c.setRGB(v, v * (.95 + (z % 3) * .02), v * .9));
+    const stege = [], gesehen = new Set(), o = new T.Object3D();
+    KOLL.boxen.forEach((b, i) => {
+      if (!(b.dach > 1.2)) return;
+      for (const dir of [1, -1]) {
+        const n = firstNachbar(i, dir); if (!n) continue;
+        const key = Math.min(i, n.i) + "|" + Math.max(i, n.i); if (gesehen.has(key)) continue; gesehen.add(key);
+        const c = KOLL.boxen[n.i], x0 = b.x + b.ax * b.hx * dir, z0 = b.z + b.az * b.hx * dir, y0 = b.wand + b.dach;
+        const x1 = c.x + c.ax * n.s, z1 = c.z + c.az * n.s, y1 = c.wand + c.dach, L = Math.hypot(x1 - x0, z1 - z0, y1 - y0);
+        if (L > .6) stege.push([x0, y0, z0, x1, y1, z1, L]);
+      }
+    });
+    if (stege.length) {
+      const m = new T.InstancedMesh(new T.BoxGeometry(1, .22, .42), toon("#7a5232"), stege.length), mk = new T.InstancedMesh(glatteNormalen(new T.BoxGeometry(1, .22, .42)), konturMat(.04), stege.length);
+      stege.forEach(([x0, y0, z0, x1, y1, z1, L], i) => {
+        o.position.set((x0 + x1) / 2, (y0 + y1) / 2 + .08, (z0 + z1) / 2); o.rotation.set(0, Math.atan2(-(z1 - z0), x1 - x0), Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0)), "YZX"); o.scale.set(L + .3, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
       });
-      km.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); km.computeBoundingSphere();
-      kachel(+kk).add(m, km);
+      mk.instanceMatrix = m.instanceMatrix; m.computeBoundingSphere(); mk.computeBoundingSphere(); szene.add(m, mk); welt.stege = stege.length;
     }
   }
-  wahrzeichenBauen(szene, welt, kachel);
+
   return welt;
 }
 
@@ -802,6 +868,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     return kollBox(x, z, hx, hz, ry, gelaende(x, z) - 5, top + .3, {hf, nu, nv, wand: tief, dach: 0, wahrzeichen: true});
   };
   const kreis = (x, z, r) => kollKreis(x, z, r, -50, oberkante([[x, z], [x + r * .7, z], [x - r * .7, z], [x, z + r * .7], [x, z - r * .7]], gelaende(x, z) + 12));
+  welt.plaetze = []; const platz = (x, z, r) => welt.plaetze.push({x, z, r});
   const SAND = "#dcc59a", SCHIEFER = "#4f5868", ZIEGEL = "#a8442f", GLAS = "#26384d";
   // Fensterreihen auf einen Quader setzen: immer ganze Fenster, mittig verteilt, mit Rahmen, Fensterbank und optional Läden
   const fenster = (b, o) => {
@@ -865,7 +932,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     r.dach(19.6, 11.6, 9, "#8e3a2a", 0, 15, 0).box(3, 4, 3, "#e6c27a", 0, 22, -2).teil(new T.ConeGeometry(2.3, 4, 6), "#3f6a6f", 0, 26, -2);
     r.teil(new T.CylinderGeometry(1.6, 1.6, .25, 16).rotateX(Math.PI / 2), "#e8c34a", 0, 18.5, -4.4, 0, 0, 0, false);
     setzen(r, x, z + 15, 0); box(x, z + 15, 9.7, 5.7, 0, 25);
-    b.zyl(14, 14, .3, 28, "#a99a86", 0, .32, 0, false);
+    b.zyl(14, 14, .3, 28, "#a99a86", 0, .32, 0, false); platz(x, z, 14);
     b.zyl(3.2, 3.4, .9, 8, "#9a9186", 0, .7, 0).zyl(2.7, 2.7, .3, 8, "#3f8fd0", 0, 1.1, 0, false).zyl(.5, .6, 3.4, 8, "#7f8a7c", 0, 2.6, 0).kugel(.7, "#4f7a66", 0, 4.6, 0, .8, 1.4, .8);
     setzen(b, x, z); kreis(x, z, 3.4);
   }
@@ -906,7 +973,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     b.box(.3, 6, 3.4, "#5a4632", -9.1, 4.2, 0, 0, false).box(.3, 5, 2.6, "#5a4632", -9.1, 3.8, -5.6, 0, false).box(.3, 5, 2.6, "#5a4632", -9.1, 3.8, 5.6, 0, false);   // Türen
     b.box(1, 1, 30, "#2b2b2b", -9.2, 16.8, 0, 0, false);   // Inschriftband
     // Vorplatz (Geschwister-Scholl-Platz) mit rundem Brunnen und Bänken
-    b.box(16, .25, 50, "#cbbf9f", -23, .13, 0, 0, false);
+    b.box(16, .25, 50, "#cbbf9f", -23, .13, 0, 0, false); { const [px, pz] = lokal(x, z, ry, -23, 0); welt.plaetze.push({x: px, z: pz, ry, hx: 8, hz: 25}); }
     b.zyl(4, 4.3, .8, 20, "#b2a68d", -24, .5, 0).zyl(3.4, 3.4, .25, 20, "#4b9ad8", -24, .85, 0, false).zyl(.4, .5, 2.2, 8, "#b2a68d", -24, 1.6, 0).kugel(.6, "#b2a68d", -24, 2.9, 0);
     for (const bz of [-16, -10, 10, 16]) b.box(1, .5, 3, "#7a5a3a", -25, .5, bz, 0, false);
     setzen(b, x, z, ry);
@@ -963,28 +1030,28 @@ function wahrzeichenBauen(szene, welt, kachel) {
   }
   // Sternplatz: runder Platz mit Sternmosaik
   { const [x, z] = O["Sternplatz"], b = new Bau();
-    b.zyl(11, 11, .3, 32, "#c9b99d", 0, .3, 0, false);
+    b.zyl(11, 11, .3, 32, "#c9b99d", 0, .3, 0, false); platz(x, z, 11);
     for (let i = 0; i < 8; i++) { const w = i / 8 * Math.PI * 2; b.teil(new T.ConeGeometry(1.6, 9, 3).rotateZ(-Math.PI / 2).scale(1, .08, 1), i % 2 ? "#f4c430" : "#e2001a", Math.cos(w) * 4.5, .48, Math.sin(w) * 4.5, -w, 0, 0, false); }
     b.zyl(.25, .3, 6, 8, "#6c6f78", 0, 3, 0).teil(new T.OctahedronGeometry(1.1), "#f4c430", 0, 6.8, 0);
     setzen(b, x, z); kreis(x, z, .5);
   }
   // Französisches Viertel: Platz + Panzerhalle
   { const [x, z] = O["Französisches Viertel"], b = new Bau();
-    b.zyl(10, 10, .3, 24, "#d9cbb0", 0, .3, 0, false).zyl(.8, .8, 2.4, 10, "#3a7bd5", 0, 1.2, 0).kugel(1, "#ffc145", 0, 3, 0);
+    platz(x, z, 10); b.zyl(10, 10, .3, 24, "#d9cbb0", 0, .3, 0, false).zyl(.8, .8, 2.4, 10, "#3a7bd5", 0, 1.2, 0).kugel(1, "#ffc145", 0, 3, 0);
     b.box(30, 9, 18, "#8a9a7a", 22, 4.5, -18).teil(new T.CylinderGeometry(9, 9, 30, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), "#7d8b6e", 22, 9, -18);
     for (const [cx, col] of [[-6, "#002395"], [-4, "#ffffff"], [-2, "#ed2939"]]) b.box(2, 1.4, .1, col, cx + 22, 6, -27.05, 0, false);
     setzen(b, x, z); kreis(x, z, 1); box(x + 22, z - 18, 15, 9, 0, 20);
   }
   // Lorettoplatz: Karussell
   { const [x, z] = O["Loretto"], b = new Bau();
-    b.zyl(9, 9, .3, 24, "#d6c7aa", 0, .3, 0, false).zyl(4, 4, .5, 16, "#e85d9a", 0, .8, 0).zyl(.3, .3, 4, 8, "#ffc145", 0, 3, 0).teil(new T.ConeGeometry(4.6, 2.4, 16), "#4fb0c6", 0, 6, 0);
+    platz(x, z, 9); b.zyl(9, 9, .3, 24, "#d6c7aa", 0, .3, 0, false).zyl(4, 4, .5, 16, "#e85d9a", 0, .8, 0).zyl(.3, .3, 4, 8, "#ffc145", 0, 3, 0).teil(new T.ConeGeometry(4.6, 2.4, 16), "#4fb0c6", 0, 6, 0);
     for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2; b.box(.8, 1, 1.4, ["#ff7a59", "#8bc34a", "#9575cd"][i % 3], Math.cos(w) * 3, 1.6, Math.sin(w) * 3, -w); }
     const m = setzen(b, x, z); welt.animiert.push({o: m, rot: .6}); kreis(x, z, 4.2);
   }
   // Alter Botanischer Garten: große Bäume + Pavillon
   { const [x, z] = O["Alter Botanischer Garten"], b = new Bau();
     b.zyl(3, 3, 3.5, 8, "#f1ece0", 0, 1.75, 0).teil(new T.ConeGeometry(3.6, 2.2, 8), "#4f7a66", 0, 4.6, 0);
-    for (let i = 0; i < 9; i++) { const w = i / 9 * Math.PI * 2, r = 12 + (i % 3) * 5, tx = Math.cos(w) * r, tz = Math.sin(w) * r; b.zyl(.5, .7, 5, 6, "#6b4a32", tx, 2.5, tz).kugel(3.6, i % 2 ? "#3f9a48" : "#4fae4f", tx, 7, tz, 1, .85, 1); kollKreis(x + tx, z + tz, .8, -50, gelaende(x + tx, z + tz) + 10); }
+    for (let i = 0; i < 9; i++) { const w = i / 9 * Math.PI * 2, r = 12 + (i % 3) * 5, tx = Math.cos(w) * r, tz = Math.sin(w) * r; b.zyl(.5, .7, 5, 6, "#6b4a32", tx, 2.5, tz).kugel(3.6, i % 2 ? "#3f9a48" : "#4fae4f", tx, 7, tz, 1, .85, 1); kollKreis(x + tx, z + tz, .8, -50, gelaende(x + tx, z + tz) + 10, {krone: {y: gelaende(x + tx, z + tz) + 6.7, r: 3.8}}); }
     setzen(b, x, z); kreis(x, z, 3.1);
     // Pippin sitzt auf einem Kissen vor dem Pavillon und schaut den Autos zu
     const px = x + 5.5, pz = z + 4.5, py = gelaende(px, pz), pip = new T.Group();
@@ -1026,9 +1093,9 @@ function volvoBauen() {
   const karosse = b.mesh(.045); g.add(karosse);
   // Scheiben vorne/hinten (halbdurchsichtig)
   const glas = new T.Mesh(new T.BoxGeometry(1.58, .48, .04), new T.MeshToonMaterial({color: "#4a6a86", gradientMap: stufen(), transparent: true, opacity: .45}));
-  glas.position.set(0, 1.18, -.86); glas.rotation.x = -.35; g.add(glas);
-  const heck = glas.clone(); heck.position.set(0, 1.18, 1.46); heck.rotation.x = .35; g.add(heck);
-  const duft = new T.Mesh(new T.ConeGeometry(.06, .16, 4), toon("#46a35a")); duft.position.set(0, 1.25, -.62); g.add(duft); g.userData.duft = duft;
+  glas.position.set(0, 1.18, -.86); glas.rotation.x = -.35; karosse.add(glas);
+  const heck = glas.clone(); heck.position.set(0, 1.18, 1.46); heck.rotation.x = .35; karosse.add(heck);
+  const duft = new T.Mesh(new T.ConeGeometry(.06, .16, 4), toon("#46a35a")); duft.position.set(0, 1.25, -.62); karosse.add(duft); g.userData.duft = duft;
   // Räder
   const rb = new Bau(); rb.teil(new T.CylinderGeometry(.34, .34, .26, 14).rotateZ(Math.PI / 2), "#1b1c1f").teil(new T.CylinderGeometry(.18, .18, .27, 8).rotateZ(Math.PI / 2), "#b9bec4", 0, 0, 0, 0, 0, 0, false);
   const radGeo = rb.geometrie(), radKontur = rb.konturGeometrie(), raeder = [];
@@ -1041,7 +1108,7 @@ function volvoBauen() {
   schatten.rotation.x = -Math.PI / 2; schatten.scale.set(1.25, 2.9, 1);
   const flamme = new T.Group();
   for (const s of [-.55, .55]) { const f = new T.Mesh(new T.ConeGeometry(.17, 1, 8).rotateX(Math.PI / 2), new T.MeshBasicMaterial({color: "#7fd3ff", transparent: true, opacity: .9})); f.position.set(s, .38, 3); flamme.add(f); }
-  flamme.visible = false; g.add(flamme);
+  flamme.visible = false; karosse.add(flamme);
   // Schwebe-Ringe (Fähigkeit) und Geister-Hülle
   const ring = new T.Mesh(new T.TorusGeometry(1.4, .09, 6, 24).rotateX(Math.PI / 2), new T.MeshBasicMaterial({color: "#7fffd4", transparent: true, opacity: .8}));
   ring.position.y = .1; ring.visible = false; g.add(ring);
@@ -1155,7 +1222,7 @@ function dachBei(x, z, yAuto) {
     if (code >= 1e6) continue; const b = KOLL.boxen[code]; if (b.wand == null) continue;
     const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
     if (Math.abs(lx) > b.hx + .2 || Math.abs(lz) > b.hz + .2) continue;
-    const h = dachHoehe(b, lx, lz); if (yAuto >= h - 1.3 && h > best) best = h;
+    const h = dachHoehe(b, lx, lz); if (yAuto >= h - 2.3 && h > best) best = h;   // passt zur Wand-Grenze (2,2 m): kein Spalt, in dem man ins Dach fällt
   }
   return best;
 }
@@ -1165,12 +1232,19 @@ function dachBoxBei(x, z, yAuto) {
     if (code >= 1e6) continue; const b = KOLL.boxen[code]; if (b.wand == null) continue;
     const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
     if (Math.abs(lx) > b.hx + .2 || Math.abs(lz) > b.hz + .2) continue;
-    const h = dachHoehe(b, lx, lz); if (yAuto >= h - 1.3 && h > bh) { bh = h; best = code; }
+    const h = dachHoehe(b, lx, lz); if (yAuto >= h - 2.3 && h > bh) { bh = h; best = code; }
   }
   return best;
 }
-// Nächster Dachfirst in Verlängerung (Häuserreihe): parallel, auf Linie, ähnlich hoch, höchstens ~10 m Lücke
+// Nächster Dachfirst in Verlängerung (Häuserreihe): parallel, auf Linie, ähnlich hoch, höchstens ~10 m Lücke.
+// Keine Verbindung über Straßen, Wege oder Wasser und nicht, wenn ein anderes Gebäude dazwischen im Weg steht.
+const FIRST_CACHE = new Map();
 function firstNachbar(i, dir) {
+  const key = i * 2 + (dir > 0 ? 1 : 0);
+  if (FIRST_CACHE.has(key)) return FIRST_CACHE.get(key);
+  const r = firstNachbarSuchen(i, dir); FIRST_CACHE.set(key, r); return r;
+}
+function firstNachbarSuchen(i, dir) {
   const b = KOLL.boxen[i], h = b.wand + b.dach, ex = b.x + b.ax * b.hx * dir, ez = b.z + b.az * b.hx * dir;
   for (let k = .5; k <= 10.5; k += 1) {
     const px = ex + b.ax * dir * k, pz = ez + b.az * dir * k;
@@ -1179,11 +1253,47 @@ function firstNachbar(i, dir) {
       if (!(c.dach > 1.2) || Math.abs(c.ax * b.ax + c.az * b.az) < .88) continue;
       const dx = px - c.x, dz = pz - c.z, lx = dx * c.ax + dz * c.az, lz = dx * c.bx + dz * c.bz;
       if (Math.abs(lz) > 2.6 || Math.abs(lx) > c.hx + .6 || Math.abs(c.wand + c.dach - h) > 4.5) continue;
-      const dir2 = Math.sign(c.ax * b.ax * dir + c.az * b.az * dir) || 1;
-      return {i: code, s: kl(lx, -c.hx + .3, c.hx - .3), dir: dir2};
+      const dir2 = Math.sign(c.ax * b.ax * dir + c.az * b.az * dir) || 1, s = kl(lx, -c.hx + .3, c.hx - .3);
+      return lueckeFrei(i, code, ex, ez, h, c.x + c.ax * s, c.z + c.az * s, c.wand + c.dach) ? {i: code, s, dir: dir2} : null;
     }
   }
   return null;
+}
+function lueckeFrei(i, j, x0, z0, y0, x1, z1, y1) {
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / .6));
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, x = lerp(x0, x1, t), z = lerp(z0, z1, t), y = lerp(y0, y1, t);
+    if (MASKE) { const mi = Math.floor((x - MASKE.x0) / MASKE.PX), mk = Math.floor((z - MASKE.z0) / MASKE.PX);
+      if (mi >= 0 && mk >= 0 && mi < MASKE.B && mk < MASKE.H) { const o = (mk * MASKE.B + mi) * 4; if (MASKE.daten[o] > 90 || MASKE.daten[o + 1] > 90 || MASKE.daten[o + 2] > 90) return false; } }
+    if (wasserBei(x, z) != null) return false;
+    for (const code of kollNahe(x, z)) {
+      if (code >= 1e6 || code === i || code === j) continue; const c = KOLL.boxen[code];
+      const dx = x - c.x, dz = z - c.z, lx = dx * c.ax + dz * c.az, lz = dx * c.bx + dz * c.bz;
+      if (Math.abs(lx) > c.hx + .5 || Math.abs(lz) > c.hz + .5) continue;
+      const top = c.wand != null ? dachHoehe(c, kl(lx, -c.hx, c.hx), kl(lz, -c.hz, c.hz)) : c.y1;
+      if (top > y - 1.2) return false;
+    }
+  }
+  return true;
+}
+// Steht an (x, z) in Höhe y etwas Festes im Weg? (Wände, Wahrzeichen, Mauern, Bäume, Requisiten, Katzenkissen); r = Radius des Prüflings
+function hindernisBei(x, z, y, r = .3) {
+  for (const c of kollNahe(x, z)) {
+    if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; if (k.aus || k.zug || y > k.y1 || y + 1.8 < k.y0) continue; if (Math.hypot(x - k.x, z - k.z) < k.r + r) return true; continue; }
+    const b = KOLL.boxen[c]; if (y > b.y1 || y + 1.8 < b.y0) continue;
+    const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+    if (Math.abs(lx) < b.hx + r && Math.abs(lz) < b.hz + r) { if (b.wand != null && y > dachHoehe(b, kl(lx, -b.hx, b.hx), kl(lz, -b.hz, b.hz)) - .2) continue; return true; }
+  }
+  return false;
+}
+function hindernisWand(x, z, y) {   // nur Wände, Mauern und Baumstämme (für fliegende Requisiten)
+  for (const c of kollNahe(x, z)) {
+    if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; if (!k.baum || k.aus || y > k.y1) continue; if (Math.hypot(x - k.x, z - k.z) < k.r) return true; continue; }
+    const b = KOLL.boxen[c]; if (y > b.y1 || y < b.y0) continue;
+    const dx = x - b.x, dz = z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+    if (Math.abs(lx) < b.hx && Math.abs(lz) < b.hz && !(b.wand != null && y > dachHoehe(b, lx, lz))) return true;
+  }
+  return false;
 }
 function bodenFuer(a, x, z) {
   let H = bodenY(x, z);
@@ -1329,7 +1439,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
       }
     }
     if (a.y <= H) {
-      a.y = H; const rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI, gut = Math.abs(rest) < 1.15;
+      a.aufprall = Math.max(a.aufprall || 0, -a.vy); a.y = H; const rest = (a.lp || 0) - Math.round((a.lp || 0) / (2 * Math.PI)) * 2 * Math.PI, gut = Math.abs(rest) < 1.15;
       const salti = Math.round(Math.abs(a.saltoWeg || 0) / (2 * Math.PI) - .2), drehs = Math.floor(Math.abs(a.spinWeg || 0) / (2 * Math.PI) + .12);
       const dc = gut && a.y > bodenY(a.x, a.z) + 2.5 ? dachBoxBei(a.x, a.z, a.y + .5) : -1, db = dc >= 0 ? KOLL.boxen[dc] : null;
       if (db && db.dach > 1.2) {   // auf einem spitzen Dach gelandet: auf den First springen und grinden
@@ -1395,7 +1505,9 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
               a.wallrun = {nx, nz, tx, tz, v, t: 0, seite}; a.vy = Math.max(a.vy, 4); a.boden = false; ereignis("wallrun"); return;
             }
             if (frei && (!a.boden || kurzGelandet) && (ein.gas || ein.bremse) && b.wand != null && a.y < top - .8 && rein > .02 && rest > -1.7 && rest < 3.0) {
-              a.x -= nx * 1.4; a.z -= nz * 1.4; a.wand = {nx, nz, top, hoehe: top - a.y}; a.boden = false; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
+              // genau vor die Wand setzen (Räder ~20 cm vor der Mauer) – egal wie flach man angeflogen ist
+              const wx = cx + nx * tief - nx * P.R, wz = cz + nz * tief - nz * P.R, dw = (a.x - wx) * nx + (a.z - wz) * nz;
+              a.x += nx * (1.07 - dw); a.z += nz * (1.07 - dw); a.wand = {nx, nz, top, hoehe: top - a.y}; a.boden = false; a.th = Math.atan2(nx, nz); a.vy = 0; ereignis("wand"); return;
             }
             hx_ += nx; hz_ += nz; hit++; continue;
           }
@@ -1550,14 +1662,14 @@ function szeneBauen() {
   saeule.position.y = 40; ziel.add(saeule);
   const ring = new T.Mesh(new T.RingGeometry(7.4, 9, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color: "#3ddc64", transparent: true, opacity: .85, depthWrite: false}));
   ring.position.y = .4; ziel.add(ring); ziel.visible = false; s.add(ziel); vr.zielMarke = ziel;
-  vr.kam = new T.PerspectiveCamera(68, 1, .5, 900);
-  vr.konturen = []; s.traverse(o => { if (o.material?.type === "ShaderMaterial" && o.material.uniforms?.dicke) vr.konturen.push(o); });
-  zieleVorbereiten(); katzenSetzen(); pfotenSetzen(); funkenBauen(); fahrgastPunkteSammeln(); verkehrBauen(); requisitenBauen(); taubenBauen(); booteBauen();
+  vr.kam = new T.PerspectiveCamera(68, 1, .3, 900);
+  zieleVorbereiten(); katzenSetzen(); pfotenSetzen(); funkenBauen(); staubBauen(); fahrgastPunkteSammeln(); verkehrBauen(); requisitenBauen(); taubenBauen(); booteBauen();
+  vr.konturen = []; s.traverse(o => { if (o.material?.type === "ShaderMaterial" && o.material.uniforms?.dicke) vr.konturen.push(o); });   // erst nach allen Bauteilen sammeln (Grafikstufe „Leicht“ blendet sie aus)
 }
 function fahrerSetzen(skin) {
   const m = vr.auto3d; if (!m) return;
-  if (m.katze) m.g.remove(m.katze);
-  m.katze = katzeBauen(skin === "volvo" ? "standard" : skin); m.katze.position.set(-.4, .78, .1); m.katze.scale.setScalar(1.3); m.g.add(m.katze);
+  if (m.katze) m.katze.parent?.remove(m.katze);
+  m.katze = katzeBauen(skin === "volvo" ? "standard" : skin); m.katze.position.set(-.4, .78, .1); m.katze.scale.setScalar(1.3); m.karosse.add(m.katze);   // federt mit der Karosserie
 }
 function zieleVorbereiten() {
   vr.ziele = [];
@@ -1576,7 +1688,7 @@ function fahrgastPunkteSammeln() {
     abtasten(s.p, 34).slice(1, -1).forEach(([x, z], i) => {
       const n = naechsteStrasse(x, z); if (!n.s) return;
       const sd = i % 2 ? 1 : -1, px = x - n.s.dz * sd * (s.w / 2 + 1.6), pz = z + n.s.dx * sd * (s.w / 2 + 1.6);
-      if (!imFeld(px, pz, 25) || wasserBei(px, pz) != null || brueckeNah(px, pz) || naechsteStrasse(px, pz).rand < .5) return;
+      if (!imFeld(px, pz, 25) || wasserBei(px, pz) != null || brueckeNah(px, pz) || naechsteStrasse(px, pz).rand < .5 || hindernisBei(px, pz, bodenY(px, pz), .8)) return;
       vr.fahrgastPunkte.push({x: px, z: pz});
     });
   }
@@ -1584,7 +1696,9 @@ function fahrgastPunkteSammeln() {
 // ----- Verkehr: Autos fahren auf den großen Straßen hin und her (eine Instanz-Gruppe) -----
 function verkehrBauen() {
   vr.verkehr = [];
-  const wege = W.strassen.filter(s => s.k <= 2 && laenge(s.p) > 110);
+  const spurFrei = st => { for (const [x, z, tx, tz] of abtasten(st.p, 4).map((q, i, l) => { const r = l[Math.min(l.length - 1, i + 1)], o = l[Math.max(0, i - 1)], dx = r[0] - o[0], dz = r[1] - o[1], ll = Math.hypot(dx, dz) || 1; return [q[0], q[1], dx / ll, dz / ll]; }))
+    for (const sd of [-1, 1]) { const px = x - tz * 2.8 * sd, pz = z + tx * 2.8 * sd; if (hindernisBei(px, pz, bodenY(px, pz), 1.1) || wasserBei(px, pz) != null) return false; } return true; };
+  const wege = W.strassen.filter(s => s.k <= 2 && laenge(s.p) > 110 && spurFrei(s));
   const b = new Bau();
   b.box(1.8, .7, 4.2, "#ffffff", 0, .6, 0).box(1.6, .55, 2.1, "#253240", 0, 1.2, .2).box(1.5, .08, 2, "#ffffff", 0, 1.5, .2);
   for (const [x, z] of [[-.8, -1.3], [.8, -1.3], [-.8, 1.3], [.8, 1.3]]) b.teil(new T.CylinderGeometry(.32, .32, .24, 10).rotateZ(Math.PI / 2), "#1b1c1f", x, .32, z, 0, 0, 0, false);
@@ -1599,23 +1713,38 @@ function verkehrBauen() {
   wege.sort((a, b) => Math.hypot(...a.p[a.p.length >> 1]) - Math.hypot(...b.p[b.p.length >> 1]));
   for (let i = 0; i < ANZ; i++) {
     const st = wege[i % Math.max(1, Math.min(wege.length, 22))], pkt = abtasten(st.p, 2);
+    const nrm = pkt.map((q, j) => { const r = pkt[Math.min(pkt.length - 1, j + 1)], o = pkt[Math.max(0, j - 1)], dx = r[0] - o[0], dz = r[1] - o[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });   // geglättete Querrichtung pro Punkt (kein Sprung an Knicken)
     vr.verkehrMesh.setColorAt(i, c.set(FARBEN_V[i % FARBEN_V.length]));
-    vr.verkehr.push({pkt, i: Math.floor(zufall() * pkt.length), dir: zufall() < .5 ? 1 : -1, v: 8 + zufall() * 6, ox: 0, oz: 0, svx: 0, svz: 0, oy: 0, svy: 0, rot: 0, knapp: 0, getroffen: 0, x: 0, z: 0, th: 0});
+    const vorher = vr.verkehr.filter(m => m.st === st), dir = vorher.length ? (vorher.length % 2 ? -vorher[0].dir : vorher[0].dir) : zufall() < .5 ? 1 : -1;   // weitere Autos auf derselben Straße abwechselnd in Gegenrichtung
+    vr.verkehr.push({st, pkt, nrm, i: Math.floor(zufall() * pkt.length), dir, spur: 2.8 * dir, vAkt: 0, v: 8 + zufall() * 6, pitch: 0, ox: 0, oz: 0, svx: 0, svz: 0, oy: 0, svy: 0, rot: 0, knapp: 0, getroffen: 0, x: 0, z: 0, th: 0});
   }
   vr.szene.add(vr.verkehrMesh, vr.verkehrKontur);
 }
 function verkehrUpdate(dt) {
-  const o = new T.Object3D();
+  const o = vr.verkehrO ??= new T.Object3D();
   vr.verkehr.forEach((n, idx) => {
-    n.i += n.dir * n.v * dt / 2;
+    // vor dem Wenden abbremsen, Abstand zum Vordermann in derselben Spur halten
+    const rest = n.dir > 0 ? n.pkt.length - 1 - n.i : n.i; let vZiel = n.v * kl(rest / 7, .28, 1);
+    for (const m of vr.verkehr) if (m !== n && m.st === n.st && m.dir === n.dir) { const vor = (m.i - n.i) * n.dir; if (vor > 0 && vor < 5.5) vZiel = Math.min(vZiel, (m.vAkt || 0) * (vor < 3 ? .3 : .9)); }
+    n.vAkt = lerp(n.vAkt || 0, vZiel, Math.min(1, 2.2 * dt));
+    n.i += n.dir * n.vAkt * dt / 2;
     if (n.i >= n.pkt.length - 1) { n.i = n.pkt.length - 1.001; n.dir = -1; } else if (n.i <= 0) { n.i = 0; n.dir = 1; }
     const k = Math.floor(n.i), t = n.i - k, [ax, az] = n.pkt[k], [bx, bz] = n.pkt[Math.min(k + 1, n.pkt.length - 1)];
-    let tx = (bx - ax) * n.dir, tz = (bz - az) * n.dir; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    let tx = bx - ax, tz = bz - az; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    // Spurwechsel beim Wenden weich (sonst springt das Auto quer über die Straße)
+    const spurAlt = n.spur; n.spur = lerp(n.spur, 2.8 * n.dir, Math.min(1, 1.5 * dt));
     n.svx *= Math.exp(-2.5 * dt); n.svz *= Math.exp(-2.5 * dt); n.ox = n.ox * Math.exp(-.8 * dt) + n.svx * dt; n.oz = n.oz * Math.exp(-.8 * dt) + n.svz * dt;
     n.svy -= 25 * dt; n.oy = Math.max(0, n.oy + n.svy * dt); if (n.oy === 0) n.svy = 0; n.rot *= Math.exp(-1.5 * dt);
-    n.x = lerp(ax, bx, t) - tz * 2.8 + n.ox; n.z = lerp(az, bz, t) + tx * 2.8 + n.oz;
-    const ziel = Math.atan2(-tx, -tz); n.th += winkelDiff(n.th, ziel) * Math.min(1, 6 * dt);
-    o.position.set(n.x, bodenY(n.x, n.z) + n.oy, n.z); o.rotation.set(n.rot, n.th, n.rot * .6); o.updateMatrix(); vr.verkehrMesh.setMatrixAt(idx, o.matrix);
+    const n0 = n.nrm[k], n1 = n.nrm[Math.min(k + 1, n.nrm.length - 1)]; let qx = lerp(n0[0], n1[0], t), qz = lerp(n0[1], n1[1], t); const ql = Math.hypot(qx, qz) || 1; qx /= ql; qz /= ql;
+    let x = lerp(ax, bx, t) + qx * n.spur + n.ox, z = lerp(az, bz, t) + qz * n.spur + n.oz;
+    if ((n.ox || n.oz) && hindernisBei(x, z, bodenY(x, z) + n.oy, .9)) { n.ox -= n.svx * dt * 2; n.oz -= n.svz * dt * 2; n.svx *= -.3; n.svz *= -.3; x = lerp(ax, bx, t) + qx * n.spur + n.ox; z = lerp(az, bz, t) + qz * n.spur + n.oz; }   // weggeschubst: nicht in Häuser
+    // Fahrtrichtung aus der Bewegung (inklusive Spurwechsel = Wendebogen)
+    const mx = tx * n.dir * n.vAkt + qx * (n.spur - spurAlt) / Math.max(dt, 1e-4), mz = tz * n.dir * n.vAkt + qz * (n.spur - spurAlt) / Math.max(dt, 1e-4);
+    if (Math.hypot(mx, mz) > .3) n.th += winkelDiff(n.th, Math.atan2(-mx, -mz)) * Math.min(1, 5 * dt);
+    n.x = x; n.z = z;
+    const fx = -Math.sin(n.th), fz = -Math.cos(n.th), y = bodenY(x, z);
+    n.pitch = lerp(n.pitch || 0, Math.atan2(bodenY(x + fx * 1.8, z + fz * 1.8) - bodenY(x - fx * 1.8, z - fz * 1.8), 3.6), Math.min(1, 8 * dt));
+    o.rotation.order = "YXZ"; o.position.set(x, y + n.oy, z); o.rotation.set(n.pitch + n.rot, n.th, n.rot * .6); o.updateMatrix(); vr.verkehrMesh.setMatrixAt(idx, o.matrix);
     n.knapp = Math.max(0, n.knapp - dt); n.getroffen = Math.max(0, n.getroffen - dt);
   });
   vr.verkehrMesh.instanceMatrix.needsUpdate = true;
@@ -1670,15 +1799,20 @@ function propTreffer(k, v) {
 function propsUpdate(dt) {
   const o = new T.Object3D(), geaendert = new Set();
   for (const p of vr.props) {
-    if (!p.fliegt) continue;
+    if (!p.fliegt && !(p.ein != null && p.ein < 1)) continue;
     p.weg += dt;
     if (p.weg < 3) {
-      p.vy -= 22 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.dx += p.rx * dt; p.dz += p.rz * dt;
-      const h = bodenY(p.x, p.z); if (p.y < h) { p.y = h; p.vy *= -.35; p.vx *= .6; p.vz *= .6; p.rx *= .5; p.rz *= .5; }
+      p.vy -= 22 * dt; p.dx += p.rx * dt; p.dz += p.rz * dt;
+      const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+      if (hindernisWand(nx, nz, p.y)) { p.vx *= -.35; p.vz *= -.35; p.rx *= .5; p.rz *= .5; } else { p.x = nx; p.z = nz; }
+      p.y += p.vy * dt;
+      const h = bodenY(p.x, p.z); if (p.y < h) { if (p.vy < -5) staubPuff(p.x, h + .2, p.z, 3, "#e9e1d2", .6, 2); p.y = h; p.vy *= -.35; p.vx *= .6; p.vz *= .6; p.rx *= .5; p.rz *= .5; }
       o.position.set(p.x, p.y, p.z); o.rotation.set(p.dx, p.a, p.dz); o.scale.setScalar(p.weg > 2.4 ? Math.max(.01, (3 - p.weg) / .6) : 1);
     } else if (p.weg > 25 && Math.hypot(vr.auto.x - p.x0, vr.auto.z - p.z0) > 50) {
-      p.fliegt = false; p.x = p.x0; p.z = p.z0; p.y = p.y0; p.dx = p.dz = 0; KOLL.kreise[p.koll].aus = false;
-      o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(1);
+      p.fliegt = false; p.x = p.x0; p.z = p.z0; p.y = p.y0; p.dx = p.dz = 0; KOLL.kreise[p.koll].aus = false; p.ein = 0;
+      o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(.001);
+    } else if (p.ein != null && p.ein < 1) {   // wieder aufgestellt: kurz aufploppen
+      p.ein = Math.min(1, p.ein + dt / .35); o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(Math.max(.001, sstep(0, 1, p.ein) * (1 + Math.sin(p.ein * Math.PI) * .2)));
     } else continue;
     o.updateMatrix(); p.mesh.setMatrixAt(p.i, o.matrix); geaendert.add(p.mesh);
   }
@@ -1706,7 +1840,9 @@ function taubenUpdate(dt, zeit) {
       t.fliegt = .001; const w = Math.atan2(t.z - a.z, t.x - a.x) + (Math.random() - .5); t.vx = Math.cos(w) * (5 + Math.random() * 4); t.vz = Math.sin(w) * (5 + Math.random() * 4); t.vy = 5 + Math.random() * 3; flatter = true;
     }
     if (t.fliegt) {
-      t.fliegt += dt; t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt; t.vy = Math.max(1.5, t.vy - 2 * dt); t.th = Math.atan2(-t.vx, -t.vz);
+      t.fliegt += dt;
+      if (hindernisWand(t.x + t.vx * .6, t.z + t.vz * .6, t.y)) { t.vy = Math.max(t.vy, 7); t.vx *= .9; t.vz *= .9; if (hindernisWand(t.x + t.vx * dt, t.z + t.vz * dt, t.y)) { t.vx = -t.vx; t.vz = -t.vz; } }   // vor Hauswänden steil hochziehen
+      t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt; t.vy = Math.max(1.5, t.vy - 2 * dt); t.th += winkelDiff(t.th, Math.atan2(-t.vx, -t.vz)) * Math.min(1, 8 * dt);
       if (t.fliegt > 14 && Math.hypot(a.x - t.x0, a.z - t.z0) > 40) { t.fliegt = 0; t.x = t.x0; t.z = t.z0; t.y = bodenY(t.x, t.z); }
     } else { t.phase += dt; if (Math.sin(t.phase * 1.3 + i) > .97) t.th += (Math.random() - .5) * 2; }
     const pick = t.fliegt ? 0 : Math.max(0, Math.sin(t.phase * 6 + i)) * .5;
@@ -1723,6 +1859,11 @@ function booteBauen() {
   vr.boote = [];
   if (!fluss) return;
   const pfad = abtasten(fluss.p, 2);
+  // Brücken sperren den Fluss für die Kähne (sonst fahren sie durch die Brückendämme)
+  const gesperrt = pfad.map(([x, z]) => W.bruecken.some(br => { const [ax, az] = br.a, [bx, bz] = br.b, ll = (bx - ax) ** 2 + (bz - az) ** 2 || 1, u = kl(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ll, 0, 1); return Math.hypot(x - ax - (bx - ax) * u, z - az - (bz - az) * u) < br.w / 2 + 6; }));
+  let start = 0, bd = 1e9; pfad.forEach(([x, z], i) => { const d = Math.hypot(x - hx, z - hz); if (d < bd && !gesperrt[i]) { bd = d; start = i; } });
+  let lo = start, hi = start; while (lo > 0 && !gesperrt[lo - 1]) lo--; while (hi < pfad.length - 1 && !gesperrt[hi + 1]) hi++;
+  if (hi - lo < 12) return;
   for (let i = 0; i < 4; i++) {
     const b = new Bau();
     b.box(1.5, .45, 10, "#7a5233", 0, .22, 0).box(1.3, .1, 9.6, "#9b6b44", 0, .46, 0, 0, false);
@@ -1730,16 +1871,18 @@ function booteBauen() {
     for (let k = 0; k < 4; k++) b.kugel(.28, ["#e74c3c", "#3498db", "#f1c40f", "#9b59b6"][(k + i) % 4], (k % 2 - .5) * .7, .95, -3 + k * 1.8, 1, 1.2, 1);
     b.zyl(.25, .3, 1.2, 8, "#2c3e50", 0, 1.1, 4.2).kugel(.24, "#f1c9a5", 0, 1.95, 4.2).zyl(.04, .04, 5, 5, "#c8b28a", .3, 2.1, 4.4);
     const g = b.mesh(.04); vr.szene.add(g);
-    vr.boote.push({g, pfad, pos: Math.floor(zufall() * pfad.length), dir: i % 2 ? 1 : -1, v: 1.4 + zufall(), fy: fluss.y, phase: zufall() * 6});
+    vr.boote.push({g, pfad, lo: lo + 3, hi: hi - 3, pos: lo + 3 + zufall() * (hi - lo - 6), dir: i % 2 ? 1 : -1, v: 1.4 + zufall(), fy: fluss.y, phase: zufall() * 6, th: null, versatz: (i % 2 ? 1 : -1) * (.8 + zufall())});
   }
 }
 function booteUpdate(dt) {
   for (const b of vr.boote) {
-    b.pos += b.dir * b.v * dt / 2;
-    if (b.pos >= b.pfad.length - 1) { b.pos = b.pfad.length - 1.01; b.dir = -1; } else if (b.pos <= 0) { b.pos = 0; b.dir = 1; }
-    const k = Math.floor(b.pos), [ax, az] = b.pfad[k], [bx, bz] = b.pfad[Math.min(k + 1, b.pfad.length - 1)];
-    const x = lerp(ax, bx, b.pos - k), z = lerp(az, bz, b.pos - k), wy = wasserBei(x, z) ?? bodenY(x, z);
-    b.g.position.set(x, wy + .05 + Math.sin(vr.uhr * 1.5 + b.phase) * .06, z); b.g.rotation.y = Math.atan2(-(bx - ax) * b.dir, -(bz - az) * b.dir);
+    const rest = b.dir > 0 ? b.hi - b.pos : b.pos - b.lo;
+    b.pos += b.dir * b.v * kl(rest / 4, .15, 1) * dt / 2;
+    if (b.pos >= b.hi) { b.pos = b.hi; b.dir = -1; } else if (b.pos <= b.lo) { b.pos = b.lo; b.dir = 1; }
+    const k = Math.floor(b.pos), [ax, az] = b.pfad[k], [bx, bz] = b.pfad[Math.min(k + 1, b.pfad.length - 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+    const x = lerp(ax, bx, b.pos - k) - (bz - az) / l * b.versatz, z = lerp(az, bz, b.pos - k) + (bx - ax) / l * b.versatz, wy = wasserBei(x, z) ?? bodenY(x, z);
+    const ziel = Math.atan2(-(bx - ax) * b.dir, -(bz - az) * b.dir); b.th = b.th == null ? ziel : b.th + winkelDiff(b.th, ziel) * Math.min(1, 1.2 * dt);   // am Ende langsam wenden
+    b.g.position.set(x, wy + .05 + Math.sin(vr.uhr * 1.5 + b.phase) * .06, z); b.g.rotation.set(Math.sin(vr.uhr * 1.1 + b.phase) * .025, b.th, Math.sin(vr.uhr * 1.3 + b.phase) * .03);
   }
 }
 
@@ -1757,9 +1900,12 @@ const PASSANTEN = {
 };
 const PASSANT_GEWICHT = [["furry", 2], ["punk", 3], ["emo", 2], ["metal", 3], ["glatze", 1], ["jura", 3], ["obdachlos", 1], ["pirat", 2], ["lehramt", 4]];
 function passantBauen(typ) {
-  const b = new Bau(), haut = wahl(HAUT), r = Math.random;
-  const beine = (farbe, schuh = "#2f3542", y0 = 0) => { for (const s of [-1, 1]) b.box(.2, .62, .22, farbe, s * .13, y0 + .36, 0).box(.24, .14, .32, schuh, s * .13, y0 + .07, -.04); };
-  const arme = (farbe, hand = haut) => { for (const s of [-1, 1]) b.box(.15, .62, .16, farbe, s * .4, 1.2, 0).box(.14, .14, .14, hand, s * .4, .84, 0); };
+  const b = new Bau(), haut = wahl(HAUT);
+  // Beine (Glied 3/4, Drehpunkt Hüfte) und Arme (Glied 1/2, Drehpunkt Schulter) bewegen sich beim Gehen
+  const bein = (s, farbe, schuh = "#2f3542", y0 = 0) => { b.gelenk(s < 0 ? 3 : 4, s * .13, y0 + .67, 0); b.box(.2, .62, .22, farbe, s * .13, y0 + .36, 0).box(.24, .14, .32, schuh, s * .13, y0 + .07, -.04); b.gelenk(0); };
+  const beine = (farbe, schuh, y0) => { bein(-1, farbe, schuh, y0); bein(1, farbe, schuh, y0); };
+  const arm = (s, farbe, hand = haut, y = 1.2) => { b.gelenk(s < 0 ? 1 : 2, s * .4, y + .3, 0); b.box(.15, .62, .16, farbe, s * .4, y, 0).box(.14, .14, .14, hand, s * .4, y - .36, 0); };
+  const arme = (farbe, hand, y) => { arm(-1, farbe, hand, y); arm(1, farbe, hand, y); b.gelenk(0); };
   if (typ === "furry") {
     const fell = wahl(["#f08a24", "#4aa3df", "#9b6ad6", "#e85d9a", "#8bc34a"]), hell = "#fff3e0";
     beine(fell, hell); b.box(.66, .7, .4, fell, 0, 1.1, 0).box(.4, .5, .05, hell, 0, 1.08, -.21); arme(fell, hell);
@@ -1774,85 +1920,144 @@ function passantBauen(typ) {
     b.box(.06, .06, .06, "#d9d9d9", .12, 1.6, -.23, 0, false);
   } else if (typ === "emo") {
     beine("#1a1a1a", "#1a1a1a"); b.box(.56, .66, .34, "#141418", 0, 1.08, 0);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.box(.16, .08, .17, i % 2 ? "#e2184b" : "#141418", s * .4, .95 + i * .14, 0);
-    arme("#141418", "#f3e6e0"); b.box(.42, .46, .42, "#f3e6e0", 0, 1.68, 0).box(.48, .2, .48, "#0d0d10", 0, 1.96, 0).box(.32, .3, .08, "#0d0d10", -.1, 1.76, -.24);
+    for (const s of [-1, 1]) { arm(s, "#141418", "#f3e6e0"); for (let i = 0; i < 4; i++) b.box(.17, .08, .18, i % 2 ? "#e2184b" : "#141418", s * .4, .95 + i * .14, 0); }
+    b.gelenk(0); b.box(.42, .46, .42, "#f3e6e0", 0, 1.68, 0).box(.48, .2, .48, "#0d0d10", 0, 1.96, 0).box(.32, .3, .08, "#0d0d10", -.1, 1.76, -.24);
   } else if (typ === "metal") {
     beine("#2b4a7a", "#1a1a1a"); b.box(.66, .7, .4, "#141414", 0, 1.1, 0).box(.7, .58, .42, "#4a6fa5", 0, 1.16, .02);
     for (const [x, y, c] of [[-.18, 1.25, "#c0392b"], [.18, 1.05, "#f1c40f"], [.05, 1.35, "#ecf0f1"]]) b.box(.16, .14, .04, c, x, y, .24, 0, false);
     arme("#141414"); b.box(.42, .46, .42, haut, 0, 1.7, 0).box(.5, .62, .2, "#3b2a1e", 0, 1.62, .2).box(.24, .2, .1, "#3b2a1e", 0, 1.5, -.22);
   } else if (typ === "glatze") {
-    beine("#6d7f9c", "#141414"); b.box(.36, .2, .3, "#141414", -.13, .2, -.02).box(.36, .2, .3, "#141414", .13, .2, -.02);
-    b.box(.7, .66, .44, "#3f5232", 0, 1.08, 0); arme("#3f5232"); b.box(.44, .46, .44, haut, 0, 1.68, 0);
+    for (const s of [-1, 1]) { bein(s, "#6d7f9c", "#141414"); b.gelenk(s < 0 ? 3 : 4, s * .13, .67, 0); b.box(.36, .2, .3, "#141414", s * .13, .2, -.02); }
+    b.gelenk(0); b.box(.7, .66, .44, "#3f5232", 0, 1.08, 0); arme("#3f5232"); b.box(.44, .46, .44, haut, 0, 1.68, 0);
   } else if (typ === "jura") {
-    beine("#c9b48a", "#6b4426"); b.box(.6, .66, .36, "#f4f6fb", 0, 1.08, 0).box(.64, .14, .4, wahl(["#2e5c8a", "#9b2335", "#2e7d4f"]), 0, 1.34, .02); arme("#f4f6fb");
-    b.box(.44, .46, .44, haut, 0, 1.68, 0).box(.46, .14, .46, "#6b4426", 0, 1.94, .02).box(.34, .4, .1, "#b03030", .44, 1.0, 0);   // Gesetzbuch
+    beine("#c9b48a", "#6b4426"); b.box(.6, .66, .36, "#f4f6fb", 0, 1.08, 0).box(.64, .14, .4, wahl(["#2e5c8a", "#9b2335", "#2e7d4f"]), 0, 1.34, .02);
+    arm(-1, "#f4f6fb"); arm(1, "#f4f6fb"); b.box(.1, .4, .34, "#b03030", .5, .92, 0); b.gelenk(0);   // Gesetzbuch in der Hand
+    b.box(.44, .46, .44, haut, 0, 1.68, 0).box(.46, .14, .46, "#6b4426", 0, 1.94, .02);
   } else if (typ === "obdachlos") {
-    b.box(1.1, .3, .7, "#5d6b4a", 0, .15, 0).box(.62, .6, .44, "#6a5a42", 0, .7, 0); arme("#6a5a42"); b.box(.44, .44, .44, haut, 0, 1.22, 0).box(.46, .2, .46, "#a33a2a", 0, 1.48, 0).box(.32, .22, .12, "#8a8a8a", 0, 1.08, -.2);
+    b.box(1.1, .3, .7, "#5d6b4a", 0, .15, 0).box(.62, .6, .44, "#6a5a42", 0, .7, 0); arme("#6a5a42", haut, .7);
+    b.box(.44, .44, .44, haut, 0, 1.22, 0).box(.46, .2, .46, "#a33a2a", 0, 1.48, 0).box(.32, .22, .12, "#8a8a8a", 0, 1.08, -.2);
     b.zyl(.12, .1, .1, 8, "#c9a24a", -.5, .35, -.3);   // Becher
     b.box(.5, .3, .25, "#c8a06a", .7, .25, .2).box(.2, .22, .22, "#c8a06a", .9, .45, .2);   // Hund
   } else if (typ === "pirat") {
-    b.box(.2, .62, .22, "#2c2c34", -.13, .36, 0).zyl(.06, .06, .62, 6, "#8b5a2b", .13, .31, 0);
+    b.gelenk(3, -.13, .67, 0); b.box(.2, .62, .22, "#2c2c34", -.13, .36, 0).box(.24, .14, .32, "#3b2a1e", -.13, .07, -.04);
+    b.gelenk(4, .13, .67, 0); b.box(.2, .2, .22, "#2c2c34", .13, .57, 0).zyl(.06, .05, .5, 6, "#8b5a2b", .13, .25, 0); b.gelenk(0);   // Holzbein
     b.box(.62, .66, .38, "#f4f4f4", 0, 1.08, 0); for (let i = 0; i < 3; i++) b.box(.64, .07, .4, "#c0392b", 0, .9 + i * .18, 0, 0, false);
     b.box(.66, .12, .42, "#c0392b", 0, .78, 0); arme("#f4f4f4"); b.box(.44, .46, .44, haut, 0, 1.68, 0).box(.12, .1, .05, "#111", -.1, 1.72, -.23, 0, false);
-    b.teil(new T.CylinderGeometry(.42, .46, .2, 3), "#1d1d1d", 0, 2.0, 0).box(.18, .18, .18, "#2ecc71", .36, 1.62, 0).box(.08, .08, .1, "#f1c40f", .36, 1.62, -.12);
+    b.teil(new T.CylinderGeometry(.42, .46, .2, 3), "#1d1d1d", 0, 2.0, 0).box(.18, .18, .18, "#2ecc71", .3, 1.62, .04).box(.08, .08, .1, "#f1c40f", .3, 1.62, -.08);   // Dreispitz, Papagei
   } else if (typ === "lehramt") {
-    beine(wahl(["#2c3e50", "#7a5a8a", "#3b5b3b"]), "#f2f2f2"); b.box(.6, .66, .38, wahl(["#e8c4a0", "#b5d3c9", "#f2b8c6", "#d9c27a"]), 0, 1.08, 0);
-    b.box(.66, .16, .44, wahl(["#c0392b", "#e67e22", "#8e44ad"]), 0, 1.4, 0); arme("#e8c4a0"); b.box(.36, .46, .06, "#e6dcc2", .44, .95, .05);   // Jutebeutel
-    b.box(.42, .46, .42, haut, 0, 1.68, 0).box(.48, .5, .3, wahl(["#6b4426", "#2d1e14", "#d9b26a"]), 0, 1.66, .14).box(.48, .12, .48, wahl(["#6b4426", "#2d1e14", "#d9b26a"]), 0, 1.92, 0);
-    b.zyl(.07, .06, .18, 8, "#f5f5f5", -.4, .92, -.1);   // Kaffeebecher
+    beine(wahl(["#2c3e50", "#7a5a8a", "#3b5b3b"]), "#f2f2f2"); const pulli = wahl(["#e8c4a0", "#b5d3c9", "#f2b8c6", "#d9c27a"]); b.box(.6, .66, .38, pulli, 0, 1.08, 0);
+    b.box(.66, .16, .44, wahl(["#c0392b", "#e67e22", "#8e44ad"]), 0, 1.4, 0); b.box(.34, .44, .06, "#e6dcc2", .2, .98, .22);   // Schal, Jutebeutel am Rücken
+    arm(-1, pulli); b.zyl(.07, .06, .18, 8, "#f5f5f5", -.4, .8, -.1); arm(1, pulli); b.gelenk(0);   // Kaffeebecher in der Hand
+    const haar = wahl(["#6b4426", "#2d1e14", "#d9b26a"]); b.box(.42, .46, .42, haut, 0, 1.68, 0).box(.48, .5, .3, haar, 0, 1.66, .14).box(.48, .12, .48, haar, 0, 1.92, 0);
   }
-  const g = new T.Group(), m = b.mesh(.035); g.add(m); g.userData.koerper = m;
-  if (PASSANTEN[typ].klein) g.scale.setScalar(.8);
+  const g = b.figur(.035); g.userData.basis = PASSANTEN[typ].klein ? .8 : 1; g.scale.setScalar(g.userData.basis);
+  schattenWerfen(g);
+  if (g.userData.kontur) g.userData.kontur.visible = (GRAFIK[vr.grafik] || GRAFIK.mittel).kontur;
   return g;
+}
+function schattenWerfen(g) { if (vr.sonne?.castShadow) g.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial) o.castShadow = true; }); }
+// Ist die Stelle gerade im Bild? (dort sollen keine Figuren aus dem Nichts auftauchen)
+function imBlick(x, z, weit = 140) {
+  const k = vr.kam; if (!k) return false; const dx = x - k.position.x, dz = z - k.position.z, d = Math.hypot(dx, dz); if (d > weit) return false;
+  const v = vr.kamVorne ??= new T.Vector3(); k.getWorldDirection(v); const l = Math.hypot(v.x, v.z) || 1;
+  return (dx * v.x + dz * v.z) / (d * l) > Math.cos(Math.min(1.3, k.fov * Math.PI / 180 * Math.max(1, k.aspect) * .62));
+}
+// Gehweg-Führung: an Straßen auf dem Bürgersteig, auf Fußwegen in der Mitte; dreht vor Hindernissen und Wasser um
+function gehwegZiel(x, z) {
+  const n = naechsteStrasse(x, z), s = n.s; if (!s) return null;
+  const qx = s.ax + (s.bx - s.ax) * n.t, qz = s.az + (s.bz - s.az) * n.t, ux = -s.dz, uz = s.dx, quer = (x - qx) * ux + (z - qz) * uz, seite = quer >= 0 ? 1 : -1;
+  let soll = s.k <= 3 && s.w >= 6 ? s.w / 2 + 1.6 : 0;
+  if (soll && wasserBei(qx + ux * seite * soll, qz + uz * seite * soll) != null) soll = Math.max(0, s.w / 2 - .6);   // auf Brücken innerhalb des Geländers
+  const entlang = (x - s.ax) * s.dx + (z - s.az) * s.dz, ueber = entlang < 0 ? -entlang : entlang > s.L ? entlang - s.L : 0, aus = entlang < 0 ? -1 : 1;   // hinter einem Sackgassen-Ende?
+  return {s, fehler: soll * seite - quer, ux, uz, seite, weg: Math.abs(quer) - soll, ueber, ax: s.dx * aus, az: s.dz * aus};
 }
 function passantenUpdate(dt) {
   vr.passanten ??= [];
   const a = vr.auto, v = Math.hypot(a.vx, a.vz);
-  // neue Gruppen in der Nähe auf Gehwegen
+  // neue Gruppen auf Gehwegen – außer Sichtweite, damit niemand vor der Kamera auftaucht
   if (vr.passanten.length < 34 && Math.random() < dt * 3) {
     for (let versuch = 0; versuch < 8; versuch++) {
-      const w = Math.random() * Math.PI * 2, r = 45 + Math.random() * 120, px = a.x + Math.cos(w) * r, pz = a.z + Math.sin(w) * r, n = naechsteStrasse(px, pz);
-      if (!n.s || n.s.k > 3 || n.rand > 6 || !imFeld(px, pz, 20)) continue;
-      const s = n.s, sx = s.dx, sz = s.dz, t = kl(((px - s.ax) * sx + (pz - s.az) * sz) / s.L, .1, .9), qx = s.ax + (s.bx - s.ax) * t, qz = s.az + (s.bz - s.az) * t;
-      const seite = ((px - qx) * -sz + (pz - qz) * sx) > 0 ? 1 : -1, off = s.w / 2 + 1.6, bx = qx - sz * off * seite, bz = qz + sx * off * seite;
-      if (wasserBei(bx, bz) != null) continue;
+      const w = Math.random() * Math.PI * 2, r = 70 + Math.random() * 110, px = a.x + Math.cos(w) * r, pz = a.z + Math.sin(w) * r;
+      if (!imFeld(px, pz, 20) || imBlick(px, pz, 150)) continue;
+      const z0 = gehwegZiel(px, pz); if (!z0 || z0.s.k > 4 || Math.abs(z0.fehler) > 8) continue;
+      const s = z0.s, bx = px + z0.ux * z0.fehler, bz = pz + z0.uz * z0.fehler, by = bodenY(bx, bz);
+      if (wasserBei(bx, bz) != null || hindernisBei(bx, bz, by, .5)) continue;
       let typ = gewichtet(PASSANT_GEWICHT); if (typ === "pirat" && Math.random() < .5 && !SEG.fluss.some(f => Math.hypot(f.ax - bx, f.az - bz) < 120)) typ = "punk";
-      const def = PASSANTEN[typ], anz = def.gruppe[0] + Math.floor(Math.random() * (def.gruppe[1] - def.gruppe[0] + 1)), dir = Math.random() < .5 ? 1 : -1;
+      const def = PASSANTEN[typ], anz = def.gruppe[0] + Math.floor(Math.random() * (def.gruppe[1] - def.gruppe[0] + 1)), dir = Math.random() < .5 ? 1 : -1, tempo = def.tempo * (.85 + Math.random() * .3);   // eine Gruppe geht im gleichen Tempo
       for (let i = 0; i < anz; i++) {
-        const g = passantBauen(typ), x = bx + sx * (i - anz / 2) * 1.1 + (Math.random() - .5) * .5, z = bz + sz * (i - anz / 2) * 1.1 + (Math.random() - .5) * .5;
-        g.position.set(x, bodenY(x, z), z); vr.szene.add(g);
-        vr.passanten.push({typ, g, x, z, vx: sx * dir * def.tempo, vz: sz * dir * def.tempo, phase: Math.random() * 6, sprung: 0, vy: 0, y: 0, rot: 0, ruf: 0});
+        const x = bx + s.dx * (i - anz / 2) * 1.1 + (Math.random() - .5) * .4, z = bz + s.dz * (i - anz / 2) * 1.1 + (Math.random() - .5) * .4, y = bodenY(x, z);
+        if (wasserBei(x, z) != null || hindernisBei(x, z, y, .35)) continue;
+        const g = passantBauen(typ); g.position.set(x, y, z); g.scale.setScalar(.001); vr.szene.add(g);
+        const th = def.sitzt ? Math.atan2(z0.seite * z0.ux, z0.seite * z0.uz) : Math.atan2(-s.dx * dir, -s.dz * dir);   // Sitzende schauen auf die Straße
+        vr.passanten.push({typ, g, x, z, th, tempo, phase: Math.random() * 6, sprung: 0, vy: 0, y: 0, rot: 0, svx: 0, svz: 0, wende: 0, wendeN: 0, lauf: 0, ein: 0, weg: 0, winken: 0});
       }
       break;
     }
   }
   vr.passantRuf = Math.max(0, (vr.passantRuf || 0) - dt);
   for (const p of vr.passanten) {
-    const def = PASSANTEN[p.typ], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
+    const def = PASSANTEN[p.typ], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), boden = bodenY(p.x, p.z), u = p.g.userData.glied;
+    let geht = 0;
     // Taxi kommt schnell näher: zur Seite hechten (Crazy-Taxi-Stil)
-    if (!p.sprung && d < 7.5 && v > 6 && Math.abs(a.y - bodenY(p.x, p.z)) < 3) {
-      const ux = -a.vz / v, uz = a.vx / v, s = (dx * ux + dz * uz) >= 0 ? 1 : -1;
-      p.sprung = 1.1; p.vy = 5.5; p.svx = ux * s * 6.5; p.svz = uz * s * 6.5; p.ruf = 1;
+    if (!p.sprung && !p.weg && d < 7.5 && v > 6 && Math.abs(a.y - boden) < 3) {
+      const ux = -a.vz / v, uz = a.vx / v, sd = (dx * ux + dz * uz) >= 0 ? 1 : -1;
+      p.sprung = 1.1; p.vy = 5.5; p.svx = ux * sd * 6.5; p.svz = uz * sd * 6.5; p.rot = 0; p.th = Math.atan2(-p.svx, -p.svz);
       if (vr.passantRuf <= 0) { vr.passantRuf = 2.5; sprechblase(`${def.name}: „${wahl(["Hey!", "Woah!", "Pass doch auf!", "Uff!", "Spinnst du?!"])}“`); }
       if (vr.zustand === "spiel") trick("KNAPP VORBEI", 1);
     }
     if (p.sprung > 0) {
-      p.sprung -= dt; p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); p.x += p.svx * dt; p.z += p.svz * dt; p.rot += dt * 9;
-      if (p.sprung <= 0) { p.y = 0; p.rot = 0; p.sprung = 0; }
-    } else if (!def.sitzt) {
-      p.x += p.vx * dt; p.z += p.vz * dt;
-      const n = naechsteStrasse(p.x, p.z); if (!n.s || n.rand > 4 || n.rand < .2 || wasserBei(p.x, p.z) != null) { p.vx = -p.vx; p.vz = -p.vz; p.x += p.vx * dt * 3; p.z += p.vz * dt * 3; }
+      p.sprung -= dt; p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); p.rot += dt * 9;
+      const nx = p.x + p.svx * dt, nz = p.z + p.svz * dt;
+      if (hindernisBei(nx, nz, bodenY(nx, nz) + p.y, .3) || wasserBei(nx, nz) != null) { p.svx = p.svz = 0; } else { p.x = nx; p.z = nz; }
+      if (p.sprung <= 0) { p.y = 0; p.rot = 0; p.sprung = 0; staubPuff(p.x, bodenY(p.x, p.z) + .2, p.z, 4, "#e9e1d2", .6, 2); }
+    } else if (!def.sitzt && !p.weg) {
+      // langsames Taxi: Platz machen statt durchgefahren zu werden
+      if (d < 2.9 && v > .5) { const l = d || 1, nx = a.x + dx / l * 2.9, nz = a.z + dz / l * 2.9; if (!hindernisBei(nx, nz, bodenY(nx, nz), .3)) { p.x = nx; p.z = nz; } }
+      if (p.wende > 0) { p.wende -= dt; p.th += winkelDiff(p.th, p.wendeZiel) * Math.min(1, 9 * dt); }
+      else if (p.halt > 0) p.halt -= dt;
+      else {
+        const z = gehwegZiel(p.x, p.z);
+        if (!z || (z.ueber > 1.2 && z.ax * -Math.sin(p.th) + z.az * -Math.cos(p.th) > 0)) { p.wende = .45; p.wendeZiel = p.th + Math.PI; p.wendeN++; }   // Sackgasse oder kein Weg: umdrehen
+        else {
+          let tx = z.s.dx, tz = z.s.dz; if (tx * -Math.sin(p.th) + tz * -Math.cos(p.th) < 0) { tx = -tx; tz = -tz; }
+          // anderen Passanten ausweichen: Entgegenkommende rechts vorbei, Langsameren nicht hineinlaufen
+          let quer = 0, tempo = p.tempo; const hfx = -Math.sin(p.th), hfz = -Math.cos(p.th), hrx = -hfz, hrz = hfx;
+          for (const q of vr.passanten) {
+            if (q === p || q.weg || q.sprung) continue; const ddx = q.x - p.x, ddz = q.z - p.z; if (ddx * ddx + ddz * ddz > 6.25) continue;
+            const vor = ddx * hfx + ddz * hfz, seit = ddx * hrx + ddz * hrz; if (vor <= 0 || Math.abs(seit) > .85) continue;
+            if (hfx * -Math.sin(q.th) + hfz * -Math.cos(q.th) < 0 || PASSANTEN[q.typ].sitzt) quer += seit > 0 ? -.9 : .9; else tempo = Math.min(tempo, vor < .95 ? 0 : q.tempo * .9);
+          }
+          const kf = kl(z.fehler * .9, -1.3, 1.3), ziel = Math.atan2(-(tx + z.ux * kf + hrx * quer), -(tz + z.uz * kf + hrz * quer));
+          p.th += winkelDiff(p.th, ziel) * Math.min(1, 5 * dt);
+          const fx = -Math.sin(p.th), fz = -Math.cos(p.th), nx = p.x + fx * tempo * dt, nz = p.z + fz * tempo * dt;
+          if (hindernisBei(nx + fx * .45, nz + fz * .45, bodenY(nx, nz), .28) || wasserBei(nx + fx * .6, nz + fz * .6) != null) { p.wende = .45; p.wendeZiel = p.th + Math.PI; p.wendeN++; }
+          else { p.x = nx; p.z = nz; geht = tempo > .05 ? tempo / p.tempo : 0; p.lauf += tempo * dt; if (p.lauf > 6) { p.lauf = 0; p.wendeN = 0; } }
+        }
+        if (p.wendeN > 4) p.weg = .001;   // eingeklemmt: unauffällig verschwinden
+      }
     }
-    // langsam vorbeifahren: ein Satz (Obdachlose bekommen eine Spende)
-    if (d < 9 && v < 4 && vr.passantRuf <= 0 && vr.zustand === "spiel" && !p.gesagt) {
-      p.gesagt = true; vr.passantRuf = 6; sprechblase(`${def.name}: „${wahl(def.saetze)}“`);
+    // langsam vorbeifahren: ein Satz und Winken (Obdachlose bekommen eine Spende)
+    if (d < 9 && v < 4 && vr.passantRuf <= 0 && vr.zustand === "spiel" && !p.gesagt && !p.sprung) {
+      p.gesagt = true; vr.passantRuf = 6; p.winken = 1.6; p.halt = 1.6; sprechblase(`${def.name}: „${wahl(def.saetze)}“`);
       if (p.typ === "obdachlos") { vr.geld = Math.max(0, vr.geld - 1); tippZeigen("SPENDE: −1 € · KARMA +1", 0); tonEffekt("kasse"); }
     }
-    const boden = bodenY(p.x, p.z), wackel = def.sitzt ? 0 : Math.sin(vr.uhr * 7 + p.phase);
-    p.g.position.set(p.x, boden + p.y + Math.abs(wackel) * .06, p.z);
-    p.g.rotation.set(p.sprung ? p.rot * .4 : 0, def.sitzt ? p.phase : Math.atan2(-(p.sprung ? p.svx : p.vx), -(p.sprung ? p.svz : p.vz)), p.sprung ? -p.rot * .15 : wackel * .06);
+    if (p.halt > 0 || def.sitzt) { const zi = Math.atan2(dx, dz); if (d < 14 && !p.sprung) p.th += winkelDiff(p.th, zi) * Math.min(1, 4 * dt); }   // schaut zum Taxi
+    // Animation: Gehen (Arme und Beine schwingen), Hechtsprung (Arme hoch), Winken
+    p.phase += dt * p.tempo * 5.2 * geht;
+    const schwung = geht ? Math.sin(p.phase) * .62 * Math.min(1, geht * 1.5) : 0;
+    p.winken = Math.max(0, p.winken - dt);
+    u.x = lerp(u.x, schwung, Math.min(1, 14 * dt));
+    if (p.sprung > 0) { u.y = 2.6 + Math.sin(vr.uhr * 30) * .3; u.z = 2.6 - Math.sin(vr.uhr * 30) * .3; u.w = .45; }
+    else { u.y = lerp(u.y, def.sitzt ? .15 : 0, Math.min(1, 10 * dt)); u.z = lerp(u.z, p.winken > 0 ? 2.5 + Math.sin(vr.uhr * 14) * .4 : def.sitzt ? .15 : 0, Math.min(1, 10 * dt)); u.w = lerp(u.w, 0, Math.min(1, 10 * dt)); }
+    // Ein- und Ausblenden
+    if (p.weg) { p.weg += dt; if (p.weg > .45) p.entfernen = true; }
+    p.ein = Math.min(1, p.ein + dt / .35);
+    const sk = p.g.userData.basis * (p.weg ? Math.max(.001, 1 - p.weg / .45) : p.ein < 1 ? Math.max(.001, sstep(0, 1, p.ein) * (1 + Math.sin(p.ein * Math.PI) * .15)) : 1);
+    p.g.scale.setScalar(sk);
+    p.g.position.set(p.x, boden + p.y + (geht ? Math.abs(Math.sin(p.phase)) * .07 : 0), p.z);
+    p.g.rotation.set(p.sprung ? p.rot * .4 : 0, p.th, p.sprung ? -p.rot * .15 : schwung * .05);
   }
-  for (const p of [...vr.passanten]) if (Math.hypot(p.x - a.x, p.z - a.z) > 230) { vr.szene.remove(p.g); vr.passanten.splice(vr.passanten.indexOf(p), 1); }
+  for (const p of [...vr.passanten]) if (p.entfernen || (Math.hypot(p.x - a.x, p.z - a.z) > 260 && !imBlick(p.x, p.z, 400))) { entsorgen(p.g); vr.passanten.splice(vr.passanten.indexOf(p), 1); }
 }
 function gewichtet(liste) { const s = liste.reduce((t, [, w]) => t + w, 0); let r = Math.random() * s; for (const [k, w] of liste) { r -= w; if (r <= 0) return k; } return liste[0][0]; }
 
@@ -1861,9 +2066,11 @@ const HAUT = ["#f1c9a5", "#e0ac83", "#c68c5f", "#8d5a3b", "#f6d7bf"], KLEID = ["
 function figur() {
   const b = new Bau(), kleid = wahl(KLEID), haut = wahl(HAUT);
   b.zyl(.32, .38, 1.05, 8, kleid, 0, 1.15, 0).kugel(.3, haut, 0, 1.95, 0).kugel(.31, wahl(["#2d1e14", "#6b4426", "#d9b26a", "#1a1a1a", "#a0522d"]), 0, 2.05, .04, 1, .7, 1);
-  for (const s of [-1, 1]) b.box(.2, .65, .22, "#2f3542", s * .14, .33, 0);
-  const g = b.mesh(.035), arm = new T.Group(), ab = new Bau(); ab.box(.16, .7, .16, kleid, 0, .35, 0);
-  arm.add(ab.mesh(.03)); arm.position.set(.4, 1.55, 0); arm.rotation.z = -2.6; g.add(arm); g.userData.arm = arm;
+  for (const s of [-1, 1]) { b.gelenk(s < 0 ? 3 : 4, s * .14, .66, 0); b.box(.2, .65, .22, "#2f3542", s * .14, .33, 0); }
+  for (const s of [-1, 1]) { b.gelenk(s < 0 ? 1 : 2, s * .42, 1.6, 0); b.box(.16, .62, .16, kleid, s * .42, 1.3, 0).box(.15, .15, .15, haut, s * .42, .95, 0); }
+  b.gelenk(0);
+  const g = b.figur(.035); g.userData.basis = 1; schattenWerfen(g);
+  if (g.userData.kontur) g.userData.kontur.visible = (GRAFIK[vr.grafik] || GRAFIK.mittel).kontur;
   return g;
 }
 function fahrgastNeu() {
@@ -1875,13 +2082,12 @@ function fahrgastNeu() {
     if (!moeglich.length) continue;
     const ziel = wahl(moeglich), weit = Math.hypot(ziel.x - p.x, ziel.z - p.z);
     let typ = gewichtet(PASSANT_GEWICHT.filter(([k]) => !PASSANTEN[k].kein && !PASSANTEN[k].sitzt));
-    const g = Math.random() < .55 ? passantBauen(typ) : (typ = null, figur()); g.position.set(p.x, bodenY(p.x, p.z), p.z); g.rotation.y = Math.random() * 7;
-    if (typ) { const arm = new T.Group(), ab = new Bau(); ab.box(.16, .7, .16, "#ffd23f", 0, .35, 0); arm.add(ab.mesh(.03)); arm.position.set(.4, 1.55, 0); arm.rotation.z = -2.6; g.add(arm); g.userData.arm = arm; }
+    const g = Math.random() < .55 ? passantBauen(typ) : (typ = null, figur()); g.position.set(p.x, bodenY(p.x, p.z), p.z); g.rotation.y = Math.random() * 7; g.scale.setScalar(.001);
     const farbe = weit > 480 ? "#3ddc64" : weit > 280 ? "#ffd23f" : "#ff5a4f";
     const ring = new T.Mesh(new T.RingGeometry(2.4, 3.2, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({color: farbe, transparent: true, opacity: .9, depthWrite: false}));
-    ring.position.y = .2; g.add(ring);
+    ring.position.y = .2; g.add(ring); g.userData.ring = ring;
     vr.szene.add(g);
-    vr.fahrgaeste.push({x: p.x, z: p.z, g, ziel, weit, farbe, typ});
+    vr.fahrgaeste.push({x: p.x, z: p.z, g, ziel, weit, farbe, typ, ein: 0, sprung: 0, y: 0});
     return;
   }
 }
@@ -1889,33 +2095,105 @@ function fahrgaesteUpdate(dt, zeit) {
   while (vr.fahrgaeste.length < 8) { const n = vr.fahrgaeste.length; fahrgastNeu(); if (vr.fahrgaeste.length === n) break; }
   const a = vr.auto, v = Math.hypot(a.vx, a.vz), mag = vr.fae?.id === "magnet";
   for (const f of vr.fahrgaeste) {
-    const d = Math.hypot(a.x - f.x, a.z - f.z);
-    f.g.userData.arm.rotation.z = -2.6 + Math.sin(zeit * 8) * .4 * (d < 70 ? 1 : 0);
-    if (d < 45) f.g.rotation.y = Math.atan2(a.x - f.x, a.z - f.z);
-    if (!vr.fahrt && d < (mag ? 16 : 7.5) && v < (mag ? 16 : 4.5) && a.boden) einsteigen(f);
+    const d = Math.hypot(a.x - f.x, a.z - f.z), u = f.g.userData.glied, b = f.g.userData.basis;
+    // Taxi rast heran: kurzer Sprung zurück auf den Gehweg
+    if (!f.sprung && d < 4.5 && v > 7 && a.boden && !(mag && v < 16)) { const l = d || 1; f.sprung = .55; f.svx = (f.x - a.x) / l * 5; f.svz = (f.z - a.z) / l * 5; }
+    if (f.sprung > 0) {
+      f.sprung -= dt; const nx = f.x + f.svx * dt, nz = f.z + f.svz * dt; if (!hindernisBei(nx, nz, bodenY(nx, nz), .3) && wasserBei(nx, nz) == null) { f.x = nx; f.z = nz; }
+      f.y = Math.sin(Math.max(0, f.sprung) / .55 * Math.PI) * .8; if (f.sprung <= 0) { f.sprung = 0; f.y = 0; }
+    }
+    // winken, sobald das Taxi in der Nähe ist; ganz nah hüpfen sie vor Freude
+    const winkt = d < 70, hops = d < 26 && !f.sprung ? Math.abs(Math.sin(zeit * 7 + f.x)) * .22 : 0;
+    u.z = lerp(u.z, winkt ? 2.55 + Math.sin(zeit * 9 + f.z) * .4 : 0, Math.min(1, 8 * dt)); u.y = lerp(u.y, d < 26 ? .5 : 0, Math.min(1, 6 * dt)); u.x = 0;
+    if (d < 45) f.g.rotation.y += winkelDiff(f.g.rotation.y, Math.atan2(-(a.x - f.x), -(a.z - f.z))) * Math.min(1, 6 * dt);   // Gesicht zum Taxi
+    f.ein = Math.min(1, f.ein + dt / .4);
+    f.g.scale.setScalar(b * (f.ein < 1 ? Math.max(.001, sstep(0, 1, f.ein) * (1 + Math.sin(f.ein * Math.PI) * .2)) : 1));
+    f.g.position.set(f.x, bodenY(f.x, f.z) + f.y + hops, f.z);
+    if (f.g.userData.ring) f.g.userData.ring.position.y = .2 - f.y - hops;
+    if (!vr.fahrt && !vr.einsteiger && d < (mag ? 16 : 7.5) && v < (mag ? 16 : 4.5) && a.boden) einsteigen(f);
   }
-  for (const f of [...vr.fahrgaeste]) if (Math.hypot(a.x - f.x, a.z - f.z) > 520) { vr.szene.remove(f.g); vr.fahrgaeste.splice(vr.fahrgaeste.indexOf(f), 1); }
+  for (const f of [...vr.fahrgaeste]) if (Math.hypot(a.x - f.x, a.z - f.z) > 520) { entsorgen(f.g); vr.fahrgaeste.splice(vr.fahrgaeste.indexOf(f), 1); }
 }
 function einsteigen(f) {
-  vr.szene.remove(f.g); vr.fahrgaeste.splice(vr.fahrgaeste.indexOf(f), 1);
+  vr.fahrgaeste.splice(vr.fahrgaeste.indexOf(f), 1);
+  const ring = f.g.userData.ring; if (ring) { entsorgen(ring); f.g.userData.ring = null; }
+  vr.einsteiger = {g: f.g, typ: f.typ, t: 0, x0: f.x, z0: f.z, y0: bodenY(f.x, f.z) + f.y};   // läuft/hüpft noch zum Auto (gaesteAnimieren)
   const limit = Math.round((10 + f.weit / 8) * (vr.fae?.id === "puenktlich" ? 1.25 : 1));
-  vr.fahrt = {ziel: f.ziel, weit: f.weit, limit, rest: limit, trinkgeld: 0};
-  vr.zielMarke.position.set(f.ziel.x, bodenY(f.ziel.x, f.ziel.z), f.ziel.z); vr.zielMarke.visible = true; vr.pfeil.visible = true;
+  vr.fahrt = {ziel: f.ziel, weit: f.weit, limit, rest: limit, trinkgeld: 0, typ: f.typ, redeT: 5 + Math.random() * 4};
+  vr.zielMarke.position.set(f.ziel.x, bodenY(f.ziel.x, f.ziel.z), f.ziel.z); vr.zielMarke.visible = true; vr.zielMarke.scale.setScalar(.01); vr.pfeil.visible = true;
   tonEffekt("einsteigen"); if (Math.random() < .5) setTimeout(() => tonEffekt("miau"), 300);
-  sprechblase((f.typ ? PASSANTEN[f.typ].name + ": " : "") + wahl(["Bitte", "Schnell", "Ab", "Fahr mich", "Einmal"]) + " " + ZIEL_ARTIKEL(f.ziel.n) + f.ziel.n + "!" + (f.typ ? " " + wahl(PASSANTEN[f.typ].saetze) : ""));
+  sprechblase((f.typ ? PASSANTEN[f.typ].name + ": " : "") + wahl(["Bitte", "Schnell", "Ab", "Fahr mich", "Einmal"]) + " " + (f.ziel.n === "Französisches Viertel" ? "ins Französische Viertel" : ZIEL_ARTIKEL(f.ziel.n) + f.ziel.n) + "!" + (f.typ ? " " + wahl(PASSANTEN[f.typ].saetze) : ""));
 }
+// Fahrgäste steigen sichtbar ein (Hüpfer zur Tür) und am Ziel wieder aus (jubeln oder schimpfen, dann gehen sie)
+function gaesteAnimieren(dt) {
+  const a = vr.auto, e = vr.einsteiger;
+  if (e) {
+    e.t += dt; const f = Math.min(1, e.t / .5), s = sstep(0, 1, f), rx = Math.cos(a.th), rz = -Math.sin(a.th);
+    const sd = ((e.x0 - a.x) * rx + (e.z0 - a.z) * rz) >= 0 ? 1 : -1, tx = a.x + rx * sd * 1.1, tz = a.z + rz * sd * 1.1;
+    e.g.position.set(lerp(e.x0, tx, s), lerp(e.y0, a.y + .4, s) + Math.sin(f * Math.PI) * 1.1, lerp(e.z0, tz, s));
+    e.g.rotation.y += winkelDiff(e.g.rotation.y, Math.atan2(-(tx - e.x0), -(tz - e.z0))) * Math.min(1, 12 * dt);
+    e.g.scale.setScalar(e.g.userData.basis * Math.max(.02, 1 - sstep(.55, 1, f)));
+    const u = e.g.userData.glied; u.y = u.z = 2.4; u.x = 0; u.w = .3;
+    if (f >= 1) { vr.szene.remove(e.g); vr.fahrtGast = e; vr.einsteiger = null; }
+  }
+  for (const o of vr.aussteiger || []) {
+    o.t += dt; const u = o.g.userData.glied, B = o.g.userData.basis;
+    if (o.t < .45) {   // aus dem Auto auf den Gehweg hüpfen
+      const f = o.t / .45, s = sstep(0, 1, f);
+      o.x = lerp(o.x0, o.x1, s); o.z = lerp(o.z0, o.z1, s); o.y = lerp(o.y0, bodenY(o.x1, o.z1), s) + Math.sin(f * Math.PI) * 1.2;
+      o.g.scale.setScalar(B * lerp(.25, 1, sstep(0, .6, f))); u.y = u.z = 2.2; u.x = 0;
+    } else if (o.t < 1.9) {   // jubeln / schimpfen
+      o.y = bodenY(o.x, o.z) + (o.froh ? Math.abs(Math.sin(o.t * 9)) * .35 : 0);
+      if (o.froh) { u.y = 2.7 + Math.sin(o.t * 16) * .3; u.z = 2.7 - Math.sin(o.t * 16) * .3; u.x = 0; }
+      else { u.x = Math.sin(o.t * 18) * .9; u.y = u.z = .3; }
+      o.g.scale.setScalar(B); o.th += winkelDiff(o.th, Math.atan2(o.x - a.x, o.z - a.z)) * Math.min(1, 8 * dt);
+    } else {   // weggehen
+      const nx = o.x + o.wx * 1.5 * dt, nz = o.z + o.wz * 1.5 * dt; if (!hindernisBei(nx + o.wx * .4, nz + o.wz * .4, bodenY(nx, nz), .3)) { o.x = nx; o.z = nz; o.phase = (o.phase || 0) + dt * 7.5; } else { o.wx = -o.wx; o.wz = -o.wz; }
+      o.th += winkelDiff(o.th, Math.atan2(-o.wx, -o.wz)) * Math.min(1, 6 * dt); o.y = bodenY(o.x, o.z) + Math.abs(Math.sin(o.phase || 0)) * .06;
+      u.x = Math.sin(o.phase || 0) * .6; u.y = lerp(u.y, 0, Math.min(1, 8 * dt)); u.z = lerp(u.z, 0, Math.min(1, 8 * dt));
+      o.g.scale.setScalar(B * Math.max(.001, 1 - sstep(3.4, 3.9, o.t)));
+    }
+    u.w = 0; o.g.position.set(o.x, o.y, o.z); o.g.rotation.y = o.th;
+  }
+  if (vr.aussteiger?.length) vr.aussteiger = vr.aussteiger.filter(o => { if (o.t > 3.9) { entsorgen(o.g); return false; } return true; });
+}
+function aussteigen(froh) {
+  const e = vr.fahrtGast; vr.fahrtGast = null; if (!e) return;
+  const a = vr.auto, rx = Math.cos(a.th), rz = -Math.sin(a.th);
+  let sd = naechsteStrasse(a.x - rx * 4, a.z - rz * 4).rand > naechsteStrasse(a.x + rx * 4, a.z + rz * 4).rand ? -1 : 1;   // Seite zum Gehweg
+  if (hindernisBei(a.x + rx * sd * 3.6, a.z + rz * sd * 3.6, a.y, .35)) sd = -sd;
+  const x0 = a.x + rx * sd * 1.1, z0 = a.z + rz * sd * 1.1, x1 = a.x + rx * sd * 3.4, z1 = a.z + rz * sd * 3.4;
+  e.g.scale.setScalar(.001); vr.szene.add(e.g);
+  const sg = Math.random() < .5 ? 1 : -1;   // danach den Gehweg entlang weggehen
+  (vr.aussteiger ??= []).push({g: e.g, t: 0, x0, z0, y0: a.y + .5, x1, z1, x: x0, z: z0, y: a.y, froh, th: Math.atan2(-rx * sd, -rz * sd), wx: -Math.sin(a.th) * sg, wz: -Math.cos(a.th) * sg});
+}
+function gaesteAufraeumen() {
+  for (const g of [vr.einsteiger?.g, vr.fahrtGast?.g, ...(vr.aussteiger || []).map(o => o.g)]) if (g) entsorgen(g);
+  vr.einsteiger = null; vr.fahrtGast = null; vr.aussteiger = [];
+}
+// Was Fahrgäste während der Fahrt zufällig so erzählen
+const FAHRT_SAETZE = ["Meine Frau hat mich verlassen", "Ich liebe Salam Burger!", "Wollen wir später eine im Bota smoken?", "Ich hasse mein Studium!", "IST DAS DER GRUSCHT?",
+  "Ich werde heute Uni skippen", "Im An An gibts den besten Sushi!", "Hast du schon den Obdachlosenkönig kennengelernt?", "Tübingen warum bist du so hügelig...", "Ich warte seit 2 Jahren auf mein baföG",
+  "Im Kuckuck wurde ich letztens ungewollt angefasst!", "Meine Pronomen sind Höl / der / lin", "Diese Stadt ist so linksgrünversifft grr", "Willst du Teil meiner poly Beziehung werden?",
+  "I am an exchange student from whateveristan", "ich habe letztens in den Neckar geschissen!!!"];
 function fahrtUpdate(dt) {
   const f = vr.fahrt; if (!f) return;
   f.rest -= dt;
+  f.redeT -= dt;
+  if (f.redeT <= 0 && f.rest > 3) {
+    let satz; do satz = wahl(FAHRT_SAETZE); while (satz === f.letzterSatz && FAHRT_SAETZE.length > 1);
+    f.letzterSatz = satz; f.redeT = 9 + Math.random() * 8;
+    sprechblase((f.typ ? PASSANTEN[f.typ].name : "Fahrgast") + ": „" + satz + "“");
+  }
   const a = vr.auto, d = Math.hypot(a.x - f.ziel.x, a.z - f.ziel.z), v = Math.hypot(a.vx, a.vz), mag = vr.fae?.id === "magnet";
-  if (d < (mag ? 16 : 9) && v < (mag ? 16 : 5.5) && a.boden) {
+  if (d < (mag ? 16 : 9) && v < (mag ? 16 : 5.5) && a.boden && !vr.einsteiger) {
     const fahrgeld = Math.round(4 + f.weit * .03), anteil = f.rest / f.limit, extra = vr.fae?.id === "puenktlich" ? 1.6 : 1;
     const bonus = Math.round((anteil >= .5 ? 7 : anteil >= .2 ? 4 : 1) * extra), text = anteil >= .5 ? "Blitzschnell!" : anteil >= .2 ? "Gut gefahren!" : "Na endlich …";
     vr.geld += fahrgeld; if (vr.modus !== "frei") vr.zeit += bonus; vr.statistik.fahrten++;
-    tonEffekt("kasse");
+    tonEffekt("kasse"); aussteigen(true); staubPuff(a.x, a.y + .4, a.z, 10, "#ffe14d", .7, 5);
     meldungZeigen(`${text} <b>+${fahrgeld} €</b>${vr.modus === "frei" ? "" : ` · <b>+${bonus} s</b>`}`, anteil >= .5 ? "gruen" : "gelb");
     fahrtEnde();
-  } else if (f.rest <= 0) { meldungZeigen("„Zu langsam – ich steig aus!“", "rot"); fahrtEnde(); }
+  } else if (f.rest <= 0) { meldungZeigen("„Zu langsam – ich steig aus!“", "rot"); if (a.boden) aussteigen(false); else if (vr.fahrtGast) { entsorgen(vr.fahrtGast.g); vr.fahrtGast = null; } fahrtEnde(); }
 }
 function fahrtEnde() { vr.fahrt = null; if (vr.zielMarke) vr.zielMarke.visible = false; if (vr.pfeil) vr.pfeil.visible = false; }
 
@@ -1928,12 +2206,16 @@ function trick(name, wert) {
   tippZeigen(name + (vr.combo.n > 1 ? ` ×${vr.combo.n}` : ""), geld);
 }
 const GRIND_NAMEN = {schiene: "SCHIENEN", leitung: "OBERLEITUNGS", gelaender: "GELÄNDER", mauer: "MAUER"};
+// Staub an den vier Rädern
+function radStaub(anz, farbe, gr = 1, kraft = 3) { const a = vr.auto, fx = -Math.sin(a.th), fz = -Math.cos(a.th), rx = -fz, rz = fx, y = bodenFuer(a, a.x, a.z) + .25;
+  for (const [l, q] of [[1.4, .9], [1.4, -.9], [-1.4, .9], [-1.4, -.9]]) staubPuff(a.x + fx * l + rx * q, y, a.z + fz * l + rz * q, Math.max(1, Math.round(anz / 4)), farbe, gr, kraft); }
 function ereignis(art, x, y, extra) {
   if (art === "wandoben" || art === "grindEnde" || art === "wandab" || art === "wallrunEnde") vr.boostAlt = false;   // danach sofort wieder diven
-  if (art === "crash") { if (x > 7) { tonEffekt("crash", x); vr.wackeln = Math.min(1, x / 25); vr.combo.t = 0; } }
-  else if (art === "boing") { if (x > 6) { tonEffekt("boing", x); vr.wackeln = Math.min(.6, x / 40); } }
-  else if (art === "wand") { tonEffekt("boost"); vr.wackeln = .4; tippZeigen("WANDFAHRT!", 0); }
-  else if (art === "wandoben") { tonEffekt("landung"); trick("AUFS DACH!", 3 + Math.round((x || 0) / 4)); vr.statistik.daecher = (vr.statistik.daecher || 0) + 1; }
+  const aa = vr.auto, vorneX = aa.x - Math.sin(aa.th) * 2.4, vorneZ = aa.z - Math.cos(aa.th) * 2.4;
+  if (art === "crash") { if (x > 7) { tonEffekt("crash", x); vr.wackeln = Math.min(1, x / 25); vr.combo.t = 0; staubPuff(vorneX, aa.y + .6, vorneZ, Math.min(10, 3 + Math.round(x / 4)), "#e2dacb", .9, 3); } }
+  else if (art === "boing") { if (x > 6) { tonEffekt("boing", x); vr.wackeln = Math.min(.6, x / 40); staubPuff(vorneX, aa.y + .8, vorneZ, Math.min(8, 2 + Math.round(x / 5)), "#f1ead8", .8, 2.5); } }
+  else if (art === "wand") { tonEffekt("boost"); vr.wackeln = .4; tippZeigen("WANDFAHRT!", 0); staubPuff(aa.x, aa.y + .3, aa.z, 8, "#e9e1d2", 1, 3.5); }
+  else if (art === "wandoben") { tonEffekt("landung"); trick("AUFS DACH!", 3 + Math.round((x || 0) / 4)); vr.statistik.daecher = (vr.statistik.daecher || 0) + 1; staubPuff(aa.x, aa.y, aa.z, 6, "#ffffff", .8, 4); }
   else if (art === "wandab") {}
   else if (art === "grind") { vr.grindName = y ? GRIND_NAMEN[y] : "FIRST"; tonEffekt("grind"); tippZeigen(`${vr.grindName}-GRIND!`, 0); }
   else if (art === "grindKette") { tonEffekt("grind"); tippZeigen(`DACH-KETTE ×${x}`, 0); vr.statistik.kette = Math.max(vr.statistik.kette || 0, x); }
@@ -1941,12 +2223,13 @@ function ereignis(art, x, y, extra) {
   else if (art === "wallrun") { tonEffekt("grind"); tippZeigen("WALLRUN!", 0); }
   else if (art === "wallrunEnde") { if (x > .4) trick(`WALLRUN ${x.toFixed(1)} s`, 2 + Math.round(x * 3)); }
   else if (art === "baum") baumFaellen(x, y);
-  else if (art === "bruch") { tonEffekt("crash", 30); vr.wackeln = 1; vr.combo.t = 0; tippZeigen("BRUCHLANDUNG", 0); }
+  else if (art === "bruch") { tonEffekt("crash", 30); vr.wackeln = 1; vr.combo.t = 0; tippZeigen("BRUCHLANDUNG", 0); radStaub(16, "#cfc6b6", 1.3, 4.5); }
   else if (art === "landung") {
     const e = extra || {}, teile = [];
     if (e.salti) teile.push(e.salti === 1 ? (e.saltoRichtung < 0 ? "SALTO" : "RÜCKWÄRTSSALTO") : `${e.salti}× SALTO`);
     if (e.drehs) teile.push(`${e.drehs * 360}°`);
-    const aa = vr.auto; if (aa.y > bodenY(aa.x, aa.z) + 2.5) teile.push("DACHLANDUNG");
+    if (aa.y > bodenY(aa.x, aa.z) + 2.5) teile.push("DACHLANDUNG");
+    if ((y || 0) > 9) radStaub(Math.min(16, 4 + Math.round(y / 3)), "#efe6d6", kl(y / 22, .6, 1.2), kl(y / 6, 2, 5));
     if (teile.length) { tonEffekt("landung"); vr.wackeln = .5; trick(teile.join(" + "), 2 + e.salti * 3 + e.drehs * 2); vr.statistik.salti = (vr.statistik.salti || 0) + e.salti + e.drehs; vr.statistik.sprung = Math.max(vr.statistik.sprung, x); }
     else if (x > .45) { tonEffekt("landung"); vr.wackeln = Math.min(.8, y / 30); trick("CRAZY JUMP", Math.round(1 + x * 3)); vr.statistik.sprung = Math.max(vr.statistik.sprung, x); }
   }
@@ -1955,7 +2238,7 @@ function ereignis(art, x, y, extra) {
 }
 function platsch() {
   if (vr.platsch) return;
-  vr.platsch = 1.6; tonEffekt("platsch"); meldungZeigen(vr.fae?.id === "zeitsprung" ? "Platsch! Tipp: <b>E</b> spult zurück!" : "Platsch! Ab in den Neckar …", "blau");
+  vr.platsch = 1.6; tonEffekt("platsch"); { const a = vr.auto; staubPuff(a.x, a.y + .3, a.z, 18, "#e6f6ff", 1.5, 5, 6); staubPuff(a.x, a.y + .2, a.z, 8, "#8fd0ff", 1.1, 3, 4); } meldungZeigen(vr.fae?.id === "zeitsprung" ? "Platsch! Tipp: <b>E</b> spult zurück!" : "Platsch! Ab in den Neckar …", "blau");
   vr.statistik.baden++;
 }
 
@@ -1965,7 +2248,7 @@ function baumFaellen(k, v) {
   const a = vr.auto, l = Math.hypot(a.vx, a.vz) || 1;
   (vr.faellen ??= []).push({k, t: 0, dx: a.vx / l, dz: a.vz / l});
   a.vx *= .93; a.vz *= .93; vr.wackeln = Math.max(vr.wackeln || 0, .5);
-  tonEffekt("crash", 22); tonEffekt("knack");
+  tonEffekt("crash", 22); tonEffekt("knack"); { const b = k.baum; if (b) staubPuff(b.x, gelaende(b.x, b.z) + 4.5 * b.s, b.z, 8, "#5fb04f", 1.3 * b.s, 3, 1); }
   vr.statistik.baeume = (vr.statistik.baeume || 0) + 1; trick("BAUMFÄLLER", 1);
 }
 
@@ -1990,7 +2273,7 @@ function katzenSetzen() {
       pos = best;
     }
     if (!pos) continue;
-    const [x, z] = pos, y = gelaende(x, z), g = new T.Group();
+    const [x, z] = pos, y = Math.min(gelaende(x, z), gelaende(x + 1.2, z), gelaende(x - 1.2, z), gelaende(x, z + 1.2), gelaende(x, z - 1.2)) - .04, g = new T.Group();
     const kissen = new Bau(); kissen.zyl(1.25, 1.35, .45, 10, farbe, 0, .22, 0).zyl(1.05, 1.05, .08, 10, "#f2c14e", 0, .48, 0); g.add(kissen.mesh(.04));
     const katze = katzeBauen(skin, {sitzend: true}); katze.scale.setScalar(2.3); katze.position.y = .5; g.add(katze);
     g.position.set(x, y, z); vr.szene.add(g);
@@ -1998,7 +2281,7 @@ function katzenSetzen() {
   }
 }
 function katzeBegruessen(p) {
-  p.t = 25; tonEffekt("miau");
+  p.t = 25; p.hop = .7; tonEffekt("miau"); staubPuff(p.x, p.y + 2.6, p.z, 8, "#ff8fc8", .55, 2.5, 3);
   sprechblase(wahl([`${p.name}: „Miau!“`, `${p.name} schnurrt.`, `${p.name} will gestreichelt werden.`, `${p.name}: „Mrrrp?“`]));
   const hallo = new Set(lsGet("vrKatzenHallo", [])), alle = vr.welt.katzen.length, neu = !hallo.has(p.name);
   trick(`HALLO ${p.name.toUpperCase()}`, neu ? 3 : 1);
@@ -2052,9 +2335,14 @@ function pfoteGeo() {   // Münze mit Pfotenabdruck
 function pfotenPruefen(dt) {
   const a = vr.auto, ps = vr.welt.pfoten || [];
   for (const p of ps) {
+    if (p.weg != null) {   // Einsammel-Animation
+      p.weg += dt; const f = p.weg / .45; p.g.rotation.y += dt * 22; p.g.scale.setScalar(f < .3 ? 1 + f * 2.6 : Math.max(.001, 1.8 * (1 - (f - .3) / .7))); p.g.children[1].visible = false;
+      if (f >= 1) { p.g.visible = false; p.g.scale.setScalar(1); p.weg = null; }
+      continue;
+    }
     if (p.hab) continue; p.g.rotation.y += dt * 2; p.m.position.y = Math.sin(vr.uhr * 2 + p.x) * .25;
     if (vr.zustand === "spiel" && Math.abs(a.x - p.x) < 4 && Math.abs(a.z - p.z) < 4 && Math.hypot(a.x - p.x, a.y + .9 - p.y, a.z - p.z) < 3.4) {
-      p.hab = true; p.g.visible = false;
+      p.hab = true; p.weg = 0; staubPuff(p.x, p.y, p.z, 12, "#ffd23f", .7, 6, 2);
       const hab = new Set(lsGet("vrPfoten", [])); hab.add(p.id); lsSet("vrPfoten", [...hab]);
       const n = ps.filter(q => q.hab).length; tonEffekt("kasse"); tonEffekt("kraft"); effekt("sprung"); trick("GOLDENE PFOTE", 5);
       if (n >= ps.length && !lsGet("vrPfotenAlle", false)) { lsSet("vrPfotenAlle", true); meldungZeigen(`🏆 Erfolg: <b>Über den Dächern</b> – alle ${ps.length} goldenen Pfoten gefunden!`, "gruen"); }
@@ -2080,6 +2368,34 @@ function funkenUpdate(dt) {
     f.t[i] -= dt; f.v[i * 3 + 1] -= 20 * dt; pos[i * 3] += f.v[i * 3] * dt; pos[i * 3 + 1] += f.v[i * 3 + 1] * dt; pos[i * 3 + 2] += f.v[i * 3 + 2] * dt;
   }
   f.pts.geometry.attributes.position.needsUpdate = true;
+}
+
+// ----- Comic-Staubwolken: kleine Kugeln mit Kontur (Landung, Aufprall, Boost, Platscher, Blätter, Herzen …) -----
+function staubBauen() {   // flach und hell wie Comic-Rauch
+  const n = 64, geo = new T.IcosahedronGeometry(.5, 0), m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({color: "#ffffff"}), n), km = new T.InstancedMesh(glatteNormalen(geo), konturMat(.03), n), o = new T.Object3D(), c = new T.Color("#ffffff");
+  o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < n; i++) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, c); }
+  km.instanceMatrix = m.instanceMatrix; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = km.frustumCulled = false; m.userData.keinSchatten = true;
+  vr.szene.add(m, km); vr.konturen?.push(km);
+  vr.staub = {m, n, i: 0, o, c, c2: new T.Color(), teile: Array.from({length: n}, () => ({t: 1, T: 1}))};
+}
+function staubPuff(x, y, z, anz, farbe = "#efe6d6", gr = 1, kraft = 3, hoch = 1.5) {
+  const S = vr.staub; if (!S) return; S.c.set(farbe);
+  for (let k = 0; k < anz; k++) {
+    const i = S.i = (S.i + 1) % S.n, p = S.teile[i], w = Math.random() * Math.PI * 2, r = (.4 + Math.random() * .6) * kraft;
+    Object.assign(p, {x: x + Math.cos(w) * .3, y, z: z + Math.sin(w) * .3, vx: Math.cos(w) * r, vy: hoch * (.5 + Math.random()), vz: Math.sin(w) * r, t: 0, T: .45 + Math.random() * .35, gr: gr * (.55 + Math.random() * .6)});
+    S.m.setColorAt(i, S.c2.copy(S.c).multiplyScalar(.86 + Math.random() * .14));   // leicht unterschiedlich hell, damit die Wolke Tiefe bekommt
+  }
+  S.m.instanceColor.needsUpdate = true;
+}
+function staubUpdate(dt) {
+  const S = vr.staub; if (!S) return; let aktiv = false;
+  for (let i = 0; i < S.n; i++) {
+    const p = S.teile[i]; if (p.t >= p.T) { if (p.t < 9) { p.t = 9; S.o.position.set(0, -999, 0); S.o.scale.setScalar(0); S.o.updateMatrix(); S.m.setMatrixAt(i, S.o.matrix); aktiv = true; } continue; }
+    p.t += dt; const d = Math.exp(-4 * dt); p.vx *= d; p.vz *= d; p.vy = p.vy * d + .8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const f = Math.min(1, p.t / p.T), sk = p.gr * (f < .2 ? .35 + f / .2 * .65 : 1 - Math.pow((f - .2) / .8, 1.6));   // schnell aufpuffen, langsam vergehen
+    S.o.position.set(p.x, p.y, p.z); S.o.rotation.set(p.t * 2, i, p.t); S.o.scale.setScalar(Math.max(0, sk)); S.o.updateMatrix(); S.m.setMatrixAt(i, S.o.matrix); aktiv = true;
+  }
+  if (aktiv) S.m.instanceMatrix.needsUpdate = true;
 }
 
 // ----- Springen: immer Doppelsprung, mit Dreifachsprung-Fähigkeit ein dritter -----
@@ -2155,15 +2471,19 @@ function karteZeichnen() {
 }
 function hudUpdate() {
   const a = vr.auto, v = Math.hypot(a.vx, a.vz);
-  $("#vrGeld").textContent = `${vr.geld} €`;
+  // Geld zählt sichtbar hoch und ploppt bei jedem Plus
+  const ge = $("#vrGeld"), alt = vr.geldAnz ?? vr.geld; vr.geldAnz = vr.geld > alt ? Math.min(vr.geld, alt + Math.max(1, (vr.geld - alt) * .18)) : vr.geld;
+  if (vr.geld > (vr.geldZiel ?? vr.geld)) { ge.classList.remove("plus"); void ge.offsetWidth; ge.classList.add("plus"); } vr.geldZiel = vr.geld;
+  ge.textContent = `${Math.round(vr.geldAnz)} €`;
   const z = Math.max(0, vr.zeit), frei = vr.modus === "frei"; const uhr = Math.floor(vr.fahrzeit || 0); $("#vrZeit").textContent = frei ? `⏱ ${Math.floor(uhr / 60)}:${String(uhr % 60).padStart(2, "0")}` : z >= 60 ? `${Math.floor(Math.ceil(z) / 60)}:${String(Math.ceil(z) % 60).padStart(2, "0")}` : Math.ceil(z); $("#vrZeit").classList.toggle("knapp", !frei && z < 10);
+  if (!frei && vr.zeit > (vr.zeitAlt ?? vr.zeit) + .5) { const ze = $("#vrZeit"); ze.classList.remove("bonus"); void ze.offsetWidth; ze.classList.add("bonus"); } vr.zeitAlt = vr.zeit;
   $("#vrTacho").textContent = Math.round(v * 3.6);
   const pz = $("#vrPfoten"); if (pz && vr.welt?.pfoten) { const n = vr.welt.pfoten.filter(p => p.hab).length; pz.textContent = `🐾 ${n}/${vr.welt.pfoten.length}`; pz.classList.toggle("alle", n >= vr.welt.pfoten.length); }
   const kz = $("#vrKatzen"); if (kz && vr.welt?.katzen) { const h = new Set(lsGet("vrKatzenHallo", [])), n = vr.welt.katzen.filter(k => h.has(k.name)).length; kz.textContent = `🐈 ${n}/${vr.welt.katzen.length}`; kz.classList.toggle("alle", n >= vr.welt.katzen.length); }
   const bcd = vr.fae?.id === "nitro" ? 1.7 : 3;
   $("#vrBoost").style.width = (a.boostCd > 0 ? (1 - a.boostCd / bcd) * 100 : 100) + "%"; $("#vrBoost").classList.toggle("an", a.boost > 0);
   const f = vr.fahrt, box = $("#vrFahrt");
-  box.hidden = !f;
+  if (!!f !== !box.hidden) { box.hidden = !f; if (f) { box.classList.remove("rein"); void box.offsetWidth; box.classList.add("rein"); } }
   if (f) { const d = Math.hypot(a.x - f.ziel.x, a.z - f.ziel.z); box.innerHTML = `<b>🚕 ${esc(f.ziel.n)}</b><span>${Math.round(d)} m</span><i class="${f.rest < 6 ? "knapp" : ""}">${Math.max(0, Math.ceil(f.rest))}</i>`; }
   const fa = vr.fae, fk = $("#vrFae");
   if (fa) {
@@ -2209,7 +2529,7 @@ function tasteRunter(e) {
   tasten.add(e.code);
 }
 const tasteHoch = e => tasten.delete(e.code);
-function zuruecksetzen() { const a = vr.auto, s = a.sicher; Object.assign(a, autoNeu(s.x, s.z, s.th)); a.sicher = s; }
+function zuruecksetzen() { const a = vr.auto, s = a.sicher; Object.assign(a, autoNeu(s.x, s.z, s.th)); a.sicher = s; vr.kamPos = null; vr.kamTh = null; }
 
 // ----- Schleife -----
 const leistung = {dt: [], stufe: 1, takt: 0};
@@ -2228,11 +2548,11 @@ function schleife(jetzt) {
       vr.platsch -= echt; a.vx *= .9; a.vz *= .9; a.y -= echt * 2;
       if (vr.platsch <= 0) { vr.platsch = 0; zuruecksetzen(); }
     } else {
-      if (vr.ein.boost && a.boostCd <= 0 && a.boden && !a.grind) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); }
+      if (vr.ein.boost && a.boostCd <= 0 && a.boden && !a.grind) { a.boost = fx_.nitro ? 1.6 : 1.3; a.boostCd = fx_.nitro ? 1.7 : 3; tonEffekt("boost"); staubPuff(a.x + Math.sin(a.th) * 2.6, a.y + .4, a.z + Math.cos(a.th) * 2.6, 5, "#d8d2c8", .8, 2.5, 1); }
       else if (vr.ein.boost && !vr.boostAlt && !a.boden && !a.wand && !a.grind && (a.diveCd || 0) <= 0 && (a.dives || 0) < 3) {   // Boost in der Luft: Dive nach vorne (leicht nach oben) mit Drehung um die eigene Achse
         const fx = -Math.sin(a.th), fz = -Math.cos(a.th), sp = Math.min(60, Math.max(Math.hypot(a.vx, a.vz), 18) + 12);
         a.vx = fx * sp; a.vz = fz * sp; a.vy = Math.max(a.vy, 0) + 6; a.dive = .75; a.boost = .9; a.diveCd = .45; a.dives = (a.dives || 0) + 1;
-        tonEffekt("boost"); effekt("sprung"); trick("SPIRAL-DIVE", 2);
+        tonEffekt("boost"); effekt("sprung"); trick("SPIRAL-DIVE", 2); staubPuff(a.x - fx * 2.5, a.y + .8, a.z - fz * 2.5, 6, "#ffffff", .9, 3, .5);
       }
       if (a.dive > 0) a.dive = Math.max(0, a.dive - dtAuto);
       a.diveCd = Math.max(0, (a.diveCd || 0) - dtAuto); if (a.boden) a.dives = 0; vr.boostAlt = !!vr.ein.boost;
@@ -2261,10 +2581,10 @@ function schleife(jetzt) {
     }
     if (vr.modus !== "frei") vr.zeit -= dt;
     vr.fahrzeit = (vr.fahrzeit || 0) + echt;
-    fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); passantenUpdate(dt);
+    fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); passantenUpdate(dt); gaesteAnimieren(dt);
     if (vr.modus !== "frei" && vr.zeit <= 0) spielEnde();
   }
-  if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); }
+  if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); staubUpdate(dt); }
   autoZeichnen(echt); kameraUpdate(echt);
   kachelnSichtbar();
   const hs = vr.kam.far * .92; for (const h of [vr.himmel.himmel, vr.himmel.wolken]) { h.position.copy(vr.kam.position); h.scale.setScalar(hs); }
@@ -2297,18 +2617,18 @@ function weltAnimieren(dt) {
   for (const x of w.animiert) x.o.rotation.y += x.rot * dt;
   if (w.zug) {
     const z = w.zug, n = z.pfad.length, abst = 7.6;   // Abstand der Wagen in Pfadpunkten (2 m)
-    z.pos += z.dir * z.v * dt / 2;
-    const lo = abst * 2 + 4, hi = n - 5;
+    const lo = abst * 2 + 4, hi = n - 5, rest = z.dir > 0 ? hi - z.pos : z.pos - lo;
+    z.vAkt = lerp(z.vAkt ?? z.v, z.v * kl(rest / 14, .12, 1), Math.min(1, .9 * dt)); z.pos += z.dir * z.vAkt * dt / 2;   // vor dem Streckenende abbremsen, danach anfahren
     if (z.pos >= hi) { z.pos = hi; z.dir = -1; } else if (z.pos <= lo) { z.pos = lo; z.dir = 1; }
-    // Der rote Triebwagen fährt immer vorne: bei dir = -1 hängt der Zug „andersrum“ an der Spitze
-    const kopf = z.dir > 0 ? z.pos : z.pos - abst * 2;
+    // Wendezug: Steuerwagen an beiden Enden, die Wagen bleiben beim Richtungswechsel an ihrem Platz
+    const kopf = z.pos;
     const punkt = t => { t = kl(t, 0, n - 1.001); const k = Math.floor(t), f = t - k, [ax, az] = z.pfad[k], [bx, bz] = z.pfad[k + 1]; return [lerp(ax, bx, f), lerp(az, bz, f), lerp(z.py[k], z.py[k + 1], f)]; };
     z.teile = []; z.getroffen = Math.max(0, (z.getroffen || 0) - dt);
     z.wagen.forEach((m, i) => {
-      const mitte = z.dir > 0 ? kopf - i * abst : kopf + i * abst, [vx, vz, vy] = punkt(mitte + 3.5 * z.dir), [hx, hz, hy] = punkt(mitte - 3.5 * z.dir), [cx, cz, cy] = punkt(mitte);
+      const mitte = kopf - i * abst, [vx, vz, vy] = punkt(mitte + 3.5), [hx, hz, hy] = punkt(mitte - 3.5), [cx, cz, cy] = punkt(mitte);
       const th = Math.atan2(-(vx - hx), -(vz - hz)), y = (vy + hy) / 2 + .3;
       m.position.set(cx, y, cz); m.rotation.set(Math.atan2(vy - hy, 14), th, 0);
-      for (const o of [-5, 0, 5]) z.teile.push([cx - Math.sin(th) * o, cz - Math.cos(th) * o]); if (i === 0) { z.x = cx; z.z = cz; z.y = y; z.vx = -Math.sin(th) * z.v; z.vz = -Math.cos(th) * z.v; }
+      for (const o of [-5, 0, 5]) z.teile.push([cx - Math.sin(th) * o, cz - Math.cos(th) * o]); if (i === 1) { z.x = cx; z.z = cz; z.y = y; z.vx = -Math.sin(th) * z.vAkt * z.dir; z.vz = -Math.cos(th) * z.vAkt * z.dir; }
     });
   }
   for (const p of w.katzen || []) {
@@ -2317,6 +2637,7 @@ function weltAnimieren(dt) {
     if (d < 60) { const ziel = Math.atan2(-(a.x - p.x), -(a.z - p.z)); let dw = ziel - p.g.rotation.y; dw -= Math.round(dw / (2 * Math.PI)) * 2 * Math.PI; p.g.rotation.y += dw * Math.min(1, dt * 2); }
     if (k.schwanz) k.schwanz.rotation.y = Math.sin(vr.uhr * 2.2 + p.x) * .5;
     if (k.kopf) k.kopf.rotation.z = Math.sin(vr.uhr * .9 + p.z) * .12;
+    if (p.hop > 0) { p.hop = Math.max(0, p.hop - dt); const f = 1 - p.hop / .7; p.katze.position.y = .5 + Math.sin(f * Math.PI) * 1.1; p.katze.rotation.y = f * Math.PI * 2; p.katze.scale.set(2.3 * (1 + Math.sin(f * Math.PI * 2) * .08), 2.3 * (1 - Math.sin(f * Math.PI * 2) * .08), 2.3); if (!p.hop) { p.katze.position.y = .5; p.katze.rotation.y = 0; p.katze.scale.setScalar(2.3); } }
     p.t = Math.max(0, p.t - dt);
     if (vr.zustand === "spiel" && d < 10 && Math.abs(a.y - p.y) < 6 && !p.t) katzeBegruessen(p);
   }
@@ -2331,7 +2652,7 @@ function weltAnimieren(dt) {
     });
   }
   pfotenPruefen(dt); funkenUpdate(dt);
-  vr.zielMarke.rotation.y += dt * .6;
+  vr.zielMarke.rotation.y += dt * .6; if (vr.zielMarke.visible && vr.zielMarke.scale.x < 1) { const sk = Math.min(1, vr.zielMarke.scale.x + dt * 2.5); vr.zielMarke.scale.set(sk, sstep(0, 1, sk), sk); }
   const wm = MAT.wasser; if (wm) { wm.uniforms.zeit.value = vr.uhr; wm.uniforms.fogColor.value.copy(vr.szene.fog.color); wm.uniforms.fogNear.value = vr.szene.fog.near; wm.uniforms.fogFar.value = vr.szene.fog.far; }
 }
 function autoZeichnen(dt) {
@@ -2347,7 +2668,17 @@ function autoZeichnen(dt) {
   const mitte = (m.mitteV ??= new T.Vector3()).set(0, .85, 0).applyEuler(m.g.rotation);
   m.g.position.set(a.x - mitte.x, a.y + .85 - mitte.y + (vr.platsch ? -.6 : 0), a.z - mitte.z);
   const v = a.vx * fx + a.vz * fz; a.raddreh += v * dt / .34; a.lenkVis = lerp(a.lenkVis, (vr.ein?.lenk || 0) * .45, Math.min(1, 10 * dt));
-  for (const r of m.raeder) { r.r.rotation.x = -a.raddreh; if (r.vorne) r.halter.rotation.y = a.lenkVis; }
+  const aufRad = a.boden || a.grind || a.wallrun || a.wand;
+  for (const r of m.raeder) { r.r.rotation.x = -a.raddreh; if (r.vorne) r.halter.rotation.y = a.lenkVis; r.halter.position.y = lerp(r.halter.position.y, aufRad ? .34 : .2, Math.min(1, (aufRad ? 18 : 6) * dt)); }
+  // Karosserie federt: Landestoß, beim Beschleunigen/Bremsen nickt sie
+  if (a.grind || a.wand || a.wallrun) a.aufprall = 0;
+  if (a.boden && !m.warBoden && (a.aufprall || 0) > 3) m.federV = (m.federV || 0) - Math.min(4.2, a.aufprall * .17);
+  if (a.boden) a.aufprall = 0; m.warBoden = a.boden;
+  m.federV = (m.federV || 0) + (-150 * (m.feder || 0) - 12 * (m.federV || 0)) * dt; m.feder = kl((m.feder || 0) + m.federV * dt, -.3, .16);
+  const acc = (v - (m.vfAlt ?? v)) / Math.max(dt, 1e-3); m.vfAlt = v;
+  m.nick = lerp(m.nick || 0, a.boden && !a.grind ? kl(acc * .004, -.075, .05) : 0, Math.min(1, 5 * dt));
+  m.karosse.position.y = m.feder; m.karosse.rotation.x = m.nick;
+  if (a.boden && vr.zustand === "spiel" && (a.drift > .35 || (vr.ein?.bremse && v > 14))) { m.staubT = (m.staubT || 0) + dt; if (m.staubT > .06) { m.staubT = 0; const rx = -fz, rz = fx, sd = Math.random() < .5 ? 1 : -1; staubPuff(a.x - fx * 1.5 + rx * .9 * sd, bodenFuer(a, a.x, a.z) + .2, a.z - fz * 1.5 + rz * .9 * sd, 1, "#e6e0d4", .7, 1.2, 1); } }
   m.flamme.visible = a.boost > 0; m.flamme.children.forEach(f => f.scale.z = .8 + Math.random() * .6);
   m.ring.visible = a.schweben > 0; m.ring.scale.setScalar(1 + Math.sin(vr.uhr * 12) * .08);
   const geist = a.geist > 0;
@@ -2372,6 +2703,28 @@ function autoZeichnen(dt) {
     p.position.set(a.x, a.y + 3.6 + Math.sin(vr.uhr * 4) * .12, a.z); p.rotation.y = Math.atan2(-dx, -dz);
   }
 }
+// Sichtlinie frei? Liefert den Anteil der Strecke bis zum ersten Hindernis (1 = frei): Gebäude, Mauern, Baumkronen, Türme.
+// Der Abstand zu Wänden wächst mit der Entfernung vom Auto (nah am Auto darf es eng sein, die Kamera selbst bleibt auf Abstand).
+function kamSicht(sx, sy, sz, ex, ey, ez) {
+  const n = Math.max(6, Math.ceil(Math.hypot(ex - sx, ey - sy, ez - sz) / .7));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, px = lerp(sx, ex, t), py = lerp(sy, ey, t), pz = lerp(sz, ez, t), rand = .35 + 1.25 * t;
+    for (const c of kollNahe(px, pz)) {
+      if (c >= 1e6) {
+        const k = KOLL.kreise[c % 1e6]; if (k.aus || k.zug || k.prop != null || (k.kamHoch ??= k.y1 - gelaende(k.x, k.z)) < 4.5) continue;   // Kleinkram (Katzenkissen, Requisiten) verdeckt nichts
+        if (k.krone) { if (Math.hypot(px - k.x, py - k.krone.y, pz - k.z) < k.krone.r + rand * .6) return (i - 1) / n; continue; }
+        if (Math.hypot(px - k.x, pz - k.z) < k.r + rand * .7 && py < k.y1 + rand * .6 && py > k.y0) return (i - 1) / n;
+        continue;
+      }
+      const b = KOLL.boxen[c]; if (py > b.y1 + rand || py < b.y0) continue;
+      const dx = px - b.x, dz = pz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
+      if (Math.abs(lx) > b.hx + rand || Math.abs(lz) > b.hz + rand) continue;
+      const top = b.wand != null ? dachHoehe(b, kl(lx, -b.hx, b.hx), kl(lz, -b.hz, b.hz)) : b.y1;
+      if (py < top + rand * .8) return (i - 1) / n;
+    }
+  }
+  return 1;
+}
 function kameraUpdate(dt) {
   const k = vr.kam, a = vr.auto;
   if (vr.zustand === "menue" || vr.zustand === "ende" || vr.zustand === "laden") {   // Rundflug über Tübingen
@@ -2382,23 +2735,40 @@ function kameraUpdate(dt) {
   const v = Math.hypot(a.vx, a.vz), fx = -Math.sin(a.th), fz = -Math.cos(a.th);
   vr.kamTh = vr.kamTh == null ? a.th : vr.kamTh + winkelDiff(vr.kamTh, a.th) * Math.min(1, 4.2 * dt);
   const cfx = -Math.sin(vr.kamTh), cfz = -Math.cos(vr.kamTh), abst = vr.kamNah ? 6.5 : 9.5 + v * .05, hoch = vr.kamNah ? 2.8 : 3.6 + v * .03;
-  const zx = a.x - cfx * abst, zz = a.z - cfz * abst, zy = Math.max(a.y + hoch, bodenY(zx, zz) + 1.8);
+  const sx = a.x, sy = a.y + 1.6, sz = a.z;
+  // Wunschposition hinter dem Auto. Ist die Sicht verdeckt: etwas höher, dann näher heran (Federarm), erst ganz zuletzt steil von oben.
+  const kand = (extra, ab) => { const ex = a.x - cfx * ab, ez = a.z - cfz * ab, ey = Math.max(a.y + hoch + extra, bodenY(ex, ez) + 1.8), t = kamSicht(sx, sy, sz, ex, ey, ez); return {p: [ex, ey, ez], t, d: t * Math.hypot(ex - sx, ey - sy, ez - sz)}; };
+  const nah = q => { const t = Math.max(.15, q.t - .05); return [lerp(sx, q.p[0], t), lerp(sy, q.p[1], t) + .3, lerp(sz, q.p[2], t)]; };
+  let ziel = null;
+  const k0 = kand(0, abst); if (k0.t >= 1) ziel = k0.p;
+  const k1 = ziel ? null : kand(2.5, abst * .85); if (k1?.t >= 1) ziel = k1.p;
+  if (!ziel && k0.d >= 4.2) ziel = nah(k0);
+  const k2 = ziel ? null : kand(5.5, abst * .8); if (k2?.t >= 1) ziel = k2.p;
+  if (!ziel && k1.d >= 4) ziel = nah(k1);
+  const k3 = ziel ? null : kand(9, abst * .7); if (k3?.t >= 1) ziel = k3.p;
+  const k4 = ziel ? null : kand(11, abst * .35); if (k4?.t >= 1) ziel = k4.p;
+  if (!ziel) ziel = nah([k0, k1, k2, k3, k4].reduce((m, q) => q.d > m.d ? q : m));
   const f = 1 - Math.exp(-7 * dt);
-  vr.kamPos ??= new T.Vector3(zx, zy, zz);
-  vr.kamPos.set(lerp(vr.kamPos.x, zx, f), lerp(vr.kamPos.y, zy, f * .8), lerp(vr.kamPos.z, zz, f));
-  // nicht in Häuser hineinschauen: Kamera vor die Wand ziehen
-  { const sx = a.x, sy = a.y + 1.6, sz = a.z, kp = vr.kamPos;
-    for (let i = 1; i <= 12; i++) {
-      const t = i / 12, px = lerp(sx, kp.x, t), py = lerp(sy, kp.y, t), pz = lerp(sz, kp.z, t); let drin = false;
-      for (const c of kollNahe(px, pz)) { if (c >= 1e6) continue; const b = KOLL.boxen[c]; if (b.wand == null || py > b.y1 || py < b.y0) continue;
-        const dx = px - b.x, dz = pz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
-        if (Math.abs(lx) < b.hx + .4 && Math.abs(lz) < b.hz + .4 && py < dachHoehe(b, lx, lz) + .4) { drin = true; break; } }
-      if (drin) { const tt = Math.max(.25, t - 1 / 12); kp.set(lerp(sx, kp.x, tt), lerp(sy, kp.y, tt) + .6, lerp(sz, kp.z, tt)); break; }
-    } }
+  vr.kamPos ??= new T.Vector3(...ziel);
+  const kp = vr.kamPos; kp.set(lerp(kp.x, ziel[0], f), lerp(kp.y, ziel[1], f * .8), lerp(kp.z, ziel[2], f));
+  // Sicherheitsnetz: die geglättete Position darf nie in einem Haus landen
+  { const t = kamSicht(sx, sy, sz, kp.x, kp.y, kp.z); if (t < 1) { const tt = Math.max(.15, t - .04); kp.set(lerp(sx, kp.x, tt), lerp(sy, kp.y, tt) + .4, lerp(sz, kp.z, tt)); } }
   const w = vr.wackeln || 0; vr.wackeln = Math.max(0, w - dt * 2.5);
-  k.position.set(vr.kamPos.x + (Math.random() - .5) * w * .6, vr.kamPos.y + (Math.random() - .5) * w * .6, vr.kamPos.z);
-  k.lookAt(a.x + fx * 3, a.y + 1.4, a.z + fz * 3);
-  const fov = 66 + 16 * kl(v / P.MAX, 0, 1.25) + (a.boost > 0 ? 6 : 0) + (vr.zeitlupe > 0 ? -6 : 0); k.fov = lerp(k.fov, fov, Math.min(1, 4 * dt)); k.updateProjectionMatrix();
+  let px = kp.x + (Math.random() - .5) * w * .6, py = kp.y + (Math.random() - .5) * w * .6, pz = kp.z;
+  const lx = a.x + fx * 3, ly = a.y + 1.4, lz = a.z + fz * 3;
+  let fov = 66 + 16 * kl(v / P.MAX, 0, 1.25) + (a.boost > 0 ? 6 : 0) + (vr.zeitlupe > 0 ? -6 : 0);
+  // Kamerafahrt vom Rundflug hinter das Taxi (Schichtbeginn)
+  const ib = vr.intro;
+  if (ib) {
+    ib.t += dt; const g = Math.min(1, ib.t / 1.7), h = sstep(0, .8, g), hy = sstep(.3, 1, g);
+    px = lerp(ib.x, px, h); pz = lerp(ib.z, pz, h); py = lerp(ib.y, py, hy);
+    k.position.set(px, py, pz); k.lookAt(lerp(ib.lx, lx, sstep(0, .75, g)), lerp(ib.ly, ly, sstep(0, .75, g)), lerp(ib.lz, lz, sstep(0, .75, g)));
+    k.fov = lerp(ib.fov, fov, h); k.updateProjectionMatrix();
+    if (g >= 1) vr.intro = null;
+    return;
+  }
+  k.position.set(px, py, pz); k.lookAt(lx, ly, lz);
+  k.fov = lerp(k.fov, fov, Math.min(1, 4 * dt)); k.updateProjectionMatrix();
 }
 
 // ----- Grafikstufen -----
@@ -2478,20 +2848,23 @@ function spielStarten() {
   const start = vr.ziele.find(z => z.n === "Hauptbahnhof") || vr.ziele[0], n = naechsteStrasse(start.x, start.z);
   vr.auto = autoNeu(start.x, start.z, n.s ? Math.atan2(-n.s.dx, -n.s.dz) : 0);
   vr.kamTh = null; vr.kamPos = null; vr.verlauf = []; vr.zeitlupe = 0;
+  if (vr.kam) { const ziel = W.orte["Stiftskirche"]; vr.intro = vr.zustand === "menue" || vr.zustand === "ende" ? {t: 0, x: vr.kam.position.x, y: vr.kam.position.y, z: vr.kam.position.z, lx: ziel[0], ly: 8, lz: ziel[1], fov: vr.kam.fov} : null; }
+  gaesteAufraeumen(); for (const p of vr.passanten || []) entsorgen(p.g); vr.passanten = [];
+  if (vr.auto3d) { vr.auto3d.pitch = 0; vr.auto3d.feder = vr.auto3d.federV = 0; }
   vr.modus = vr.modusWahl || "arcade"; vr.startUhr = performance.now(); vr.fahrzeit = 0;
   vr.geld = 0; vr.zeit = MODI[vr.modus].zeit ?? 0; vr.fahrt = null; vr.combo = {n: 0, t: 0}; vr.driftZeit = 0; vr.platsch = 0; vr.wackeln = 0;
   vr.statistik = {fahrten: 0, trinkgeld: 0, drifts: 0, sprung: 0, umgefahren: 0, baden: 0};
-  for (const f of vr.fahrgaeste || []) vr.szene.remove(f.g);
+  for (const f of vr.fahrgaeste || []) entsorgen(f.g);
   vr.fahrgaeste = []; fahrtEnde();
   tasten.clear(); touch.clear();
   vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.activeElement?.blur?.(); document.body.classList.toggle("frei", vr.modus === "frei");
   musikSpielen(true);
   const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" :  " · <b>Leertaste</b> springt (2×)";
   meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
-  tonEffekt("miau");
+  tonEffekt("miau"); setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
 }
 function spielEnde() {
-  vr.zustand = "ende"; fahrtEnde();
+  vr.zustand = "ende"; fahrtEnde(); gaesteAufraeumen();
   const geld = vr.geld, frei = vr.modus === "frei", dauer = vr.fahrzeit || (performance.now() - vr.startUhr) / 1000;
   if (frei) { musikSpielen(true); menueZeigen("ende", {...vr.statistik, geld, frei, dauer}); return; }
   const rekord = lsGet(rekordKey(vr.modus), 0), neuerRekord = geld > rekord;
@@ -2538,7 +2911,7 @@ async function taxiStarten() {
     if (b.hasAttribute("data-musik")) { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(true); menueZeigen("start"); return; }
     const was = b.dataset.vr;
     if (was === "start") spielStarten(); else if (was === "pause") pause(true); else if (was === "weiter") pause(false);
-    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); menueZeigen("start"); musikSpielen(true); }
+    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); menueZeigen("start"); musikSpielen(true); }
     else if (was === "fae") faehigkeitAusloesen();
     else if (was === "karte") { vr.zustand = "karte"; menueZeigen("karte"); }
     else if (was === "tp") teleport(b.dataset.ort);
@@ -2556,6 +2929,7 @@ async function taxiStarten() {
   window.addEventListener("blur", () => tasten.clear());
   document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(true); musik.el?.pause(); } });
   window.addEventListener("resize", groesse);
+  for (const [id, kl_] of [["#vrGeld", "plus"], ["#vrZeit", "bonus"], ["#vrFahrt", "rein"]]) $(id).addEventListener("animationend", e => { if (e.animationName !== "puls") e.currentTarget.classList.remove(kl_); });
   // Laden: three.js und Weltdaten gleichzeitig
   try {
     const [modul, welt] = await Promise.all([import(THREE_URL), fetch(`taxi/welt.json${V ? "?v=" + V : ""}`).then(r => { if (!r.ok) throw new Error("welt"); return r.json(); })]);
@@ -2577,7 +2951,7 @@ async function taxiStarten() {
   vr.raf = requestAnimationFrame(schleife);
 }
 // nur für Tests
-window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, get T() { return T; }};
+window.__taxi = {vr, W, P, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, naechsteStrasse, wasserBei, kollNahe, dachHoehe, gelaende, dachBei, gehwegZiel, staubPuff, einsteigen, aussteigen, hindernisBei, kamSicht, get T() { return T; }};
 taxiStarten();
 
 // ---------- Große Karte (Freie Fahrt): zu wichtigen Orten teleportieren ----------
@@ -2623,6 +2997,6 @@ function teleport(ort, x, z) {
   const p = strassenPunkt(x, z); if (!p) return;
   const a = vr.auto; Object.assign(a, autoNeu(p.x, p.z, p.th)); a.sicher = {x: p.x, z: p.z, th: p.th}; vr.verlauf.length = 0; vr.platsch = 0;
   if (vr.auto3d) vr.auto3d.pitch = 0;
-  pause(false); effekt("zeitsprung"); tonEffekt("kraft");
+  pause(false); effekt("zeitsprung"); tonEffekt("kraft"); vr.kamPos = null; vr.kamTh = null; staubPuff(p.x, bodenY(p.x, p.z) + .4, p.z, 10, "#c9f2ff", 1, 4, 2);
   meldungZeigen(ort ? `Teleportiert: <b>${esc(ort === "Alter Botanischer Garten" ? "Pippin im Botanischen Garten" : ort)}</b>` : "Teleportiert!", "gruen");
 }
