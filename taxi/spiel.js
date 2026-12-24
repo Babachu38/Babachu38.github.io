@@ -48,7 +48,7 @@ function weltLesen(j) {
   const paare = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
   for (const s of W.strassen) s.p = glaetten(paare(s.p));
   for (const f of W.fluesse) f.p = paare(f.p);
-  for (const b of W.bahnen) b.p = paare(b.p);
+  for (const b of W.bahnen) { const p = paare(b.p), q = [p[0]]; let L = 0; for (let i = 1; i < p.length; i++) { L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (L >= 9 || i === p.length - 1) { q.push(p[i]); L = 0; } } b.p = glaetten(q, 3); }
   segmenteBauen();
 }
 // Geländehöhe (bilinear)
@@ -153,7 +153,7 @@ const KONTUR = {uniforms: null};
 function konturMat(dicke = .045) {
   const k = "kontur" + dicke;
   if (MAT[k]) return MAT[k];
-  KONTUR.uniforms ??= {farbe: {value: new T.Color("#141018")}, nebelFarbe: {value: new T.Color("#ffd9a8")}, nebelNah: {value: 140}, nebelFern: {value: 520}, breite: {value: 1}};
+  KONTUR.uniforms ??= {farbe: {value: new T.Color("#141018")}, nebelFarbe: {value: new T.Color("#ffdcb4")}, nebelNah: {value: 140}, nebelFern: {value: 520}, breite: {value: 1}};
   return MAT[k] = new T.ShaderMaterial({
     uniforms: {...KONTUR.uniforms, dicke: {value: dicke}},
     vertexShader: `uniform float dicke; uniform float breite; varying float vDist;
@@ -233,28 +233,49 @@ function canvasTex(b, h, malen, wdh = [1, 1], nah = false) {
   t.anisotropy = 4; return t;
 }
 // ---------- Himmel im Comic-Look: Verlauf, große Sonne, flache Wolken ----------
+const SONNE_DIR = [-.55, .4, .73];
 function himmelBauen(szene) {
-  const geo = new T.SphereGeometry(1, 32, 16);
+  const geo = new T.SphereGeometry(1, 48, 24);
   const m = new T.ShaderMaterial({
-    uniforms: {oben: {value: new T.Color("#2f8fe0")}, mitte: {value: new T.Color("#7fc6f2")}, horizont: {value: new T.Color("#ffd9a8")}, sonne: {value: new T.Vector3(-.55, .32, .77).normalize()}},
+    uniforms: {oben: {value: new T.Color("#1f6fd0")}, mitte: {value: new T.Color("#6fb9f0")}, horizont: {value: new T.Color("#ffd2a0")}, dunst: {value: new T.Color("#ffeedd")},
+      sonne: {value: new T.Vector3(...SONNE_DIR).normalize()}, zeit: {value: 0}},
     vertexShader: `varying vec3 vR; void main() { vR = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 oben; uniform vec3 mitte; uniform vec3 horizont; uniform vec3 sonne; varying vec3 vR;
+    fragmentShader: `uniform vec3 oben, mitte, horizont, dunst, sonne; uniform float zeit; varying vec3 vR;
+      float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
       void main() {
-        float h = vR.y;
-        vec3 c = h > .18 ? mix(mitte, oben, smoothstep(.18, .7, h)) : mix(horizont, mitte, smoothstep(-.05, .18, h));
-        // harte Farbbänder statt weichem Verlauf (Comic)
-        float s = dot(vR, sonne);
-        if (s > .9975) c = vec3(1., .97, .82); else if (s > .9935) c = mix(c, vec3(1., .85, .55), .75); else if (s > .985) c = mix(c, vec3(1., .8, .55), .3);
+        float h = vR.y, s = dot(vR, sonne);
+        // Verlauf in breiten Stufen (Comic), zum Horizont hin warm
+        float t = smoothstep(-.02, .75, h);
+        vec3 c = mix(horizont, mitte, smoothstep(0., .22, t));
+        c = mix(c, oben, smoothstep(.3, 1., t));
+        c = mix(c, dunst, (1. - smoothstep(0., .08, h)) * .6);
+        // Schleierwolken: weiche Streifen in zwei Stufen
+        vec2 p = vR.xz / (h + .25) * 2.2 + vec2(zeit * .01, zeit * .004);
+        float n = rausch(p) * .6 + rausch(p * 2.3 + 4.) * .3 + rausch(p * 5.1) * .1;
+        n *= smoothstep(.05, .35, h);
+        if (n > .62) c = mix(c, vec3(1.), .55); else if (n > .55) c = mix(c, vec3(1.), .25);
+        // Sonne: Scheibe, Kranz in Stufen, weiches Leuchten und Strahlen
+        float glut = pow(max(s, 0.), 18.) * .55 + pow(max(s, 0.), 4.) * .18;
+        float wink = atan(vR.z - sonne.z * s, vR.x - sonne.x * s);
+        float strahl = pow(max(s, 0.), 40.) * (.5 + .5 * sin(wink * 14. + zeit * .2)) * .35;
+        c += vec3(1., .82, .55) * (glut + strahl);
+        if (s > .9988) c = vec3(1., .99, .9); else if (s > .9965) c = mix(c, vec3(1., .93, .7), .85); else if (s > .992) c = mix(c, vec3(1., .86, .58), .45);
         gl_FragColor = vec4(c, 1.);
       }`,
     side: T.BackSide, depthWrite: false, fog: false
   });
   const himmel = new T.Mesh(geo, m); himmel.renderOrder = -10; himmel.frustumCulled = false; szene.add(himmel);
-  // Wolken: platte Knubbel mit Kontur
+  // Wolken: weiche Haufen mit Schattenseite und Kontur, in zwei Ringen
   const b = new Bau();
-  for (let i = 0; i < 16; i++) {
-    const w = i / 16 * Math.PI * 2 + zufall() * .3, r = .78 + zufall() * .12, x = Math.cos(w) * r, z = Math.sin(w) * r, y = .14 + zufall() * .12, s = .035 + zufall() * .035;
-    for (let k = 0; k < 4; k++) b.kugel(s * (.6 + zufall() * .5), k % 2 ? "#ffffff" : "#fff6ea", x + (k - 1.5) * s * .8, y + zufall() * s * .3, z + (zufall() - .5) * s * .6, 1.2, .55, 1);
+  for (let i = 0; i < 26; i++) {
+    const w = i / 26 * Math.PI * 2 + zufall() * .25, r = .72 + zufall() * .2, x = Math.cos(w) * r, z = Math.sin(w) * r, y = .1 + zufall() * .18, s = .03 + zufall() * .045;
+    const n = 4 + Math.floor(zufall() * 4);
+    for (let k = 0; k < n; k++) {
+      const kx = x + (k - n / 2) * s * .7, ky = y + Math.sin(k / n * Math.PI) * s * .45, kz = z + (zufall() - .5) * s * .7, ks = s * (.55 + zufall() * .5);
+      b.kugel(ks, "#ffffff", kx, ky, kz, 1.25, .62, 1.05);
+      b.kugel(ks * .92, "#dfe6f2", kx, ky - ks * .22, kz, 1.25, .4, 1.05, false);   // graue Unterseite
+    }
   }
   const wolken = b.mesh(.0015); wolken.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.fog = false; o.material.depthWrite = false; } o.renderOrder = -9; o.frustumCulled = false; });
   szene.add(wolken);
@@ -295,6 +316,69 @@ const FARBEN = {
   dachForm: [.78, .52, .45, 0, 0, 0, .38, 0, 0]   // Dachhöhe relativ zur Tiefe (0 = Flachdach)
 };
 
+// ---------- Straßen als Maske direkt auf dem Gelände ----------
+// Alle Straßen werden in ein Bild gemalt (eine Fläche pro Belag, runde Enden und Ecken), das der Gelände-Shader liest.
+// So gibt es keine übereinanderliegenden Straßenbänder mehr: Kreuzungen, Kurven und Einmündungen verschmelzen sauber.
+function strassenMaske() {
+  const PX = .7, B = Math.ceil((G.x1 - G.x0) / PX), H = Math.ceil((G.z1 - G.z0) / PX);
+  const neu = () => { const c = document.createElement("canvas"); c.width = B; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, B, H);
+    g.setTransform(1 / PX, 0, 0, 1 / PX, -G.x0 / PX, -G.z0 / PX); g.lineCap = "round"; g.lineJoin = "round"; return [c, g]; };
+  const [c1, g1] = neu(), [c2, g2] = neu();
+  const linie = (g, p, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.stroke(); };
+  const alt = s => s.w < 6 || s.k === 4, fahr = W.strassen.filter(s => !alt(s)), weg = W.strassen.filter(alt);
+  g1.globalCompositeOperation = "lighter";
+  g1.strokeStyle = "#0000ff"; for (const s of fahr) if (s.k <= 3) linie(g1, s.p, s.w + 3.4);   // B: Gehweg
+  g1.strokeStyle = "#00ff00"; for (const s of weg) linie(g1, s.p, s.w);                          // G: Pflaster
+  g1.strokeStyle = "#ff0000"; for (const s of fahr) linie(g1, s.p, s.w);                         // R: Asphalt
+  // Mittellinien nur auf langen Hauptstraßen, an Kreuzungen ausgespart
+  g2.strokeStyle = "#ffffff"; g2.setLineDash([3, 4.5]);
+  for (const s of fahr) if (s.k <= 2 && s.w > 9 && laenge(s.p) > 30) linie(g2, s.p, .32);
+  g2.setLineDash([]); g2.fillStyle = "#000";
+  for (const s of W.strassen) for (const e of [s.p[0], s.p[s.p.length - 1]]) { g2.beginPath(); g2.arc(e[0], e[1], s.w / 2 + 4, 0, Math.PI * 2); g2.fill(); }
+  const d1 = g1.getImageData(0, 0, B, H).data, d2 = g2.getImageData(0, 0, B, H).data, out = new Uint8Array(B * H * 4);
+  for (let i = 0; i < B * H; i++) { const o = i * 4; out[o] = d1[o]; out[o + 1] = d1[o + 1]; out[o + 2] = d1[o + 2]; out[o + 3] = d2[o]; }
+  c1.width = c2.width = 1;   // Speicher freigeben
+  const t = new T.DataTexture(out, B, H, T.RGBAFormat); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
+  return {tex: t, x0: G.x0, z0: G.z0, sx: B * PX, sz: H * PX, daten: out, B, H, PX, belegt(x, z) { const i = Math.floor((x - G.x0) / PX), k = Math.floor((z - G.z0) / PX); if (i < 0 || k < 0 || i >= B || k >= H) return true; const o = (k * B + i) * 4; return out[o] > 40 || out[o + 1] > 40 || out[o + 2] > 40; }};
+}
+function strassenAufGelaende(mat, welt) {
+  const m = strassenMaske();
+  const kachelTex = (gr, mal) => { const t = canvasTex(gr, gr, mal); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
+  const asph = kachelTex(128, (g, b, h) => { g.fillStyle = "#4a4d55"; g.fillRect(0, 0, b, h); for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < .5 ? "#43464d" : "#53565e"; g.fillRect(Math.random() * b, Math.random() * h, 2, 2); } });
+  const pfl = kachelTex(64, (g, b, h) => { g.fillStyle = "#7d7368"; g.fillRect(0, 0, b, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) { const v = 150 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v - 12},${v - 24})`; g.fillRect(x * 8 - (y % 2) * 4 + 1, y * 8 + 1, 6, 6); } });
+  const geh = kachelTex(64, (g, b, h) => { g.fillStyle = "#a9a296"; g.fillRect(0, 0, b, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = 186 + Math.random() * 14 | 0; g.fillStyle = `rgb(${v},${v - 5},${v - 14})`; g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14); } });
+  // Gras: feine Halme (Kachel) + große, weiche Flecken gegen sichtbare Wiederholung
+  const gras = kachelTex(128, (g, b, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, b, h);
+    for (let i = 0; i < 1400; i++) { const x = Math.random() * b, y = Math.random() * h, l = 3 + Math.random() * 6, v = 95 + Math.random() * 90 | 0; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 3, y - l); g.stroke(); } });
+  const makro = kachelTex(64, (g, b, h) => { g.fillStyle = "#808080"; g.fillRect(0, 0, b, h); for (let i = 0; i < 26; i++) { const x = Math.random() * b, y = Math.random() * h, r = 6 + Math.random() * 16, v = Math.random() < .5 ? 40 : 215;
+    for (const [ox, oy] of [[0, 0], [b, 0], [-b, 0], [0, h], [0, -h]]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, `rgba(${v},${v},${v},.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); } } });
+  welt.strassenMaske = m;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, {tMaske: {value: m.tex}, tAsph: {value: asph}, tPfl: {value: pfl}, tGeh: {value: geh}, tGras: {value: gras}, tMakro: {value: makro}, uMaske: {value: new T.Vector4(m.x0, m.z0, m.sx, m.sz)}});
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWeltXZ = (modelMatrix * vec4(position, 1.)).xz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ; uniform sampler2D tMaske, tAsph, tPfl, tGeh, tGras, tMakro; uniform vec4 uMaske;\nfloat kante(float v) { float e = clamp(fwidth(v) * .9, .04, .5); return smoothstep(.5 - e, .5 + e, v); }")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        // Wiese: Halme + große Flecken (heller/trockener und dunkler/satter), in der Ferne ruhiger
+        float gr = texture2D(tGras, vWeltXZ / 3.2).r, gr2 = texture2D(tGras, vWeltXZ / 1.1 + .37).r, mak = texture2D(tMakro, vWeltXZ / 70.).r, mak2 = texture2D(tMakro, vWeltXZ / 23. + .5).r;
+        float fernG = smoothstep(.04, .2, fwidth(vWeltXZ.x) / 3.2);
+        float halm = mix((gr - .5) * .95 + (gr2 - .5) * .5, (gr - .5) * .2, fernG);
+        vec3 g0 = diffuseColor.rgb;
+        float gruen = step(diffuseColor.r * 1.15, diffuseColor.g);   // nur grüne Flächen bekommen Halme
+        g0 *= 1. + halm * gruen;
+        g0 = mix(g0, g0 * vec3(1.18, 1.1, .78), smoothstep(.55, .8, mak) * .85 * gruen);   // trockene, gelbliche Flecken
+        g0 = mix(g0, g0 * vec3(.78, .9, .8), smoothstep(.45, .2, mak2) * .6 * gruen);   // satte, dunkle Flecken
+        diffuseColor.rgb = g0;
+        vec4 mk = texture2D(tMaske, (vWeltXZ - uMaske.xy) / uMaske.zw);
+        float fa = kante(mk.r), fp = kante(mk.g), fg = kante(mk.b), fm = kante(mk.a) * fa;
+        vec3 cA = texture2D(tAsph, vWeltXZ / 7.).rgb, cP = texture2D(tPfl, vWeltXZ / 2.6).rgb, cG = texture2D(tGeh, vWeltXZ / 3.).rgb;
+        float bord = fg * (1. - fa) * smoothstep(.2, .55, mk.r);   // Bordstein am Fahrbahnrand
+        vec3 f = mix(diffuseColor.rgb, cG, fg);
+        f = mix(f, vec3(.84, .82, .78), bord * .8);
+        f = mix(f, cP, fp); f = mix(f, cA, fa); f = mix(f, vec3(.95, .94, .9), fm);
+        diffuseColor.rgb = f;`);
+  };
+}
+
 function weltBauen(szene) {
   const welt = {kacheln: new Map(), boote: [], zuege: [], animiert: []};
   const kachel = key => { let g = welt.kacheln.get(key); if (!g) { g = new T.Group(); welt.kacheln.set(key, g); szene.add(g); } return g; };
@@ -314,7 +398,7 @@ function weltBauen(szene) {
       const hl = HG[k * n + Math.max(0, i - 1)], hr = HG[k * n + Math.min(n - 1, i + 1)], hu = HG[Math.max(0, k - 1) * n + i], hd = HG[Math.min(G.nz - 1, k + 1) * n + i];
       const nx = hl - hr, nz = hu - hd, ny = 2 * G.d, l = Math.hypot(nx, ny, nz), o = (k * n + i) * 3; nor[o] = nx / l; nor[o + 1] = ny / l; nor[o + 2] = nz / l;
     }
-    const mat = toon("#ffffff", {vertexColors: true});
+    const mat = new T.MeshToonMaterial({color: "#ffffff", vertexColors: true, gradientMap: stufen()}); strassenAufGelaende(mat, welt);   // eigenes Material (nicht aus dem Cache)
     for (let k0 = 0; k0 < G.nz - 1; k0 += schritt) for (let i0 = 0; i0 < n - 1; i0 += schritt) {
       const i1 = Math.min(n - 1, i0 + schritt), k1 = Math.min(G.nz - 1, k0 + schritt), bw = i1 - i0 + 1, bh = k1 - k0 + 1;
       const pos = new Float32Array(bw * bh * 3), nn = new Float32Array(bw * bh * 3), col = new Float32Array(bw * bh * 3), idx = [];
@@ -326,7 +410,6 @@ function weltBauen(szene) {
         const steil = 1 - nor[o + 1], fl = naechstes(SEG.gf, SEG.fluss, x, z), st = naechsteStrasse(x, z);
         c.copy(((i * 7 + k * 13) % 5) < 2 ? gras2 : gras).lerp(waldF, kl(dichte(wald, x, z) / 2.2, 0, .85));
         if (steil > .1) c.lerp(fels, kl((steil - .1) * 4, 0, .8));
-        if (st.rand < 3.2 && dichte(stadt, x, z) > .25) c.lerp(weg, .85);
         if (fl.s && fl.d < fl.s.w / 2 + 3) c.lerp(fl.d < fl.s.w / 2 - .5 ? grund : ufer, .9);
         col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b;
       }
@@ -337,60 +420,7 @@ function weltBauen(szene) {
     }
   }
 
-  // ----- Straßen: Bänder, die dem Gelände folgen -----
-  {
-    const asphaltTex = canvasTex(64, 64, (g, b, h) => { g.fillStyle = "#4a4d55"; g.fillRect(0, 0, b, h); for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < .5 ? "#41444b" : "#555861"; g.fillRect(Math.random() * b, Math.random() * h, 2, 2); } });
-    const pflasterTex = canvasTex(64, 64, (g, b, h) => { g.fillStyle = "#8f8478"; g.fillRect(0, 0, b, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 150 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v - 12},${v - 24})`; g.fillRect(x * 8 + (y % 2) * 4 + 1, y * 8 + 1, 6, 6); } });
-    const mats = {a: toon("#ffffff", {map: asphaltTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide}), p: toon("#ffffff", {map: pflasterTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: T.DoubleSide}),
-      s: toon("#f5f1e6", {polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: T.DoubleSide}),
-      g: toon("#ffffff", {map: canvasTex(32, 32, (g, b, h) => { g.fillStyle = "#b3aca0"; g.fillRect(0, 0, b, h); g.fillStyle = "#c4bdb1"; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 8 + 1, y * 8 + 1, 6.5, 6.5); }), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: T.DoubleSide})};
-    const puffer = new Map();   // key -> {a:{p,n,uv,i}, p:…, s:…}
-    const hol = (key, art) => { let b = puffer.get(key); if (!b) puffer.set(key, b = {}); return b[art] ??= {p: [], uv: [], i: []}; };
-    const band = (pts, breite, hoeheOff, art, key, uvL = 6) => {
-      const B = hol(key, art), basis = B.p.length / 3; let L = 0;
-      for (let i = 0; i < pts.length; i++) {
-        const [x, z] = pts[i], [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(pts.length - 1, i + 1)];
-        let dx = qx - px, dz = qz - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-        if (i) L += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-        const nx = -dz * breite / 2, nz = dx * breite / 2;
-        const y1 = gelaende(x + nx, z + nz), y2 = gelaende(x - nx, z - nz), ym = gelaende(x, z), y = Math.max(ym, (y1 + y2) / 2) + hoeheOff;
-        B.p.push(x + nx, Math.max(y, y1 + hoeheOff * .5), z + nz, x - nx, Math.max(y, y2 + hoeheOff * .5), z - nz); B.uv.push(0, L / uvL, 1, L / uvL);
-        if (i) { const a = basis + (i - 1) * 2; B.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      }
-    };
-    // runde Kappen an Enden und Knicken: so schließen Straßen an Kreuzungen sauber aneinander an
-    const scheibe = (x, z, r, hoeheOff, art, key, uvL) => {
-      const B = hol(key, art), basis = B.p.length / 3, n = 14, ym = gelaende(x, z);
-      B.p.push(x, ym + hoeheOff, z); B.uv.push(.5, z / uvL);
-      for (let i = 0; i <= n; i++) {
-        const w = i / n * Math.PI * 2, vx = x + Math.cos(w) * r, vz = z + Math.sin(w) * r;
-        B.p.push(vx, Math.max(gelaende(vx, vz), ym) + hoeheOff, vz); B.uv.push(.5 + Math.cos(w) * .5, (z + Math.sin(w) * r) / uvL);
-        if (i) B.i.push(basis, basis + i + 1, basis + i);
-      }
-    };
-    for (const s of W.strassen) {
-      const pts = abtasten(s.p, 3); if (pts.length < 2) continue;
-      const m = pts[pts.length >> 1], key = kachelKey(m[0], m[1]), alt = s.w < 6 || s.k === 4, art = alt ? "p" : "a", uvL = alt ? 2.5 : 6, off = .1 + (4 - s.k) * .012;
-      band(pts, s.w, off, art, key, uvL);
-      const geh = !alt && s.k <= 3;   // Gehwege neben Fahrstraßen
-      if (geh) band(pts, s.w + 3.2, off - .05, "g", key, 3);
-      for (let i = 0; i < s.p.length; i++) {
-        let knick = i === 0 || i === s.p.length - 1;
-        if (!knick) { const [ax, az] = s.p[i - 1], [bx, bz] = s.p[i], [cx, cz] = s.p[i + 1], w1 = Math.atan2(bz - az, bx - ax), w2 = Math.atan2(cz - bz, cx - bx); let d = Math.abs(w2 - w1); if (d > Math.PI) d = 2 * Math.PI - d; knick = d > .45; }
-        if (knick) { scheibe(s.p[i][0], s.p[i][1], s.w / 2, off - .004, art, key, uvL); if (geh) scheibe(s.p[i][0], s.p[i][1], s.w / 2 + 1.6, off - .054, "g", key, 3); }
-      }
-      if (s.k <= 2 && s.w > 9 && laenge(s.p) > 30) {   // Mittelstreifen gestrichelt
-        const d = abtasten(s.p, 1.5);
-        for (let i = 2; i + 2 < d.length; i += 6) band(d.slice(i, i + 3), .22, .14, "s", key);
-      }
-    }
-    for (const [key, arten] of puffer) for (const [art, B] of Object.entries(arten)) {
-      if (!B.i.length) continue;
-      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(B.p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(B.uv, 2)); g.setIndex(B.i);
-      g.computeVertexNormals(); g.computeBoundingSphere();
-      kachel(key).add(new T.Mesh(g, mats[art]));
-    }
-  }
+  // (Straßen werden direkt auf das Gelände gemalt: siehe strassenMaske)
 
   // ----- Flüsse -----
   {
@@ -550,7 +580,8 @@ function weltBauen(szene) {
         else if (vNo.y > -.5) {
           vec3 wand = diffuseColor.rgb, farbe = wand;
           bool seiteX = abs(vNo.x) > .5;
-          float u = seiteX ? vLok.z : vLok.x, br = seiteX ? vGr.z : vGr.x, y = vLok.y - vBoden, oben = vGr.y - vBoden;
+          vec3 grQ = floor(vGr * 64. + .5) / 64.; float bodenQ = floor(vBoden * 64. + .5) / 64.;   // gegen Rauschen aus der Interpolation (sonst springt die Fensteraufteilung pro Pixel)
+          float u = seiteX ? vLok.z : vLok.x, br = seiteX ? grQ.z : grQ.x, y = vLok.y - bodenQ, oben = grQ.y - bodenQ;
           int t = int(vTyp + .5);
           float stock = 3.0, abst = 2.8, fb = 1.1, fh = 1.4, unten = .9;
           if (t == 0) { stock = 2.8; abst = 2.2; fb = .85; fh = 1.25; }
@@ -610,7 +641,7 @@ function weltBauen(szene) {
     }
     const o = new T.Object3D(), c = new T.Color();
     const schB = new Bau(); schB.box(.75, 2.4, .75, "#8a3b2c", 0, 1.2, 0).box(.95, .22, .95, "#5b2a20", 0, 2.4, 0);
-    const schGeo = schB.geometrie ? schB.geometrie() : null, schMat = toon("#ffffff", {vertexColors: true});
+    const schGeo = schB.geometrie(), schMat = toon("#ffffff", {vertexColors: true});
     for (const [key, l] of proKachel) {
       const m = new T.InstancedMesh(geo, hausMat, l.length), km = new T.InstancedMesh(kgeo, konturMat(.06), l.length);
       const aTyp = new Float32Array(l.length), aSaat = new Float32Array(l.length), aBoden = new Float32Array(l.length);
@@ -639,6 +670,47 @@ function weltBauen(szene) {
       m.geometry = mg;
       for (const mesh of [m, km, dm, dk]) { mesh.computeBoundingSphere(); }
       kachel(key).add(m, km); if (mitDach.length) kachel(key).add(dm, dk); if (sch.count) { sch.computeBoundingSphere(); kachel(key).add(sch); }
+    }
+  }
+
+  // ----- Grasbüschel und Wiesenblumen (Instanzen, pro Kachel) -----
+  {
+    const halm = new T.BufferGeometry(), pos = [], col = [], hell = new T.Color("#9fdc62"), dunkel = new T.Color("#4f9a3c");
+    for (let k = 0; k < 5; k++) {
+      const w = k / 5 * Math.PI * 2 + .3, r = .18, x = Math.cos(w) * r, z = Math.sin(w) * r, nx = Math.cos(w + 1.57) * .07, nz = Math.sin(w + 1.57) * .07, hh = .55 + (k % 3) * .18, kx = x * 2.2, kz = z * 2.2;
+      pos.push(x - nx, 0, z - nz, x + nx, 0, z + nz, kx, hh, kz); for (const c of [dunkel, dunkel, hell]) col.push(c.r, c.g, c.b);
+    }
+    halm.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); halm.setAttribute("color", new T.Float32BufferAttribute(col, 3)); halm.computeVertexNormals();
+    const halmMat = new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide});
+    const bluete = new T.IcosahedronGeometry(.13, 0).translate(0, .42, 0), stiel = new T.CylinderGeometry(.02, .02, .42, 3).translate(0, .21, 0);
+    const BLUMEN = ["#ffffff", "#ffe14d", "#ff7eb6", "#8fb8ff", "#ff6b4a"];
+    const proK = new Map(), rnd = (() => { let a = 1234567; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
+    const M = welt.strassenMaske, frei = (x, z) => {
+      if (M.belegt(x, z) || wasserBei(x, z) != null) return false;
+      for (const c of kollNahe(x, z)) { if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; if (Math.hypot(x - k.x, z - k.z) < k.r + .3) return false; continue; }
+        const b = KOLL.boxen[c], dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ax + dz * b.az) < b.hx + .4 && Math.abs(dx * b.bx + dz * b.bz) < b.hz + .4) return false; }
+      return true;
+    };
+    for (let n = 0; n < 26000; n++) {
+      const x = G.x0 + 10 + rnd() * (G.x1 - G.x0 - 20), z = G.z0 + 10 + rnd() * (G.z1 - G.z0 - 20);
+      if (!frei(x, z)) continue;
+      const key = kachelKey(x, z); let l = proK.get(key); if (!l) proK.set(key, l = {gras: [], blumen: []});
+      if (rnd() < .78) l.gras.push([x, z, .7 + rnd() * .8, rnd() * 6.28]);
+      else { const f = Math.floor(rnd() * BLUMEN.length); for (let j = 0; j < 4; j++) l.blumen.push([x + (rnd() - .5) * 1.6, z + (rnd() - .5) * 1.6, .8 + rnd() * .5, f]); }
+    }
+    const o = new T.Object3D(), c = new T.Color();
+    welt.wiese = [];
+    for (const [key, l] of proK) {
+      if (l.gras.length) {
+        const m = new T.InstancedMesh(halm, halmMat, l.gras.length);
+        l.gras.forEach(([x, z, s, r], i) => { o.position.set(x, gelaende(x, z) - .05, z); o.rotation.set(0, r, 0); o.scale.set(s, s * (.8 + (i % 5) * .1), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+        m.computeBoundingSphere(); kachel(key).add(m); welt.wiese.push(m);
+      }
+      if (l.blumen.length) {
+        const kb = new T.InstancedMesh(bluete, toon("#ffffff"), l.blumen.length), ks = new T.InstancedMesh(stiel, toon("#4f9a3c"), l.blumen.length);
+        l.blumen.forEach(([x, z, s, f], i) => { o.position.set(x, gelaende(x, z) - .03, z); o.rotation.set(0, 0, 0); o.scale.setScalar(s); o.updateMatrix(); kb.setMatrixAt(i, o.matrix); ks.setMatrixAt(i, o.matrix); kb.setColorAt(i, c.set(BLUMEN[f])); });
+        kb.computeBoundingSphere(); ks.computeBoundingSphere(); kachel(key).add(kb, ks); welt.wiese.push(kb, ks);
+      }
     }
   }
 
@@ -1409,9 +1481,10 @@ function musikSpielen(an) {
 // ----- Szene -----
 function szeneBauen() {
   const s = vr.szene = new T.Scene();
-  s.fog = new T.Fog("#ffd9a8", 150, 560);
-  s.add(new T.HemisphereLight("#fff4e0", "#6f8f5a", 1.25));
-  const sonne = new T.DirectionalLight("#fff0d0", 2.1); sonne.position.set(-300, 220, 420); s.add(sonne);
+  s.fog = new T.Fog("#ffdcb4", 150, 560);
+  s.add(new T.HemisphereLight("#dff0ff", "#7d9a5c", 1.15));
+  const sonne = vr.sonne = new T.DirectionalLight("#fff0d2", 2.35); sonne.position.set(...SONNE_DIR.map(v => v * 300)); s.add(sonne, sonne.target);
+  sonne.shadow.mapSize.set(2048, 2048); Object.assign(sonne.shadow.camera, {left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 700}); sonne.shadow.bias = -.0012; sonne.shadow.normalBias = 1.1;
   vr.himmel = himmelBauen(s);
   vr.welt = weltBauen(s);
   vr.auto3d = volvoBauen(); s.add(vr.auto3d.g, vr.auto3d.schatten);
@@ -2027,6 +2100,11 @@ function schleife(jetzt) {
   autoZeichnen(echt); kameraUpdate(echt);
   kachelnSichtbar();
   const hs = vr.kam.far * .92; for (const h of [vr.himmel.himmel, vr.himmel.wolken]) { h.position.copy(vr.kam.position); h.scale.setScalar(hs); }
+  vr.himmel.wolken.rotation.y += dt * .004; vr.himmel.himmel.material.uniforms.zeit.value = vr.uhr;
+  if (vr.sonne?.castShadow) {   // Schattenkamera folgt dem Auto (in Texel-Schritten, damit Schatten nicht flimmern)
+    const a = vr.auto, st = 190 / 2048, x = Math.round(a.x / st) * st, z = Math.round(a.z / st) * st, y = a.y;
+    vr.sonne.target.position.set(x, y, z); vr.sonne.position.set(x + SONNE_DIR[0] * 300, y + SONNE_DIR[1] * 300, z + SONNE_DIR[2] * 300); vr.sonne.target.updateMatrixWorld();
+  }
   vr.renderer.render(vr.szene, vr.kam);
   if (vr.zustand === "spiel" || vr.zustand === "pause") { hudUpdate(); if ((vr.kartenTakt = (vr.kartenTakt || 0) + 1) % 2 === 0) karteZeichnen(); }
   linienZeichnen();
@@ -2156,7 +2234,7 @@ function kameraUpdate(dt) {
 }
 
 // ----- Grafikstufen -----
-const GRAFIK = {hoch: {name: "Hoch", pr: 1.5, nebel: 560, kontur: true}, mittel: {name: "Mittel", pr: 1.1, nebel: 470, kontur: true}, leicht: {name: "Leicht", pr: .8, nebel: 360, kontur: false}};
+const GRAFIK = {hoch: {name: "Hoch", pr: 1.5, nebel: 560, kontur: true, schatten: true, wiese: true}, mittel: {name: "Mittel", pr: 1.1, nebel: 470, kontur: true, schatten: false, wiese: true}, leicht: {name: "Leicht", pr: .8, nebel: 360, kontur: false, schatten: false, wiese: false}};
 function grafikAnwenden() {
   const g = GRAFIK[vr.grafik] || GRAFIK.mittel;
   if (vr.renderer) vr.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, g.pr));
@@ -2164,6 +2242,18 @@ function grafikAnwenden() {
     vr.szene.fog.near = g.nebel * .28; vr.szene.fog.far = g.nebel; vr.kam.far = g.nebel + 60; vr.kam.updateProjectionMatrix();
     KONTUR.uniforms.nebelNah.value = g.nebel * .25; KONTUR.uniforms.nebelFern.value = g.nebel * .9;
     for (const o of vr.konturen) o.visible = g.kontur;
+    for (const m of vr.welt.wiese || []) m.visible = g.wiese;
+    // Echte Schatten nur bei „Hoch“ (kostet einen zweiten Durchgang)
+    if (vr.renderer && vr.renderer.shadowMap.enabled !== g.schatten) {
+      vr.renderer.shadowMap.enabled = g.schatten; vr.renderer.shadowMap.type = T.PCFSoftShadowMap; vr.sonne.castShadow = g.schatten;
+      vr.szene.traverse(o => {
+        if (!o.isMesh) return;
+        const kontur = o.material?.isShaderMaterial || o.material === KONTUR;
+        if (!kontur && !o.material?.isMeshBasicMaterial) { o.receiveShadow = g.schatten; o.castShadow = g.schatten && !o.userData.keinSchatten; }
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true);
+      });
+      if (vr.auto3d?.schatten) vr.auto3d.schatten.visible = !g.schatten;
+    }
   }
 }
 
