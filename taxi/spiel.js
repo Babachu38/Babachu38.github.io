@@ -2569,21 +2569,110 @@ function linienZeichnen() {
   }
 }
 
-// ----- Controller (Xbox / PlayStation, Standard-Belegung der Gamepad-API) -----
-const PAD = {gp: null, jetzt: [], alt: [], achsen: [0, 0, 0, 0], trigger: [0, 0], art: "xbox", aktiv: false, navT: 0};
-const KN = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, HOCH: 12, RUNTER: 13, LINKS: 14, RECHTS: 15};
-function padUpdate() {
-  PAD.alt = PAD.jetzt; PAD.jetzt = []; PAD.gp = null;
-  let liste = []; try { liste = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch {}
-  for (const g of liste) if (g && g.connected) { PAD.gp = g; break; }
-  const g = PAD.gp; if (!g) { PAD.achsen = [0, 0, 0, 0]; PAD.trigger = [0, 0]; return; }
-  for (let i = 0; i < g.buttons.length; i++) PAD.jetzt[i] = !!(g.buttons[i].pressed || g.buttons[i].value > .5);
-  PAD.trigger = [g.buttons[6]?.value || 0, g.buttons[7]?.value || 0];
-  const tz = v => Math.abs(v) < .2 ? 0 : (v - Math.sign(v) * .2) / .8;   // tote Zone gegen Driften der Sticks
-  PAD.achsen = [tz(g.axes[0] || 0), tz(g.axes[1] || 0), tz(g.axes[2] || 0), tz(g.axes[3] || 0)];
-  PAD.art = /xbox|045e|xinput/i.test(g.id) ? "xbox" : /054c|playstation|dualshock|dualsense|sony|wireless controller/i.test(g.id) ? "ps" : "xbox";   // Sony-Controller melden sich oft nur als „Wireless Controller“
-  if (PAD.jetzt.some(Boolean) || PAD.achsen.some(Boolean)) { if (!PAD.aktiv) { PAD.aktiv = true; document.body.classList.add("pad"); } }
+// ----- Controller (Xbox / PlayStation) -----
+// Browser melden einen Controller erst nach dem ersten Knopfdruck. Wir lesen alle Slots, nehmen den, der sich zuletzt gerührt hat,
+// und übersetzen Controller ohne Standard-Belegung (z. B. DualShock/DualSense in Firefox, Xbox unter Linux) selbst.
+const PAD = {gp: null, idx: -1, jetzt: [], alt: [], achsen: [0, 0, 0, 0], trigger: [0, 0], art: "xbox", aktiv: false, navT: 0, belegung: "", name: "", zahl: 0, gemeldet: new Set()};
+const KN = {A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, HOCH: 12, RUNTER: 13, LINKS: 14, RECHTS: 15, HOME: 16};
+const padSony = id => /054c|playstation|dualshock|dualsense|sony|wireless controller|ps[345]/i.test(id);
+const padXbox = id => /xbox|045e|xinput|x-box|microsoft/i.test(id);
+function padHut(v) {   // Steuerkreuz als „Hat“-Achse (Firefox): −1 oben … 1 oben-links, Ruhe ≈ 1,29
+  if (v == null || Math.abs(v) > 1.05) return [false, false, false, false];
+  const k = Math.round((v + 1) / (2 / 7)) & 7;   // 0 oben, 1 oben-rechts, 2 rechts … 7 oben-links
+  return [k === 7 || k === 0 || k === 1, k >= 3 && k <= 5, k >= 5 && k <= 7, k >= 1 && k <= 3];   // hoch, runter, links, rechts
 }
+function padRoh(g) {   // → {b: 17 Knöpfe in Standard-Reihenfolge, w: Trigger-Werte, a: 4 Stick-Achsen}
+  const B = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), V = i => g.buttons[i]?.value || (B(i) ? 1 : 0), A = i => g.axes[i] || 0;
+  if (g.mapping === "standard" || g.buttons.length >= 17 && g.axes.length === 4) {
+    const b = []; for (let i = 0; i < 17; i++) b[i] = B(i);
+    return {b, w: [V(6), V(7)], a: [A(0), A(1), A(2), A(3)], belegung: "standard"};
+  }
+  const tr = i => g.axes.length > i ? Math.max(0, (A(i) + 1) / 2) : 0;
+  if (padSony(g.id)) {   // DualShock 4 / DualSense ohne Standard-Belegung: □ ✕ ○ △ L1 R1 L2 R2 Share Options L3 R3 PS Touchpad
+    const h = g.axes.length > 9 ? padHut(A(9)) : [false, false, false, false];
+    const lt = Math.max(V(6), g.axes.length > 5 ? tr(3) : 0), rt = Math.max(V(7), g.axes.length > 5 ? tr(4) : 0);
+    return {b: [B(1), B(2), B(0), B(3), B(4), B(5), lt > .5, rt > .5, B(8), B(9), B(10), B(11), h[0], h[1], h[2], h[3], B(12)], w: [lt, rt], a: [A(0), A(1), A(2), A(g.axes.length > 5 ? 5 : 3)], belegung: "sony"};
+  }
+  if (g.axes.length >= 6 && g.buttons.length <= 11) {   // Xbox-Belegung unter Linux (xpad): A B X Y LB RB Back Start Guide LS RS, Achsen LX LY LT RX RY RT (DX DY)
+    const dx = A(6), dy = A(7), lt = tr(2), rt = tr(5);
+    return {b: [B(0), B(1), B(2), B(3), B(4), B(5), lt > .5, rt > .5, B(6), B(7), B(9), B(10), dy < -.5, dy > .5, dx < -.5, dx > .5, B(8)], w: [lt, rt], a: [A(0), A(1), A(3), A(4)], belegung: "xpad"};
+  }
+  const b = []; for (let i = 0; i < 17; i++) b[i] = B(i);   // unbekannt: so nehmen, wie er kommt
+  if (g.axes.length > 9) { const h = padHut(A(9)); if (h.some(Boolean)) [b[12], b[13], b[14], b[15]] = h; }
+  return {b, w: [V(6), V(7)], a: [A(0), A(1), A(2), A(3)], belegung: "frei"};
+}
+function padRuehrt(r) { return r.b.some(Boolean) || r.a.some(v => Math.abs(v) > .5) || r.w.some(v => v > .5); }
+function padUpdate() {
+  PAD.alt = PAD.jetzt; PAD.jetzt = [];
+  let liste = []; try { liste = navigator.getGamepads ? [...navigator.getGamepads()].filter(g => g && g.connected !== false) : []; } catch {}
+  PAD.zahl = liste.length;
+  const stEl = document.getElementById("vrPadStatus"); if (stEl && stEl.offsetParent) { const st = padStatusText(); if (stEl.textContent !== st.text) { stEl.textContent = st.text; stEl.classList.toggle("ok", st.ok); } }
+  let g = liste.find(x => x.index === PAD.idx) || null, r = g ? padRoh(g) : null;
+  if (!r || !padRuehrt(r)) for (const x of liste) {   // ein anderer Controller rührt sich → zu dem wechseln (Phantom-Geräte von Tastaturen/Treibern liegen oft auf Slot 0)
+    if (x === g) continue; const rx = padRoh(x);
+    const wert = q => q ? (q.mapping === "standard" ? 2 : 0) + (q.buttons.length >= 10 ? 1 : 0) : -1;   // ruhig: lieber ein richtiges Gamepad als ein Phantom-Gerät
+    if (padRuehrt(rx) || !g || (!padRuehrt(r) && wert(x) > wert(g))) { g = x; r = rx; if (padRuehrt(rx)) break; }
+  }
+  if (g && g.index !== PAD.idx && (padRuehrt(r) || !liste.some(x => x.index === PAD.idx))) PAD.idx = g.index;
+  if (g && padRuehrt(r) && !PAD.gemeldet.has(g.id)) { PAD.gemeldet.add(g.id); if (typeof meldungZeigen === "function" && vr.zustand) meldungZeigen(`🎮 Controller erkannt: <b>${esc(padName(g.id))}</b>`, "gruen"); }
+  PAD.gp = g;
+  if (!g) { PAD.achsen = [0, 0, 0, 0]; PAD.trigger = [0, 0]; PAD.name = ""; return; }
+  PAD.belegung = r.belegung; PAD.name = g.id;
+  for (let i = 0; i < 17; i++) PAD.jetzt[i] = !!r.b[i];
+  PAD.trigger = [r.w[0], r.w[1]];
+  const tz = v => Math.abs(v) < .2 ? 0 : (v - Math.sign(v) * .2) / .8;   // tote Zone gegen Driften der Sticks
+  PAD.achsen = r.a.map(tz);
+  PAD.art = padXbox(g.id) ? "xbox" : padSony(g.id) || r.belegung === "sony" ? "ps" : "xbox";
+  if (PAD.jetzt.some(Boolean) || PAD.achsen.some(Boolean)) { if (!PAD.aktiv) { PAD.aktiv = true; document.body.classList.add("pad"); } }
+  if (PAD.test) padTestZeichnen(g, r);
+}
+function padName(id) {
+  if (/dualsense|0ce6|0df2/i.test(id)) return "PlayStation-Controller (DualSense)";
+  if (padSony(id)) return "PlayStation-Controller";
+  if (padXbox(id)) return "Xbox-Controller";
+  return id.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Controller";
+}
+function padStatusText() {
+  if (!("getGamepads" in navigator)) return {ok: false, text: "Dieser Browser unterstützt keine Controller. Nimm Chrome, Edge oder Firefox."};
+  if (PAD.gp) return {ok: true, text: `🎮 ${padName(PAD.gp.id)} verbunden${PAD.belegung !== "standard" ? " (angepasste Belegung)" : ""}`};
+  return {ok: false, text: "🎮 Kein Controller erkannt – verbinden und einen Knopf drücken (Browser zeigen Controller erst nach einem Knopfdruck)."};
+}
+// Controller-Test: zeigt live, welche Knöpfe und Achsen ankommen
+function padTestOeffnen() {
+  let el = document.getElementById("padTest");
+  if (!el) {
+    el = document.createElement("div"); el.id = "padTest"; el.className = "pad-test";
+    const kn = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS", "HOCH", "RUNTER", "LINKS", "RECHTS", "HOME"];
+    el.innerHTML = `<div class="pad-test-box"><h2>🎮 Controller-Test</h2><p class="pt-status"></p>
+      <div class="pt-knoepfe">${kn.map((k, i) => `<span data-i="${i}" data-k="${k}">${k}</span>`).join("")}</div>
+      <div class="pt-sticks"><div class="pt-stick"><i data-s="0"></i></div><div class="pt-stick"><i data-s="1"></i></div><div class="pt-trig"><b data-t="0"></b><small>LT</small></div><div class="pt-trig"><b data-t="1"></b><small>RT</small></div></div>
+      <p class="pt-roh"></p>
+      <details><summary>Klappt nicht?</summary><ul>
+        <li>Nach dem Verbinden <b>einen Knopf drücken</b> – vorher meldet der Browser den Controller nicht.</li>
+        <li>Läuft <b>Steam</b> im Hintergrund, kann Steam-Input den Controller abfangen: Steam schließen oder in Steam für Nicht-Steam-Spiele ausschalten.</li>
+        <li>Programme wie DS4Windows erzeugen einen zweiten, virtuellen Controller – das Spiel nimmt jetzt automatisch den, der sich bewegt.</li>
+        <li>Über USB-Kabel probieren; bei Bluetooth den Controller einmal neu koppeln.</li>
+        <li>PlayStation-Controller am Mac/PC: Chrome oder Edge funktionieren am zuverlässigsten.</li>
+      </ul></details>
+      <div class="vr-knoepfe"><button type="button" class="vr-los" data-pt="zu">Fertig</button></div></div>`;
+    el.addEventListener("click", e => { if (e.target.closest("[data-pt=zu]") || e.target === el) padTestSchliessen(); });
+    document.body.appendChild(el);
+  }
+  el.querySelectorAll(".pt-knoepfe span").forEach(s => { const k = s.dataset.k; s.textContent = k === "HOME" ? "⌂" : (TASTEN_SYMBOL[k]?.[PAD.art === "ps" ? 1 : 0] || k); });
+  el.hidden = false; PAD.test = true; PAD.testZu = 0; padTestZeichnen(PAD.gp, PAD.gp ? padRoh(PAD.gp) : null);
+}
+function padTestSchliessen() { const el = document.getElementById("padTest"); if (el) el.hidden = true; PAD.test = false; }
+function padTestZeichnen(g, r) {
+  const el = document.getElementById("padTest"); if (!el || el.hidden) return;
+  const st = padStatusText(); el.querySelector(".pt-status").textContent = st.text; el.querySelector(".pt-status").classList.toggle("ok", st.ok);
+  el.querySelectorAll(".pt-knoepfe span").forEach(s => s.classList.toggle("an", !!r?.b[+s.dataset.i]));
+  el.querySelectorAll(".pt-stick i").forEach(s => { const k = +s.dataset.s * 2, x = r?.a[k] || 0, y = r?.a[k + 1] || 0; s.style.transform = `translate(${x * 26}px,${y * 26}px)`; });
+  el.querySelectorAll(".pt-trig b").forEach(s => { s.style.height = Math.round((r?.w[+s.dataset.t] || 0) * 100) + "%"; });
+  el.querySelector(".pt-roh").textContent = g ? `${g.id} · Belegung: ${r.belegung} · ${g.buttons.length} Knöpfe, ${g.axes.length} Achsen · Slot ${g.index}${PAD.zahl > 1 ? ` · ${PAD.zahl} Geräte gefunden` : ""}` : "";
+  if (r && r.b[1] && r.b[9]) { if ((PAD.testZu += 1) > 40) padTestSchliessen(); } else PAD.testZu = 0;   // B + Start gedrückt halten schließt
+}
+window.addEventListener("gamepadconnected", e => { if (PAD.idx < 0 || !PAD.gp) PAD.idx = e.gamepad.index; });
+window.addEventListener("gamepaddisconnected", e => { if (e.gamepad.index === PAD.idx) { PAD.idx = -1; if (typeof meldungZeigen === "function" && vr.zustand === "spiel") meldungZeigen("🎮 Controller getrennt", "rot"); } });
 const padDruck = i => !!PAD.jetzt[i] && !PAD.alt[i];
 const padHalt = i => !!PAD.jetzt[i];
 function padRumpeln(stark = .5, schwach = .3, ms = 120) { try { PAD.gp?.vibrationActuator?.playEffect?.("dual-rumble", {duration: ms, startDelay: 0, strongMagnitude: stark, weakMagnitude: schwach}); } catch {} }
@@ -2593,7 +2682,7 @@ const TASTEN_SYMBOL = {A: ["A", "✕", "Leertaste"], B: ["B", "○", "E"], X: ["
 function taste(k, tastatur) { const t = TASTEN_SYMBOL[k] || [k, k, k]; const pad = PAD.aktiv; const txt = pad ? (PAD.art === "ps" ? t[1] : t[0]) : (tastatur || t[2]); return `<span class="vr-taste ${pad ? PAD.art : "tast"} t-${k}">${esc(txt)}</span>`; }
 
 // ----- Eingabe -----
-const tasten = new Set(), touch = new Set();
+const tasten = new Set(), touch = new Set(), tastenNeu = new Set();   // tastenNeu: kurz angetippte Tasten gehen nicht verloren
 function eingabeLesen() {
   const t = k => tasten.has(k), ax = PAD.achsen, tr = PAD.trigger;
   const links = t("ArrowLeft") || t("KeyA") || touch.has("links"), rechts = t("ArrowRight") || t("KeyD") || touch.has("rechts");
@@ -2618,7 +2707,7 @@ function tasteRunter(e) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) e.preventDefault();
     if (e.code === "Escape" || e.code === "KeyP") { pause(true); return; }
     if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(true); }
-    tasten.add(e.code); return;
+    tasten.add(e.code); if (!e.repeat) tastenNeu.add(e.code); return;
   }
   if (e.code === "KeyF" && vr.modus === "kampf" && vr.zustand === "spiel" && !e.repeat) { window.KAMPF?.aussteigen(); return; }
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && vr.zustand === "spiel") e.preventDefault();
@@ -2936,9 +3025,10 @@ function menueZeigen(art, daten = {}) {
         <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
       <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
+      <p class="vr-pad-status" id="vrPadStatus"></p><button type="button" class="vr-grau vr-pad-knopf" data-vr="padtest">🎮 Controller testen</button>
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Schicht starten 🚕</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button>` : ""}${ohneUhr() ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}<button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}<button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}<button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
   } else if (art === "ende") {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
@@ -2952,7 +3042,7 @@ function menueAktualisieren() { if (vr.menueArt === "start" && vr.zustand === "m
 // Straßenkampf liegt in einer eigenen Datei und wird erst geladen, wenn man ihn spielt
 function kampfLaden() {
   return window.KAMPF ? Promise.resolve() : new Promise((ok, fehler) => {
-    const sc = document.createElement("script"); sc.src = `taxi/kampf.js${V ? "?v=" + V : ""}`; sc.onload = () => window.KAMPF ? ok() : fehler(new Error("kampf")); sc.onerror = fehler; document.body.appendChild(sc);
+    const sc = document.createElement("script"); const v = V || (document.querySelector('script[src*="taxi/spiel.js"]')?.src.split("v=")[1] || ""); sc.src = `taxi/kampf.js${v ? "?v=" + v : ""}`; sc.onload = () => window.KAMPF ? ok() : fehler(new Error("kampf")); sc.onerror = fehler; document.body.appendChild(sc);
   });
 }
 function spielStarten() {
@@ -3037,6 +3127,8 @@ async function taxiStarten() {
     else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); menueZeigen("start"); musikSpielen(true); }
     else if (was === "kampfskills") window.KAMPF?.menue("skills");
     else if (was === "kampfhilfe") window.KAMPF?.menue("hilfe");
+    else if (was === "kombos") window.KAMPF?.menue("kombos");
+    else if (was === "padtest") padTestOeffnen();
     else if (was === "fae") faehigkeitAusloesen();
     else if (was === "karte") { vr.zustand = "karte"; menueZeigen("karte"); }
     else if (was === "tp") teleport(b.dataset.ort);
@@ -3077,7 +3169,7 @@ async function taxiStarten() {
 }
 // ----- Menüs mit dem Controller bedienen: Steuerkreuz/Stick wählt, A bestätigt, B zurück -----
 function padMenue() {
-  if (!PAD.gp) return;
+  if (!PAD.gp || PAD.test) return;
   const boxen = [...document.querySelectorAll("#kampfMenue:not([hidden]), #vrMenue:not([hidden])")]; const box = boxen[boxen.length - 1]; if (!box) return;
   const ziele = [...box.querySelectorAll("button:not([disabled]), a.vr-grau, a.vr-los, [data-pad]")].filter(e => e.offsetParent !== null);
   if (!ziele.length) return;

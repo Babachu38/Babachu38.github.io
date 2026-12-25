@@ -289,3 +289,47 @@ body.kampf-heat-aktion .kh-spieler,body.kampf-heat-aktion .kh-stile,body.kampf-h
 .kampf-hilfe{width:min(720px,96vw)!important}
 @media (max-width:720px){.kh-baum-rahmen{grid-template-columns:1fr}.kh-steuer{grid-template-columns:1fr}.kh-banner b{font-size:40px}.kh-banner.boss b,.kh-banner.ko b{font-size:52px}.kh-name{font-size:20px}.kh-stile{top:130px}}
 @media (prefers-reduced-motion:reduce){.kh-comic,.kh-banner.an,.kh-heatname.an,.kh-knoten.kaufbar{animation-duration:.01s}}
+/* Controller-Status und Controller-Test */
+.vr-pad-status{margin:.8rem 0 .3rem;font-size:.85rem;color:#ffb347;font-weight:700}.vr-pad-status.ok{color:var(--gruen,#3ddc84)}
+.vr-pad-knopf{font-size:.8rem;padding:.35rem .8rem}
+.pad-test{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,8,20,.72);backdrop-filter:blur(3px)}.pad-test[hidden]{display:none}
+.pad-test-box{background:#fff8e7;color:#1b1430;border:4px solid #1b1430;box-shadow:8px 8px 0 #1b1430;padding:1.2rem 1.4rem;max-width:min(560px,94vw);max-height:92vh;overflow:auto;transform:rotate(-.6deg)}
+.pad-test-box h2{margin:0 0 .4rem;font-family:"Bangers",Impact,sans-serif;font-size:2rem;letter-spacing:.04em;color:#ff2d78;text-shadow:2px 2px 0 #1b1430}
+.pt-status{font-weight:800;color:#c0392b;margin:.2rem 0 .7rem}.pt-status.ok{color:#1e9e57}
+.pt-knoepfe{display:flex;flex-wrap:wrap;gap:.35rem}.pt-knoepfe span{min-width:2.6rem;text-align:center;padding:.35rem .4rem;border:2px solid #1b1430;background:#e8e0d0;font-weight:800;font-size:.8rem;transition:transform .05s}
+.pt-knoepfe span.an{background:#ffd23f;transform:translateY(2px) scale(1.08);box-shadow:0 0 0 3px #ff2d78}
+.pt-sticks{display:flex;gap:1rem;align-items:center;margin:1rem 0 .4rem}.pt-stick{width:70px;height:70px;border-radius:50%;border:3px solid #1b1430;background:#e8e0d0;display:grid;place-items:center}
+.pt-stick i{width:18px;height:18px;border-radius:50%;background:#ff2d78;border:2px solid #1b1430}.pt-trig{width:22px;height:70px;border:3px solid #1b1430;background:#e8e0d0;position:relative;display:flex;align-items:flex-end}
+.pt-trig b{display:block;width:100%;background:#4fb0ff;height:0}.pt-trig small{position:absolute;bottom:-1.2rem;left:50%;transform:translateX(-50%);font-size:.7rem;font-weight:800}
+.pt-roh{font-size:.7rem;color:#6b6278;word-break:break-all;margin:1.2rem 0 .4rem}.pad-test details{font-size:.82rem;margin:.4rem 0}.pad-test summary{cursor:pointer;font-weight:800}.pad-test li{margin:.25rem 0}
+/* Straßenkampf: Kombo-Effekte */
+.kh-speed{position:fixed;inset:-15%;pointer-events:none;opacity:0;transition:opacity .1s;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 3.6deg,rgba(255,255,255,.7) 4deg 4.5deg,rgba(255,255,255,0) 5deg 8deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 30%,#000 68%);mask:radial-gradient(circle at 50% 50%,transparent 30%,#000 68%);animation:khSpeed .24s steps(3) infinite}
+.kh-speed.an{opacity:.8}
+@keyframes khSpeed{to{transform:rotate(8deg)}}
+.kh-blitz{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
+.kh-blitz.an{animation:khBlitz .2s ease-out}
+@keyframes khBlitz{0%{opacity:.85;background:#fff}35%{opacity:.4;background:#000}100%{opacity:0;background:#000}}
+.kh-kombo{position:absolute;right:28px;top:48%;text-align:right;opacity:0;transform:scale(.6) rotate(-7deg);transform-origin:100% 50%;transition:opacity .15s,transform .2s cubic-bezier(.2,1.6,.4,1)}
+.kh-kombo.an{opacity:1;transform:scale(1) rotate(-7deg)}
+.kh-kombo b{display:block;font:italic 900 72px/.9 system-ui;color:var(--gelb);-webkit-text-stroke:4px var(--tinte);paint-order:stroke;text-shadow:5px 5px 0 var(--pink)}
+.kh-kombo small{display:block;font:900 16px system-ui;letter-spacing:.2em;color:#fff;text-shadow:2px 2px 0 var(--tinte)}
+.kh-kombo em{display:block;font:italic 900 24px system-ui;color:var(--pink);-webkit-text-stroke:2px var(--tinte);paint-order:stroke;font-style:italic}
+.kh-kombo.puls b{animation:khPuls .14s ease-out}
+@keyframes khPuls{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.kh-kname{position:absolute;left:50%;top:19%;opacity:0;white-space:nowrap;font:italic 900 46px/1 system-ui;color:#fff;-webkit-text-stroke:4px var(--tinte);paint-order:stroke;text-shadow:5px 5px 0 var(--f,var(--gelb));letter-spacing:.03em}
+.kh-kname.an{animation:khKName 1.2s cubic-bezier(.2,1.3,.4,1) forwards}
+@keyframes khKName{0%{opacity:0;transform:translate(-50%,0) skewX(-12deg) scale(2.2)}12%{opacity:1;transform:translate(-50%,0) skewX(-12deg) scale(.92)}20%{transform:translate(-50%,0) skewX(-12deg) scale(1)}75%{opacity:1;transform:translate(-50%,0) skewX(-12deg) scale(1)}100%{opacity:0;transform:translate(-30%,0) skewX(-12deg) scale(1)}}
+.kh-comic.gefahr{color:#ff3b30;font-size:30px;-webkit-text-stroke:3px #fff;text-shadow:3px 3px 0 var(--tinte)}
+.kh-eleiste.vet{width:70px;left:-35px;border-color:#ffd23f}.kh-eleiste.vet i{background:#c9a227}
+/* Kombo-Liste */
+.kampf-kombos{width:min(780px,97vw)!important;box-shadow:10px 10px 0 var(--astfarbe)!important}
+.kampf-kombos h2{color:var(--astfarbe)!important}
+.kh-kliste{list-style:none;margin:8px 0;padding:0;max-height:52vh;overflow:auto;display:grid;gap:6px}
+.kh-kliste li{display:grid;grid-template-columns:minmax(150px,auto) 1fr;gap:12px;align-items:center;padding:6px 10px;background:rgba(255,255,255,.75);border:3px solid var(--tinte);box-shadow:3px 3px 0 var(--tinte)}
+.kh-kliste li.zu{opacity:.55;filter:grayscale(.7)}
+.kh-kliste .kl-ein{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.kh-kliste .kl-text b{display:block;font:italic 900 16px system-ui;color:var(--tinte)}
+.kh-kliste .kl-text small{display:block;font-size:12.5px;color:#3d3548;line-height:1.3}
+.kl-p{font-style:normal;font-weight:900;color:var(--pink);font-size:18px;margin:0 2px}
+.kl-h{font-style:normal;font-size:11px;font-weight:800;background:var(--tinte);color:#fff;padding:2px 5px;border-radius:3px}
+@media (max-width:600px){.kh-kliste li{grid-template-columns:1fr}.kh-kname{font-size:30px}.kh-kombo b{font-size:52px}}
