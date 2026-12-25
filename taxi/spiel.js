@@ -1236,6 +1236,7 @@ const P = {MAX: 38, BOOST_MAX: 52, MOTOR: 23, BREMSE: 36, RUECK: 13, GRIP: 9, DR
 function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0, grind: null, wallrun: null, wandSperre: 0, grindSperre: 0, dives: 0, diveCd: 0, dive: 0, wand: null, gasSperre: false, bremsSperre: false, lp: 0, pv: 0}; }
 // Dachhöhe an (x, z), wenn das Auto von oben kommt (Satteldach: First längs der Hausbreite)
 function dachHoehe(b, lx, lz) {
+  if (b.rampe) { const t = kl(.5 - lz / (2 * b.hz), 0, 1), r = b.rampe; return r.lo + (r.hi - r.lo) * (r.kurve !== 1 ? Math.pow(t, r.kurve) : t); }   // Parkour-Schanze: steigt nach vorn
   if (b.hf) {   // Wahrzeichen: gemessenes Höhenfeld (nächster Messpunkt)
     const i = Math.round(kl((lx / b.hx + 1) / 2, 0, 1) * (b.nu - 1)), j = Math.round(kl((lz / b.hz + 1) / 2, 0, 1) * (b.nv - 1));
     return b.hf[j * b.nu + i];
@@ -1257,13 +1258,13 @@ function grindLinie(pts, typ) {   // pts: [[x, z, y], ...]
   }
 }
 function grindSuchen(x, z, y) {
-  const Z = GRIND.Z, gx = Math.floor(x / Z), gz = Math.floor(z / Z); let best = null, bd = 1.5;
+  const Z = GRIND.Z, gx = Math.floor(x / Z), gz = Math.floor(z / Z); let best = null, bd = 2.6;
   for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
     const l = GRIND.gitter.get((gx + ox) + "|" + (gz + oz)); if (!l) continue;
     for (let k = 0; k < l.length; k += 2) {
       const L = GRIND.linien[l[k]], i = l[k + 1], [ax, az, ay] = L.pts[i], [bx, bz, by] = L.pts[i + 1], dx = bx - ax, dz = bz - az, ll = dx * dx + dz * dz || 1;
       const u = kl(((x - ax) * dx + (z - az) * dz) / ll, 0, 1), px = ax + dx * u, pz = az + dz * u, d = Math.hypot(x - px, z - pz), ly = ay + (by - ay) * u;
-      if (d < bd && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
+      if (d < bd && d < (L.weit ? 2.6 : 1.5) && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
     }
   }
   return best;
@@ -1629,6 +1630,7 @@ const MODI = {
   lang: {name: "Lange Schicht", zeit: 180, icon: "🌆", text: "3 Minuten Startzeit – genug für die weiten Fahrten nach WHO oder zur Morgenstelle."},
   marathon: {name: "Nachtschicht", zeit: 420, icon: "🌙", text: "7 Minuten Startzeit für richtig viele Fahrgäste am Stück."},
   frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."},
+  parkour: {name: "Parkour", zeit: null, icon: "🏁", text: "Level hoch über Tübingen: schwebende Plattformen, Schanzen, Grind-Schienen, Surf-Rampen wie in den CS-Surf-Maps und LKW-Konvois wie in Clustertruck. Erreich das Ziel so schnell wie möglich – Medaillen bringen Sternenstaub."},
   kampf: {name: "Straßenkampf", zeit: null, icon: "🥊", text: "Zu Fuß als Katze durch Tübingen: Straßenschlägereien mit Kombos, drei Kampfstilen, Heat-Aktionen, Bossen und einem Skilltree. Am besten mit Controller (Xbox oder PlayStation). Der Volvo steht bereit – einsteigen mit △/Y oder F."}
 };
 const ohneUhr = () => MODI[vr.modus]?.zeit == null;   // Freie Fahrt und Straßenkampf laufen ohne Uhr
@@ -2479,6 +2481,7 @@ function staubUpdate(dt) {
 // ----- Springen: immer Doppelsprung, mit Dreifachsprung-Fähigkeit ein dritter -----
 function springen() {
   const a = vr.auto; if (vr.zustand !== "spiel" || vr.platsch || vr.fokus) return;
+  if (a.surf) { window.PARKOUR?.surfSprung(); return; }   // von der Surf-Rampe abstoßen
   const drei = vr.fae?.id === "sprung", max = drei ? 3 : 2, kraft = drei ? 1.12 : 1;
   a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
   if (a.wallrun) {   // Absprung von der Wand beim Wallrun
@@ -2714,8 +2717,8 @@ function padFahren() {
   if (padDruck(KN.RB)) faehigkeitAusloesen();
   if (padDruck(KN.B)) { tonEffekt("hupe"); if (Math.random() < .3) setTimeout(() => tonEffekt("miau"), 250); }
   if (padDruck(KN.HOCH)) vr.kamNah = !vr.kamNah;
-  if (padDruck(KN.BACK) && ohneUhr()) karteUmschalten();
-  if (padDruck(KN.Y) && vr.modus === "kampf") window.KAMPF?.aussteigen();
+  if (padDruck(KN.BACK)) { if (vr.modus === "parkour") window.PARKOUR?.zumCheckpoint(); else if (ohneUhr()) karteUmschalten(); }
+  if (padDruck(KN.Y)) { if (vr.modus === "kampf") window.KAMPF?.aussteigen(); else if (vr.modus === "parkour") window.PARKOUR?.neustart(); }
   if (padDruck(KN.START)) pause(true);
 }
 function tasteRunter(e) {
@@ -2734,6 +2737,7 @@ function tasteRunter(e) {
   if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(vr.zustand !== "laden"); }
   if (e.code === "KeyN") { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(vr.zustand !== "laden"); menueAktualisieren(); }
   if (e.code === "KeyR" && vr.zustand === "spiel") zuruecksetzen();
+  if (e.code === "Backspace" && vr.zustand === "spiel" && vr.modus === "parkour") { e.preventDefault(); window.PARKOUR?.neustart(); }
   if (e.code === "KeyC") vr.kamNah = !vr.kamNah;
   if (e.code === "KeyE" && !e.repeat) faehigkeitAusloesen();
   if ((e.code === "Space" || e.code === "KeyQ" || e.code === "KeyF" || e.code === "KeyJ") && !e.repeat) springen();
@@ -2741,7 +2745,7 @@ function tasteRunter(e) {
   tasten.add(e.code);
 }
 const tasteHoch = e => tasten.delete(e.code);
-function zuruecksetzen() { const a = vr.auto, s = a.sicher; Object.assign(a, autoNeu(s.x, s.z, s.th)); a.sicher = s; vr.kamPos = null; vr.kamTh = null; }
+function zuruecksetzen() { if (vr.modus === "parkour" && window.PARKOUR?.aktiv) return window.PARKOUR.zumCheckpoint(); const a = vr.auto, s = a.sicher; Object.assign(a, autoNeu(s.x, s.z, s.th)); a.sicher = s; vr.kamPos = null; vr.kamTh = null; }
 
 // ----- Schleife -----
 const leistung = {dt: [], stufe: 1, takt: 0};
@@ -2774,7 +2778,7 @@ function schleife(jetzt) {
       if (a.dive > 0) a.dive = Math.max(0, a.dive - dtAuto);
       a.diveCd = Math.max(0, (a.diveCd || 0) - dtAuto); if (a.boden) a.dives = 0; vr.boostAlt = !!vr.ein.boost;
       const n = Math.ceil(dtAuto / (1 / 120));
-      for (let i = 0; i < n; i++) physikSchritt(a, vr.ein, dtAuto / n, ereignis, fx_);
+      for (let i = 0; i < n; i++) { if (vr.modus === "parkour" && window.PARKOUR?.schritt(a, vr.ein, dtAuto / n)) continue; physikSchritt(a, vr.ein, dtAuto / n, ereignis, fx_); }
     }
     // Verlauf für den Zeitsprung
     vr.verlaufT = (vr.verlaufT || 0) + echt;
@@ -2798,7 +2802,9 @@ function schleife(jetzt) {
     }
     if (!ohneUhr()) vr.zeit -= dt;
     vr.fahrzeit = (vr.fahrzeit || 0) + echt;
-    if (vr.modus !== "kampf") { fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); } passantenUpdate(dt); gaesteAnimieren(dt);
+    if (vr.modus === "parkour") window.PARKOUR?.update(echt);
+    else if (vr.modus !== "kampf") { fahrgaesteUpdate(dt, vr.uhr); fahrtUpdate(dt); }
+    passantenUpdate(dt); gaesteAnimieren(dt);
     if (!ohneUhr() && vr.zeit <= 0) spielEnde();
   }
   if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); staubUpdate(dt); }
@@ -2877,7 +2883,7 @@ function autoZeichnen(dt) {
   const hv = bodenFuer(a, a.x + fx * 1.6, a.z + fz * 1.6), hh = bodenFuer(a, a.x - fx * 1.6, a.z - fz * 1.6);
   const hl = bodenFuer(a, a.x - fz * .9, a.z + fx * .9), hr = bodenFuer(a, a.x + fz * .9, a.z - fx * .9);
   if (a.boden && Math.abs(m.pitch || 0) > Math.PI) m.pitch -= Math.round(m.pitch / (2 * Math.PI)) * 2 * Math.PI;
-  const pitchZiel = a.grind ? 0 : a.wand ? Math.PI / 2 : a.dive > 0 ? (a.lp || 0) + .2 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.wallrun ? a.wallrun.seite * Math.PI / 2 : a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
+  const pitchZiel = a.surf ? a.surfPitch || 0 : a.grind ? 0 : a.wand ? Math.PI / 2 : a.dive > 0 ? (a.lp || 0) + .2 : a.boden ? Math.atan2(hv - hh, 3.2) : (a.lp || 0) + kl(a.vy * .02, -.35, .35), rollZiel = a.surf ? a.surfRoll || 0 : a.wallrun ? a.wallrun.seite * Math.PI / 2 : a.boden && !a.wand ? Math.atan2(hl - hr, 1.8) : 0;
   const vR = a.vx * Math.cos(a.th) - a.vz * Math.sin(a.th);
   m.pitch = lerp(m.pitch || 0, pitchZiel, Math.min(1, (a.boden ? 12 : 22) * dt)); m.roll = lerp(m.roll || 0, rollZiel + (a.wallrun ? 0 : kl(vR * .012, -.12, .12)), Math.min(1, (a.wallrun ? 14 : 8) * dt));
   m.g.rotation.order = "YXZ"; m.g.rotation.set(m.pitch, a.th, -m.roll + (a.dive > 0 ? (1 - a.dive / .75) * Math.PI * 2 : 0));
@@ -3043,9 +3049,9 @@ function menueZeigen(art, daten = {}) {
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
       <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
       <p class="vr-pad-status" id="vrPadStatus"></p><button type="button" class="vr-grau vr-pad-knopf" data-vr="padtest">🎮 Controller testen</button>
-      <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Schicht starten 🚕</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
+      <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">${modus === "parkour" ? "Level wählen 🏁" : modus === "kampf" ? "Losziehen 🥊" : "Schicht starten 🚕"}</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}<button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}<button type="button" class="vr-grau" data-vr="start">Neu starten</button>${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}${window.PARKOUR?.aktiv && vr.modus === "parkour" ? `<button type="button" class="vr-los" data-vr="pkcp">↺ Zum Checkpoint <small>(R)</small></button><button type="button" class="vr-grau" data-vr="pkneu">⟲ Level neu starten</button><button type="button" class="vr-grau" data-vr="pkauswahl">🏁 Level-Auswahl</button>` : ""}<button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() && vr.modus !== "parkour" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}${vr.modus !== "parkour" ? `<button type="button" class="vr-grau" data-vr="start">Neu starten</button>` : ""}${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
   } else if (art === "ende") {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
@@ -3057,6 +3063,11 @@ function menueZeigen(art, daten = {}) {
 }
 function menueAktualisieren() { if (vr.menueArt === "start" && vr.zustand === "menue") menueZeigen("start"); }
 // Straßenkampf liegt in einer eigenen Datei und wird erst geladen, wenn man ihn spielt
+function parkourLaden() {
+  return window.PARKOUR ? Promise.resolve() : new Promise((ok, fehler) => {
+    const sc = document.createElement("script"); const v = V || (document.querySelector('script[src*="taxi/spiel.js"]')?.src.split("v=")[1] || ""); sc.src = `taxi/parkour.js${v ? "?v=" + v : ""}`; sc.onload = () => window.PARKOUR ? ok() : fehler(new Error("parkour")); sc.onerror = fehler; document.body.appendChild(sc);
+  });
+}
 function kampfLaden() {
   return window.KAMPF ? Promise.resolve() : new Promise((ok, fehler) => {
     const sc = document.createElement("script"); const v = V || (document.querySelector('script[src*="taxi/spiel.js"]')?.src.split("v=")[1] || ""); sc.src = `taxi/kampf.js${v ? "?v=" + v : ""}`; sc.onload = () => window.KAMPF ? ok() : fehler(new Error("kampf")); sc.onerror = fehler; document.body.appendChild(sc);
@@ -3068,7 +3079,12 @@ function spielStarten() {
     kampfLaden().then(() => spielStarten()).catch(() => { if (b) { b.disabled = false; b.textContent = "Schicht starten 🚕"; } meldungZeigen("Der Straßenkampf konnte nicht geladen werden – prüf die Verbindung.", "rot"); });
     return;
   }
-  tonStart(); window.KAMPF?.beenden();
+  if ((vr.modusWahl || "arcade") === "parkour") {   // Parkour: erst ein Level wählen
+    if (!window.PARKOUR) { const b = document.querySelector('[data-vr="start"]'); if (b) { b.disabled = true; b.textContent = "Lädt Parkour …"; }
+      parkourLaden().then(() => spielStarten()).catch(() => { if (b) { b.disabled = false; b.textContent = "Level wählen 🏁"; } meldungZeigen("Der Parkour-Modus konnte nicht geladen werden – prüf die Verbindung.", "rot"); }); return; }
+    if (!vr.pkLevel) { window.PARKOUR.levelMenue(); return; }
+  }
+  tonStart(); window.KAMPF?.beenden(); window.PARKOUR?.beenden();
   const karte = gewaehlteKarte();
   vr.fae = karte ? {id: faehigkeitFuer(karte), karte, cd: 0} : null;
   const fk = $("#vrFae");
@@ -3090,8 +3106,8 @@ function spielStarten() {
   vr.zustand = "spiel"; $("#vrMenue").hidden = true; document.body.classList.remove("im-menue"); vr.menueArt = ""; document.activeElement?.blur?.(); document.body.classList.toggle("frei", ohneUhr());
   musikSpielen(true);
   const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" :  " · <b>Leertaste</b> springt (2×)";
-  if (vr.modus !== "kampf") meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
-  tonEffekt("miau"); if (vr.modus === "kampf") window.KAMPF.starten(); else setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
+  if (vr.modus !== "kampf" && vr.modus !== "parkour") meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
+  tonEffekt("miau"); if (vr.modus === "kampf") window.KAMPF.starten(); else if (vr.modus === "parkour") window.PARKOUR.starten(vr.pkLevel); else setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
 }
 function spielEnde() {
   vr.zustand = "ende"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden();
@@ -3141,7 +3157,10 @@ async function taxiStarten() {
     if (b.hasAttribute("data-musik")) { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(true); menueZeigen("start"); return; }
     const was = b.dataset.vr;
     if (was === "start") spielStarten(); else if (was === "pause") pause(true); else if (was === "weiter") pause(false);
-    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); menueZeigen("start"); musikSpielen(true); }
+    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); window.PARKOUR?.beenden(); vr.pkLevel = null; menueZeigen("start"); musikSpielen(true); }
+    else if (was === "pkcp") { pause(false); window.PARKOUR?.zumCheckpoint(); }
+    else if (was === "pkneu") { pause(false); window.PARKOUR?.neustart(); }
+    else if (was === "pkauswahl") { vr.zustand = "menue"; window.PARKOUR?.levelMenue(); }
     else if (was === "kampfskills") window.KAMPF?.menue("skills");
     else if (was === "kampfhilfe") window.KAMPF?.menue("hilfe");
     else if (was === "kombos") window.KAMPF?.menue("kombos");
@@ -3181,7 +3200,11 @@ async function taxiStarten() {
     return;
   }
   lade.hidden = true;
+  // Direktstart aus der Seite (z. B. „3-Minuten-Fahrt“ oder „Straßenkampf“ in der Gacha-Navigation)
+  const direkt = UEBERGABE?.modus && MODI[UEBERGABE.modus] && Date.now() - (UEBERGABE.zeit || 0) < 180000 ? UEBERGABE.modus : null;
+  if (direkt) { vr.modusWahl = direkt; lsSet("vrModus", direkt); lsSet("vrUebergabe", {...UEBERGABE, modus: null}); }
   vr.zustand = "menue"; menueZeigen("start");
+  if (direkt) setTimeout(() => { if (vr.zustand === "menue" && vr.menueArt === "start") spielStarten(); }, 250);
   vr.raf = requestAnimationFrame(schleife);
 }
 // ----- Menüs mit dem Controller bedienen: Steuerkreuz/Stick wählt, A bestätigt, B zurück -----
@@ -3246,6 +3269,7 @@ function grosseKarte(box) {
   });
 }
 function karteUmschalten() {
+  if (vr.modus === "parkour" && vr.zustand === "spiel") return;   // im Parkour gibt es keine Teleport-Karte
   if (vr.zustand === "spiel") { vr.zustand = "karte"; menueZeigen("karte"); ton.ctx?.suspend?.(); }
   else if (vr.zustand === "karte") pause(false);
 }

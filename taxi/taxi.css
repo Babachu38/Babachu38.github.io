@@ -333,3 +333,32 @@ body.kampf-heat-aktion .kh-spieler,body.kampf-heat-aktion .kh-stile,body.kampf-h
 .kl-p{font-style:normal;font-weight:900;color:var(--pink);font-size:18px;margin:0 2px}
 .kl-h{font-style:normal;font-size:11px;font-weight:800;background:var(--tinte);color:#fff;padding:2px 5px;border-radius:3px}
 @media (max-width:600px){.kh-kliste li{grid-template-columns:1fr}.kh-kname{font-size:30px}.kh-kombo b{font-size:52px}}
+/* ===== Parkour ===== */
+body.parkour .vr-geld,body.parkour .vr-katzen,body.parkour #vrFahrt,body.parkour .vr-zeit{display:none!important}
+.pk-hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-family:system-ui}
+.pk-kopf{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;font:900 15px system-ui;color:#fff;text-shadow:2px 2px 0 #1b1430;white-space:nowrap}
+.pk-kopf b{font:italic 900 18px system-ui;color:#ffd23f}
+.pk-zeit{position:absolute;left:50%;top:34px;transform:translateX(-50%) skewX(-8deg);font:italic 900 46px/1 system-ui;color:#fff;-webkit-text-stroke:3px #1b1430;paint-order:stroke;text-shadow:4px 4px 0 #ff2e88;font-variant-numeric:tabular-nums}
+.pk-zeit[data-med="3"]{text-shadow:4px 4px 0 #ffd23f}.pk-zeit[data-med="2"]{text-shadow:4px 4px 0 #c0c8d0}.pk-zeit[data-med="1"]{text-shadow:4px 4px 0 #cd7f32}.pk-zeit[data-med="0"]{text-shadow:4px 4px 0 #6b6278}
+.pk-ziele{position:absolute;left:50%;top:88px;transform:translateX(-50%);display:flex;gap:8px;font:800 12px system-ui;white-space:nowrap}
+.pk-ziele span{background:rgba(27,20,48,.72);color:#fff;padding:3px 8px;border-radius:4px}.pk-ziele .pk-best{background:#ff2e88}
+.pk-count{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:italic 900 120px/1 system-ui;color:#ffd23f;-webkit-text-stroke:6px #1b1430;paint-order:stroke;text-shadow:8px 8px 0 #ff2e88;opacity:0}
+.pk-count.an{animation:pkCount .9s ease-out forwards}
+@keyframes pkCount{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}15%{opacity:1;transform:translate(-50%,-50%) scale(.9)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.pk-blitz{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:italic 900 34px system-ui;color:#fff;-webkit-text-stroke:3px #1b1430;paint-order:stroke;text-shadow:4px 4px 0 #4cc9f0;opacity:0;white-space:nowrap}
+.pk-blitz.an{animation:pkBlitz 1.6s ease-out forwards}
+@keyframes pkBlitz{0%{opacity:0;transform:translateX(-50%) scale(1.6)}10%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-14px)}}
+.pk-tipp{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);max-width:min(620px,90vw);background:#fff8e7;color:#1b1430;border:3px solid #1b1430;box-shadow:5px 5px 0 #1b1430;padding:9px 14px;font:700 14px/1.35 system-ui;text-align:center;opacity:0;transition:opacity .4s}
+.pk-tipp.an{opacity:1}
+.pk-auswahl{width:min(880px,97vw)!important}
+.pk-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+.pk-karte{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 12px 10px 54px;border:3px solid #1b1430;background:linear-gradient(135deg,var(--pkk) 0 38px,#fff8e7 38px);box-shadow:4px 4px 0 var(--pkf);text-align:left;cursor:pointer;font-family:system-ui;color:#1b1430;transition:transform .1s}
+.pk-karte:hover,.pk-karte.pad-fokus{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--pkf)}
+.pk-karte.zu{opacity:.5;cursor:not-allowed;filter:grayscale(.8)}
+.pk-nr{position:absolute;left:8px;top:8px;font:italic 900 28px system-ui;color:#fff;text-shadow:2px 2px 0 #1b1430}
+.pk-karte b{font:italic 900 17px system-ui}.pk-karte small{font-size:12px;color:#5d5470}
+.pk-sterne{font-style:normal;color:var(--pkf);letter-spacing:1px;font-size:13px}
+.pk-med{font:800 12px system-ui;margin-top:3px}
+.pk-zeiten{display:flex;justify-content:center;gap:10px;margin:6px 0 10px;font:800 14px system-ui}.pk-zeiten span{opacity:.45}.pk-zeiten span.ok{opacity:1}
+@media (max-width:600px){.pk-zeit{font-size:34px;top:30px}.pk-ziele{top:70px;font-size:10px}.pk-count{font-size:80px}}
+#vrMenue:not([hidden]) ~ .pk-hud{display:none}

@@ -149,6 +149,8 @@ const ERFOLGE = [
   {id: "taxiPfoten", s: "🐾", n: "Über den Dächern", t: "Sammle im Volvo-Taxi alle goldenen Pfoten über Tübingen.", ok: () => lsGet("vrPfotenAlle", false) === true},
   {id: "kampfSieg", s: "🥊", n: "Straßenkater", t: "Gewinne im Straßenkampf deine erste Schlägerei.", ok: () => lsGet("kampfErsterSieg", false) === true},
   {id: "kampfBosse", s: "👑", n: "Herr der Straßen", t: "Besiege im Straßenkampf alle vier Bosse von Tübingen.", ok: () => lsGet("kampfBosseAlle", false) === true},
+  {id: "parkourAlle", s: "🏁", n: "Himmelsstürmer", t: "Schaffe alle Parkour-Level im Volvo-Taxi.", ok: () => lsGet("pkAlle", false) === true},
+  {id: "parkourGold", s: "🥇", n: "Goldene Reifen", t: "Hol in jedem Parkour-Level die Goldmedaille.", ok: () => lsGet("pkGold", false) === true},
   {id: "meta40", s: "🏆", n: "Erfolgsjäger", t: "Schalte 40 Erfolge frei.", ok: k => k.frei >= 40}
 ];
 // Siegesserien (Kartenduell, Schach)

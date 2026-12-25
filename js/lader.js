@@ -71,7 +71,7 @@ document.addEventListener("click", async e => {
   try { menuZu(); } catch {}
   if (b.closest("#gacha")) try { gZu(); } catch {}
   try { await kspielLaden(); } catch { alert("Das Spiel konnte nicht geladen werden. Prüf deine Internetverbindung."); return; }
-  window.kspielOeffnen?.(b.dataset.kspiel);
+  window.kspielOeffnen?.(b.dataset.kspiel, {seite: b.dataset.anStart || null});
 }, true);
 // ---------- Fell der Katze (Skin aus dem Katzen-Store): Foto auf der Startseite + Voxel-Katze im Film ----------
 // Gilt nur, solange die passende Karte noch in der Sammlung ist.
@@ -231,9 +231,9 @@ async function bjStarten(art, code, einladen) {
 document.addEventListener("click", e => { if (e.target.closest("[data-blackjack]")) { e.preventDefault(); bjStarten(); } });
 // Volvo-Taxi: Tübingen – eigene Seite (taxi.html). Vorher gehen die legendären Karten und das Katzen-Fell mit.
 const VR_FELL_KARTE = {"ORIG:katze": "standard", ...Object.fromEntries(Object.values(KATZEN_FELLE).map(e => [e.karte, e.skin]))};
-async function vrStarten() {
+async function vrStarten(modus = null) {
   try { menuZu(); } catch {}
-  const daten = {zeit: Date.now(), skin: window.katzeSkin?.() || "standard", skins: [], karten: []};
+  const daten = {zeit: Date.now(), skin: window.katzeSkin?.() || "standard", skins: [], karten: [], modus};   // modus: direkt in diesen Modus starten (aus der Gacha-Navigation)
   try {
     await gLaden();
     const st = gStand();
@@ -243,7 +243,7 @@ async function vrStarten() {
   lsSet("vrUebergabe", daten);
   location.href = "taxi.html" + (LADER_V ? "?v=" + LADER_V : "");
 }
-document.addEventListener("click", e => { if (e.target.closest("[data-volvo]")) { e.preventDefault(); vrStarten(); } });
+document.addEventListener("click", e => { const b = e.target.closest("[data-volvo]"); if (b) { e.preventDefault(); vrStarten(b.dataset.volvo || null); } });
 // Sternenstaub aus dem Taxi gutschreiben (die Spielseite legt ihn als „Gutschrift“ ab)
 function vrGutschriftEinloesen() {
   const gs = lsGet("vrGutschrift", null); if (!gs || !(gs.staub > 0) || typeof gStand !== "function") return;

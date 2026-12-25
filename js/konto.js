@@ -97,7 +97,9 @@ async function kontoAbmelden() {
 }
 
 // ----- Spielstand in der Cloud -----
-const kontoSyncbar = k => typeof k === "string" && !k.startsWith("sb-") && !k.startsWith("konto") && !KONTO_NICHT_SYNC.includes(k);
+const kontoSyncbar = k => typeof k === "string" && !k.startsWith("sb-") && !k.startsWith("konto") && !k.startsWith("pkGeist") && !KONTO_NICHT_SYNC.includes(k);   // Geister-Fahrten bleiben lokal (zu groß)
+const kontoWertHash = v => { if (v == null) return ""; let h = 2166136261; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + v.length; };
+const kontoSchluessel = d => Object.fromEntries(Object.entries(d?.k || {}).map(([k, v]) => [k, kontoWertHash(v)]));
 function kontoSchnappschuss() {
   const k = {};
   for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (kontoSyncbar(key)) k[key] = localStorage.getItem(key); }
@@ -117,7 +119,8 @@ function kontoZusammenfassung(d) {
   return {karten: Object.values(ga.karten || {}).filter(n => n > 0).length, staub: Math.floor(+ga.staub || 0), siege: (+sc.siege || 0) + (+du.siege || 0)};
 }
 const kontoGeraet = () => { const u = navigator.userAgent; return (/iPhone|iPad/.test(u) ? "iPhone/iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "Browser") + (/Firefox/.test(u) ? " · Firefox" : /Edg\//.test(u) ? " · Edge" : /Chrome/.test(u) ? " · Chrome" : /Safari/.test(u) ? " · Safari" : ""); };
-function kontoSyncMerken(version, hash, kern) { ko.sync = {user: ko.user.id, version, hash, kern, zeit: Date.now()}; lsSet("kontoSync", ko.sync); ko.syncBereit = true; }
+// keys: Prüfsumme jedes Werts beim letzten Abgleich – damit lokale Änderungen (z. B. aus dem Taxi-Spiel) beim Laden aus der Cloud nicht verloren gehen
+function kontoSyncMerken(version, hash, kern, daten) { ko.sync = {user: ko.user.id, version, hash, kern, keys: daten ? kontoSchluessel(daten) : ko.sync?.keys, zeit: Date.now()}; lsSet("kontoSync", ko.sync); ko.syncBereit = true; }
 
 async function kontoSyncStart() {
   let server; try { server = await kontoRpc("stand_laden"); } catch (e) { ko.status = "Spielstand konnte nicht geladen werden."; return; }
@@ -127,7 +130,7 @@ async function kontoSyncStart() {
   if (!server) return kontoHochladen();
   if (s && s.version === server.version) return h !== s.hash ? kontoHochladen() : void (ko.status = "aktuell");
   if (s && s.kern === kern) return kontoAnwenden(server);                 // hier kein echter Fortschritt, Cloud ist neuer
-  if (kontoKern(server.daten) === kern) { kontoSyncMerken(server.version, "", kern); return kontoHochladen(); }   // gleicher Fortschritt
+  if (kontoKern(server.daten) === kern) { kontoSyncMerken(server.version, "", kern, server.daten); return kontoHochladen(); }   // gleicher Fortschritt
   if (!kontoZusammenfassung(lokal).karten) return kontoAnwenden(server);   // dieser Browser ist noch leer
   kontoKonflikt(server);
 }
@@ -140,7 +143,7 @@ async function kontoHochladen(erzwingen = false) {
   try { r = await kontoRpc("stand_speichern", {p_daten: d, p_version: basis, p_geraet: kontoGeraet(), p_erzwingen: !!erzwingen}); }
   catch (e) { ko.dirty = true; ko.status = "Speichern fehlgeschlagen – neuer Versuch gleich."; kontoStatusZeigen(); kontoPlanen(30000); return; }
   if (!r?.ok) { try { kontoKonflikt(await kontoRpc("stand_laden")); } catch {} return; }
-  ko.konflikt = null; kontoSyncMerken(r.version, h, kontoKern(d)); ko.status = "gespeichert"; kontoStatusZeigen();
+  ko.konflikt = null; kontoSyncMerken(r.version, h, kontoKern(d), d); ko.status = "gespeichert"; kontoStatusZeigen();
   kontoProfilSenden(); kontoSongSync();
 }
 // höchstens ein paar Sekunden nach der ersten Änderung speichern (weitere Änderungen schieben das nicht hinaus)
@@ -148,10 +151,13 @@ function kontoPlanen(ms = 8000) { if (!ko.user || ko.konflikt || !ko.syncBereit 
 function kontoAnwenden(server) {
   ko.anwenden = true;
   const neu = server.daten?.k || {}, alt = [];
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (kontoSyncbar(k) && !(k in neu)) alt.push(k); }
+  // Drei-Wege-Abgleich: was nur hier seit dem letzten Abgleich geändert wurde (und in der Cloud gleich blieb), bleibt erhalten
+  const basis = ko.sync?.user === ko.user.id ? ko.sync.keys : null;
+  const behalten = k => { if (!basis) return false; const b = basis[k] ?? "", l = kontoWertHash(localStorage.getItem(k)), c = kontoWertHash(neu[k] ?? null); return l !== b && c === b; };
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (kontoSyncbar(k) && !(k in neu) && !behalten(k)) alt.push(k); }
   for (const k of alt) localStorage.removeItem(k);
-  for (const [k, v] of Object.entries(neu)) if (kontoSyncbar(k) && typeof v === "string") localStorage.setItem(k, v);
-  ko.sync = {user: ko.user.id, version: server.version, hash: kontoHash({k: neu}), kern: kontoKern({k: neu}), zeit: Date.now()}; lsSet("kontoSync", ko.sync);
+  for (const [k, v] of Object.entries(neu)) if (kontoSyncbar(k) && typeof v === "string" && !behalten(k)) localStorage.setItem(k, v);
+  ko.sync = {user: ko.user.id, version: server.version, hash: kontoHash({k: neu}), kern: kontoKern({k: neu}), keys: kontoSchluessel({k: neu}), zeit: Date.now()}; lsSet("kontoSync", ko.sync);
   lsSet("kontoNeuGeladen", Date.now());
   location.reload();
 }

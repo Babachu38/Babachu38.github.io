@@ -2556,3 +2556,7 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 @media (prefers-reduced-motion:reduce){.sc-feld.schach,.sc-uhr.knapp.an,.sc-status,.sc-feld.ziel::after,.sc-spiel .dl-ende,.sc-spiel .dl-ende-box{animation:none}}
 
 .sc-feld .sc-fig.s[class*=" p-"],.sc-geist .sc-fig.s[class*=" p-"],.sc-umw .sc-fig.s[class*=" p-"]{filter:drop-shadow(0 0 .028em rgba(255,255,255,.6)) drop-shadow(0 .05em .035em rgba(0,0,0,.38))}
+/* Gacha-Navigation: Volvo- und Angel-Modi mit Unterpunkten */
+.g-nav .g-nav-gruppe .g-nav-kopf{margin-top:4px}
+.g-nav .g-nav-gruppe .g-nav-unter{min-height:32px;padding-left:26px;font-size:13px;color:#e8d79a!important;position:relative}
+.g-nav .g-nav-gruppe .g-nav-unter::before{content:"";position:absolute;left:14px;top:50%;width:7px;height:1px;background:rgba(255,214,93,.5)}

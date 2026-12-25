@@ -39,7 +39,7 @@
   fenster.querySelector("[data-ksp-zu]").addEventListener("click", schliessen);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && fenster.classList.contains("offen")) { e.stopImmediatePropagation(); schliessen(); } }, true);
 
-  async function kspielOeffnen(art) {
+  async function kspielOeffnen(art, opt = {}) {
     try { ksp.stopp?.(); } catch {} ksp.stopp = null; uhrStopp();
     ksp.art = art; fenster.classList.add("offen"); document.body.style.overflow = "hidden";
     fenster.classList.toggle("ksp-sol", art === "solitaer");
@@ -47,7 +47,7 @@
     inhalt.innerHTML = '<p class="info">Lädt …</p>';
     try { await gLaden(); if (art === "solitaer") await dDatenLaden(); }
     catch { inhalt.innerHTML = '<p class="info">Die Karten konnten nicht geladen werden.</p>'; return; }
-    art === "memory" ? memStart() : art === "slots" ? slotStart() : art === "rad" ? trStart() : art === "angeln" ? anStart() : solStart();
+    art === "memory" ? memStart() : art === "slots" ? slotStart() : art === "rad" ? trStart() : art === "angeln" ? anStart(opt?.seite) : solStart();
   }
   window.kspielOeffnen = kspielOeffnen;
 
@@ -1300,9 +1300,9 @@
     anSpeichern(a);
     return neu;
   }
-  function anStart() {
+  function anStart(seite) {
     ksp.stopp = () => { cancelAnimationFrame(an.raf); an.raf = 0; an.halten = false; };
-    an.zustand = "bereit"; an.seite = "angeln";
+    an.zustand = "bereit"; an.seite = ["angeln", "eimer", "buch"].includes(seite) ? seite : "angeln";   // „Angelbuch“ öffnet direkt das Fischbuch
     const neu = idleEinsammeln();
     anZeichnen(neu.length ? `😺 Während du weg warst, hat die Katze <b>${neu.length} ${neu.length === 1 ? "Fisch" : "Fische"}</b> gefangen: ${neu.map(f => fischHTML(f, "mini")).join("")}` : "");
   }
