@@ -35,7 +35,10 @@ const SKINS = {
   pissende: {FELL: ["#e6dac4", "#ede3d0", "#dfd2ba", "#e9ddc9"], STREIF: "#33251e", WEISS: ["#f1e9da", "#ece3d2", "#f4eee3"], PUNKT: ["#3b2b23", "#33251e", "#43322a", "#2d211b"],
     ROSA: "#7a564b", NASE: "#2a1d18", AUGE: "#7db7e8", punkte: true},
   mia: {FELL: ["#1f1a18", "#26201d", "#181412", "#2b2420"], FLECK: ["#7a4220", "#94532a", "#6b3a1d", "#a8652f"], STREIF: "#120e0c", WEISS: ["#f5f1ea", "#ebe6dd", "#fbf8f2"],
-    ROSA: "#d79aa0", NASE: "#d9868a", AUGE: "#c8c047", flecken: true, dick: true}
+    ROSA: "#d79aa0", NASE: "#d9868a", AUGE: "#c8c047", flecken: true, dick: true},
+  // Der Androgyne: graue Waschbär-Katze mit dunkler Augenmaske, zerzausten braunen Haaren, dunkelblauem Pulli, grauer Jogginghose und geringeltem Schwanz
+  androgyn: {FELL: ["#c4c8cb", "#bcc0c4", "#cdd1d3", "#b5babe"], STREIF: "#2e2a28", WEISS: ["#e3e6e8", "#dcdfe1", "#eaeced"], ROSA: "#3b3431", NASE: "#1b1918", AUGE: "#7a4e2d",
+    HAAR: ["#5b524d", "#4e4642", "#665c56", "#433c38"], MASKE: ["#34302d", "#2b2725", "#3b3633"], PULLI: ["#1f2a57", "#1b2550", "#24305f", "#18214a"], HOSE: ["#8c8a88", "#837f7d", "#959391", "#7a7775"], waschbaer: true}
 };
 let S = SKINS.standard, skinName = "standard";
 function skinSetzen(name) {
@@ -73,6 +76,10 @@ const schnauzeFell = (px, sp, ze, rnd) => (S.punkte ? punkt : weiss)(px, sp, ze,
 const schwanzFell = (px, sp, ze, rnd) => (S.punkte ? punkt : fell)(px, sp, ze, rnd);
 const weiss = (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); };
 const fuellen = farbe => (px, sp, ze) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, farbe); };
+const liste = name => (px, sp, ze, rnd) => { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(S[name], rnd)); };
+const pulli = (px, sp, ze, rnd) => { liste("PULLI")(px, sp, ze, rnd); for (let x = 0; x < sp; x++) if (x % 3 === 1) px(x, ze - 1, "#141b3b"); };   // Bündchen unten
+const hose = (px, sp, ze, rnd) => { liste("HOSE")(px, sp, ze, rnd); for (let y = 1; y < ze; y += 3) px(Math.floor(sp * .3), y, "#6e6b69"); };
+const haar = (px, sp, ze, rnd) => liste("HAAR")(px, sp, ze, rnd);
 
 // Augen (Kopf-Vorderseite 20×15 Pixel; linkes Auge ab x=4, rechtes ab x=13, Zeilen 6–8)
 function augen(px, art) {
@@ -115,22 +122,34 @@ const kopfVorneRoh = art => (px, sp, ze, rnd) => {
       if (d < .75 || (d < 1.15 && rnd() < (1.15 - d) / .4)) px(x, y, zufFarbe(S.PUNKT, rnd));
     }
   } else for (let y = 10; y < 15; y++) for (let x = 3; x < 17; x++) if (!(y === 10 && (x < 5 || x > 14))) px(x, y, zufFarbe(WEISS, rnd));
+  if (S.waschbaer) {   // Waschbär-Maske um die Augen, zerzauster Pony, rosige Wangen
+    for (let y = 4; y < 11; y++) for (let x = 0; x < 20; x++) {
+      const dl = ((x - 5) / 4.6) ** 2 + ((y - 7.2) / 2.8) ** 2, dr = ((x - 14) / 4.6) ** 2 + ((y - 7.2) / 2.8) ** 2, d = Math.min(dl, dr);
+      if (d < .8 || (d < 1.2 && rnd() < (1.2 - d) / .4)) px(x, y, zufFarbe(S.MASKE, rnd));
+    }
+    const pony = [4, 5, 3, 4, 6, 5, 3, 2, 3, 4, 2, 3, 4, 3, 2, 3, 2, 2, 3, 3];   // Fransen, links länger (fällt übers Auge)
+    pony.forEach((h, x) => { for (let y = 0; y < h; y++) px(x, y, zufFarbe(S.HAAR, rnd)); });
+  }
   augen(px, art);
+  if (S.waschbaer) for (const [x, y] of [[2, 10], [3, 10], [16, 10], [17, 10]]) px(x, y, "#d99a9a");
   if (["herz", "glitzer", "freude"].includes(art)) for (const [x, y] of [[2, 10], [3, 10], [16, 10], [17, 10]]) px(x, y, "#ff8fa3");
 };
 // Teile
 const torsoVorne = (px, sp, ze, rnd) => {
+  if (S.waschbaer) { pulli(px, sp, ze, rnd); for (let y = 0; y < 5; y++) { const b = 5 - y; for (let x = 6 - b; x < 7 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } return; }   // Pulli mit Brustfell im Ausschnitt
   if (S.bicolor) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, x < 1 || x >= sp - 1 || (y < 1 && rnd() < .5) ? zufFarbe(FELL, rnd) : zufFarbe(WEISS, rnd)); return; }
   fell(px, sp, ze, rnd); for (let y = 2; y < ze; y++) { const b = Math.min(4, 1 + Math.floor(y / 3)); for (let x = 8 - b; x < 8 + b; x++) px(x, y, zufFarbe(WEISS, rnd)); } };
 const beinVorne = (px, sp, ze, rnd) => {
+  if (S.waschbaer) { pulli(px, sp, ze, rnd); for (let y = ze - 4; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y === ze - 4 ? "#141b3b" : zufFarbe(FELL, rnd)); return; }   // Pulli-Ärmel, graue Pfote
   if (S.bicolor) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y < 2 && rnd() < .6 ? zufFarbe(FELL, rnd) : zufFarbe(WEISS, rnd)); px(1, ze - 1, "#d6d2ca"); px(2, ze - 1, "#d6d2ca"); return; }
   if (S.loewe) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .6 || (y > ze * .5 && rnd() < .45) ? zufFarbe(S.KOPF, rnd) : zufFarbe(FELL, rnd)); return; }
   if (S.punkte) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, y > ze * .45 || (y > ze * .3 && rnd() < .5) ? zufFarbe(S.PUNKT, rnd) : zufFarbe(FELL, rnd)); return; }
   fell(px, sp, ze, rnd); for (let y = ze - 3; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, zufFarbe(WEISS, rnd)); px(1, ze - 1, "#c9c0b2"); px(2, ze - 1, "#c9c0b2"); };
 const schwanzTexe = [];
-const schwanzTex = dunkel => schwanzTexe[dunkel] ||= (px, sp, ze, rnd) => { if (S.loewe) return (dunkel === 4 ? kopfFell : fell)(px, sp, ze, rnd); if (!S.streifen) return schwanzFell(px, sp, ze, rnd); for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
+const schwanzTex = dunkel => schwanzTexe[dunkel] ||= (px, sp, ze, rnd) => { if (S.loewe) return (dunkel === 4 ? kopfFell : fell)(px, sp, ze, rnd); if (S.waschbaer) { for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, ((y >> 1) + dunkel) % 2 ? zufFarbe(S.MASKE, rnd) : zufFarbe(["#8f8b87", "#9a9692", "#85817d"], rnd)); return; }   // Ringelschwanz
+    if (!S.streifen) return schwanzFell(px, sp, ze, rnd); for (let y = 0; y < ze; y++) for (let x = 0; x < sp; x++) px(x, y, (y + dunkel) % 2 ? STREIF : zufFarbe(FELL, rnd)); };
 const ohrVorne = (px, sp, ze, rnd) => { ohrFell(px, sp, ze, rnd); for (let x = 1; x < sp - 1; x++) px(x, 1, ROSA), px(x, 2, ROSA); };
-const schnauzeVorne = (px, sp, ze, rnd) => { schnauzeFell(px, sp, ze, rnd); px(3, 0, NASE); px(2, 0, ROSA); px(4, 0, ROSA); px(3, 1, STREIF); px(2, 2, STREIF); px(4, 2, STREIF); };
+const schnauzeVorne = (px, sp, ze, rnd) => { schnauzeFell(px, sp, ze, rnd); px(3, 0, NASE); px(2, 0, S.waschbaer ? NASE : ROSA); px(4, 0, S.waschbaer ? NASE : ROSA); px(3, 1, STREIF); px(2, 2, STREIF); px(4, 2, S.waschbaer ? "#ffffff" : STREIF); };   // Waschbär: kleiner Eckzahn
 const schnauzeUnten = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); px(1, 0, "#ffffff"); px(5, 0, "#ffffff"); };
 const kieferOben = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); for (let x = 1; x < sp - 1; x++) px(x, 0, ZUNGE), px(x, 1, ZUNGE); };
 const rachen = (px, sp, ze) => { fuellen(ROTMUND)(px, sp, ze); px(1, 0, "#ffffff"); px(sp - 2, 0, "#ffffff"); for (let y = ze - 2; y < ze; y++) for (let x = 1; x < sp - 1; x++) px(x, y, ZUNGE); };
@@ -176,22 +195,25 @@ const katzeHTML = note => { skinSetzen(eigenerSkin()); gesichterBauen(); return 
 const stuhlHTML = () => stuhlFertig ||= stuhl();
 // Wird schon beim Öffnen des Futter-Tabs im Leerlauf aufgerufen, damit der Film sofort startet
 window.katzenFilmVorbereiten = () => { katzeHTML(""); stuhlHTML(); };
-const schwanzSpitze = (px, sp, ze, rnd) => (S.punkte ? punkt : S.loewe ? kopfFell : fuellen(STREIF))(px, sp, ze, rnd);
+const schwanzSpitze = (px, sp, ze, rnd) => (S.waschbaer ? liste("MASKE") : S.punkte ? punkt : S.loewe ? kopfFell : fuellen(STREIF))(px, sp, ze, rnd);
 function voxelKatze(note, raum) {
   const fellAlle = {alle: fell};
   // Schwanz: Kette aus 5 Gliedern, jedes wedelt ein wenig nach (Welle)
   const glied = (i, rest) => gelenk(`kf-vschw kf-vschw${i}`, `translate3d(0,${i ? -40 : 0}px,0) rotateZ(${[34, -14, -22, -26, -20][i]}deg)`,
-    (S.loewe && i === 4 ? vbox("", 0, -24, 0, 36, 50, 36, {alle: schwanzTex(i), o: schwanzSpitze}) : vbox("", 0, -20, 0, 22, 42, 22, {alle: schwanzTex(i), o: i === 4 ? schwanzSpitze : null})) + rest);
+    (S.loewe && i === 4 ? vbox("", 0, -24, 0, 36, 50, 36, {alle: schwanzTex(i), o: schwanzSpitze}) : (S.waschbaer ? vbox("", 0, -20, 0, 34, 44, 34, {alle: schwanzTex(i), o: i === 4 ? schwanzSpitze : null}) : vbox("", 0, -20, 0, 22, 42, 22, {alle: schwanzTex(i), o: i === 4 ? schwanzSpitze : null}))) + rest);
   let schwanz = ""; for (let i = 4; i >= 0; i--) schwanz = glied(i, schwanz);
-  const ohr = s => gelenk(`kf-vohr ${s < 0 ? "kf-vohrL" : "kf-vohrR"}`, `translate3d(${s * 66}px,-150px,-8px) rotateZ(${s * 9}deg)`,
-    vbox("", 0, -13, 0, 46, 26, 18, {v: ohrVorne, alle: ohrFell}) + vbox("", s * -2, -36, 0, 26, 20, 14, {alle: ohrFell}));
+  const ohr = s => gelenk(`kf-vohr ${s < 0 ? "kf-vohrL" : "kf-vohrR"}`, `translate3d(${s * (S.waschbaer ? 76 : 66)}px,${S.waschbaer ? -168 : -150}px,-8px) rotateZ(${s * (S.waschbaer ? 16 : 9)}deg)`,
+    S.waschbaer ? vbox("", 0, -18, 0, 58, 36, 20, {v: ohrVorne, alle: ohrFell}) + vbox("", s * -4, -46, 0, 34, 24, 16, {alle: ohrFell})   // Waschbär-Ohren: größer, über den Haaren
+      : vbox("", 0, -13, 0, 46, 26, 18, {v: ohrVorne, alle: ohrFell}) + vbox("", s * -2, -36, 0, 26, 20, 14, {alle: ohrFell}));
   const bein = s => gelenk(`kf-vbein ${s < 0 ? "kf-vbeinL" : "kf-vbeinR"}`, `translate3d(${s * 40}px,-130px,62px)`,
-    vbox("", 0, 65, 0, 34, 130, 34, {v: beinVorne, s: beinVorne, h: beinVorne, u: S.punkte ? punkt : weiss, alle: fell})
+    vbox("", 0, 65, 0, S.waschbaer ? 40 : 34, 130, S.waschbaer ? 40 : 34, {v: beinVorne, s: beinVorne, h: beinVorne, u: S.punkte ? punkt : S.waschbaer ? fell : weiss, alle: S.waschbaer ? pulli : fell})
     + (S.loewe ? vbox("kf-vstiefel", 0, 106, 0, 44, 48, 44, {u: kopfFell, alle: kopfFell}) : "")
     + (raum ? "" : platte("kf-vbesteck", s * -2, 66, 19, 30, 110, s < 0 ? gabel : messer)));
   const kopf = gelenk("kf-vkopf", "translate3d(0,-180px,8px)", gelenk("kf-vdick", "translate3d(0,0,0)", gelenk("kf-vbacken", "translate3d(0,0,0)",
       vbox("kf-vkopfbox", 0, -75, 0, 200, 150, 150, {v: GESICHT.normal, o: kopfFell, alle: kopfFell}, {vK: "kf-vgesicht"})
       + (S.maehne ? vbox("kf-vmaehne", 0, -30, -6, 228, 96, 136, {alle: kopfFell}) : "")
+      + (S.waschbaer ? vbox("kf-vhaar", 0, -160, -6, 118, 34, 164, {alle: haar}) + vbox("", -26, -186, 6, 60, 36, 70, {alle: haar}) + vbox("", 26, -190, -24, 64, 44, 60, {alle: haar}) + vbox("", 0, -150, -70, 200, 40, 30, {alle: haar})
+          + vbox("", 100, -128, 30, 22, 40, 46, {alle: haar}) + vbox("", -96, -120, 10, 30, 70, 90, {alle: haar}) + vbox("", 96, -122, 0, 28, 62, 86, {alle: haar}) + vbox("", -46, -132, 78, 70, 24, 14, {alle: haar}) : "")
       + ohr(-1) + ohr(1)
       + vbox("kf-vschnauze", 0, -40, 88, 72, 28, 26, {v: schnauzeVorne, u: schnauzeUnten, alle: schnauzeFell})
       + gelenk("kf-vkiefer", "translate3d(0,-26px,75px)", vbox("", 0, 8, 13, 62, 16, 26, {o: kieferOben, alle: schnauzeFell}))
@@ -203,8 +225,9 @@ function voxelKatze(note, raum) {
   )));
   return `<div class="kf-vp kf-v" style="transform:translate3d(0,-150px,-215px) scale3d(1.15,1.15,1.15)">` + gelenk("kf-vganz", "translate3d(0,0,0)",
       gelenk("kf-vschwanz", "translate3d(52px,-12px,-48px)", schwanz)
-    + gelenk("kf-vbauch", "translate3d(0,0,0)", vbox("", 0, -90, 0, 130, 180, 120, {v: torsoVorne, alle: fell})
+    + gelenk("kf-vbauch", "translate3d(0,0,0)", vbox("", 0, -90, 0, 130, 180, 120, {v: torsoVorne, alle: S.waschbaer ? pulli : fell})
         + (S.dick ? vbox("kf-vwampe", 0, -52, 4, 176, 104, 132, {v: torsoVorne, alle: fell}) : "")
+        + (S.waschbaer ? vbox("kf-vhose", 0, -22, 4, 144, 46, 130, {alle: hose}) + vbox("", 0, -170, 52, 76, 26, 30, {alle: weiss}) : "")
         + (raum ? "§HALS§" : platte("kf-vserviette", 0, -128, 61.5, 100, 90, serviette)))
     + bein(-1) + bein(1) + kopf
     + (raum ? "" : gelenk("kf-vschild", "translate3d(205px,40px,70px)", vbox("", 0, -140, 0, 10, 280, 10, {alle: holz})

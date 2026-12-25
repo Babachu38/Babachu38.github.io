@@ -269,6 +269,7 @@ function maxHeat() { return 200 + (hat("k_heat1") ? 100 : 0) + (hat("k_heat2") ?
 function kraft() { return (1 + (hat("k_kraft1") ? .12 : 0) + (hat("k_kraft2") ? .12 : 0) + (hat("k_kraft3") ? .15 : 0)) * (heatModus() ? 1.2 : 1); }
 const heatModus = () => S.heat >= maxHeat() - .5;
 function katzeKaempferBauen(skin) {
+  if ((SKINS[skin] || {}).waschbaer) return waschbaerKaempferBauen(SKINS[skin]);
   const Sk = SKINS[skin === "volvo" ? "standard" : skin] || SKINS.standard, b = new Bau(), F = Sk.FELL[0], F2 = Sk.FELL[2] || F, W2 = Sk.WEISS[0], ST = Sk.STREIF, breit = Sk.dick ? .8 : .62;
   // Beine
   for (const s of [-1, 1]) { b.gelenk(s < 0 ? 3 : 4, s * .15, .62, 0); b.box(.21, .52, .25, F2, s * .15, .37, 0).box(.27, .14, .36, W2, s * .15, .07, -.05); }
@@ -293,6 +294,39 @@ function katzeKaempferBauen(skin) {
     for (const dy of [-.03, .03]) b.box(.28, .015, .015, "#f6f2ea", s * .3, 1.47 + dy, -.27, 0, false);
   }
   b.box(kopfB + .04, .09, .56, "#d62828", 0, 1.72, 0).box(.08, .22, .05, "#d62828", .06, 1.62, .31, 0, false).box(.08, .18, .05, "#b51f1f", -.04, 1.6, .31, 0, false);
+  const g = b.kampfFigur(.03, .62); g.scale.setScalar(1.15); schattenWerfen(g);
+  return g;
+}
+
+// Der Androgyne als Kämpfer: Waschbär-Katze in übergroßem dunkelblauem Pulli, weiter grauer Jogginghose, buschigem Ringelschwanz und zerzausten Haaren
+function waschbaerKaempferBauen(Sk) {
+  const b = new Bau(), F = "#c4c8cb", F2 = "#b5babe", W2 = "#e3e6e8", P = "#1f2a57", P2 = "#18214a", H = "#8c8a88", H2 = "#77736f", HA = "#564d48", HA2 = "#463f3b", M = "#2f2b29";
+  // Beine: weite Jogginghose mit Bündchen, graue Füße
+  for (const s of [-1, 1]) { b.gelenk(s < 0 ? 3 : 4, s * .15, .62, 0); b.box(.27, .5, .3, H, s * .15, .38, 0).box(.25, .09, .28, H2, s * .15, .15, 0).box(.24, .12, .34, F, s * .15, .06, -.04); }
+  b.gelenk(0);
+  // Rumpf: übergroßer Pulli mit Bündchen, Brustfell im Ausschnitt, Hosenbund
+  b.box(.7, .66, .48, P, 0, .97, 0).box(.72, .08, .5, P2, 0, .66, 0).box(.66, .12, .44, H, 0, .62, 0);
+  b.box(.3, .2, .05, W2, 0, 1.2, -.245).box(.18, .1, .05, W2, 0, 1.08, -.245, 0, false);
+  // Buschiger Ringelschwanz
+  const ring = [M, "#8f8b87", M, "#8f8b87", M];
+  [[.95, .42, -.45], [1.1, .62, -.85], [1.3, .74, -1.2], [1.5, .8, -1.45], [1.66, .82, -1.6]].forEach(([y, z, rx], i) => b.teil(new T.BoxGeometry(.24 - i * .015, .24 - i * .015, .24), ring[i], 0, y, z, 0, rx, 0));
+  // Arme: weite Ärmel mit Bündchen, graue Pfoten
+  for (const s of [-1, 1]) { const x = s * .46; b.gelenk(s < 0 ? 1 : 2, x, 1.22, 0); b.box(.24, .5, .25, P, x, .99, 0).box(.25, .08, .26, P2, x, .73, 0).box(.18, .16, .18, F, x, .63, 0); }
+  b.gelenk(0);
+  // Kopf: grau, dunkle Waschbär-Maske, braune Augen, kleiner Eckzahn, Ohren mit dunklem Inneren
+  b.box(.62, .5, .52, F, 0, 1.56, 0).box(.32, .17, .1, W2, 0, 1.45, -.27).box(.1, .08, .06, Sk.NASE, 0, 1.52, -.33, 0, false).box(.03, .05, .03, "#ffffff", .05, 1.39, -.32, 0, false);
+  b.box(.64, .16, .04, M, 0, 1.62, -.255, 0, false);
+  for (const s of [-1, 1]) {
+    b.box(.12, .12, .03, Sk.AUGE, s * .15, 1.62, -.275, 0, false).box(.05, .09, .035, "#141018", s * .15, 1.61, -.285, 0, false).box(.03, .03, .035, "#ffffff", s * .13, 1.65, -.29, 0, false);
+    b.box(.07, .04, .03, "#d99a9a", s * .22, 1.51, -.265, 0, false);   // rosige Wangen
+    b.teil(new T.ConeGeometry(.16, .3, 4).rotateY(Math.PI / 4), F, s * .25, 2.0, .04, 0, 0, -s * .15).teil(new T.ConeGeometry(.09, .18, 4).rotateY(Math.PI / 4), M, s * .25, 1.99, -.03, 0, 0, -s * .15, false);
+  }
+  // Zerzauste Haare: Haube, abstehende Strähnen, langer Pony über einem Auge
+  b.box(.68, .13, .56, HA, 0, 1.84, .02);
+  for (const [x, y, z, w, h, d, rz] of [[-.14, 1.95, 0, .22, .16, .26, .3], [.12, 1.97, .08, .24, .18, .22, -.4], [-.3, 1.86, .12, .16, .12, .2, .7], [.3, 1.87, -.04, .16, .14, .22, -.7], [0, 1.93, .22, .26, .14, .16, .1], [-.05, 2.0, -.12, .18, .14, .18, -.2]])
+    b.teil(new T.BoxGeometry(w, h, d), HA, x, y, z, 0, 0, rz);
+  b.box(.09, .3, .42, HA2, -.33, 1.66, .04).box(.09, .26, .38, HA2, .33, 1.68, .06);
+  b.teil(new T.BoxGeometry(.26, .16, .06), HA, -.13, 1.75, -.28, 0, 0, .3).box(.14, .1, .06, HA2, .12, 1.78, -.28);
   const g = b.kampfFigur(.03, .62); g.scale.setScalar(1.15); schattenWerfen(g);
   return g;
 }
@@ -345,7 +379,8 @@ function menueZeigenK(art) {
     menueEl.innerHTML = `<div class="vr-karte-box kampf-hilfe"><h2>STEUERUNG<span>ZU FUSS</span></h2>
       <ul class="kh-steuer">${z("X", "Leichter Angriff – mehrmals drücken für Kombos")}${z("Y", "Schwerer Angriff – nach Schlägen ein Finisher (gedrückt halten: Ladeschlag)")}${z("A", PAD.aktiv ? "Ausweichen in Stick-Richtung" : "Ausweichen in Laufrichtung")}${z("B", "Greifen · Gegenstand aufheben")}
       ${z("LB", "Blocken (gedrückt halten)")}${z("RB", "Ziel wechseln")}${z("RT", "Heat-Aktion, wenn das Symbol erscheint")}${z("HOCH", "Stil: Straßenkater")}${z("LINKS", "Stil: Wirbelwind")}${z("RECHTS", "Stil: Dicker Kater")}${z("RUNTER", "Spotten")}
-      ${z("Y", "Neben dem Volvo: einsteigen (im Auto: aussteigen)", "F")}${z("BACK", "Skilltree")}${z("START", "Pause")}</ul>
+      ${z("LT", "Sprinten (gedrückt halten) – oder einmal den linken Stick drücken", "C")}${z("A", "Springen außerhalb von Kämpfen und im Sprint · in der Luft: Doppelsprung", "Leertaste")}${z("X", "In der Luft: Sturzpfote (Stampfer auf alle darunter)", "J")}
+      ${z("RS", "Volvo zu dir holen (rechten Stick drücken)", "O")}${z("Y", "Neben dem Volvo: einsteigen (im Auto: aussteigen)", "F")}${z("BACK", "Skilltree")}${z("START", "Pause")}</ul>
       <p class="vr-klein">${PAD.aktiv ? "Bewegen mit dem linken Stick, Kamera mit dem rechten Stick." : "Bewegen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, Kamera mit den Pfeiltasten. Am meisten Spaß macht es mit Controller – einfach anschließen und einen Knopf drücken."}</p>
       <p class="vr-klein">Im Griff: ${taste("X")} Knie · ${taste("Y")} Wurf. Mit Gegenstand: ${taste("X")} zuschlagen · ${taste("Y")} werfen. Perfektes Ausweichen (kurz bevor ein Schlag trifft) verlangsamt die Zeit.</p>
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-k="skills">🥊 Skilltree</button><button type="button" class="vr-grau" data-k="kombos">📜 Kombo-Liste</button><button type="button" class="vr-grau" data-k="zu">Zurück (${taste("B", "Esc")})</button></div></div>`;
@@ -545,13 +580,17 @@ function eingabe() {
   const e = {
     mx: kx || ax[0], mz: kz || ax[1], kx: ax[2] + ((t("ArrowRight") ? 1 : 0) - (t("ArrowLeft") ? 1 : 0)), ky: ax[3] + ((t("ArrowDown") ? 1 : 0) - (t("ArrowUp") ? 1 : 0)),
     leicht: padDruck(KN.X) || dr("KeyJ"), schwer: padDruck(KN.Y) || dr("KeyK"), schwerHalt: padHalt(KN.Y) || t("KeyK"), schwerLos: (PAD.alt[KN.Y] && !PAD.jetzt[KN.Y]) || (EIN.alt.has("KeyK") && !t("KeyK")),
-    ausweichen: padDruck(KN.A) || dr("Space"), greifen: padDruck(KN.B) || dr("KeyE"), block: padHalt(KN.LB) || t("ShiftLeft") || t("ShiftRight"), blockDruck: padDruck(KN.LB) || dr("ShiftLeft") || dr("ShiftRight"),
+    ausweichen: padDruck(KN.A) || dr("Space"), greifen: padDruck(KN.B) || dr("KeyE"), block: padHalt(KN.LB) || (G.kampf && (t("ShiftLeft") || t("ShiftRight"))), blockDruck: padDruck(KN.LB) || (G.kampf && (dr("ShiftLeft") || dr("ShiftRight"))),
+    sprint: padHalt(KN.LT) || t("KeyC") || (!G.kampf && (t("ShiftLeft") || t("ShiftRight"))), sprintKlick: padDruck(KN.LS), autoHolen: padDruck(KN.RS) || dr("KeyO"),
     ziel: padDruck(KN.RB) || dr("Tab"), heat: padDruck(KN.RT) || dr("KeyQ"), stil1: padDruck(KN.HOCH) || dr("Digit1"), stil2: padDruck(KN.LINKS) || dr("Digit2"), stil3: padDruck(KN.RECHTS) || dr("Digit3"),
     spott: padDruck(KN.RUNTER) || dr("Digit4"), skills: padDruck(KN.BACK) || dr("KeyB"), pause: padDruck(KN.START), einsteigen: padDruck(KN.Y) || dr("KeyF") || dr("KeyK")
   };
   EIN.alt = new Set(tasten); tastenNeu.clear();
   const l = Math.hypot(e.mx, e.mz); if (l > 1) { e.mx /= l; e.mz /= l; } e.mag = Math.min(1, l);
   if (!PAD.gp || (kx || kz)) e.mag = l > 0 ? 1 : 0;   // Tastatur: immer laufen
+  if (e.sprintKlick) K.sprintRast = !K.sprintRast;   // L3: Sprint einrasten, bis der Stick losgelassen wird
+  if (e.mag < .25) K.sprintRast = false;
+  e.sprint = (e.sprint || K.sprintRast) && e.mag > .25;
   return e;
 }
 // Puffer: ein Druck kurz vor dem Kombo-Fenster zählt noch (wie in Yakuza)
@@ -559,7 +598,7 @@ const PUFFER = {leicht: -9, schwer: -9, ausweichen: -9, greifen: -9};
 
 // ---------- Hilfen ----------
 function bewegen(o, dx, dz, r = .38) {
-  const nx = o.x + dx, nz = o.z + dz, frei = (x, z) => imFeld(x, z, 8) && wasserBei(x, z) == null && !hindernisBei(x, z, bodenY(x, z), r);
+  const hoch = o === S && S.luft ? S.ky : 0, nx = o.x + dx, nz = o.z + dz, frei = (x, z) => imFeld(x, z, 8) && wasserBei(x, z) == null && !hindernisBei(x, z, bodenY(x, z) + hoch, r);
   if (frei(nx, nz)) { o.x = nx; o.z = nz; return true; }
   if (frei(nx, o.z)) { o.x = nx; return false; }
   if (frei(o.x, nz)) { o.z = nz; return false; }
@@ -651,7 +690,7 @@ function trefferAufSpieler(e, h) {
   staubPuff(S.x - fx * .3, S.y + 1.35, S.z - fz * .3, h.schwer ? 7 : 4, "#ffd0d0", .5, 3);
   if (S.griff) griffLoesen();
   if (S.objekt && h.schwer) objektFallen();
-  S.zug = null; S.komboN = 0; S.salto = 0; S.rolle = 0;
+  S.zug = null; S.komboN = 0; S.salto = 0; S.rolle = 0; if (S.luft) { S.luft = false; S.ky = 0; S.sturz = false; S.sprungSalto = 0; }
   if (S.hp <= 0) {
     if (hat("k_neun") && S.neunLeben) { S.neunLeben = false; S.hp = S.hpMax * .35; S.zustand = "fliegt"; S.kvy = 5; S.kv = 4; S.kfx = fx; S.kfz = fz; S.flug = 0; banner("NEUN LEBEN!", "Die Katze steht wieder auf", "boss"); return true; }
     S.hp = 0; S.zustand = "ko"; S.zt = 0; S.kvy = 5; S.kv = 4; S.kfx = fx; S.kfz = fz; S.flug = 0; S.th = Math.atan2(fx, fz); tonEffekt("ko"); banner("K.O.", "Die Katze geht zu Boden …", "ko"); K.zeitlupe = 1; padRumpeln(1, 1, 600);
@@ -917,8 +956,11 @@ function spielerUpdate(dt, ein) {
     return;
   }
   // frei oder Block
-  S.drehOff = 0; S.ky = 0; S.duck = 0;
+  S.drehOff = 0; S.duck = 0; if (!S.luft) S.ky = 0;
+  if (S.luft) { sprungUpdate(dt, ein, now); return; }
+  if (S.landT > 0) { S.landT -= dt; S.duck = Math.sin(S.landT / .14 * Math.PI) * .14; }
   if (S.konterT > 0 && konterVersuch()) return;
+  if (now - PUFFER.ausweichen < .12 && (!G.kampf || ein.sprint) && !S.objekt) { PUFFER.ausweichen = -9; springen(1); return; }   // außerhalb von Kämpfen (und im Sprint) springt A
   if (ein.block && !S.objekt && S.stil !== "wirbel") {
     if (S.zustand !== "block") { S.zustand = "block"; S.zt = 0; }
     const z = zielWaehlen(null, null, 6); if (z) S.th += winkelDiff(S.th, Math.atan2(-(z.x - S.x), -(z.z - S.z))) * Math.min(1, 10 * dt);
@@ -960,7 +1002,8 @@ function spielerUpdate(dt, ein) {
   if (ein.spott) { zugStarten(PL.spott, null); return; }
   // Laufen
   const kampfNah = G.kampf && G.liste.some(e => lebend(e) && Math.hypot(e.x - S.x, e.z - S.z) < 9);
-  const tempo = (ein.mag > .7 ? (kampfNah ? 4.6 : 6.4) : ein.mag * (kampfNah ? 4 : 3.2)) * STILE[S.stil].tempo * (S.objekt ? .8 : 1);
+  S.sprint = !!ein.sprint && !S.objekt;
+  const tempo = (S.sprint ? (kampfNah ? 7.8 : 11.5) : ein.mag > .7 ? (kampfNah ? 4.6 : 6.4) : ein.mag * (kampfNah ? 4 : 3.2)) * STILE[S.stil].tempo * (S.objekt ? .8 : 1);
   if (K.eRichtung && ein.mag > .05) {
     const ziel = Math.atan2(-K.eRichtung[0], -K.eRichtung[1]);
     S.th += winkelDiff(S.th, ziel) * Math.min(1, 12 * dt);
@@ -971,10 +1014,62 @@ function spielerUpdate(dt, ein) {
     if (kampfNah) { const z = (K.zielFest > 0 && K.ziel && lebend(K.ziel)) ? K.ziel : zielWaehlen(null, null, 9); if (z) S.th += winkelDiff(S.th, Math.atan2(-(z.x - S.x), -(z.z - S.z))) * Math.min(1, 6 * dt); }
   }
   const v = Math.hypot(S.vx, S.vz), st = kl(v / 5.5, 0, 1);
-  let ziel = v > .3 ? laufPose(S.lauf, .35 + st * .65, kampfNah) : kampfNah ? poseMisch(P_STAND, pose({rv: .12, alv: 1.05, als: .14, arv: .95, ars: .12, blv: .22, brv: -.12}), (Math.sin(now * 3.2) + 1) / 2) : poseMisch(P_RUHE, pose({rv: -.04, alv: .1, arv: .1, als: .1, ars: .1}), (Math.sin(now * 1.6) + 1) / 2);
+  if (S.sprint && v > 6) { FX.speed = v > 9; if (Math.random() < dt * 12) staubPuff(S.x - S.vx * .05, S.y + .15, S.z - S.vz * .05, 1, "#e9e1d2", .3, 1.2); }
+  let ziel = S.sprint && v > 6 ? (() => { const p = laufPose(S.lauf, 1.35, false); p.r = [p.r[0] - .42, p.r[1], p.r[2]]; p.al = [p.al[0] - .5, 0, .25]; p.ar = [p.ar[0] - .5, 0, -.25]; return p; })() : v > .3 ? laufPose(S.lauf, .35 + st * .65, kampfNah) : kampfNah ? poseMisch(P_STAND, pose({rv: .12, alv: 1.05, als: .14, arv: .95, ars: .12, blv: .22, brv: -.12}), (Math.sin(now * 3.2) + 1) / 2) : poseMisch(P_RUHE, pose({rv: -.04, alv: .1, arv: .1, als: .1, ars: .1}), (Math.sin(now * 1.6) + 1) / 2);
   if (S.objekt) ziel = {...ziel, al: [...P_TRAGEN.al], ar: [...P_TRAGEN.ar]};
   poseMisch(S.pose, ziel, Math.min(1, 14 * dt), S.pose);
   S.bob = v > .3 ? Math.abs(Math.sin(S.lauf)) * .08 * st : 0;
+}
+// ---------- Springen (schnell und knackig), Doppelsprung mit Salto, Sturzpfote aus der Luft ----------
+function springen(art) {
+  S.luft = true; S.jvy = art === 2 ? 8.2 : 9; S.ky = Math.max(S.ky || 0, .02); S.doppel = art === 2; S.sprungSalto = 0; S.sturz = false; S.zustand = "frei";
+  S.sicher = S.sicher || {x: S.x, z: S.z};
+  const k = K.eRichtung; if (k && Math.hypot(S.vx, S.vz) < 2) { S.vx = k[0] * 6; S.vz = k[1] * 6; }   // aus dem Stand trotzdem ein Stück nach vorn
+  staubPuff(S.x, S.y + .15, S.z, art === 2 ? 3 : 5, "#e9e1d2", .45, 2.2); tonEffekt("wusch", art === 2 ? 14 : 8);
+  if (art === 2) { comicText("HUI!", S.x, S.y + S.ky + 2.2, S.z, "klein"); padRumpeln(.2, .2, 60); }
+}
+function sprungUpdate(dt, ein, now) {
+  const G0 = S.sturz ? 60 : 32; S.jvy -= G0 * dt; S.ky += S.jvy * dt;
+  // Steuern in der Luft: der Schwung bleibt, die Richtung lässt sich nachziehen
+  if (K.eRichtung && ein.mag > .1 && !S.sturz) { const max = Math.max(6, Math.hypot(S.vx, S.vz)); S.vx = lerp(S.vx, K.eRichtung[0] * max, Math.min(1, 3 * dt)); S.vz = lerp(S.vz, K.eRichtung[1] * max, Math.min(1, 3 * dt)); S.th += winkelDiff(S.th, Math.atan2(-K.eRichtung[0], -K.eRichtung[1])) * Math.min(1, 8 * dt); }
+  if (!bewegen(S, S.vx * dt, S.vz * dt)) { S.vx *= .5; S.vz *= .5; }
+  if (S.doppel && S.sprungSalto < Math.PI * 2) S.sprungSalto = Math.min(Math.PI * 2, S.sprungSalto + dt * 15);
+  if (now - PUFFER.ausweichen < .12 && !S.doppel && !S.sturz) { PUFFER.ausweichen = -9; springen(2); return; }   // Doppelsprung
+  if (now - PUFFER.leicht < .15 && !S.sturz && S.ky > .45) { PUFFER.leicht = -9; S.sturz = true; S.jvy = -14; S.vx *= .4; S.vz *= .4; S.sprungSalto = 0; comicText("STURZPFOTE!", S.x, S.y + S.ky + 2, S.z, "stil"); tonEffekt("wusch", 18); }
+  const steigt = S.jvy > 0, ziel = S.sturz ? pose({rv: .35, alv: 2.6, arv: 2.6, als: .5, ars: .5, blv: .2, brv: -.6, bls: .3, brs: .3})
+    : steigt ? pose({rv: .15, alv: 2.4, arv: 1.7, als: .45, ars: .4, blv: 1.25, brv: .35}) : pose({rv: -.1, alv: 1.3, arv: 1.3, als: 1.1, ars: 1.1, blv: .5, brv: .1});
+  poseMisch(S.pose, ziel, Math.min(1, 18 * dt), S.pose);
+  if (S.sturz && Math.random() < dt * 30) geistSpawnen(STILE[S.stil].farbe);
+  if (S.ky <= 0 && S.jvy < 0) landen();
+}
+function landen() {
+  const sturz = S.sturz; S.luft = false; S.ky = 0; S.jvy = 0; S.doppel = false; S.sturz = false; S.sprungSalto = 0; S.landT = .14;
+  if (hindernisBei(S.x, S.z, bodenY(S.x, S.z), .38)) {   // auf einem Hindernis gelandet: zum nächsten freien Fleck
+    let ok = false; for (let r = .3; r < 3 && !ok; r += .3) for (let i = 0; i < 12 && !ok; i++) { const w = i / 12 * Math.PI * 2, x = S.x + Math.sin(w) * r, z = S.z + Math.cos(w) * r; if (!hindernisBei(x, z, bodenY(x, z), .38) && wasserBei(x, z) == null) { S.x = x; S.z = z; ok = true; } }
+    if (!ok && S.sicher) { S.x = S.sicher.x; S.z = S.sicher.z; }
+  }
+  S.y = bodenY(S.x, S.z); S.sicher = {x: S.x, z: S.z};
+  staubPuff(S.x, S.y + .15, S.z, sturz ? 14 : 4, "#e9e1d2", sturz ? 1 : .45, sturz ? 5 : 2); tonEffekt(sturz ? "hart" : "landung", sturz ? 16 : 0);
+  if (!sturz) { S.vx *= .6; S.vz *= .6; return; }
+  vr.wackeln = Math.max(vr.wackeln || 0, .5); padRumpeln(.7, .5, 140); blitzen(); S.vx = S.vz = 0;
+  for (const e of G.liste) { if (!lebend(e) || e.zustand === "wartet") continue; const dx = e.x - S.x, dz = e.z - S.z, d = Math.hypot(dx, dz); if (d < 2.4) trefferAufGegner(e, {schaden: 16, stoss: 5, hoch: 3.5, nieder: true, schwer: true, stun: 1, text: "STURZPFOTE!"}, [dx / (d || 1), dz / (d || 1)]); }
+}
+// Volvo zur Katze holen (O / R3): erscheint mit Staubwolke auf einem freien Platz in der Nähe
+function autoHolen() {
+  if (!K.zuFuss || K.heat || S.zustand === "ko") return;
+  if ((K.holCd || 0) > 0) { meldungZeigen(`Der Volvo ist gleich wieder bereit (${Math.ceil(K.holCd)} s)`, "gelb"); return; }
+  const a = vr.auto; if (Math.hypot(a.x - S.x, a.z - S.z) < 4.5) { meldungZeigen("Der Volvo steht doch schon neben dir!", "gelb"); return; }
+  const rx = Math.cos(S.th), rz = -Math.sin(S.th), fx = -Math.sin(S.th), fz = -Math.cos(S.th);
+  const frei = (x, z) => { const y = bodenY(x, z); if (wasserBei(x, z) != null || !imFeld(x, z, 10)) return false; for (const [ox, oz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) if (hindernisBei(x + ox, z + oz, y, .9)) return false; return true; };
+  let ort = null;
+  for (const d of [3.2, 4.2, 5.5, 7]) { for (const [ax, az] of [[rx, rz], [-rx, -rz], [fx, fz], [-fx, -fz], [rx + fx, rz + fz], [-rx + fx, -rz + fz], [rx - fx, rz - fz], [-rx - fx, -rz - fz]]) { const l = Math.hypot(ax, az), x = S.x + ax / l * d, z = S.z + az / l * d; if (frei(x, z)) { ort = {x, z}; break; } } if (ort) break; }
+  if (!ort) { meldungZeigen("Hier ist kein Platz für den Volvo.", "gelb"); return; }
+  staubPuff(a.x, a.y + .5, a.z, 10, "#e9e1d2", 1, 4);
+  Object.assign(a, {x: ort.x, z: ort.z, y: bodenY(ort.x, ort.z), th: S.th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, grind: null, wallrun: null, wand: null, dive: 0, boost: 0});
+  a.sicher = {x: ort.x, z: ort.z, th: S.th}; if (vr.auto3d) { vr.auto3d.pitch = 0; vr.auto3d.feder = vr.auto3d.federV = 0; }
+  for (let i = 0; i < 3; i++) setTimeout(() => staubPuff(ort.x + (Math.random() - .5) * 3, bodenY(ort.x, ort.z) + .4, ort.z + (Math.random() - .5) * 3, 6, i === 1 ? "#ffe14d" : "#e9e1d2", 1.1, 4), i * 70);
+  comicText("VOLVO!", ort.x, bodenY(ort.x, ort.z) + 2.4, ort.z, "gross"); tonEffekt("hupe"); vr.wackeln = Math.max(vr.wackeln || 0, .3);
+  K.holCd = G.kampf ? 12 : 4;
 }
 function ausweichenStarten() {
   S.ausweichN = S.zustand === "ausweichen" ? S.ausweichN + 1 : 1;
@@ -1181,7 +1276,7 @@ K.zeichnen = dt => {
   if (K.zuFuss && K.figur) {
     S.y = bodenY(S.x, S.z); if (!LIEGEN.includes(S.zustand) && S.kipp) S.kipp = Math.abs(S.kipp) < .02 ? 0 : lerp(S.kipp, 0, Math.min(1, 10 * dt));   // nie gekippt stehen bleiben
     if (S.zustand !== "angriff") { S.salto = 0; S.rolle = 0; }
-    figurZeichnen(K.figur, S, S.pose, S.kipp, (S.ky || 0) + (S.bob || 0) - (S.duck || 0), S.drehOff, false, S.salto || 0, S.rolle || 0);
+    figurZeichnen(K.figur, S, S.pose, S.kipp, (S.ky || 0) + (S.bob || 0) - (S.duck || 0), S.drehOff, false, (S.salto || 0) + (S.luft ? -(S.sprungSalto || 0) : 0), S.rolle || 0);
     const hm = heatModus(); K.figur.userData.haupt.material.emissive?.setRGB(hm ? .12 : 0, hm ? .18 : 0, hm ? .35 : 0);
     if (hm && Math.random() < dt * 14) staubPuff(S.x + (Math.random() - .5) * .8, S.y + .3 + Math.random() * 1.6, S.z + (Math.random() - .5) * .8, 1, Math.random() < .5 ? "#7fd3ff" : "#3d8bff", .25, .5, 2.5);   // Heat-Aura
     objektZeichnen();
@@ -1260,7 +1355,7 @@ K.kamera = dt => {
   const ib = vr.intro;   // Kamerafahrt vom Rundflug herunter
   if (ib) { ib.t += dt; const g = Math.min(1, ib.t / 1.8), h = sstep(0, .8, g), hy = sstep(.3, 1, g); cx = lerp(ib.x, cx, h); cz = lerp(ib.z, cz, h); cy = lerp(ib.y, cy, hy);
     k.position.set(cx, cy, cz); k.lookAt(lerp(ib.lx, K.blick.x, sstep(0, .75, g)), lerp(ib.ly, K.blick.y, sstep(0, .75, g)), lerp(ib.lz, K.blick.z, sstep(0, .75, g))); k.fov = lerp(ib.fov, 60, h); k.updateProjectionMatrix(); if (g >= 1) vr.intro = null; return; }
-  k.position.set(cx, cy, cz); k.lookAt(K.blick); k.fov = lerp(k.fov, (K.heat ? 50 : G.kampf ? 62 : 58) - fovKick, Math.min(1, (K.kick ? 9 : 4) * dt)); k.updateProjectionMatrix();
+  k.position.set(cx, cy, cz); k.lookAt(K.blick); k.fov = lerp(k.fov, (K.heat ? 50 : G.kampf ? 62 : 58) - fovKick + (S.sprint && Math.hypot(S.vx, S.vz) > 8 ? 9 : 0), Math.min(1, (K.kick ? 9 : 4) * dt)); k.updateProjectionMatrix();
 };
 
 // ---------- Hauptschleife zu Fuß ----------
@@ -1273,6 +1368,8 @@ K.update = echt => {
   if (ein.pause) { pause(true); return; }
   if (ein.skills) { K.menue("skills"); return; }
   if (ein.einsteigen && !G.kampf && autoNahe() && !(S.zustand === "angriff")) { einsteigen(); return; }
+  K.holCd = Math.max(0, (K.holCd || 0) - echt);
+  if (ein.autoHolen) autoHolen();
   spielerUpdate(dt, ein);
   gegnerUpdate(dt); geworfeneObjekte(); geschosseUpdate(dt); effekteUpdate(dt, echt);
   // Charaktere nicht ineinander

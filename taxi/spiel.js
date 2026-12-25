@@ -1165,18 +1165,26 @@ const SKINS = {
   mochi: {FELL: ["#7f786f", "#8b847a", "#6f6960", "#958e83"], STREIF: "#3f3a35", WEISS: ["#f5f3ef", "#ecebe6", "#fbfaf7"], ROSA: "#f2a9b3", NASE: "#e7a1a9", AUGE: "#b9c35c", streifen: true, bicolor: true},
   rasiert: {FELL: ["#e5d8c8", "#ddd0bf", "#e9ddce", "#d9cbb9"], KOPF: ["#ecc99c", "#e3bb88", "#f1d4ab", "#dcb07a", "#e8c393"], STREIF: "#d4ad7e", WEISS: ["#f5efe7", "#efe8de", "#f9f4ee"], ROSA: "#f0a3a6", NASE: "#e8908f", AUGE: "#b7b25a", maehne: true},
   pissende: {FELL: ["#e6dac4", "#ede3d0", "#dfd2ba", "#e9ddc9"], STREIF: "#33251e", WEISS: ["#f1e9da", "#ece3d2", "#f4eee3"], PUNKT: ["#3b2b23", "#33251e", "#43322a", "#2d211b"], ROSA: "#7a564b", NASE: "#2a1d18", AUGE: "#7db7e8", punkte: true},
-  mia: {FELL: ["#1f1a18", "#26201d", "#181412", "#2b2420"], FLECK: ["#7a4220", "#94532a", "#6b3a1d", "#a8652f"], STREIF: "#120e0c", WEISS: ["#f5f1ea", "#ebe6dd", "#fbf8f2"], ROSA: "#d79aa0", NASE: "#d9868a", AUGE: "#c8c047", flecken: true, dick: true}
+  mia: {FELL: ["#1f1a18", "#26201d", "#181412", "#2b2420"], FLECK: ["#7a4220", "#94532a", "#6b3a1d", "#a8652f"], STREIF: "#120e0c", WEISS: ["#f5f1ea", "#ebe6dd", "#fbf8f2"], ROSA: "#d79aa0", NASE: "#d9868a", AUGE: "#c8c047", flecken: true, dick: true},
+  // Der Androgyne: graue Waschbär-Katze, dunkle Augenmaske, zerzauste Haare, dunkelblauer Pulli, graue Jogginghose, Ringelschwanz
+  androgyn: {FELL: ["#c4c8cb", "#bcc0c4", "#cdd1d3", "#b5babe"], STREIF: "#2e2a28", WEISS: ["#e3e6e8", "#dcdfe1", "#eaeced"], ROSA: "#3b3431", NASE: "#1b1918", AUGE: "#7a4e2d",
+    HAAR: ["#5b524d", "#4e4642", "#665c56", "#433c38"], MASKE: ["#34302d", "#2b2725", "#3b3633"], PULLI: ["#1f2a57", "#1b2550", "#24305f", "#18214a"], HOSE: ["#8c8a88", "#837f7d", "#959391", "#7a7775"], waschbaer: true}
 };
-const SKIN_NAMEN = {standard: "Die Katze", anton: "Anton", simba: "Simba", mochi: "Der Mochi", rasiert: "Der Rasierte", pissende: "Der Pissende", mia: "Mia", volvo: "Die Katze (im eigenen Volvo)"};
+const SKIN_NAMEN = {standard: "Die Katze", anton: "Anton", simba: "Simba", mochi: "Der Mochi", rasiert: "Der Rasierte", pissende: "Der Pissende", mia: "Mia", androgyn: "Der Androgyne", volvo: "Die Katze (im eigenen Volvo)"};
 function fellTex(S, art) {
   return canvasTex(8, 8, (g, b, h) => {
     let s = art.length * 977 + 13; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     const px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
-    const pal = art === "kopf" && S.KOPF ? S.KOPF : art === "punkt" ? S.PUNKT : S.FELL;
+    const pal = art === "kopf" && S.KOPF ? S.KOPF : art === "punkt" ? S.PUNKT : art === "pulli" ? S.PULLI : art === "haar" ? S.HAAR : art === "hose" ? S.HOSE : S.FELL;
     for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) px(x, y, pal[Math.floor(rnd() * pal.length)]);
     if (S.flecken && art !== "weiss") for (let i = 0; i < 18; i++) px(Math.floor(rnd() * b), Math.floor(rnd() * h), S.FLECK[i % S.FLECK.length]);
     if (S.streifen && art !== "weiss" && art !== "punkt") for (let y = 1; y < h; y += 3) for (let x = 0; x < b; x++) if ((x + y) % 5 < 3) px(x, y, S.STREIF);
     if (art === "weiss") { g.clearRect(0, 0, b, h); for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) px(x, y, S.WEISS[Math.floor(rnd() * S.WEISS.length)]); }
+    if (art === "ring") { for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) px(x, y, (y >> 1) % 2 ? S.MASKE[(x + y) % S.MASKE.length] : ["#8f8b87", "#9a9692", "#85817d"][(x * 3 + y) % 3]); }
+    if (art === "gesicht" && S.waschbaer) {   // Waschbär-Maske und Pony
+      for (let y = 2; y < 6; y++) for (let x = 0; x < b; x++) if (!(y === 5 && (x === 3 || x === 4))) px(x, y, S.MASKE[Math.floor(rnd() * S.MASKE.length)]);
+      for (let x = 0; x < b; x++) for (let y = 0; y < (x < 3 ? 2 : 1); y++) px(x, y, S.HAAR[Math.floor(rnd() * S.HAAR.length)]);
+    }
     if (art === "gesicht") {   // Augen, Nase, Schnauze
       const auge = S.AUGE;
       for (const ax of [1, 5]) { px(ax, 3, auge); px(ax + 1, 3, auge); px(ax, 4, "#17120f"); px(ax + 1, 4, auge); px(ax + 1, 2, "#fff"); }
@@ -1194,23 +1202,31 @@ function katzeBauen(skinName, opt = {}) {
     const geo = new T.BoxGeometry(b, h, t), me = new T.Mesh(geo, mats); me.position.set(x, y, z); eltern.add(me);
     const k = new T.Mesh(glatteNormalen(geo), konturMat(.025)); me.add(k); return me;
   };
-  const koerper = teil(.5, .56, .46, [fellM, fellM, fellM, fellM, S.bicolor ? weissM : fellM, weissM], 0, .3, 0);
+  const pulliM = S.waschbaer ? m("pulli") : null, haarM = S.waschbaer ? m("haar") : null;
+  const koerper = S.waschbaer ? teil(.54, .56, .48, pulliM, 0, .3, 0) : teil(.5, .56, .46, [fellM, fellM, fellM, fellM, S.bicolor ? weissM : fellM, weissM], 0, .3, 0);
+  if (S.waschbaer) teil(.2, .14, .04, weissM, 0, .52, -.245);   // Brustfell im Pulli-Ausschnitt
   if (S.dick) teil(.62, .36, .56, fellM, 0, .2, -.02);
   const kopf = new T.Group(); kopf.position.set(0, .72, -.04); g.add(kopf);
   teil(.64, .5, .5, [kopfM, kopfM, kopfM, kopfM, kopfM, m("gesicht")], 0, 0, 0, kopf);
   if (S.maehne) teil(.78, .62, .44, kopfM, 0, -.04, .08, kopf);
+  if (S.waschbaer) {   // zerzauste Haare: Haube, Strähnen, Pony über einem Auge
+    teil(.68, .12, .54, haarM, 0, .27, .02, kopf); teil(.2, .14, .22, haarM, -.12, .36, .04, kopf); teil(.22, .16, .2, haarM, .12, .37, .1, kopf); teil(.16, .12, .18, haarM, -.24, .32, .16, kopf);
+    teil(.1, .28, .4, haarM, -.33, .1, .04, kopf); teil(.1, .24, .36, haarM, .33, .12, .06, kopf); teil(.26, .14, .06, haarM, -.12, .17, -.27, kopf); teil(.14, .1, .06, haarM, .1, .2, -.27, kopf);
+  }
   const ohren = [];
   for (const s of [-1, 1]) {
     const ohr = new T.Group(); ohr.position.set(s * .2, .25, 0); kopf.add(ohr);
     teil(.16, .2, .1, S.punkte ? punktM : kopfM, 0, .08, 0, ohr); teil(.08, .1, .02, new T.MeshToonMaterial({color: S.ROSA, gradientMap: stufen()}), 0, .07, -.055, ohr);
     ohren.push(ohr);
   }
-  const pfoten = [-1, 1].map(s => opt.sitzend ? teil(.13, .12, .24, S.punkte ? punktM : weissM, s * .13, .06, -.27) : teil(.14, .12, .3, S.punkte ? punktM : weissM, s * .17, .6, -.48));
+  const pfotenM = S.punkte ? punktM : S.waschbaer ? kopfM : weissM;
+  const pfoten = [-1, 1].map(s => opt.sitzend ? teil(.13, .12, .24, pfotenM, s * .13, .06, -.27) : teil(.14, .12, .3, pfotenM, s * .17, .6, -.48));
+  if (S.waschbaer && !opt.sitzend) for (const s of [-1, 1]) teil(.17, .14, .2, pulliM, s * .17, .58, -.3);   // Pulli-Ärmel bis ans Lenkrad
   // Fliegerbrille für den Fahrtwind (sitzt auf der Stirn)
-  const brille = new T.Group(); brille.position.set(0, .17, -.2); if (!opt.sitzend) kopf.add(brille);
+  const brille = new T.Group(); brille.position.set(0, .17, -.2); if (!opt.sitzend && !S.waschbaer) kopf.add(brille);
   for (const s of [-1, 1]) teil(.18, .12, .06, new T.MeshToonMaterial({color: "#9fe0ff", gradientMap: stufen()}), s * .14, 0, -.06, brille);
   teil(.62, .05, .05, new T.MeshToonMaterial({color: "#5a3a28", gradientMap: stufen()}), 0, 0, -.04, brille);
-  const schwanz = teil(.1, .1, .5, S.punkte ? punktM : fellM, 0, .26, .42);
+  const schwanz = S.waschbaer ? teil(.17, .17, .56, m("ring"), 0, .28, .44) : teil(.1, .1, .5, S.punkte ? punktM : fellM, 0, .26, .42);
   g.userData = {kopf, ohren, pfoten, schwanz};
   return g;
 }
@@ -2678,6 +2694,7 @@ const padHalt = i => !!PAD.jetzt[i];
 function padRumpeln(stark = .5, schwach = .3, ms = 120) { try { PAD.gp?.vibrationActuator?.playEffect?.("dual-rumble", {duration: ms, startDelay: 0, strongMagnitude: stark, weakMagnitude: schwach}); } catch {} }
 // Tastensymbol passend zum Gerät (PlayStation-Formen, Xbox-Buchstaben oder Tastatur)
 const TASTEN_SYMBOL = {A: ["A", "✕", "Leertaste"], B: ["B", "○", "E"], X: ["X", "□", "J"], Y: ["Y", "△", "K"], LB: ["LB", "L1", "Shift"], RB: ["RB", "R1", "Tab"], LT: ["LT", "L2", "S"], RT: ["RT", "R2", "Q"],
+  LS: ["L3", "L3", "C"], RS: ["R3", "R3", "O"],
   START: ["☰", "OPTIONS", "Esc"], BACK: ["⧉", "SHARE", "B"], HOCH: ["▲", "▲", "1"], LINKS: ["◀", "◀", "2"], RECHTS: ["▶", "▶", "3"], RUNTER: ["▼", "▼", "4"]};
 function taste(k, tastatur) { const t = TASTEN_SYMBOL[k] || [k, k, k]; const pad = PAD.aktiv; const txt = pad ? (PAD.art === "ps" ? t[1] : t[0]) : (tastatur || t[2]); return `<span class="vr-taste ${pad ? PAD.art : "tast"} t-${k}">${esc(txt)}</span>`; }
 

@@ -69,6 +69,7 @@ const KATALOG = [
   {id: "fell-rasiert", kat: "katze", slot: "fell", name: "Der Rasierte", icon: "✂️", preis: 0, karten: ["simba2"], skin: "rasiert"},
   {id: "fell-pissende", kat: "katze", slot: "fell", name: "Der Pissende", icon: "🐈", preis: 0, karten: ["katze kanacke"], skin: "pissende"},
   {id: "fell-mia", kat: "katze", slot: "fell", name: "Mia", icon: "🐈‍⬛", preis: 0, karten: ["diemia"], skin: "mia"},
+  {id: "fell-androgyn", kat: "katze", slot: "fell", name: "Der Androgyne", icon: "🦝", preis: 0, karten: ["ableton"], skin: "androgyn"},
   {id: "fell-volvo", kat: "katze", slot: "fell", name: "1991 Volvo 940 GL", icon: "🚗", preis: 0, karten: ["volvo940gl"], skin: "volvo", auto: true},
   // Möbel
   {id: "teppich", kat: "moebel", slot: "teppich", name: "Orient-Teppich", icon: "🟥", preis: 300},

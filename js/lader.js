@@ -82,7 +82,8 @@ const KATZEN_FELLE = {
   "fell-simba": {skin: "simba", karte: "ORIG:simba", bild: "gacha/simba.webp", alt: "Simba: ein rotblonder Kater mit weißer Brust", pos: "50% 42%"},
   "fell-rasiert": {skin: "rasiert", karte: "ORIG:simba2", bild: "gacha/simba2.webp", alt: "Der Rasierte: Simba mit Löwenschnitt", pos: "50% 16%"},
   "fell-pissende": {skin: "pissende", karte: "ORIG:katze kanacke", bild: "gacha/katzekanacke.webp", alt: "Der Pissende: eine Siamkatze mit dunklem Gesicht", pos: "50% 34%"},
-  "fell-mia": {skin: "mia", karte: "ORIG:diemia", bild: "gacha/diemia.webp", alt: "Mia: eine rundliche Schildpatt-Katze", pos: "55% 58%"}
+  "fell-mia": {skin: "mia", karte: "ORIG:diemia", bild: "gacha/diemia.webp", alt: "Mia: eine rundliche Schildpatt-Katze", pos: "55% 58%"},
+  "fell-androgyn": {skin: "androgyn", karte: "ORIG:ableton", bild: "gacha/androgyn-fursona.webp", alt: "Der Androgyne: gezeichnete Waschbär-Fursona mit zerzausten Haaren und dunkelblauem Pulli", pos: "50% 30%"}
 };
 function katzeFellEintrag() {
   try { const s = gStand(), e = KATZEN_FELLE[s.raum?.aktiv?.fell]; return e && (s.karten?.[e.karte] || 0) > 0 ? e : null; } catch { return null; }
