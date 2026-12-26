@@ -407,3 +407,140 @@ body.parkour .vr-geld,body.parkour .vr-katzen,body.parkour #vrFahrt,body.parkour
 .on-pliste{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow:auto}
 .on-pliste small{opacity:.75;text-align:center}
 body.touch .on-liste{bottom:calc(100px + env(safe-area-inset-bottom))}
+
+/* ===================== Glas-Menüs in den Farben des Startseiten-Stils ===================== */
+body{--ak:#ffd65d;--ak-glanz:rgba(255,214,93,.42);--ak-text:#1a1406;--knopf:linear-gradient(180deg,#6a76ff,#4752c4);--knopf-rand:#8fa0ff;--glas-tint:rgba(22,26,56,.44);--glas-rand:rgba(255,255,255,.2);--r:20px;--r-klein:12px;--hinter:rgba(6,8,24,.58)}
+body[data-design=ff7]{--ak:#7dff9e;--ak-glanz:rgba(125,255,158,.38);--ak-text:#04210f;--knopf:linear-gradient(180deg,#2f9e5a,#13603a);--knopf-rand:#dfe6ff;--glas-tint:rgba(30,62,172,.4);--glas-rand:rgba(223,230,255,.55);--r:10px;--r-klein:6px;--hinter:rgba(1,8,32,.55)}
+body[data-design=smt]{--ak:#4dffa6;--ak-glanz:rgba(77,255,166,.34);--ak-text:#03180c;--knopf:linear-gradient(180deg,#c52632,#8e1720);--knopf-rand:#f0f4f6;--glas-tint:rgba(8,9,11,.55);--glas-rand:rgba(240,244,246,.42);--r:3px;--r-klein:2px;--hinter:rgba(0,0,0,.6)}
+body[data-design=p3]{--ak:#7fe6ff;--ak-glanz:rgba(127,230,255,.4);--ak-text:#021a2a;--knopf:linear-gradient(180deg,#3aa0ff,#0a3a8a);--knopf-rand:#7fe6ff;--glas-tint:rgba(18,70,170,.38);--glas-rand:rgba(127,230,255,.42);--r:4px 26px 4px 26px;--r-klein:4px 12px 4px 12px;--hinter:rgba(2,12,40,.58)}
+body[data-design=aa]{--ak:#ffd65d;--ak-glanz:rgba(255,214,93,.42);--ak-text:#1a1406;--knopf:linear-gradient(180deg,#3a7bea,#1d48a8);--knopf-rand:#f4f1ea;--glas-tint:rgba(10,18,60,.55);--glas-rand:rgba(244,241,234,.65);--r:6px;--r-klein:4px;--hinter:rgba(26,14,6,.55)}
+body[data-design=bc]{--ak:#d8b56a;--ak-glanz:rgba(216,181,106,.4);--ak-text:#1c1204;--knopf:linear-gradient(180deg,#b0141c,#5a070b);--knopf-rand:#c9a25a;--glas-tint:rgba(30,8,10,.56);--glas-rand:rgba(201,162,90,.45);--r:8px;--r-klein:4px;--hinter:rgba(5,2,3,.62)}
+body[data-design=dr]{--ak:#ff2d8a;--ak-glanz:rgba(255,45,138,.42);--ak-text:#fff;--knopf:linear-gradient(180deg,#ff2d8a,#c4146a);--knopf-rand:#f4f4f4;--glas-tint:rgba(11,11,15,.56);--glas-rand:rgba(244,244,244,.38);--r:2px;--r-klein:0px;--hinter:rgba(11,11,15,.6)}
+body[data-design=sh2]{--ak:#d9cfb8;--ak-glanz:rgba(217,207,184,.3);--ak-text:#1d1a14;--knopf:linear-gradient(180deg,#8c4634,#4a2218);--knopf-rand:rgba(217,207,184,.6);--glas-tint:rgba(32,33,31,.56);--glas-rand:rgba(217,207,184,.34);--r:6px;--r-klein:3px;--hinter:rgba(26,27,26,.62)}
+body[data-design=zls]{--ak:#ffd1e8;--ak-glanz:rgba(255,95,162,.48);--ak-text:#3a0a24;--knopf:linear-gradient(180deg,#ff5fa2,#b14ce0);--knopf-rand:#ffd1e8;--glas-tint:rgba(44,10,52,.46);--glas-rand:rgba(255,209,232,.45);--r:22px;--r-klein:14px;--hinter:rgba(26,8,32,.58)}
+
+.vr-menue{padding:clamp(10px,2.4vw,28px);background:radial-gradient(130% 100% at 50% 0%,rgba(0,0,0,0),var(--hinter)),linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.3));scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.vr-menue :is(.vr-panel,.vr-karte-box){position:relative;background:linear-gradient(140deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 55%,rgba(255,255,255,.08)),var(--glas-tint);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glas-rand);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.28);color:#f3f4fa;clip-path:none;animation:glasRein .5s cubic-bezier(.2,.9,.25,1.05) both}
+.vr-menue .vr-karte-box{width:min(760px,96vw);padding:clamp(18px,2.4vw,30px)}
+.vr-menue .vr-karte-box.klein{width:min(400px,94vw)}
+@keyframes glasRein{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.vr-menue :is(.vr-karte-box h2,.vr-logo h2){margin:0 0 12px;font:900 clamp(34px,4.6vw,60px)/.95 system-ui;letter-spacing:-.5px;color:#fff;-webkit-text-stroke:0;text-shadow:0 6px 34px var(--ak-glanz);transform:none}
+.vr-menue :is(.vr-karte-box h2,.vr-logo h2) span{color:var(--ak);margin-left:.18em}
+.vr-menue :is(.vr-karte-box h2,.vr-logo) small{display:block;font:700 13px system-ui;letter-spacing:.45em;text-transform:uppercase;color:rgba(255,255,255,.66);margin-top:8px;-webkit-text-stroke:0;text-shadow:none}
+.vr-menue :is(.vr-karte-box,.vr-panel) h3{display:block;margin:0 0 12px;padding:0;background:none;transform:none;font:800 12px system-ui;letter-spacing:.18em;text-transform:uppercase;color:var(--ak)}
+.vr-menue :is(.vr-karte-box,.vr-panel) h3:not(:first-child){margin-top:18px}
+.vr-menue :is(.vr-karte-box,.vr-panel) p{color:rgba(240,242,250,.86);line-height:1.5}
+.vr-menue .vr-klein{color:rgba(240,242,250,.62);font-size:13px}
+.vr-menue .vr-rekord{color:var(--ak);font-weight:700}
+.vr-menue .vr-quelle{grid-column:1/-1;color:rgba(255,255,255,.55);opacity:1}
+/* Knöpfe */
+.vr-menue :is(.vr-los,.vr-grau){transform:none;font:800 16px system-ui;border-radius:var(--r-klein);padding:12px 20px;transition:transform .12s,filter .12s,background .12s;box-shadow:none}
+.vr-menue .vr-los{background:var(--knopf);border:1px solid var(--knopf-rand);color:#fff;box-shadow:0 10px 28px var(--ak-glanz),inset 0 1px 0 rgba(255,255,255,.35)}
+.vr-menue .vr-grau{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:14px}
+.vr-menue :is(.vr-los,.vr-grau):hover{filter:brightness(1.12);transform:translateY(-1px)}
+.vr-menue :is(.vr-los,.vr-grau):active{transform:translateY(1px);box-shadow:none}
+.vr-menue :is(.vr-los,.vr-grau) small{opacity:.7;font-weight:600}
+.vr-menue :is(.vr-modi button,.vr-fahrer button,.vr-optionen button,.vr-kk,.pk-karte,.bl-zeile){background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-klein);color:#fff;box-shadow:none;transition:background .15s,border-color .15s,box-shadow .15s,transform .15s}
+.vr-menue :is(.vr-modi button,.vr-fahrer button,.vr-optionen button,.vr-kk,.pk-karte,.bl-zeile):hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
+.vr-menue :is(.vr-modi button,.vr-fahrer button,.vr-optionen button,.vr-kk).an{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));border-color:var(--ak);box-shadow:0 0 0 1px var(--ak),0 8px 26px var(--ak-glanz);transform:translateY(-2px)}
+.vr-menue kbd{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-bottom-width:2px;border-radius:6px;color:#fff}
+.vr-menue .vr-fae-text{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.16);border-left:3px solid var(--ak);border-radius:var(--r-klein);color:rgba(240,242,250,.9)}
+.vr-menue .vr-fae-text em{color:rgba(255,255,255,.6)}
+
+/* Startmenü: Raster über die ganze Seite */
+.vr-start{width:min(1500px,100%);margin:auto;display:grid;gap:clamp(12px,1.6vw,20px);grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr);grid-template-areas:"kopf kopf" "modus fahrer" "modus optionen" "steuer optionen" "quelle quelle";align-items:stretch}
+.vr-panel{padding:clamp(16px,1.8vw,24px)}
+.vr-p-kopf{grid-area:kopf;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(14px,2.4vw,34px);align-items:center}
+.vr-p-kopf p{margin:0;max-width:70ch}
+.vr-logo h2{margin:0!important;white-space:nowrap}
+.vr-kopf-knoepfe{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.vr-kopf-knoepfe .vr-grau{text-decoration:none}
+.vr-p-modus{grid-area:modus;display:flex;flex-direction:column}
+.vr-p-fahrer{grid-area:fahrer}.vr-p-optionen{grid-area:optionen}.vr-p-steuer{grid-area:steuer}.vr-start .vr-quelle{grid-area:quelle}
+.vr-menue .vr-modi{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
+.vr-menue .vr-modi button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 14px 12px;text-align:left;min-height:96px;cursor:pointer}
+.vr-modi button i{font-style:normal;font-size:26px;line-height:1;margin-bottom:6px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.vr-menue .vr-modi b{font:800 15px system-ui}
+.vr-menue .vr-modi small{font:600 12px system-ui;opacity:.66;margin:0}
+.vr-modus-info{margin-top:16px;padding:12px 16px;border-radius:var(--r-klein);background:rgba(0,0,0,.2);border-left:3px solid var(--ak)}
+.vr-modus-info p{margin:6px 0}
+.vr-start-los{display:flex;align-items:center;gap:16px 20px;margin-top:auto;padding-top:18px;flex-wrap:wrap}
+.vr-start-los .vr-los{font-size:clamp(17px,1.6vw,21px);padding:16px 34px}
+.vr-start-los p{margin:0;flex:1;min-width:200px}
+.vr-menue .vr-fahrer{gap:8px}
+.vr-menue .vr-fahrer button{padding:8px 12px;font:700 13px system-ui;cursor:pointer}
+.vr-menue .vr-karten{gap:10px;padding:4px 2px 8px}
+.vr-menue .vr-kk{flex-basis:118px;padding:6px}
+.vr-menue .vr-kk img,.vr-menue .vr-kk-leer{border:0;border-radius:calc(var(--r-klein) - 2px);background:rgba(0,0,0,.25);color:#fff}
+.vr-menue .vr-kk small{opacity:.75}
+.vr-p-steuer summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.vr-p-steuer summary::-webkit-details-marker{display:none}
+.vr-p-steuer summary::after{content:"▾";color:var(--ak);font-size:18px;transition:transform .2s}
+.vr-p-steuer:not([open]) summary::after{transform:rotate(-90deg)}
+.vr-p-steuer summary h3{margin:0!important}
+.vr-menue .vr-steuerung{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:14px 0 0}
+.vr-menue .vr-steuerung li{padding:9px 11px;border-radius:var(--r-klein);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(240,242,250,.88)}
+.vr-menue .vr-steuerung li:last-child{grid-column:auto}
+body.touch .vr-p-steuer{display:none}
+/* Einstellungen */
+.vr-zeile{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:10px 0}
+.vr-label{min-width:92px;font:700 14px system-ui;color:rgba(255,255,255,.82)}
+.vr-segment{display:inline-flex;flex-wrap:wrap;padding:3px;gap:2px;border-radius:calc(var(--r-klein) + 3px);background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.12)}
+.vr-segment button{border:0;background:transparent;color:rgba(255,255,255,.8);font:700 13px system-ui;padding:7px 13px;border-radius:var(--r-klein);cursor:pointer}
+.vr-segment button.an{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 1px var(--ak)}
+.vr-regler{display:grid;grid-template-columns:92px minmax(0,1fr) 50px;align-items:center;gap:12px;margin:12px 0;font:700 14px system-ui;color:rgba(255,255,255,.85)}
+.vr-regler output{text-align:right;font:700 13px ui-monospace,monospace;color:var(--ak)}
+.vr-regler input{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;margin:0;background:linear-gradient(90deg,var(--ak) var(--wert,80%),rgba(255,255,255,.18) var(--wert,80%));outline:none;cursor:pointer;touch-action:pan-x}
+.vr-regler input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ak);box-shadow:0 2px 10px rgba(0,0,0,.4),0 0 0 4px var(--ak-glanz)}
+.vr-regler input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--ak);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.vr-regler input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 6px var(--ak-glanz)}
+.vr-schalter-reihe{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.vr-schalter{flex:1;min-width:110px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:var(--r-klein);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#fff;font:700 14px system-ui;cursor:pointer}
+.vr-schalter i{flex:0 0 38px;height:22px;border-radius:99px;background:rgba(255,255,255,.22);position:relative;transition:background .2s}
+.vr-schalter i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transition:transform .2s}
+.vr-schalter.an i{background:var(--ak)}
+.vr-schalter.an i::after{transform:translateX(16px)}
+.vr-stile{display:flex;gap:8px;flex-wrap:wrap}
+.vr-stile button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0;transition:transform .15s}
+.vr-stile button:hover{transform:scale(1.12)}
+.vr-stile button.an{outline:2px solid var(--ak);outline-offset:3px;border-color:#fff}
+.vr-stil-weltall{background:radial-gradient(circle at 30% 30%,#8f9bff,#2a2f55 70%)}.vr-stil-ff7{background:linear-gradient(180deg,#2348b8,#050f3c)}.vr-stil-smt{background:linear-gradient(135deg,#0d0f12 55%,#4dffa6)}
+.vr-stil-p3{background:linear-gradient(180deg,#7fe6ff,#0a2a6b)}.vr-stil-aa{background:linear-gradient(135deg,#1d48a8 55%,#ffd65d)}.vr-stil-bc{background:radial-gradient(circle,#b0141c,#2a0406 72%)}
+.vr-stil-dr{background:linear-gradient(115deg,#111 50%,#ff2d8a 50%)}.vr-stil-sh2{background:linear-gradient(180deg,#8a8b85,#2a2b28)}.vr-stil-zls{background:linear-gradient(135deg,#ff5fa2,#b14ce0)}
+.vr-menue .vr-pad-status{margin:6px 0 0}
+.vr-pause-ton{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);text-align:left}
+.vr-pause-ton .vr-regler{grid-template-columns:80px minmax(0,1fr) 46px}
+.vr-pause-ton .vr-label{min-width:80px}
+/* übrige Menüs */
+.vr-menue .vr-ergebnis b{color:var(--ak);-webkit-text-stroke:0;text-shadow:0 6px 34px var(--ak-glanz);font:900 clamp(44px,7vw,72px)/1 system-ui}
+.vr-menue .vr-werte span{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-klein);color:rgba(255,255,255,.8)}
+.vr-menue .vr-werte b{color:#fff}
+.vr-menue .vr-lohn{color:var(--ak)}
+.vr-menue .vr-karte-box.pk-auswahl{width:min(1280px,97vw)!important;max-height:none}
+.vr-menue .pk-karten{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.vr-menue .pk-karte{border-left:4px solid var(--pkf)}
+.vr-menue .pk-karte:hover,.vr-menue .pk-karte.pad-fokus{box-shadow:0 0 0 1px var(--pkf),0 10px 28px rgba(0,0,0,.35)}
+.vr-menue .pk-karte small{color:rgba(255,255,255,.66)}
+.vr-menue .pk-abschnitt{border-bottom-color:var(--ak);color:#fff}
+.vr-menue .pk-zeiten span{color:rgba(255,255,255,.85)}
+.vr-menue .vr-karte-box.bl-box{width:min(960px,97vw)!important}
+.vr-menue .bl-zeile small{color:rgba(255,255,255,.62)}
+.vr-menue .bl-zeile:hover,.vr-menue .bl-zeile.pad-fokus{box-shadow:0 0 0 1px var(--ak)}
+.vr-menue .vr-gk{width:min(1100px,97vw);max-width:none}
+.vr-zu{border:1px solid var(--glas-rand)!important;background:var(--glas-tint)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff!important;border-radius:50%!important;box-shadow:0 8px 24px rgba(0,0,0,.3)!important}
+@media (max-width:980px){
+  .vr-start{grid-template-columns:minmax(0,1fr);grid-template-areas:"kopf" "modus" "fahrer" "optionen" "steuer" "quelle"}
+  .vr-p-kopf{grid-template-columns:1fr}
+  .vr-kopf-knoepfe{justify-content:flex-start}
+  .vr-start-los{position:sticky;bottom:0;margin:16px -6px -6px;padding:12px 6px 6px;background:linear-gradient(180deg,transparent,var(--glas-tint) 40%);border-radius:0 0 var(--r) var(--r)}
+  .vr-start-los .vr-los{flex:1}
+}
+@media (max-width:520px){.vr-menue .vr-modi{grid-template-columns:1fr 1fr}.vr-menue .vr-modi button{min-height:84px;padding:11px}.vr-regler{grid-template-columns:78px minmax(0,1fr) 44px}.vr-label{min-width:78px}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vr-menue :is(.vr-panel,.vr-karte-box){background:linear-gradient(140deg,rgba(255,255,255,.1),rgba(255,255,255,.03)),rgba(16,18,36,.9)}}
+@media (prefers-reduced-motion:reduce){.vr-menue :is(.vr-panel,.vr-karte-box){animation:none}}
+.vr-p-kopf{padding-right:clamp(16px,5.4vw,78px)}
+@media (max-width:980px){
+  .vr-start-los{background:var(--glas-tint);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid var(--glas-rand);margin:16px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+  .vr-start-los p{display:none}
+  .vr-p-kopf .vr-logo{padding-right:52px}
+}

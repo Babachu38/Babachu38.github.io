@@ -449,10 +449,12 @@ function aufbauen(def) {
       box(e.x, e.y - d / 2 - .06, e.z, e.b, d, e.l, FK, ry); box(e.x, e.y - .03, e.z, e.b - .3, .06, e.l - .3, FO, ry);
       // Karo-Streifen an den Enden (dort wird gesprungen) und Leuchtkanten an den Seiten
       const n = Math.max(2, Math.round(e.b / 2)), w = e.b / n;
-      if (!e.seg) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) if (i % 2 === 0) box(e.x - e.b / 2 + w * (i + .5), e.y + .005, e.z + sz * (e.l / 2 - .9), w, .05, 1.6, FA, ry);
-      for (const sx of [-1, 1]) box(e.x + sx * (e.b / 2 - .15), e.y + .02, e.z, .3, .1, e.l - .2, FA, ry);
+      // Versätze im eigenen (gedrehten) Rahmen der Plattform – sonst schweben die Zierteile bei schrägen Plattformen neben der Bahn
+      const cr = Math.cos(ry), sr = Math.sin(ry), am = (dx, dz) => [e.x + dx * cr + dz * sr, e.z - dx * sr + dz * cr];
+      if (!e.seg) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) if (i % 2 === 0) { const [qx, qz] = am(-e.b / 2 + w * (i + .5), sz * (e.l / 2 - .9)); box(qx, e.y + .005, qz, w, .05, 1.6, FA, ry); }
+      for (const sx of [-1, 1]) { const [qx, qz] = am(sx * (e.b / 2 - .15), 0); box(qx, e.y + .02, qz, .3, .1, e.l - .2, FA, ry); }
       // Schwebe-Triebwerke unter der Plattform (Kurvenstücke: nur eins in der Mitte)
-      for (const [px, pz] of e.seg ? [[0, 0]] : [[-.32, -.35], [.32, -.35], [-.32, .35], [.32, .35]]) box(e.x + px * e.b, e.y - d - .5, e.z + pz * e.l, 1.4, 1, 1.4, "#3a3a46", ry);
+      for (const [px, pz] of e.seg ? [[0, 0]] : [[-.32, -.35], [.32, -.35], [-.32, .35], [.32, .35]]) { const [qx, qz] = am(px * e.b, pz * e.l); box(qx, e.y - d - .5, qz, 1.4, 1, 1.4, "#3a3a46", ry); }
       kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + e.y - d, Y0 + e.y, {wand: Y0 + e.y});
     } else if (e.t === "rampe") {
       const unten = Math.min(e.y0, e.y1) - 1.2, [wx, wz] = weltPunkt(e.x, e.z);
@@ -643,6 +645,29 @@ function surfSuchen(a) {
   }
   return null;
 }
+// Die Rampe ist massiv: wer von vorn/hinten (dunkle Stirnseite) oder von unten hineinfährt, wird auf dem kürzesten Weg hinausgeschoben
+function surfDrin(r, x, y, z, R = 0) {
+  const dx = x - r.cx, dz = z - r.cz, u = dx * r.ux + dz * r.uz, s = dx * r.sx + dz * r.sz;
+  if (Math.abs(u) > r.L + R || Math.abs(s) > r.w) return null;
+  const ys = r.top - r.k * Math.abs(s), unten = r.top - r.h;
+  if (y >= ys - .15 || y + 1.4 < unten) return null;
+  return {u, s, ys, unten};
+}
+function surfFest(a) {
+  const R = 1.1;
+  for (const r of ZUSTAND.surfs) {
+    const d = surfDrin(r, a.x, a.y, a.z, R); if (!d) continue;
+    const sg = d.u >= 0 ? 1 : -1, tEnde = r.L + R - Math.abs(d.u), tOben = d.ys - a.y, tUnten = a.y + 1.4 - d.unten;
+    // Stirnseite nur, wenn dort kein weiteres Stück derselben gebogenen Rampe anschließt
+    const ex = a.x + r.ux * sg * (tEnde + .05), ez = a.z + r.uz * sg * (tEnde + .05);
+    const endeFrei = !ZUSTAND.surfs.some(q => q !== r && surfDrin(q, ex, a.y, ez, 0));
+    if (endeFrei && tEnde <= tOben && tEnde <= tUnten) {
+      a.x = ex; a.z = ez; const vu = a.vx * r.ux + a.vz * r.uz;
+      if (vu * sg < 0) { a.vx -= r.ux * vu * 1.35; a.vz -= r.uz * vu * 1.35; if (Math.abs(vu) > 8) { tonEffekt("crash", Math.min(30, Math.abs(vu))); vr.wackeln = Math.max(vr.wackeln || 0, .4); } }
+    } else if (tOben <= tUnten) { a.y = d.ys; a.vy = Math.max(a.vy, 0); }   // auf die Rampe setzen – dann wird gesurft
+    else { a.y = d.unten - 1.45; a.vy = Math.min(a.vy, 0); }
+  }
+}
 function surfSchritt(a, ein, dt, f) {
   const r = f.r, sg = f.s >= 0 ? 1 : -1;
   let nx = sg * r.sx * r.k, ny = 1, nz = sg * r.sz * r.k; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
@@ -698,6 +723,7 @@ PK.schritt = (a, ein, dt) => {
   a.surfSperre = Math.max(0, (a.surfSperre || 0) - dt);
   if (a.grind || a.wallrun || a.wand) { a.surf = null; return false; }
   if (ZUSTAND.waende.length && wallrunFangen(a, ein)) return false;
+  if (!a.surf && ZUSTAND.surfs.length) surfFest(a);
   const f = surfSuchen(a);
   if (!a.surf) { if (!f || a.surfSperre > 0 || (!a.boden && a.vy > 2)) return false; a.surf = {r: f.r}; tonEffekt("landung"); if (!PK.surfGezeigt) { PK.surfGezeigt = true; tippZeigen("SURFEN!", 1); } }
   if (!f) { a.surf = null; return false; }

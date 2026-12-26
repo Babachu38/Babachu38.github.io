@@ -1506,7 +1506,14 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .mt-buchstabe{display:grid;place-items:center;font:800 26px system-ui;font-style:normal;color:rgba(255,255,255,.55)}
 .mt-frei .leer{border:1px dashed rgba(255,255,255,.12);background:rgba(255,255,255,.02)!important;box-shadow:none!important}
 /* Spiele-Reihe unter dem Gacha */
-.spiele-reihe{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:-6px 0 6px}
+.spiele-reihe{width:100%;max-width:1000px;display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:-6px 0 6px}
+.spiele-reihe>.sr-karte{grid-column:span 2}.spiele-reihe>:is(.sr-volvo,.sr-angeln){grid-column:span 3}
+.sr-unter{margin-left:auto;font-size:12px;color:#99a;text-align:right}
+.sr-volvo::before{background:linear-gradient(90deg,#ffd23f,#ff2e88)}.sr-angeln::before{background:linear-gradient(90deg,#7fc8ff,#1a5a9a)}
+.sr-volvo .sr-kopf i{background:linear-gradient(135deg,#ffd23f,#f5a623);color:#3a2200}.sr-angeln .sr-kopf i{background:linear-gradient(180deg,#7fc8ff,#1a5a9a)}
+.sr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sr-chips button{padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#dde;font:600 12px system-ui;cursor:pointer}
+.sr-chips button:hover{background:rgba(255,255,255,.12);color:#fff}
 .spiele-reihe:empty{display:none}
 .sr-karte{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px;background:rgba(20,22,40,.82);border:1px solid rgba(255,255,255,.1);box-shadow:0 8px 24px rgba(0,0,0,.35);position:relative;overflow:hidden}
 .sr-karte::before{content:"";position:absolute;inset:0 0 auto;height:3px}
@@ -1524,7 +1531,7 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .sr-knoepfe button{flex:1;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:600 13px system-ui;cursor:pointer}
 .sr-knoepfe button.sr-los{background:#5865F2;border-color:#5865F2;color:#fff}
 .sr-knoepfe button:hover{filter:brightness(1.15)}
-@media(max-width:760px){.spiele-reihe{grid-template-columns:1fr}}
+@media(max-width:760px){.spiele-reihe{grid-template-columns:1fr}.spiele-reihe>.sr-karte,.spiele-reihe>:is(.sr-volvo,.sr-angeln){grid-column:auto}}
 /* Rangliste */
 .rl{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto}
 .rl-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}

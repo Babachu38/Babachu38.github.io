@@ -245,7 +245,7 @@ const FEINDLICH = ["punk", "metal", "glatze", "pirat", "jura", "furry"];
 const GRUPPEN = {punk: "PUNKS VOM NECKARUFER", metal: "METAL-FANS", glatze: "DIE GLATZEN-GANG", pirat: "PIRATEN DES NECKARS", jura: "JURA-FACHSCHAFT", furry: "DAS RUDEL", emo: "EMO-CLIQUE", lehramt: "LEHRAMTS-GRUPPE"};
 // Bosse an Wahrzeichen
 const BOSSE = [
-  {id: "pirat", typ: "pirat", name: "Kapitän Holzbein", titel: "Schrecken des Neckars", ort: "Hölderlinturm", hp: 820, kraft: 1.7, tempo: 3.4, zuege: ["dreh", "tritt", "rammen", "jab", "griff", "sturm", "fege"], ketten: [["jab", "dreh"], ["sturm", "fege"], ["tritt", "jab", "griff"]], helfer: 2, lohn: 5000},
+  {id: "pirat", typ: "pirat", name: "Lush Mitarbeiter Pirat", titel: "Schrecken des Neckars", ort: "Hölderlinturm", hp: 820, kraft: 1.7, tempo: 3.4, zuege: ["dreh", "tritt", "rammen", "jab", "griff", "sturm", "fege"], ketten: [["jab", "dreh"], ["sturm", "fege"], ["tritt", "jab", "griff"]], helfer: 2, lohn: 5000},
   {id: "metal", typ: "metal", name: "Metal-Mike", titel: "König des Moshpits", ort: "Clubhaus", hp: 950, kraft: 1.85, tempo: 3.2, zuege: ["haken", "kopf", "stampf", "rammen", "sturm"], ketten: [["haken", "kopf", "stampf"], ["sturm", "kopf"]], helfer: 2, lohn: 5500},
   {id: "jura", typ: "jura", name: "Dr. jur. von Knallhausen", titel: "Präsident der Jura-Bruderschaft", ort: "Neue Aula", hp: 730, kraft: 1.6, tempo: 3.6, zuege: ["buch", "jab", "griff", "rammen", "dose", "sturm"], ketten: [["buch", "buch", "griff"], ["jab", "sturm"]], helfer: 3, lohn: 4500},
   {id: "glatze", typ: "glatze", name: "Der Bomberjacken-Boss", titel: "Herr über den Sternplatz", ort: "Sternplatz", hp: 1020, kraft: 1.9, tempo: 3.7, zuege: ["tritt", "haken", "rammen", "griff", "stampf", "sturm", "fege"], ketten: [["doppel", "haken", "griff"], ["fege", "stampf"], ["sturm", "tritt"]], helfer: 3, lohn: 6500}
@@ -550,7 +550,7 @@ function gruppeSpawnen(typ, anzahl, anf) {
     const w = s.th + (Math.random() - .5) * 2.2, r = 26 + Math.random() * 12, px = s.x + Math.sin(w) * r, pz = s.z + Math.cos(w) * r;   // hinter der Katze
     if (!imFeld(px, pz, 20) || imBlick(px, pz, 60)) continue;
     const z0 = gehwegZiel(px, pz); if (!z0 || Math.abs(z0.fehler) > 9) continue;
-    const bx = px + z0.ux * z0.fehler, bz = pz + z0.uz * z0.fehler; if (wasserBei(bx, bz) != null || hindernisBei(bx, bz, bodenY(bx, bz), .5)) continue;
+    const bx = px + z0.ux * z0.fehler, bz = pz + z0.uz * z0.fehler; if (nass(bx, bz) || hindernisBei(bx, bz, bodenY(bx, bz), .5)) continue;
     const pVet = Math.min(.4, .1 + (daten.siege || 0) * .012);
     for (let i = 0; i < anzahl; i++) { const x = bx + (Math.random() - .5) * 3, z = bz + (Math.random() - .5) * 3; if (hindernisBei(x, z, bodenY(x, z), .4)) continue; gegnerNeu(typ, x, z, {anfuehrer: anf && i === 0, veteran: !(anf && i === 0) && Math.random() < pVet}); }
     return G.liste.length > 0;
@@ -564,7 +564,7 @@ function passantenZuGegnern(p0) {
 }
 function bossPunkt(b) {
   const o = W.orte[b.ort]; if (!o) return null;
-  for (let r = 6; r < 60; r += 3) for (let i = 0; i < 16; i++) { const w = i / 16 * Math.PI * 2, x = o[0] + Math.cos(w) * r, z = o[1] + Math.sin(w) * r; const n = naechsteStrasse(x, z); if (!n.s || n.rand < 1 || n.rand > 6 || wasserBei(x, z) != null || hindernisBei(x, z, bodenY(x, z), 1.5)) continue; return [x, z]; }
+  for (let r = 6; r < 60; r += 3) for (let i = 0; i < 16; i++) { const w = i / 16 * Math.PI * 2, x = o[0] + Math.cos(w) * r, z = o[1] + Math.sin(w) * r; const n = naechsteStrasse(x, z); if (!n.s || n.rand < 1 || n.rand > 6 || nass(x, z) || hindernisBei(x, z, bodenY(x, z), 1.5)) continue; return [x, z]; }
   return null;
 }
 K.bossOrte = () => { for (const b of BOSSE) if (!("p" in b)) b.p = bossPunkt(b); return BOSSE.filter(b => b.p); };
@@ -600,7 +600,7 @@ const PUFFER = {leicht: -9, schwer: -9, ausweichen: -9, greifen: -9};
 
 // ---------- Hilfen ----------
 function bewegen(o, dx, dz, r = .38) {
-  const hoch = o === S && S.luft ? S.ky : 0, nx = o.x + dx, nz = o.z + dz, frei = (x, z) => imFeld(x, z, 8) && wasserBei(x, z) == null && !hindernisBei(x, z, bodenY(x, z) + hoch, r);
+  const hoch = o === S && S.luft ? S.ky : 0, nx = o.x + dx, nz = o.z + dz, frei = (x, z) => imFeld(x, z, 8) && !nass(x, z) && !hindernisBei(x, z, bodenY(x, z) + hoch, r);
   if (frei(nx, nz)) { o.x = nx; o.z = nz; return true; }
   if (frei(nx, o.z)) { o.x = nx; return false; }
   if (frei(o.x, nz)) { o.z = nz; return false; }
@@ -611,10 +611,12 @@ function amWand(x, z, r = 2.4) {   // nächste Hauswand innerhalb r: Richtung zu
     const qx = kl(lx, -b.hx, b.hx), qz = kl(lz, -b.hz, b.hz), wx = b.x + b.ax * qx + b.bx * qz, wz = b.z + b.az * qx + b.bz * qz, d = Math.hypot(x - wx, z - wz); if (d < r && d > .05) return {x: wx, z: wz, nx: (x - wx) / d, nz: (z - wz) / d, d}; }
   return null;
 }
+const nass = (x, z) => wasserBei(x, z) != null && naechsteStrasse(x, z).rand > .6;   // Brücken (Straße über dem Wasser) sind begehbar
 const lebend = e => e.zustand !== "ko" && e.zustand !== "weg";
-function zielWaehlen(rx = null, rz = null, max = 4.5) {
+function zielWaehlen(rx = null, rz = null, max = 4.5, nurNpc = false) {   // andere Spieler (online) sind auch Ziele: anvisieren, ranspringen, greifen
   let best = null, bw = 1e9; const fx = rx ?? -Math.sin(S.th), fz = rz ?? -Math.cos(S.th);
-  for (const e of G.liste) { if (!lebend(e) || e.zustand === "wartet") continue; const dx = e.x - S.x, dz = e.z - S.z, d = Math.hypot(dx, dz); if (d > max) continue; const c = (dx * fx + dz * fz) / (d || 1); const w = d - c * 2.2 + (e === K.ziel ? -.8 : 0); if (w < bw) { bw = w; best = e; } }
+  const liste = nurNpc || BR.an ? G.liste : [...G.liste, ...(window.ONLINE?.kaempfer?.() || [])];
+  for (const e of liste) { if (!lebend(e) || e.zustand === "wartet") continue; const dx = e.x - S.x, dz = e.z - S.z, d = Math.hypot(dx, dz); if (d > max) continue; const c = (dx * fx + dz * fz) / (d || 1); const w = d - c * 2.2 + (e === K.ziel ? -.8 : 0); if (w < bw) { bw = w; best = e; } }
   return best;
 }
 function heatDazu(n) { S.heat = kl(S.heat + n * (n > 0 && hat("k_glut") ? 1.35 : 1), 0, maxHeat()); }
@@ -639,7 +641,7 @@ function trefferAufGegner(e, h, ri) {
   schatten(stark ? .11 : .055); vr.wackeln = Math.max(vr.wackeln || 0, stark ? .45 : .15); padRumpeln(stark ? .75 : .35, stark ? .5 : .25, stark ? 160 : 70);
   if (pruefeKO(e, h, fx, fz)) return true;
   if (e.boss && e.hp < e.hpMax * .6 && !e.verstaerkt) { e.verstaerkt = true; banner("VERSTÄRKUNG!", e.name + " ruft seine Leute", "boss"); sprechblase(`${e.name}: „Jungs! Hierher!“`);
-    for (let i = 0; i < 3; i++) { const w = Math.random() * Math.PI * 2, hx = e.x + Math.sin(w) * 9, hz = e.z + Math.cos(w) * 9; if (!hindernisBei(hx, hz, bodenY(hx, hz), .4) && wasserBei(hx, hz) == null) { const n = gegnerNeu(e.typ, hx, hz, {veteran: i === 0}); n.zustand = "kreisen"; } } }
+    for (let i = 0; i < 3; i++) { const w = Math.random() * Math.PI * 2, hx = e.x + Math.sin(w) * 9, hz = e.z + Math.cos(w) * 9; if (!hindernisBei(hx, hz, bodenY(hx, hz), .4) && !nass(hx, hz)) { const n = gegnerNeu(e.typ, hx, hz, {veteran: i === 0}); n.zustand = "kreisen"; } } }
   if (e.boss && e.hp < e.hpMax * .35 && !e.raserei) { e.raserei = true; e.tempo *= 1.25; e.cd = .2; e.aggro *= 1.3; comicText("RASEREI!", e.x, e.y + 2.8, e.z, "gross"); banner("RASEREI!", e.name + " wird wütend", "boss"); }
   const superArmor = e.panzer && !stark && e.zustand === "angriff";
   if (superArmor) return true;
@@ -652,9 +654,16 @@ function trefferAufGegner(e, h, ri) {
     if (e.boss || e.anfuehrer || e.veteran) { e.zug = GA.befreiung; e.zustand = "angriff"; e.zt = 0; e.trefferIdx = new Set(); e.unverw = .3; e.vx = e.vz = 0; comicText("WEG DA!", e.x, e.y + 2.4, e.z, "gefahr"); return true; }
     e.ausbruch = true;
   }
+  // Jonglage begrenzen (sonst Endlos-Kombos mit dem Salto-Tritt): höchstens zwei Hochwürfe in 4 s, in der Luft nach 6 Treffern runter
+  if (h.hoch) {
+    const kette = vr.uhr - (e.hochT ?? -9) < 4;
+    if ((kette && (e.hochN || 0) >= 2) || e.zustand === "aufstehen") h = {...h, hoch: 0};
+    else { e.hochN = kette ? (e.hochN || 0) + 1 : 1; e.hochT = vr.uhr; }
+  }
   if (h.spike) { e.zustand = "fliegt"; e.vy = -16; e.flug = .2; e.abprall = true; e.nieder = true; e.zt = 0; e.th = Math.atan2(fx, fz); e.vx *= .3; e.vz *= .3; return true; }
   if ((e.zustand === "fliegt" || e.ky > .3) && !h.hoch) {   // Jonglage: in der Luft getroffen bleibt man oben
-    e.zustand = "fliegt"; e.vy = Math.max(e.vy, h.nieder ? 3.5 : 4.4); e.flug = 0; e.nieder = true; e.vx *= .4; e.vz *= .4; if (h.abprall) e.abprall = true; if (h.wucht) e.wucht = true;
+    e.luftN = (e.luftN || 0) + 1;
+    e.zustand = "fliegt"; e.vy = e.luftN > 6 ? Math.min(e.vy, -3) : Math.max(e.vy, h.nieder ? 3.5 : 4.4); e.flug = 0; e.nieder = true; e.vx *= .4; e.vz *= .4; if (h.abprall) e.abprall = true; if (h.wucht) e.wucht = true;
     if (!e.jongliert) { e.jongliert = true; comicText("JONGLAGE!", e.x, e.y + e.ky + 2, e.z, "stil"); }
     return true;
   }
@@ -670,8 +679,10 @@ function pruefeKO(e, h, fx, fz) {
   if (e.boss) K.zeitlupe = 1.2;
   return true;
 }
+function griffOLos() { const g = S.griffO; S.griffO = null; if (S.zustand === "gegriffenO") { S.zustand = "frei"; S.zt = 0; } if (g) window.ONLINE?.griffLos(g.id); }
 function trefferAufSpieler(e, h) {
   if (S.zustand === "ko" || S.unverw > 0 || K.heat) return false;
+  if (S.zustand === "gegriffenO") griffOLos();
   const dx = S.x - e.x, dz = S.z - e.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d;
   // perfektes Ausweichen: der Schlag geht ins Leere, die Zeit wird langsam
   if (S.zustand === "ausweichen" && S.zt < (hat("k_augen") ? .24 : .16)) {
@@ -723,7 +734,7 @@ function geworfeneObjekte() {   // geworfene Requisiten treffen Gegner
 }
 
 // ---------- Griff ----------
-function griffLoesen() { const e = S.griff; S.griff = null; if (e && lebend(e)) { e.zustand = "getroffen"; e.stun = .4; e.zt = 0; } }
+function griffLoesen() { const e = S.griff; S.griff = null; if (e?.online) { e.griffLokal = false; window.ONLINE?.griff(e.id, false); return; } if (e && lebend(e)) { e.zustand = "getroffen"; e.stun = .4; e.zt = 0; } }
 
 // ---------- Angriff starten ----------
 function zugStarten(zug, ziel = null) {
@@ -766,8 +777,8 @@ function heatMoeglich() {
   const nah = G.liste.filter(e => lebend(e) && e.zustand !== "wartet" && Math.hypot(e.x - S.x, e.z - S.z) < 3.6);
   const darf = a => !HEAT_AKTIONEN[a].skill || hat(HEAT_AKTIONEN[a].skill);
   if (darf("konter") && S.konterT > 0 && S.konterZiel && lebend(S.konterZiel) && Math.hypot(S.konterZiel.x - S.x, S.konterZiel.z - S.z) < 3) return {art: "konter", e: S.konterZiel};
-  if (S.griff && darf("schleuder")) return {art: "schleuder", e: S.griff};
-  if (S.objekt && darf("hammer")) { const e = zielWaehlen(null, null, 3.2); if (e) return {art: "hammer", e}; }
+  if (S.griff && !S.griff.online && darf("schleuder")) return {art: "schleuder", e: S.griff};
+  if (S.objekt && darf("hammer")) { const e = zielWaehlen(null, null, 3.2, true); if (e) return {art: "hammer", e}; }
   if (darf("wirbel") && nah.length >= 3) return {art: "wirbel", e: nah[0]};
   const liegt = nah.find(e => e.zustand === "liegt" && Math.hypot(e.x - S.x, e.z - S.z) < 2.6); if (liegt) return {art: "stampf", e: liegt};
   if (darf("wand")) for (const e of nah) { if (!["getroffen", "kreisen", "nah", "block"].includes(e.zustand)) continue; const w = amWand(e.x, e.z, 2.6); if (w && Math.hypot(e.x - S.x, e.z - S.z) < 3.2) return {art: "wand", e, w}; }
@@ -872,7 +883,7 @@ function zugAuswerten(zug, t, dt) {
     if (!BR.an) for (const f of window.ONLINE?.kaempfer?.() || []) {
       const gs = S.getroffenH[hi] ??= new Set(), key = "o:" + f.id; if (gs.has(key) && !(h.alle && t - (f.letzt || -9) >= h.alle)) continue;
       const dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz), c = (dx * -Math.sin(S.th) + dz * -Math.cos(S.th)) / (d || 1);
-      if (d > h.reich * 1.15 || (h.winkel > -1 && c < h.winkel) || Math.abs(f.y - S.y - S.ky) > (zug.luft ? 3 : 1.8)) continue;
+      if (d > h.reich * 1.15 || (h.winkel > -1 && c < h.winkel) || (f.zustand === "liegt" && !h.nieder) || Math.abs(f.y + (f.ky || 0) - S.y - S.ky) > (zug.luft ? 3 : 1.8)) continue;
       gs.add(key); f.letzt = t;
       window.ONLINE.treffer(f.id, {schaden: Math.round(h.schaden * kraft() * .6), stoss: h.stoss, hoch: h.hoch, nieder: h.nieder, schwer: h.schwer, unblockbar: h.unblockbar, stun: h.stun});
       tonEffekt(h.schwer ? "hart" : "schlag", 14); comicText(h.text || (h.schwer ? "WUMMS!" : "PAFF!"), f.x, f.y + 2.1, f.z, h.schwer ? "gross" : ""); staubPuff(f.x, f.y + 1.3, f.z, 4, "#ffd0d0", .5, 3); heatDazu(3); trefferZaehlen();
@@ -885,8 +896,11 @@ function zugAuswerten(zug, t, dt) {
     }
   }
   if (zug.beben && t >= zug.beben && t - dt < zug.beben) { vr.wackeln = .7; staubPuff(S.x, S.y + .2, S.z, 14, "#d9cfbf", 1.2, 6, .5); padRumpeln(1, .6, 250); }
-  if (zug.griffTreffer && S.griff && t >= zug.griffTreffer.t && t - dt < zug.griffTreffer.t) { const e = S.griff; e.hp -= zug.griffTreffer.schaden * kraft(); heatDazu(6); tonEffekt("hart"); comicText(zug.griffTreffer.text, e.x, e.y + 1.9, e.z); staubPuff(e.x, e.y + 1, e.z, 4, "#fff6a0", .5, 3); schatten(.07); padRumpeln(.6, .4, 100); if (e.hp <= 0) { S.griff = null; pruefeKO(e, {stoss: 4, hoch: 4}, fx, fz); } }
-  if (zug.griffWurf && S.griff && t >= zug.griffWurf && t - dt < zug.griffWurf) { const e = S.griff; S.griff = null; const st = hat("s_wurf") ? 1.4 : 1; e.hp -= 20 * st * kraft(); heatDazu(10); tonEffekt("hart", 25); comicText("WURF!", e.x, e.y + 2, e.z, "gross"); schatten(.12); e.zustand = "fliegt"; e.vy = 5; e.vx = fx * 9; e.vz = fz * 9; e.flug = 0; e.nieder = true; e.wucht = hat("s_wurf"); e.zug = null; if (e.hp <= 0) { e.hp = 0; e.ko = true; tonEffekt("ko"); } }
+  if (zug.griffTreffer && S.griff?.online && t >= zug.griffTreffer.t && t - dt < zug.griffTreffer.t) { const e = S.griff; window.ONLINE.treffer(e.id, {schaden: Math.round(zug.griffTreffer.schaden * kraft() * .6), imGriff: true}); heatDazu(6); tonEffekt("hart"); comicText(zug.griffTreffer.text, e.x, e.y + 1.9, e.z); schatten(.07); trefferZaehlen(); }
+  else if (zug.griffTreffer && S.griff && t >= zug.griffTreffer.t && t - dt < zug.griffTreffer.t) { const e = S.griff; e.hp -= zug.griffTreffer.schaden * kraft(); heatDazu(6); tonEffekt("hart"); comicText(zug.griffTreffer.text, e.x, e.y + 1.9, e.z); staubPuff(e.x, e.y + 1, e.z, 4, "#fff6a0", .5, 3); schatten(.07); padRumpeln(.6, .4, 100); if (e.hp <= 0) { S.griff = null; pruefeKO(e, {stoss: 4, hoch: 4}, fx, fz); } }
+  if (zug.griffWurf && S.griff?.online && t >= zug.griffWurf && t - dt < zug.griffWurf) { const e = S.griff; S.griff = null; e.griffLokal = false; const st = hat("s_wurf") ? 1.4 : 1;
+    window.ONLINE.treffer(e.id, {schaden: Math.round(20 * st * kraft() * .6), stoss: 9, hoch: 5, nieder: true, schwer: true, unblockbar: true, wurf: true}); heatDazu(10); tonEffekt("hart", 25); comicText("WURF!", e.x, e.y + 2, e.z, "gross"); schatten(.12); trefferZaehlen(); }
+  else if (zug.griffWurf && S.griff && t >= zug.griffWurf && t - dt < zug.griffWurf) { const e = S.griff; S.griff = null; const st = hat("s_wurf") ? 1.4 : 1; e.hp -= 20 * st * kraft(); heatDazu(10); tonEffekt("hart", 25); comicText("WURF!", e.x, e.y + 2, e.z, "gross"); schatten(.12); e.zustand = "fliegt"; e.vy = 5; e.vx = fx * 9; e.vz = fz * 9; e.flug = 0; e.nieder = true; e.wucht = hat("s_wurf"); e.zug = null; if (e.hp <= 0) { e.hp = 0; e.ko = true; tonEffekt("ko"); } }
   if (zug.wurfObjekt && S.objekt && t >= zug.wurfObjekt && t - dt < zug.wurfObjekt) objektFallen(true);
   if (zug.aufheben && t >= zug.aufheben && t - dt < zug.aufheben && S.objektKandidat) { objektAufheben(S.objektKandidat); S.objektKandidat = null; }
   if (zug.spott && t >= zug.spott && t - dt < zug.spott) { if (hat("k_spott")) heatDazu(30); comicText(wahl(["KOMM DOCH!", "MIAU!", "IST DAS ALLES?"]), S.x, S.y + 2.4, S.z, "gross"); tonEffekt("miau"); for (const e of G.liste) if (lebend(e)) e.wut = 4; }
@@ -913,6 +927,14 @@ function spielerUpdate(dt, ein) {
   if (S.zustand === "heat") { heatAblauf(dt); return; }
   // Zustände
   if (S.zustand === "ko") { koUpdate(dt); return; }
+  if (S.zustand === "gegriffenO") {   // ein anderer Spieler hält mich fest: Tasten hämmern zum Losreißen
+    const g = S.griffO, p = g && window.ONLINE?.position?.(g.id); if (g) g.t += dt;
+    if (p) { S.x = p.x - Math.sin(p.th) * 1.05; S.z = p.z - Math.cos(p.th) * 1.05; S.y = p.y; S.th = p.th + Math.PI; S.vx = S.vz = 0; }
+    poseMisch(S.pose, P_TREFFER, Math.min(1, 12 * dt), S.pose);
+    if (ein.leicht || ein.schwer || ein.ausweichen || ein.greifen) { g.mash++; comicText(g.mash >= 7 ? "LOS!" : "!", S.x, S.y + 2.3, S.z); padRumpeln(.2, .2, 40); }
+    if (!g || !p || g.t > 3.8 || g.mash >= 7) { if (g && g.t <= 3.8 && p) comicText("LOSGERISSEN!", S.x, S.y + 2.4, S.z, "gross"); griffOLos(); S.unverw = .6; }
+    return;
+  }
   if (S.zustand === "fliegt") {
     S.flug += dt; S.kvy -= 20 * dt; S.ky = Math.max(0, S.ky + S.kvy * dt); bewegen(S, S.kfx * S.kv * dt, S.kfz * S.kv * dt); S.kv *= Math.exp(-1.5 * dt);
     poseMisch(S.pose, P_LIEGEN, Math.min(1, 10 * dt), S.pose); S.kipp = lerp(S.kipp || 0, +Math.PI / 2, Math.min(1, 9 * dt));
@@ -939,12 +961,12 @@ function spielerUpdate(dt, ein) {
     if (S.zt >= d) { S.zustand = "frei"; S.zt = 0; S.duck = 0; S.walze = false; }
     else if (S.konterT > 0 && konterVersuch()) return;
     else if (S.zt > d * .55 && now - PUFFER.ausweichen < .15 && S.ausweichN < (S.stil === "wirbel" ? (hat("w_schritt") ? 3 : 2) : 1)) ausweichenStarten();
-    else if (S.zt > d * .3 && now - PUFFER.schwer < .2 && !S.objekt && !S.walze) { PUFFER.schwer = -9; S.komboN = 0; S.duck = 0; zugStarten(SALTO[S.stil], zielWaehlen(K.eRichtung?.[0], K.eRichtung?.[1], 7)); }
+    else if (S.zt > d * .3 && now - PUFFER.schwer < .2 && !S.objekt && !S.walze && K.uhr - (S.saltoT ?? -9) > 1) { PUFFER.schwer = -9; S.komboN = 0; S.duck = 0; S.saltoT = K.uhr; zugStarten(SALTO[S.stil], zielWaehlen(K.eRichtung?.[0], K.eRichtung?.[1], 7)); }
     else if (S.zt > d * .6 && now - PUFFER.leicht < .2) { PUFFER.leicht = -9; S.komboN = 0; const z = kombo(S.stil); if (z) { zugStarten(z); S.komboN = 1; } }
     return;
   }
   if (S.zustand === "greifen") {
-    const e = S.griff; if (!e || !lebend(e) || e.zustand !== "gegriffen") { S.griff = null; S.zustand = "frei"; S.zug = null; return; }
+    const e = S.griff; if (!e || !lebend(e) || e.zustand !== "gegriffen" || (e.online && !e.griffLokal)) { if (e?.online && e.griffLokal) griffLoesen(); S.griff = null; S.zustand = "frei"; S.zug = null; return; }
     e.x = S.x + fx * 1.05; e.z = S.z + fz * 1.05; e.th = Math.atan2(fx, fz); S.griffT = (S.griffT || 0) + dt;
     if (S.zug) { zugAuswerten(S.zug, S.zt, dt); poseAusZug(S.zug, S.zt, dt); if (S.zt >= S.zug.dauer) { const war = S.zug; S.zug = null; S.zt = 0; if (war === PL.werfen) { S.zustand = "frei"; } } return; }
     poseMisch(S.pose, P_GREIF, Math.min(1, 15 * dt), S.pose);
@@ -984,18 +1006,18 @@ function spielerUpdate(dt, ein) {
     PUFFER.greifen = -9;
     if (S.objekt) { objektFallen(); return; }
     const e = zielWaehlen(K.eRichtung?.[0], K.eRichtung?.[1], 2.4);
-    if (e && ["kreisen", "nah", "getroffen", "block"].includes(e.zustand)) { S.griff = e; S.zustand = "greifen"; S.zt = 0; S.griffT = 0; S.griffKnie = 0; S.zug = null; e.zustand = "gegriffen"; e.zug = null; S.th = Math.atan2(-(e.x - S.x), -(e.z - S.z)); tonEffekt("klong"); comicText("GEPACKT!", e.x, e.y + 2, e.z); return; }
+    if (e && ["kreisen", "nah", "getroffen", "block"].includes(e.zustand)) { S.griff = e; S.zustand = "greifen"; S.zt = 0; S.griffT = 0; S.griffKnie = 0; S.zug = null; e.zustand = "gegriffen"; e.zug = null; if (e.online) { e.griffLokal = true; window.ONLINE.griff(e.id, true); } S.th = Math.atan2(-(e.x - S.x), -(e.z - S.z)); tonEffekt("klong"); comicText("GEPACKT!", e.x, e.y + 2, e.z); return; }
     const o = objektNah(); if (o) { S.objektKandidat = o; zugStarten(PL.aufheben, null); S.th = Math.atan2(-(o.x - S.x), -(o.z - S.z)); return; }
   }
   if (now - PUFFER.leicht < .15) {
     PUFFER.leicht = -9;
     if (S.objekt) { zugStarten(PL.objekt); return; }
-    if (S.stil === "dick" && hat("d_moebel") && !zielWaehlen(null, null, 2.2)) { const o = objektNah(); if (o) { S.objektKandidat = o; zugStarten(PL.aufheben); return; } }
+    if (S.stil === "dick" && hat("d_moebel") && !zielWaehlen(null, null, 2.2, true)) { const o = objektNah(); if (o) { S.objektKandidat = o; zugStarten(PL.aufheben); return; } }
     S.komboN = 0; const z = kombo(S.stil); if (z) { zugStarten(z); S.komboN = 1; } return;
   }
-  if (now - PUFFER.schwer < .15 && !S.objekt && K.eRichtung && G.kampf && !(S.lade > 0)) {
+  if (now - PUFFER.schwer < .15 && !S.objekt && K.eRichtung && !(S.lade > 0)) {
     const z = zielWaehlen(K.eRichtung[0], K.eRichtung[1], 7.5);
-    if (z) { const dx = z.x - S.x, dz = z.z - S.z, d = Math.hypot(dx, dz), c = (dx * K.eRichtung[0] + dz * K.eRichtung[1]) / (d || 1); if (d > 2.4 && c > .7) { PUFFER.schwer = -9; S.komboN = 0; zugStarten(ANSTURM[S.stil], z); return; } }
+    if (z && (G.kampf || z.online)) { const dx = z.x - S.x, dz = z.z - S.z, d = Math.hypot(dx, dz), c = (dx * K.eRichtung[0] + dz * K.eRichtung[1]) / (d || 1); if (d > 2.4 && c > .7) { PUFFER.schwer = -9; S.komboN = 0; zugStarten(ANSTURM[S.stil], z); return; } }
   }
   const laden = hat("s_lade") && S.stil === "kater" && !S.objekt && !(!G.kampf && autoNahe());
   if (laden && (S.lade > 0 || (now - PUFFER.schwer < .15 && ein.schwerHalt))) {   // Ladeschlag: halten lädt, loslassen schlägt zu
@@ -1007,7 +1029,7 @@ function spielerUpdate(dt, ein) {
   if (now - PUFFER.schwer < .15) {
     PUFFER.schwer = -9;
     if (S.objekt) { zugStarten(PL.wurfObjekt); return; }
-    if (!G.kampf && autoNah()) return;   // Y neben dem Volvo = einsteigen
+    if (!G.kampf && !(window.ONLINE?.kaempfer?.() || []).some(f => Math.hypot(f.x - S.x, f.z - S.z) < 3.5) && autoNah()) return;   // Y neben dem Volvo = einsteigen
     S.komboN = 0; zugStarten(finisher(S.stil)); return;
   }
   if (ein.spott) { zugStarten(PL.spott, null); return; }
@@ -1056,7 +1078,7 @@ function sprungUpdate(dt, ein, now) {
 function landen() {
   const sturz = S.sturz; S.luft = false; S.ky = 0; S.jvy = 0; S.doppel = false; S.sturz = false; S.sprungSalto = 0; S.landT = .14;
   if (hindernisBei(S.x, S.z, bodenY(S.x, S.z), .38)) {   // auf einem Hindernis gelandet: zum nächsten freien Fleck
-    let ok = false; for (let r = .3; r < 3 && !ok; r += .3) for (let i = 0; i < 12 && !ok; i++) { const w = i / 12 * Math.PI * 2, x = S.x + Math.sin(w) * r, z = S.z + Math.cos(w) * r; if (!hindernisBei(x, z, bodenY(x, z), .38) && wasserBei(x, z) == null) { S.x = x; S.z = z; ok = true; } }
+    let ok = false; for (let r = .3; r < 3 && !ok; r += .3) for (let i = 0; i < 12 && !ok; i++) { const w = i / 12 * Math.PI * 2, x = S.x + Math.sin(w) * r, z = S.z + Math.cos(w) * r; if (!hindernisBei(x, z, bodenY(x, z), .38) && !nass(x, z)) { S.x = x; S.z = z; ok = true; } }
     if (!ok && S.sicher) { S.x = S.sicher.x; S.z = S.sicher.z; }
   }
   S.y = bodenY(S.x, S.z); S.sicher = {x: S.x, z: S.z};
@@ -1071,7 +1093,7 @@ function autoHolen() {
   if ((K.holCd || 0) > 0) { meldungZeigen(`Der Volvo ist gleich wieder bereit (${Math.ceil(K.holCd)} s)`, "gelb"); return; }
   const a = vr.auto; if (Math.hypot(a.x - S.x, a.z - S.z) < 4.5) { meldungZeigen("Der Volvo steht doch schon neben dir!", "gelb"); return; }
   const rx = Math.cos(S.th), rz = -Math.sin(S.th), fx = -Math.sin(S.th), fz = -Math.cos(S.th);
-  const frei = (x, z) => { const y = bodenY(x, z); if (wasserBei(x, z) != null || !imFeld(x, z, 10)) return false; for (const [ox, oz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) if (hindernisBei(x + ox, z + oz, y, .9)) return false; return true; };
+  const frei = (x, z) => { const y = bodenY(x, z); if (nass(x, z) || !imFeld(x, z, 10)) return false; for (const [ox, oz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) if (hindernisBei(x + ox, z + oz, y, .9)) return false; return true; };
   let ort = null;
   for (const d of [3.2, 4.2, 5.5, 7]) { for (const [ax, az] of [[rx, rz], [-rx, -rz], [fx, fz], [-fx, -fz], [rx + fx, rz + fz], [-rx + fx, -rz + fz], [rx - fx, rz - fz], [-rx - fx, -rz - fz]]) { const l = Math.hypot(ax, az), x = S.x + ax / l * d, z = S.z + az / l * d; if (frei(x, z)) { ort = {x, z}; break; } } if (ort) break; }
   if (!ort) { meldungZeigen("Hier ist kein Platz für den Volvo.", "gelb"); return; }
@@ -1247,7 +1269,7 @@ function gegnerUpdate(dt) {
       if (e.wucht) for (const g of G.liste) if (g !== e && lebend(g) && g.zustand !== "fliegt" && Math.hypot(g.x - e.x, g.z - e.z) < 1.2) { const l = Math.hypot(e.vx, e.vz) || 1; trefferAufGegner(g, {schaden: 15, stoss: 6, nieder: true, schwer: true, text: "MITGERISSEN!"}, [e.vx / l, e.vz / l]); }
       ziel = P_LIEGEN; rate = 10; e.kipp = lerp(e.kipp || 0, +Math.PI / 2, Math.min(1, 8 * dt));
       if (e.ky <= 0 && e.flug > .15 && e.abprall) { e.abprall = false; e.ky = 0; e.vy = 6.5; e.flug = 0; e.vx *= .3; e.vz *= .3; staubPuff(e.x, e.y + .2, e.z, 12, "#e9e1d2", 1, 5, .5); tonEffekt("hart", 20); comicText("ABPRALL!", e.x, e.y + 1.4, e.z, "gross"); vr.wackeln = Math.max(vr.wackeln || 0, .6); padRumpeln(.8, .5, 160); }
-      if (e.ky <= 0 && e.flug > .15) { e.ky = 0; e.jongliert = false; staubPuff(e.x, e.y + .2, e.z, 6, "#e9e1d2", .8, 3); tonEffekt("landung"); vr.wackeln = Math.max(vr.wackeln || 0, .25); e.wucht = false;
+      if (e.ky <= 0 && e.flug > .15) { e.ky = 0; e.jongliert = false; e.luftN = 0; staubPuff(e.x, e.y + .2, e.z, 6, "#e9e1d2", .8, 3); tonEffekt("landung"); vr.wackeln = Math.max(vr.wackeln || 0, .25); e.wucht = false;
         if (e.ko) { e.zustand = "ko"; e.zt = 0; gegnerKO(e); } else { e.zustand = "liegt"; e.zt = 0; } }
     } else if (e.zustand === "liegt") { ziel = P_LIEGEN; e.kipp = +Math.PI / 2; if (e.zt > 1.3) { e.zustand = "aufstehen"; e.zt = 0; e.unverw = .5; } }
     else if (e.zustand === "aufstehen") { e.kipp = lerp(+Math.PI / 2, 0, sstep(0, .55, e.zt)); ziel = P_STAND; if (e.zt > .6) { e.kipp = 0; e.zt = 0; e.cd = .4;
@@ -1331,7 +1353,7 @@ function hudUpdateK() {
   // Aufforderungen: Heat-Aktion, Einsteigen
   const pr = $("#khPrompt"); let text = null, pos = null;
   if (K.heatMoeglich && !K.heat) { const e = K.heatMoeglich.e; text = `${taste("RT")}<b>HEAT</b><small>${esc(HEAT_AKTIONEN[K.heatMoeglich.art].name)}</small>`; pos = zuBild(e.x, e.y + 2.7 * e.basis, e.z); pr.className = "kh-prompt heat"; }
-  else if (!G.kampf && autoNahe()) { text = `${taste("Y", "F")}<b>Einsteigen</b>`; pos = zuBild(vr.auto.x, vr.auto.y + 2.4, vr.auto.z); pr.className = "kh-prompt"; }
+  else if (!G.kampf && autoNahe() && ["frei", "block"].includes(S.zustand) && !(window.ONLINE?.kaempfer?.() || []).some(f => Math.hypot(f.x - S.x, f.z - S.z) < 3.5)) { text = `${taste("Y", "F")}<b>Einsteigen</b>`; pos = zuBild(vr.auto.x, vr.auto.y + 2.4, vr.auto.z); pr.className = "kh-prompt"; }
   else if (!G.kampf && !S.objekt && objektNah() && S.zustand === "frei") { const o = objektNah(); text = `${taste("B")}<b>Aufheben</b>`; pos = zuBild(o.x, o.y + 1.8, o.z); pr.className = "kh-prompt klein"; }
   pr.hidden = !text || !pos; if (text && pos) { if (pr.dataset.t !== text) { pr.innerHTML = text; pr.dataset.t = text; } pr.style.transform = `translate(${pos[0]}px,${pos[1]}px)`; }
   // Steuerhilfe unten
@@ -1343,6 +1365,7 @@ function autoNah() { if (!autoNahe()) return false; einsteigen(); return true; }
 
 // ---------- Kamera zu Fuß ----------
 K.kam = {yaw: 0, pitch: .32, dist: 5.6, manuellT: 0};
+const KAM_AUSWEG = [[0, 0], [0, .3], [0, .6], [0, .95], [.5, 0], [-.5, 0], [.5, .35], [-.5, .35], [1.1, .15], [-1.1, .15], [1.1, .5], [-1.1, .5], [1.7, .25], [-1.7, .25], [2.4, .25], [-2.4, .25], [Math.PI, .3]];   // Ausweich-Blickwinkel [Drehung, mehr Neigung]
 K.kamera = dt => {
   const k = vr.kam, c = K.kam; if (!K.figur) return;
   const ein = K.letzteEin || {kx: 0, ky: 0};
@@ -1362,11 +1385,33 @@ K.kamera = dt => {
   } else K.heatYaw = null;
   let fovKick = 0;
   if (K.kick && !K.heat) { const q = K.kick, e = Math.sin(kl(1 - q.t / q.dauer, 0, 1) * Math.PI); dist *= 1 - (1 - (q.zoom || 1)) * e; pitch = kl(pitch + (q.pitch || 0) * e, -.15, 1.1); fovKick = (q.fov || 0) * e; }
-  const px = fx + Math.sin(yaw) * Math.cos(pitch) * dist, pz = fz + Math.cos(yaw) * Math.cos(pitch) * dist, py = fy + Math.sin(pitch) * dist;
-  const tt = kamSicht(fx, fy, fz, px, Math.max(py, bodenY(px, pz) + .6), pz), t = tt < 1 ? Math.max(.12, tt - .05) : 1;
+  // Häuser im Weg: erst andere Blickwinkel probieren (höher, seitlich – in engen Gassen meist von oben), erst dann heranzoomen
+  const kamPunkt = (yw, pt) => { const px = fx + Math.sin(yw) * Math.cos(pt) * dist, pz = fz + Math.cos(yw) * Math.cos(pt) * dist; return [px, Math.max(fy + Math.sin(pt) * dist, bodenY(px, pz) + .6), pz]; };
+  const frei = (yw, pt) => { const [px, py, pz] = kamPunkt(yw, pt); return kamSicht(fx, fy, fz, px, py, pz, .18, .32, true); };
+  c.aus ??= {y: 0, p: 0, wy: 0, wp: 0};
+  if (!K.heat) {
+    let wahl = [0, 0], wahlL = dist;
+    if (frei(yaw, pitch) < .97) {
+      let best = -1e9;
+      for (const [dy, dp] of KAM_AUSWEG) {
+        const pt = kl(pitch + dp, -.15, 1.38), tt = frei(yaw + dy, pt);
+        const L = Math.min(tt, 1) * dist, sc = L - Math.abs(dy) * .55 - Math.max(0, pt - pitch) * .6 - (L < 1.6 ? 4 : 0) + (dy === c.aus.wy && dp === c.aus.wp ? .5 : 0);   // zu nah = unbrauchbar; kleine Vorliebe für die letzte Wahl gegen Zappeln
+        if (sc > best) { best = sc; wahl = [dy, dp]; wahlL = L; }
+      }
+    }
+    c.aus.wy = wahl[0]; c.aus.wp = wahl[1];
+    const f2 = Math.min(1, 3.5 * dt); c.aus.y = lerp(c.aus.y, wahl[0], f2); c.aus.p = lerp(c.aus.p, wahl[1], f2);
+    const y0 = yaw, p0 = pitch;
+    yaw = y0 + c.aus.y; pitch = kl(p0 + c.aus.p, -.15, 1.38);
+    if (wahlL >= 1.6 && frei(yaw, pitch) * dist < 1.6) { c.aus.y = wahl[0]; c.aus.p = wahl[1]; yaw = y0 + wahl[0]; pitch = kl(p0 + wahl[1], -.15, 1.38); }   // Schwenk ginge durch eine Wand: direkt hinspringen
+  }
+  const [px, py, pz] = kamPunkt(yaw, pitch);
+  const tt = kamSicht(fx, fy, fz, px, py, pz, .18, .32, true), t = tt < 1 ? Math.max(.12, tt - .04) : 1;
+  K.kamInfo = {tt, yaw, pitch, dist};
   const zx = lerp(fx, px, t), zy = Math.max(lerp(fy, py, t), bodenY(lerp(fx, px, t), lerp(fz, pz, t)) + .5), zz = lerp(fz, pz, t);
   K.kp ??= new T.Vector3(zx, zy, zz); const f = 1 - Math.exp(-(K.heat ? 5 : 10) * dt); K.kp.set(lerp(K.kp.x, zx, f), lerp(K.kp.y, zy, f), lerp(K.kp.z, zz, f));
-  { const t2 = kamSicht(fx, fy, fz, K.kp.x, K.kp.y, K.kp.z); if (t2 < 1) { const q = Math.max(.12, t2 - .04); K.kp.set(lerp(fx, K.kp.x, q), lerp(fy, K.kp.y, q), lerp(fz, K.kp.z, q)); } }
+  { const t2 = kamSicht(fx, fy, fz, K.kp.x, K.kp.y, K.kp.z, .18, .32, true); if (t2 < 1 && t >= 1) K.kp.set(zx, zy, zz);   // geglätteter Weg geht durch eine Wand: direkt zum freien Ziel springen
+    else if (t2 < 1) { const q = Math.max(.12, t2 - .04); K.kp.set(lerp(fx, K.kp.x, q), lerp(fy, K.kp.y, q), lerp(fz, K.kp.z, q)); } }
   const w = vr.wackeln || 0; vr.wackeln = Math.max(0, w - dt * 2.5);
   let cx = K.kp.x + (Math.random() - .5) * w * .4, cy = K.kp.y + (Math.random() - .5) * w * .4, cz = K.kp.z;
   K.blick ??= new T.Vector3(fx, fy, fz); K.blick.lerp((K.blickZiel ??= new T.Vector3()).set(fx, fy, fz), Math.min(1, 12 * dt));
@@ -1385,7 +1430,8 @@ K.update = echt => {
   const ein = eingabe(); K.letzteEin = ein;
   if (ein.pause) { pause(true); return; }
   if (ein.skills) { K.menue("skills"); return; }
-  if (ein.einsteigen && !G.kampf && !BR.an && autoNahe() && !(S.zustand === "angriff")) { einsteigen(); return; }
+  const spielerNah = () => (window.ONLINE?.kaempfer?.() || []).some(f => Math.hypot(f.x - S.x, f.z - S.z) < 3.5);   // ein anderer Spieler direkt daneben: Y/K heißt Angriff, nicht Einsteigen
+  if (ein.einsteigen && !G.kampf && !BR.an && autoNahe() && ["frei", "block"].includes(S.zustand) && !spielerNah()) { einsteigen(); return; }
   K.holCd = Math.max(0, (K.holCd || 0) - echt);
   if (ein.autoHolen && !BR.an) autoHolen();
   if (BR.an) { BR.t += echt; if (BR.pause > 0 && !G.kampf) { BR.pause -= echt; if (BR.pause <= 0) brRunde(BR.runde + 1); } }
@@ -1425,7 +1471,7 @@ const BR_RUNDEN = BOSSE.length + 1;
 const brZeit = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
 function brPunkt(r, w) {   // freier Platz im Kreis um die Katze
   for (let v = 0; v < 30; v++) { const ww = w + v * .63, rr = r + (v % 3) * 2, x = S.x + Math.sin(ww) * rr, z = S.z + Math.cos(ww) * rr;
-    if (imFeld(x, z, 10) && wasserBei(x, z) == null && !hindernisBei(x, z, bodenY(x, z), .6) && Math.abs(bodenY(x, z) - S.y) < 2) return [x, z]; }
+    if (imFeld(x, z, 10) && !nass(x, z) && !hindernisBei(x, z, bodenY(x, z), .6) && Math.abs(bodenY(x, z) - S.y) < 2) return [x, z]; }
   return [S.x + 2, S.z + 2];
 }
 function brRunde(n) {
@@ -1457,6 +1503,13 @@ function brEnde(sieg) {
 // ---------- Schnittstelle für andere Spieler (taxi/online.js) ----------
 K.online = {
   figurBauen: skin => katzeKaempferBauen(skin === "volvo" ? "standard" : skin || "standard"),
+  gegriffen(id, an, von) {   // ein anderer Spieler packt mich (oder lässt los)
+    if (!an) { if (S.griffO?.id === id) { S.griffO = null; if (S.zustand === "gegriffenO") { S.zustand = "frei"; S.zt = 0; } } return; }
+    if (!K.aktiv || !K.zuFuss || BR.an || !lsGet("vrPvp", true) || S.unverw > 0 || K.heat || !["frei", "angriff", "block", "getroffen", "greifen"].includes(S.zustand)) { window.ONLINE?.griffLos(id); return; }
+    if (S.griff) griffLoesen(); if (S.objekt) objektFallen();
+    S.zug = null; S.komboN = 0; S.salto = 0; S.rolle = 0; S.luft = false; S.ky = 0;
+    S.zustand = "gegriffenO"; S.zt = 0; S.griffO = {id, t: 0, mash: 0}; tonEffekt("klong"); comicText("GEPACKT! Tasten hämmern!", S.x, S.y + 2.4, S.z, "gefahr");
+  },
   zustand() {   // was die anderen von mir sehen
     if (!K.aktiv || !K.zuFuss || !K.figur) return null;
     const r = v => Math.round(v * 100) / 100, p = S.pose;
@@ -1469,6 +1522,17 @@ K.online = {
   },
   treffer(q, h, von) {   // ein anderer Spieler hat mich getroffen
     if (!K.aktiv || !K.zuFuss || BR.an || !lsGet("vrPvp", true) || S.zustand === "ko") return false;
+    if (h.imGriff) {   // Knie im Griff: nur Schaden, man bleibt gepackt
+      if (S.zustand !== "gegriffenO") return false;
+      S.hp -= h.schaden * (hat("k_fell") ? .85 : 1); tonEffekt("hart"); vr.wackeln = Math.max(vr.wackeln || 0, .3); padRumpeln(.5, .5, 100); comicText("UFF!", S.x, S.y + 2.2, S.z);
+      if (S.hp > 0) return true;
+      S.hp = .01; h = {schaden: 1, stoss: 4, hoch: 4, nieder: true, schwer: true, unblockbar: true};
+    }
+    if (h.wurf && S.zustand === "gegriffenO") { S.griffO = null; S.zustand = "frei"; }
+    if (!["fliegt", "liegt"].includes(S.zustand)) S.pvpLuft = 0;
+    if (S.zustand === "fliegt" && ++S.pvpLuft > 4) return false;   // in der Luft nicht endlos jonglierbar
+    if (S.zustand === "liegt" || S.zustand === "aufstehen") h = {...h, hoch: 0};
+    if (!h.schwer && !h.hoch && !h.nieder) h = {...h, stoss: (h.stoss || 1) * .45};   // leichte Schläge schieben kaum weg, damit Kombos sitzen
     const ok = trefferAufSpieler({x: q.x, z: q.z, kraft: 1}, h);
     if (ok && S.zustand === "ko") { S.pvpKo = true; S.pvpVon = von; }
     if (ok) comicText(h.schwer ? "AUA!" : "AU!", S.x, S.y + 2.2, S.z);
@@ -1490,7 +1554,7 @@ function zuFussSetzen(x, z, th) {
 function aussteigen() {
   const a = vr.auto; if (!K.aktiv || K.zuFuss || Math.hypot(a.vx, a.vz) > 4 || !a.boden) { if (K.aktiv && !K.zuFuss) meldungZeigen("Erst anhalten, dann aussteigen!", "gelb"); return; }
   const rx = Math.cos(a.th), rz = -Math.sin(a.th);
-  for (const sd of [-1, 1]) { const x = a.x + rx * sd * 2, z = a.z + rz * sd * 2; if (!hindernisBei(x, z, bodenY(x, z), .4) && wasserBei(x, z) == null) { a.vx = a.vz = 0; zuFussSetzen(x, z, a.th); staubPuff(x, bodenY(x, z) + .3, z, 5, "#e9e1d2", .5, 2); tonEffekt("klong"); return; } }
+  for (const sd of [-1, 1]) { const x = a.x + rx * sd * 2, z = a.z + rz * sd * 2; if (!hindernisBei(x, z, bodenY(x, z), .4) && !nass(x, z)) { a.vx = a.vz = 0; zuFussSetzen(x, z, a.th); staubPuff(x, bodenY(x, z) + .3, z, 5, "#e9e1d2", .5, 2); tonEffekt("klong"); return; } }
   meldungZeigen("Hier ist kein Platz zum Aussteigen.", "gelb");
 }
 K.aussteigen = aussteigen;

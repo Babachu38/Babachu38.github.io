@@ -134,9 +134,16 @@ function empfangen(k, d) {
   } else if (d.t === "h") {   // Hupe
     const st = zustandBei(sp, performance.now() / 1000), a = st?.a, n = a ? Math.hypot(a.x - (vr.fokus || vr.auto).x, a.z - (vr.fokus || vr.auto).z) : 0;
     if (n < 160) tonEffekt("hupe"); blase(sp, "📯 Hup!");
+  } else if (d.t === "gr") {   // packt mich / lässt mich los
+    const st = zustandBei(sp, performance.now() / 1000)?.f, K = window.KAMPF;
+    if (!d.an) K?.online?.gegriffen(k, false);
+    else if (st && K?.online && sp.modus === "kampf" && Math.hypot(st.x - K._intern.S.x, st.z - K._intern.S.z) < 4) K.online.gegriffen(k, true, nameVon(k));
+    else O.griffLos(k);
+  } else if (d.t === "grlos") {   // mein Griff ist vorbei (losgerissen oder abgelehnt)
+    sp.ix.griffLokal = false;
   } else if (d.t === "tr") {   // Treffer im Straßenkampf (nur an mich adressiert)
     const st = zustandBei(sp, performance.now() / 1000)?.f, h = d.h || {};
-    const sicher = {schaden: kl(+h.schaden || 0, 0, 40), stoss: kl(+h.stoss || 0, 0, 12), hoch: kl(+h.hoch || 0, 0, 8), nieder: !!h.nieder, schwer: !!h.schwer, unblockbar: !!h.unblockbar, stun: kl(+h.stun || 0, 0, 1)};
+    const sicher = {schaden: kl(+h.schaden || 0, 0, 40), stoss: kl(+h.stoss || 0, 0, 12), hoch: kl(+h.hoch || 0, 0, 8), nieder: !!h.nieder, schwer: !!h.schwer, unblockbar: !!h.unblockbar, stun: kl(+h.stun || 0, 0, 1), imGriff: !!h.imGriff, wurf: !!h.wurf};
     if (st && window.KAMPF?.online && Math.hypot(st.x - window.KAMPF._intern.S.x, st.z - window.KAMPF._intern.S.z) < 5) window.KAMPF.online.treffer({x: st.x, z: st.z}, sicher, nameVon(k));
   }
 }
@@ -177,10 +184,17 @@ O.liste = () => [...O.spieler.values()].map(sp => { const st = zustandBei(sp, pe
 O.emote = i => { const e = EMOTES[i]; if (!e) return; if (O.an) O.tr.senden(null, {t: "e", i}); O.eigeneBlase = {text: `${e[0]} ${e[1]}`, t: 3}; };
 O.hupe = () => { if (O.an) O.tr.senden(null, {t: "h"}); };
 O.treffer = (k, h) => { if (O.an) O.tr.senden(k, {t: "tr", h}); };
+O.griff = (k, an) => { if (O.an) O.tr.senden(k, {t: "gr", an: !!an}); };
+O.griffLos = k => { if (O.an) O.tr.senden(k, {t: "grlos"}); };
+O.position = k => { const sp = O.spieler.get(k); const f = sp && zustandBei(sp, performance.now() / 1000)?.f; return f ? {x: f.x, y: f.y, z: f.z, th: f.th} : null; };
+const ZUST = {liegt: "liegt", fliegt: "fliegt", aufstehen: "aufstehen", gegriffenO: "gegriffen", heat: "heat", ausweichen: "ausweichen"};
 O.kaempfer = () => {   // fremde Katzen zu Fuß in meiner Nähe (für Treffer im Straßenkampf)
   if (!O.an) return [];
   const out = [], jetzt = performance.now() / 1000;
-  for (const sp of O.spieler.values()) { if (!sp.zuFuss || sp.modus !== "kampf") continue; const f = zustandBei(sp, jetzt)?.f; if (f && f.st !== "ko") out.push(Object.assign(sp.ix, {id: sp.key, x: f.x, y: f.y, z: f.z})); }
+  for (const sp of O.spieler.values()) { if (!sp.zuFuss || sp.modus !== "kampf") continue; const f = zustandBei(sp, jetzt)?.f; if (!f || f.st === "ko") { sp.ix.griffLokal = false; continue; }
+    // Stellvertreter für Zielwahl, Kombos und Greifen im Straßenkampf (Schaden wird beim anderen Spieler ausgerechnet)
+    out.push(Object.assign(sp.ix, {id: sp.key, online: true, name: nameVon(sp.key), x: f.x, y: f.y, z: f.z, th: f.th, ky: f.ky || 0, rz: f.st, hp: Math.max(1, (f.hp ?? 1) * 100), hpMax: 100,
+      zustand: sp.ix.griffLokal ? "gegriffen" : ZUST[f.st] || "kreisen"})); }
   return out;
 };
 O.autos = () => {   // fremde Volvos (für Umfahren im Straßenkampf)

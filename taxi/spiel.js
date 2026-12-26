@@ -1656,7 +1656,8 @@ function tonStart() {
   if (ton.ctx) { ton.ctx.resume?.(); return; }
   try {
     const ctx = ton.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    ton.master = ctx.createGain(); ton.master.gain.value = vr.stumm ? 0 : .45; ton.master.connect(ctx.destination);
+    ton.haupt = ctx.createGain(); ton.haupt.gain.value = vr.stumm ? 0 : .45; ton.haupt.connect(ctx.destination);   // Gesamtlautstärke (M = stumm)
+    ton.master = ctx.createGain(); ton.master.gain.value = lautWert("sound"); ton.master.connect(ton.haupt);         // alle Geräusche (Motor, Effekte) – eigener Regler
     ton.lp = ctx.createBiquadFilter(); ton.lp.type = "lowpass"; ton.lp.frequency.value = 600; ton.lp.connect(ton.master);
     ton.motor = ctx.createGain(); ton.motor.gain.value = 0; ton.motor.connect(ton.lp);
     ton.o1 = ctx.createOscillator(); ton.o1.type = "sawtooth"; ton.o1.connect(ton.motor); ton.o1.start();
@@ -1708,6 +1709,13 @@ function tonUpdate(a) {
 }
 // Musik: taxi/musik.mp3 läuft in Dauerschleife (falls vorhanden)
 const musik = {el: null, da: false};
+// Lautstärke: zwei Regler (Musik, Geräusche), 0–1, gespeichert
+const lautWert = art => kl(+lsGet(art === "musik" ? "vrLautMusik" : "vrLautSound", .8) || 0, 0, 1);
+function lautAnwenden() {
+  if (ton.master) ton.master.gain.value = lautWert("sound");
+  if (musik.el) musik.el.volume = kl((vr.zustand === "spiel" ? .45 : .25) * lautWert("musik"), 0, 1);
+  if (SM.gain && SM.an && ton.ctx) SM.gain.gain.setTargetAtTime((vr.zustand === "spiel" ? .55 : .32) * lautWert("musik"), ton.ctx.currentTime, .05);
+}
 function musikVorbereiten() {
   const el = musik.el = new Audio(`taxi/musik.mp3${V ? "?v=" + V : ""}`); el.loop = true; el.preload = "auto"; el.volume = .45;
   el.addEventListener("canplay", () => { musik.da = true; menueAktualisieren(); }, {once: true});
@@ -1715,7 +1723,7 @@ function musikVorbereiten() {
 }
 function musikSpielen(an) {
   const aus = vr.stumm || !lsGet("vrMusik", true);
-  if (musik.da && musik.el) { synthMusik(false); if (an && !aus) { musik.el.volume = vr.zustand === "spiel" ? .45 : .25; musik.el.play().catch(() => {}); } else musik.el.pause(); return; }
+  if (musik.da && musik.el) { synthMusik(false); if (an && !aus) { musik.el.volume = kl((vr.zustand === "spiel" ? .45 : .25) * lautWert("musik"), 0, 1); musik.el.play().catch(() => {}); } else musik.el.pause(); return; }
   musik.el?.pause(); synthMusik(an && !aus);   // ohne eigene Datei: selbst erzeugte Arcade-Musik
 }
 // ----- Eigene Arcade-Musik (Web Audio, ohne Datei): Schlagzeug, Bass, Arpeggio und Melodie in Schleife -----
@@ -1728,8 +1736,8 @@ function synthMusik(an) {
   if (!an) { if (SM.an) { SM.an = false; clearInterval(SM.timer); if (SM.gain && ton.ctx) SM.gain.gain.setTargetAtTime(0, ton.ctx.currentTime, .15); } return; }
   if (!ton.ctx) return;   // startet beim ersten Klick (Browser erlauben Ton erst nach einer Eingabe)
   const ctx = ton.ctx;
-  if (!SM.gain) { SM.gain = ctx.createGain(); SM.gain.connect(ton.master); }
-  SM.gain.gain.setTargetAtTime(vr.zustand === "spiel" ? .55 : .32, ctx.currentTime, .3);
+  if (!SM.gain) { SM.gain = ctx.createGain(); SM.gain.connect(ton.haupt); }
+  SM.gain.gain.setTargetAtTime((vr.zustand === "spiel" ? .55 : .32) * lautWert("musik"), ctx.currentTime, .3);
   if (SM.an) return;
   SM.an = true; SM.next = ctx.currentTime + .08;
   SM.timer = setInterval(() => { while (SM.next < ctx.currentTime + .2) { smSchritt(SM.step, SM.next); SM.step++; SM.next += 60 / 132 / 4; } }, 40);
@@ -2771,7 +2779,7 @@ function tasteRunter(e) {
   if (vr.fokus && vr.zustand === "spiel") {   // Straßenkampf zu Fuß: die Katze hat eigene Tasten
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) e.preventDefault();
     if (e.code === "Escape" || e.code === "KeyP") { pause(true); return; }
-    if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(true); }
+    if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.haupt) ton.haupt.gain.value = vr.stumm ? 0 : .45; musikSpielen(true); }
     tasten.add(e.code); if (!e.repeat) tastenNeu.add(e.code); return;
   }
   if (e.code === "KeyF" && vr.modus === "kampf" && vr.zustand === "spiel" && !e.repeat) { window.KAMPF?.aussteigen(); return; }
@@ -2780,7 +2788,7 @@ function tasteRunter(e) {
   if (e.code === "Escape" || e.code === "KeyP") { if (vr.zustand === "spiel") pause(true); else if (vr.zustand === "pause") pause(false); return; }
   if (e.code === "KeyH" && vr.zustand === "spiel") { tonEffekt("hupe"); window.ONLINE?.hupe(); if (Math.random() < .3) setTimeout(() => tonEffekt("miau"), 250); }
   if (/^Digit[5-9]$/.test(e.code) && vr.zustand === "spiel" && window.ONLINE?.an && !e.repeat) window.ONLINE.emote(+e.code.slice(5) - 5);   // 5–9: Emotes für die anderen
-  if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(vr.zustand !== "laden"); }
+  if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.haupt) ton.haupt.gain.value = vr.stumm ? 0 : .45; musikSpielen(vr.zustand !== "laden"); }
   if (e.code === "KeyN") { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(vr.zustand !== "laden"); menueAktualisieren(); }
   if (e.code === "KeyR" && vr.zustand === "spiel") zuruecksetzen();
   if (e.code === "Backspace" && vr.zustand === "spiel" && vr.modus === "parkour") { e.preventDefault(); window.PARKOUR?.neustart(); }
@@ -2975,18 +2983,24 @@ function autoZeichnen(dt) {
 }
 // Sichtlinie frei? Liefert den Anteil der Strecke bis zum ersten Hindernis (1 = frei): Gebäude, Mauern, Baumkronen, Türme.
 // Der Abstand zu Wänden wächst mit der Entfernung vom Auto (nah am Auto darf es eng sein, die Kamera selbst bleibt auf Abstand).
-function kamSicht(sx, sy, sz, ex, ey, ez) {
-  const n = Math.max(6, Math.ceil(Math.hypot(ex - sx, ey - sy, ez - sz) / .7));
+function kamSicht(sx, sy, sz, ex, ey, ez, r0 = .35, r1 = 1.25, startFrei = false) {   // r0/r1: Sicherheitsabstand am Anfang/Ende des Strahls; startFrei: was den Startpunkt schon umschließt (Baumkrone, Torbogen), zählt nicht
+  const L = Math.hypot(ex - sx, ey - sy, ez - sz), n = Math.max(6, Math.ceil(L / .7)), drin = startFrei ? new Map() : null, rs = r0 + .6;
+  const amStart = c => { if (drin.has(c)) return drin.get(c); let j;
+    if (c >= 1e6) { const k = KOLL.kreise[c % 1e6]; j = k.krone ? Math.hypot(sx - k.x, sy - k.krone.y, sz - k.z) < k.krone.r + rs : Math.hypot(sx - k.x, sz - k.z) < k.r + rs && sy < k.y1 + rs && sy > k.y0 - rs; }
+    else { const b = KOLL.boxen[c], dx = sx - b.x, dz = sz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz; j = Math.abs(lx) <= b.hx + rs && Math.abs(lz) <= b.hz + rs && sy > b.y0 - rs && sy < (b.wand != null ? dachHoehe(b, kl(lx, -b.hx, b.hx), kl(lz, -b.hz, b.hz)) : b.y1) + rs; }
+    drin.set(c, j); return j; };
   for (let i = 1; i <= n; i++) {
-    const t = i / n, px = lerp(sx, ex, t), py = lerp(sy, ey, t), pz = lerp(sz, ez, t), rand = .35 + 1.25 * t;
+    const t = i / n, px = lerp(sx, ex, t), py = lerp(sy, ey, t), pz = lerp(sz, ez, t), rand = r0 + r1 * t, nahStart = drin && t * L < 1.1;   // Hindernisse direkt neben dem Start erst ab gut 1 m zählen
     for (const c of kollNahe(px, pz)) {
       if (c >= 1e6) {
         const k = KOLL.kreise[c % 1e6]; if (k.aus || k.zug || k.prop != null || (k.kamHoch ??= k.y1 - gelaende(k.x, k.z)) < 4.5) continue;   // Kleinkram (Katzenkissen, Requisiten) verdeckt nichts
+        if (nahStart && amStart(c)) continue;
         if (k.krone) { if (Math.hypot(px - k.x, py - k.krone.y, pz - k.z) < k.krone.r + rand * .6) return (i - 1) / n; continue; }
         if (Math.hypot(px - k.x, pz - k.z) < k.r + rand * .7 && py < k.y1 + rand * .6 && py > k.y0) return (i - 1) / n;
         continue;
       }
       const b = KOLL.boxen[c]; if (py > b.y1 + rand || py < b.y0) continue;
+      if (nahStart && amStart(c)) continue;
       const dx = px - b.x, dz = pz - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
       if (Math.abs(lx) > b.hx + rand || Math.abs(lz) > b.hz + rand) continue;
       const top = b.wand != null ? dachHoehe(b, kl(lx, -b.hx, b.hx), kl(lz, -b.hz, b.hz)) : b.y1;
@@ -3072,7 +3086,11 @@ function gewaehlteKarte() { const l = legendaere(), id = lsGet("vrKarteWahl", ""
 function fahrerListe() { const s = new Set(["standard", ...(UEBERGABE?.skins || [])]); if (UEBERGABE?.skin) s.add(UEBERGABE.skin); return [...s]; }
 
 // ----- Menüs -----
-function menueZeigen(art, daten = {}) {
+function menueZeigen(art, daten = {}) {   // beim Neuzeichnen desselben Menüs (Schalter, Modus) die Scrollposition behalten
+  const box = $("#vrMenue"), gleich = vr.menueArt === art && !box.hidden, sc = box.scrollTop;
+  menueZeigenInnen(art, daten); if (gleich) box.scrollTop = sc;
+}
+function menueZeigenInnen(art, daten = {}) {
   const box = $("#vrMenue"), modus = vr.modusWahl || "arcade", rekord = lsGet(rekordKey(art === "ende" ? vr.modus : modus), 0), tag = lsGet("vrTag", {});
   vr.menueArt = art; box.hidden = false; document.body.classList.toggle("im-menue", art !== "pause" && art !== "karte");
   if (art === "karte") { grosseKarte(box); return; }
@@ -3084,25 +3102,27 @@ function menueZeigen(art, daten = {}) {
       }).join("")}</div>${wahl ? (() => { const f = FAEHIGKEITEN[faehigkeitFuer(wahl)]; return `<p class="vr-fae-text"><b>${f.icon} ${esc(f.name)}</b> ${esc(f.text)}${f.aktiv ? ` <kbd>E</kbd>` : " <em>(wirkt immer)</em>"}</p>`; })() : ""}`
       : `<p class="vr-klein">${UEBERGABE ? "Du hast noch keine legendäre Karte – jede legendäre Karte schaltet hier eine Fähigkeit frei (Zeitsprung, Schwebeflug, Nitro …)." : "Öffne das Taxi über die Startseite, dann kannst du hier eine legendäre Karte als Fähigkeit mitnehmen."}</p>`;
     const fahrerHTML = fahrer.length > 1 ? `<div class="vr-fahrer">${fahrer.map(s => `<button type="button" data-fahrer="${s}" class="${vr.fahrerSkin === s ? "an" : ""}">${esc(SKIN_NAMEN[s] || s)}</button>`).join("")}</div>` : "";
-    box.innerHTML = `<div class="vr-karte-box"><h2>VOLVO<span>TAXI</span><small>Tübingen</small></h2>
-      <p>Schnapp dir Fahrgäste und bring sie quer durch Tübingen ans Ziel – von der Altstadt hoch zur Morgenstelle, nach WHO, zum Sternplatz oder ins Französische Viertel. Schnelle Fahrten geben Extrazeit, Drifts, Sprünge und knappe Manöver bringen Trinkgeld.</p>
-      <h3>Modus</h3><div class="vr-modi">${Object.entries(MODI).map(([k, m]) => `<button type="button" data-modus="${k}" class="${modus === k ? "an" : ""}"><b>${m.icon} ${esc(m.name)}</b><small>${m.zeit ? (m.zeit >= 120 ? m.zeit / 60 + " Min." : m.zeit + " s") : "ohne Uhr"}</small></button>`).join("")}</div>
-      <p class="vr-fae-text">${esc(MODI[modus].text)}</p>
-      <h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML}
-      <h3>Legendäre Karte</h3>${kartenHTML}
-      <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 3× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Schräg an eine Wand springen + <kbd>A</kbd>/<kbd>D</kbd> halten: Wallrun</li><li>Auf Schienen, Oberleitung, Brückengeländer und Neckarmauer landen: Grind</li><li>🐾 30 goldene Pfoten hoch über der Stadt</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
-      <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
-        <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>
-        <span>Motor:</span><button type="button" data-motor class="${lsGet("vrMotor", true) ? "an" : ""}">${lsGet("vrMotor", true) ? "an" : "aus"}</button>
-        <span>Online:</span><button type="button" data-online class="${lsGet("vrOnline", true) ? "an" : ""}">${lsGet("vrOnline", true) ? "an" : "aus"}</button></div>
-      ${modus === "frei" || modus === "kampf" ? `<p class="vr-klein">🌍 ${lsGet("vrOnline", true) ? "Online an: Du siehst alle anderen, die gerade Freie Fahrt oder Straßenkampf spielen – Hupe (<b>H</b>), Emotes (<b>5</b>–<b>9</b>), Zusammenstöße und im Straßenkampf Kräftemessen." : "Online aus: Du spielst allein."}</p>` : ""}
-      <button type="button" class="vr-grau vr-bl-knopf" data-vr="bestenliste">🌍 Weltweite Bestenliste</button>
-      ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
-      <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
-      <p class="vr-pad-status" id="vrPadStatus"></p><button type="button" class="vr-grau vr-pad-knopf" data-vr="padtest">🎮 Controller testen</button>
-      <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">${modus === "parkour" ? "Level wählen 🏁" : modus === "kampf" ? "Losziehen 🥊" : modus === "bossrush" ? "Bossrush starten 👑" : modus === "frei" ? "Losfahren 🗺️" : "Schicht starten 🚕"}</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
+    const losText = modus === "parkour" ? "Level wählen 🏁" : modus === "kampf" ? "Losziehen 🥊" : modus === "bossrush" ? "Bossrush starten 👑" : modus === "frei" ? "Losfahren 🗺️" : "Schicht starten 🚕";
+    const steuerung = `<li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 3× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Schräg an eine Wand springen + <kbd>A</kbd>/<kbd>D</kbd> halten: Wallrun</li><li>Auf Schienen, Oberleitung, Brückengeländer und Neckarmauer landen: Grind</li><li>🐾 30 goldene Pfoten hoch über der Stadt</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li>`;
+    box.innerHTML = `<div class="vr-start">
+      <header class="vr-panel vr-p-kopf"><div class="vr-logo"><h2>VOLVO<span>TAXI</span></h2><small>Tübingen</small></div>
+        <p>Schnapp dir Fahrgäste und bring sie quer durch Tübingen ans Ziel – von der Altstadt hoch zur Morgenstelle, nach WHO, zum Sternplatz oder ins Französische Viertel. Schnelle Fahrten geben Extrazeit, Drifts, Sprünge und knappe Manöver bringen Trinkgeld.</p>
+        <nav class="vr-kopf-knoepfe"><button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-vr="padtest">🎮 Controller</button><a class="vr-grau" href="index.html">↩ Zur Seite</a></nav></header>
+      <section class="vr-panel vr-p-modus" aria-label="Modus"><h3>Modus</h3>
+        <div class="vr-modi">${Object.entries(MODI).map(([k, m]) => `<button type="button" data-modus="${k}" class="${modus === k ? "an" : ""}" aria-pressed="${modus === k}"><i>${m.icon}</i><b>${esc(m.name)}</b><small>${m.zeit ? (m.zeit >= 120 ? m.zeit / 60 + " Min." : m.zeit + " s") : "ohne Uhr"}</small></button>`).join("")}</div>
+        <div class="vr-modus-info"><p>${esc(MODI[modus].text)}</p>
+          ${rekord && !["frei", "parkour", "kampf", "bossrush"].includes(modus) ? `<p class="vr-rekord">🏆 Rekord: <b>${rekord} €</b></p>` : ""}
+          ${modus === "frei" || modus === "kampf" ? `<p class="vr-klein">🌍 ${lsGet("vrOnline", true) ? "Online an: Du siehst alle, die gerade Freie Fahrt oder Straßenkampf spielen – Hupe (<b>H</b>), Emotes (<b>5</b>–<b>9</b>), Zusammenstöße und im Straßenkampf Kräftemessen." : "Online aus: Du spielst allein."}</p>` : ""}</div>
+        <div class="vr-start-los"><button type="button" class="vr-los" data-vr="start">${losText}</button>
+          <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p></div></section>
+      <section class="vr-panel vr-p-fahrer" aria-label="Fahrerin und Karte"><h3>Am Steuer: ${esc(SKIN_NAMEN[vr.fahrerSkin] || "Die Katze")}</h3>${fahrerHTML || `<p class="vr-klein">Weitere Fahrerinnen schaltest du mit Fell-Karten im Gacha frei.</p>`}
+        <h3>Legendäre Karte</h3>${kartenHTML}</section>
+      <section class="vr-panel vr-p-optionen" aria-label="Einstellungen"><h3>Einstellungen</h3>${einstellungenHTML(true)}
+        <p class="vr-pad-status" id="vrPadStatus"></p></section>
+      <details class="vr-panel vr-p-steuer"${innerWidth > 900 && !document.body.classList.contains("touch") ? " open" : ""}><summary><h3>Steuerung</h3></summary><ul class="vr-steuerung">${steuerung}</ul></details>
+      <p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}${window.PARKOUR?.aktiv && vr.modus === "parkour" ? `<button type="button" class="vr-los" data-vr="pkcp">↺ Zum Checkpoint <small>(R)</small></button><button type="button" class="vr-grau" data-vr="pkneu">⟲ Level neu starten</button><button type="button" class="vr-grau" data-vr="pkauswahl">🏁 Level-Auswahl</button>` : ""}${onlinePauseHTML()}<button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-musik>🎵 Musik: ${lsGet("vrMusik", true) ? "an" : "aus"} <small>(N)</small></button><button type="button" class="vr-grau" data-motor>🔊 Motor: ${lsGet("vrMotor", true) ? "an" : "aus"}</button><button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() && vr.modus !== "parkour" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}${vr.modus !== "parkour" ? `<button type="button" class="vr-grau" data-vr="start">Neu starten</button>` : ""}${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}${window.PARKOUR?.aktiv && vr.modus === "parkour" ? `<button type="button" class="vr-los" data-vr="pkcp">↺ Zum Checkpoint <small>(R)</small></button><button type="button" class="vr-grau" data-vr="pkneu">⟲ Level neu starten</button><button type="button" class="vr-grau" data-vr="pkauswahl">🏁 Level-Auswahl</button>` : ""}${onlinePauseHTML()}<button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() && vr.modus !== "parkour" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}${vr.modus !== "parkour" ? `<button type="button" class="vr-grau" data-vr="start">Neu starten</button>` : ""}${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div><div class="vr-pause-ton">${einstellungenHTML(false)}</div></div>`;
   } else if (art === "ende") {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
@@ -3479,3 +3499,27 @@ window.bossrushErgebnis = r => {
     <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Nochmal 👑</button><button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-vr="menue">Menü</button></div></div>`;
   if (typeof blMelden === "function") blMelden();
 };
+
+// ----- Einstellungen (Startmenü und Pause): Grafik, Lautstärke, Schalter, Farbstil der Startseite -----
+const STILE_SEITE = [["weltall", "Weltall"], ["ff7", "FF VII"], ["smt", "Nocturne"], ["p3", "Persona 3"], ["aa", "Ace Attorney"], ["bc", "Black Clover"], ["dr", "Danganronpa"], ["sh2", "Silent Hill 2"], ["zls", "Zombie Land Saga"]];
+function stilAnwenden() { const d = lsGet("design", "weltall"); document.body.dataset.design = STILE_SEITE.some(([k]) => k === d) ? d : "weltall"; }
+stilAnwenden();
+addEventListener("storage", e => { if (e.key === "design") stilAnwenden(); });   // Stil auf der Startseite geändert
+function einstellungenHTML(mitGrafik) {
+  const regler = (art, icon, name) => { const v = Math.round(lautWert(art) * 100); return `<label class="vr-regler"><span>${icon} ${name}</span><input type="range" min="0" max="100" step="1" value="${v}" data-laut="${art}" style="--wert:${v}%" aria-label="${name}-Lautstärke"><output>${v} %</output></label>`; };
+  const schalter = (attr, name, an) => `<button type="button" class="vr-schalter${an ? " an" : ""}" ${attr} aria-pressed="${an}"><span>${name}</span><i></i></button>`;
+  return `${mitGrafik ? `<div class="vr-zeile"><span class="vr-label">Grafik</span><div class="vr-segment">${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}</div></div>` : ""}
+    ${regler("musik", "🎵", "Musik")}${regler("sound", "🔊", "Sound")}
+    <div class="vr-schalter-reihe">${schalter("data-musik", "Musik", lsGet("vrMusik", true))}${schalter("data-motor", "Motor", lsGet("vrMotor", true))}${mitGrafik ? schalter("data-online", "Online", lsGet("vrOnline", true)) : ""}</div>
+    <div class="vr-zeile"><span class="vr-label">Farbstil</span><div class="vr-stile">${STILE_SEITE.map(([k, n]) => `<button type="button" data-stil="${k}" class="vr-stil-${k}${document.body.dataset.design === k ? " an" : ""}" title="${n}" aria-label="Farbstil ${n}"></button>`).join("")}</div></div>`;
+}
+document.addEventListener("input", e => {
+  const r = e.target.closest?.("[data-laut]"); if (!r) return;
+  lsSet(r.dataset.laut === "musik" ? "vrLautMusik" : "vrLautSound", +r.value / 100); r.style.setProperty("--wert", r.value + "%");
+  const o = r.parentElement.querySelector("output"); if (o) o.textContent = r.value + " %";
+  lautAnwenden(); if (r.dataset.laut === "sound" && e.type === "input") { clearTimeout(lautAnwenden.t); lautAnwenden.t = setTimeout(() => tonEffekt("geld"), 120); }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-stil]"); if (!b) return;
+  lsSet("design", b.dataset.stil); stilAnwenden(); document.querySelectorAll("[data-stil]").forEach(x => x.classList.toggle("an", x.dataset.stil === b.dataset.stil));
+});

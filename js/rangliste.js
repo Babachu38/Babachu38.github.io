@@ -70,9 +70,26 @@ function rlReiheZeigen() {
       ${platzText("schach")}<div class="sr-knoepfe"><button type="button" class="sr-los" data-sr-spiel="schach">Spielen</button><button type="button" data-sr-rang="schach">Rangliste</button></div></article>
     <article class="sr-karte sr-song"><div class="sr-kopf"><i>♪</i><h3>Song-Quiz</h3></div>
       <div class="sr-werte"><div><b>${bester ? bester[1] : 0}</b><small>${bester ? "Rekord · " + esc(kat?.[bester[0]]?.name || (bester[0] === "alle" ? "Alle Songs" : bester[0])) : "Bester Rekord"}</small></div><div><b>${songs.length}</b><small>Artists gespielt</small></div></div>
-      <div class="sr-knoepfe"><button type="button" class="sr-los" data-sr-spiel="song">Spielen</button><button type="button" data-sr-rang="song">Rangliste</button></div></article>`;
+      <div class="sr-knoepfe"><button type="button" class="sr-los" data-sr-spiel="song">Spielen</button><button type="button" data-sr-rang="song">Rangliste</button></div></article>
+    ${volvoKarte()}${angelKarte()}`;
   if (!rl.kat && songs.length) rlKategorien().then(rlReiheZeigen);
 }
+// Volvo-Taxi (eigene Seite) und Angeln: Werte direkt aus dem Spielstand im Browser
+function volvoKarte() {
+  const rek = +lsGet("vrRekord", 0) || 0, pk = Object.keys(lsGet("parkourDaten", {})?.level || {}).length, k = lsGet("kampfDaten", {}) || {};
+  const br = +k.bossrushBest > 0 ? `${Math.floor(k.bossrushBest / 60)}:${String(Math.floor(k.bossrushBest % 60)).padStart(2, "0")}` : "–";
+  return `<article class="sr-karte sr-volvo"><div class="sr-kopf"><i>🚕</i><h3>Volvo-Taxi</h3><small class="sr-unter">Crazy Taxi durch Tübingen</small></div>
+      <div class="sr-werte"><div><b>${rek.toLocaleString("de-DE")} €</b><small>Rekord (Arcade)</small></div><div><b>${pk}/34</b><small>Parkour-Level</small></div><div><b>${+k.siege || 0}</b><small>Kämpfe gewonnen</small></div><div><b>${br}</b><small>Bossrush</small></div></div>
+      <div class="sr-chips"><button type="button" data-volvo="lang">⏱ 3-Minuten-Fahrt</button><button type="button" data-volvo="kampf">🥊 Straßenkampf</button><button type="button" data-volvo="bossrush">👑 Bossrush</button><button type="button" data-volvo="parkour">🏁 Parkour</button><button type="button" data-volvo="frei">🗺 Freie Fahrt</button></div>
+      <div class="sr-knoepfe"><button type="button" class="sr-los" data-volvo>Spielen</button></div></article>`;
+}
+function angelKarte() {
+  const a = lsGet("angeln", {}) || {}, arten = Object.keys(a.gefangen || {}).length, eimer = Object.values(a.eimer || {}).reduce((x, y) => x + (+y || 0), 0);
+  return `<article class="sr-karte sr-angeln"><div class="sr-kopf"><i>🎣</i><h3>Angeln</h3><small class="sr-unter">Fische für die Katze</small></div>
+      <div class="sr-werte"><div><b>${+a.gesamt || 0}</b><small>Fische gefangen</small></div><div><b>${arten}</b><small>Arten im Fischbuch</small></div><div><b>${eimer}</b><small>im Eimer</small></div><div><b>${+a.koeder || 0}</b><small>Köder</small></div></div>
+      <div class="sr-knoepfe"><button type="button" class="sr-los" data-kspiel="angeln">Angeln</button><button type="button" data-kspiel="angeln" data-an-start="buch">📖 Fischbuch</button><button type="button" data-kspiel="angeln" data-an-start="eimer">🪣 Eimer</button></div></article>`;
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-schliessen]")) setTimeout(rlReiheZeigen, 400); });   // nach dem Angeln usw. die Werte auffrischen
 document.addEventListener("click", e => {
   const s = e.target.closest("[data-sr-spiel]"), r = e.target.closest("[data-sr-rang]");
   if (s) {
@@ -161,7 +178,7 @@ setInterval(() => {
   rlZuletztGesendet = jetzt;
   const p = fMeinProfil(); for (const id of Object.keys(fn.conns)) fSenden(id, {t: "profil", profil: p});
 }, 15000);
-addEventListener("storage", e => { if (["duell", "schach"].includes(e.key) || e.key?.startsWith("songRekord")) rlReiheZeigen(); });
+addEventListener("storage", e => { if (["duell", "schach", "angeln", "vrRekord", "parkourDaten", "kampfDaten"].includes(e.key) || e.key?.startsWith("songRekord")) rlReiheZeigen(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) rlReiheZeigen(); });
 for (const id of ["duellFenster", "schachFenster", "songFenster"]) {   // nach dem Spielen gleich aktualisieren
   const f = document.getElementById(id);
