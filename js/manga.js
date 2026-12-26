@@ -23,13 +23,14 @@ const KX = {manga: {daten: null, treffer: [], suche: "", laedt: false, fehler: "
   anime: {daten: null, treffer: [], suche: "", laedt: false, fehler: "", cache: new Map(), details: new Map(), seite: 1, mehr: false, folgen: new Map()}};
 const M = {ziehen: null, offen: false};
 const K = () => KX[A], C = () => ART[A];
-const ANI_COVER = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/media\/manga\/cover\/[a-z]+\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif)$/;
+const ANI_COVER = /^https:\/\/s\d+\.anilist\.co\/file\/anilistcdn\/media\/(manga|anime)\/cover\/[a-z]+\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif)$/;
 const MAL_COVER = /^https:\/\/cdn\.myanimelist\.net\/images\/(manga|anime)\/\d+\/\d+[lt]?\.(?:jpg|webp)$/;
 const COVER_OK = {test: c => ANI_COVER.test(c || "") || MAL_COVER.test(c || "")};
 const COVER_BASIS = "https://s4.anilist.co/file/anilistcdn/media/manga/cover/", COVER_KURZ = /^[a-z]+\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif)$/, MAL_KURZ = /^[ma]:\d+\/\d+[lt]?\.(?:jpg|webp)$/;
+const ANI_ANIME = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/";
 // fürs Profil nur der Dateiname (spart Platz): MAL „m:3/258224l.jpg“ bzw. „a:…“, ältere AniList-Cover „medium/bx….jpg“
-const coverKurz = c => { const m = MAL_COVER.exec(c || ""); return m ? m[1][0] + ":" + c.slice(c.indexOf("/" + m[1] + "/") + m[1].length + 2) : ANI_COVER.test(c || "") ? c.slice(c.indexOf("/cover/") + 7) : ""; };
-const coverLang = c => MAL_KURZ.test(c || "") ? `https://cdn.myanimelist.net/images/${c[0] === "a" ? "anime" : "manga"}/` + c.slice(2) : COVER_KURZ.test(c || "") ? COVER_BASIS + c : COVER_OK.test(c || "") ? c : "";
+const coverKurz = c => { const m = MAL_COVER.exec(c || ""), a = ANI_COVER.exec(c || ""); return m ? m[1][0] + ":" + c.slice(c.indexOf("/" + m[1] + "/") + m[1].length + 2) : a ? (a[1] === "anime" ? "an:" : "") + c.slice(c.indexOf("/cover/") + 7) : ""; };
+const coverLang = c => MAL_KURZ.test(c || "") ? `https://cdn.myanimelist.net/images/${c[0] === "a" ? "anime" : "manga"}/` + c.slice(2) : /^an:/.test(c || "") && COVER_KURZ.test(c.slice(3)) ? ANI_ANIME + c.slice(3) : COVER_KURZ.test(c || "") ? COVER_BASIS + c : COVER_OK.test(c || "") ? c : "";
 const lsG = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -60,7 +61,7 @@ function infoMerken(m) {
   if (A === "anime" && m.crunchy) D().info[m.id].cr = m.crunchy;   // Crunchyroll-Seite der Serie
 }
 function ablegen(id, regal, m) {
-  laden(); if (m) infoMerken(m); if (!D().info[id]) return;
+  const schon = D().info[id]; laden(); if (schon && !D().info[id]) D().info[id] = schon; if (m) infoMerken(m); if (!D().info[id]) return;
   const d = D(), war = d.plan.includes(id) ? "plan" : d.regal.includes(id) ? "regal" : null;
   d.plan = d.plan.filter(x => x !== id); d.regal = d.regal.filter(x => x !== id);
   if (regal) d[regal].unshift(id);
@@ -68,7 +69,8 @@ function ablegen(id, regal, m) {
   if (regal && war !== regal) toast(`${regal === "plan" ? "📌 " + C().plan : C().ri + " " + C().regal}: ${d.info[id].t}`);
 }
 function standSetzen(id, k) {
-  laden(); const d = D(), max = d.info[id]?.k; k = Math.max(0, Math.min(max || 99999, Math.floor(+k || 0)));
+  const schon = D().info[id]; laden(); if (schon && !D().info[id]) D().info[id] = schon;   // Titel aus der Detailansicht nicht verlieren
+  const d = D(), max = d.info[id]?.k; k = Math.max(0, Math.min(max || 99999, Math.floor(+k || 0)));
   d.stand[id] = {k, z: Date.now()};
   if (k > 0) { d.zuletzt = {id, k, z: Date.now()}; if (!d.regal.includes(id)) { d.plan = d.plan.filter(x => x !== id); d.regal.unshift(id); } }   // wer liest/schaut, hat die Serie im Regal
   speichern(); zeichnenRegale(); zeichnenKopf();
@@ -141,11 +143,21 @@ window.mangaProfilHTML = p => profilHTML(p, "manga");
 window.animeProfilHTML = p => profilHTML(p, "anime");
 
 // ---------- MyAnimeList (Jikan) ----------
+// Jikan ist kostenlos und fällt ab und zu aus. Dann (oder wenn es zu lange dauert) springt AniList ein –
+// mit denselben MyAnimeList-Nummern, damit Regal, Stand und MAL-Links gleich bleiben. 5 Minuten lang wird Jikan dann übersprungen.
+let jikanAus = 0;
+const jikanOk = () => Date.now() - jikanAus > 5 * 60e3;
 async function jikan(pfad) {
+  if (!jikanOk()) throw new Error("jikan_aus");
   for (let v = 0; v < 3; v++) {   // Jikan erlaubt 3 Anfragen pro Sekunde – bei „zu viele“ kurz warten
-    const r = await fetch(JIKAN + pfad, {headers: {Accept: "application/json"}});
+    const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 7000);
+    let r;
+    try { r = await fetch(JIKAN + pfad, {headers: {Accept: "application/json"}, signal: ab.signal}); }
+    catch { jikanAus = Date.now(); throw new Error("jikan_aus"); }
+    finally { clearTimeout(uhr); }
     if (r.status === 429) { await new Promise(ok => setTimeout(ok, 1200 * (v + 1))); continue; }
-    if (!r.ok) throw new Error(r.status === 404 ? "nicht_da" : "fehler");
+    if (r.status === 404) throw new Error("nicht_da");
+    if (!r.ok) { if (r.status >= 500) jikanAus = Date.now(); throw new Error("jikan_aus"); }
     return r.json();
   }
   throw new Error("zu_viele");
@@ -168,10 +180,34 @@ function normMal(j) {   // MAL-Eintrag in die Form bringen, mit der die Oberflä
     genres: [...(j.genres || []), ...(j.themes || [])].map(g => g.name).slice(0, 8), description: String(j.synopsis || "").replace(/\s*\[Written by MAL Rewrite\]\s*$/, ""), siteUrl: j.url,
     strom, crunchy: strom.find(istCrunchy)?.url || null, extern: (j.external || []).map(x => ({site: x.name, url: x.url, type: "INFO", language: null}))};
 }
+const FORMAT = {MANGA: "Manga", ONE_SHOT: "One-Shot", NOVEL: "Novel", TV: "TV", TV_SHORT: "TV Short", MOVIE: "Movie", OVA: "OVA", ONA: "ONA", SPECIAL: "Special", MUSIC: "Music"};
+const ANI_FELDER = "idMal title{romaji english userPreferred} coverImage{large} chapters volumes episodes status format startDate{year} averageScore";
+function normAni(x) {   // AniList-Eintrag in dieselbe Form wie normMal – Nummer ist die MAL-Nummer
+  const c = x.coverImage?.large || "", links = (x.externalLinks || []).filter(l => linkOk(l.url));
+  const strom = links.filter(l => l.type === "STREAMING");
+  return {id: x.idMal, title: {userPreferred: x.title?.english || x.title?.userPreferred || x.title?.romaji, romaji: x.title?.romaji, english: x.title?.english}, coverImage: {large: COVER_OK.test(c) ? c : "", color: null},
+    chapters: Number.isInteger(x.chapters) ? x.chapters : null, volumes: Number.isInteger(x.volumes) ? x.volumes : null, episodes: Number.isInteger(x.episodes) ? x.episodes : null,
+    status: x.status || null, typ: FORMAT[x.format] || "", startDate: {year: x.startDate?.year || null}, score: x.averageScore ? x.averageScore / 10 : null,
+    genres: (x.genres || []).slice(0, 8), description: textAus(x.description || ""), siteUrl: `https://myanimelist.net/${A}/${x.idMal}`,
+    strom, crunchy: strom.find(istCrunchy)?.url || null, extern: [], externalLinks: links.filter(l => l.type !== "SOCIAL")};
+}
+async function aniSuchen(text, seite) {
+  const typ = A === "anime" ? "ANIME" : "MANGA";
+  const d = await anilist(text ? `query($s:String,$p:Int){Page(page:$p,perPage:24){pageInfo{hasNextPage} media(type:${typ},isAdult:false,search:$s,sort:SEARCH_MATCH){${ANI_FELDER}}}}`
+    : `query($p:Int){Page(page:$p,perPage:24){pageInfo{hasNextPage} media(type:${typ},isAdult:false,status:RELEASING,sort:TRENDING_DESC){${ANI_FELDER}}}}`, text ? {s: text, p: seite} : {p: seite});
+  return {liste: (d.Page?.media || []).filter(x => Number.isInteger(x.idMal)).map(normAni), mehr: !!d.Page?.pageInfo?.hasNextPage};
+}
+async function aniDetails(idMal) {
+  const d = await anilist(`query($m:Int){Media(idMal:$m,type:${A === "anime" ? "ANIME" : "MANGA"}){${ANI_FELDER} genres description externalLinks{site url type language}}}`, {m: idMal});
+  if (!d.Media) throw new Error("nicht_da");
+  return normAni(d.Media);
+}
 async function suchen(text, seite = 1) {
   const k = K(), key = (text || "∗trend") + "|" + seite;
   if (k.cache.has(key)) return k.cache.get(key);
-  const d = await jikan(text ? `/${A}?q=${encodeURIComponent(text)}&sfw=true&limit=24&page=${seite}` : `${C().trend}&limit=24&page=${seite}`);
+  let d;
+  try { d = await jikan(text ? `/${A}?q=${encodeURIComponent(text)}&sfw=true&limit=24&page=${seite}` : `${C().trend}&limit=24&page=${seite}`); }
+  catch (err) { if (err.message !== "jikan_aus") throw err; const out = await aniSuchen(text, seite); k.cache.set(key, out); return out; }
   const gesehen = new Set(), liste = [];
   for (const j of d.data || []) if (j?.mal_id && !gesehen.has(j.mal_id)) { gesehen.add(j.mal_id); liste.push(normMal(j)); }
   const out = {liste, mehr: !!d.pagination?.has_next_page}; k.cache.set(key, out); return out;
@@ -182,7 +218,8 @@ async function aniLesen(idMal) {   // offizielle Manga-Anbieter mit Sprache, per
 }
 async function detailsHolen(id) {
   const k = K(); if (k.details.has(id)) return k.details.get(id);
-  const [d, lesen] = await Promise.all([jikan(`/${A}/${id}/full`), A === "manga" ? aniLesen(id) : Promise.resolve([])]);
+  const [d, lesen] = await Promise.all([jikan(`/${A}/${id}/full`).catch(err => { if (err.message === "jikan_aus") return null; throw err; }), A === "manga" ? aniLesen(id) : Promise.resolve([])]);
+  if (!d) { const m = await aniDetails(id); k.details.set(id, m); return m; }   // Ausweich: AniList
   const m = normMal(d.data), urls = new Set();
   m.externalLinks = [...lesen, ...m.strom, ...m.extern].filter(l => !urls.has(l.url) && urls.add(l.url));
   k.details.set(id, m); return m;
@@ -233,7 +270,7 @@ function aufbauen() {
       <p class="mg-tipp" id="mgTipp"></p><div class="mg-treffer" id="mgTreffer" aria-live="polite"></div>
       <div class="mg-mehr"><button type="button" class="mg-knopf" id="mgMehr" hidden>Mehr laden</button></div></section>
     </div>
-    <p class="mg-quelle"><span id="mgQuelleText"></span> Daten und Cover: <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> (über <a href="https://jikan.moe" target="_blank" rel="noopener">Jikan</a>).</p>`;
+    <p class="mg-quelle"><span id="mgQuelleText"></span> Daten und Cover: <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> (über <a href="https://jikan.moe" target="_blank" rel="noopener">Jikan</a>; wenn Jikan ausfällt: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>).</p>`;
   vor.parentNode.insertBefore(s, vor);
   const dlg = document.createElement("div"); dlg.className = "mg-detail-hinter"; dlg.id = "mgDetail"; dlg.hidden = true; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Details");
   document.body.appendChild(dlg);
@@ -282,7 +319,7 @@ async function trefferLaden(text, seite = 1) {
   const k = K(), art = A;
   k.suche = text; k.laedt = true; k.fehler = ""; if (seite === 1) { k.treffer = []; zeichnenTreffer(); }
   try { const r = await suchen(text, seite); if (k.suche !== text) return; k.treffer = seite === 1 ? r.liste : [...k.treffer, ...r.liste]; k.seite = seite; k.mehr = r.mehr; }
-  catch (err) { if (k.suche !== text) return; k.fehler = err.message === "zu_viele" ? "MyAnimeList bremst gerade (zu viele Anfragen) – in einer Minute nochmal versuchen." : "Die Suche hat nicht geklappt. Bist du online?"; }
+  catch (err) { if (k.suche !== text) return; k.fehler = err.message === "zu_viele" ? "Zu viele Anfragen gerade – in einer Minute nochmal versuchen." : "Die Suche hat nicht geklappt – MyAnimeList und AniList antworten gerade nicht. Später nochmal versuchen."; }
   k.laedt = false; if (A === art) zeichnenTreffer();
 }
 const status = s => ({FINISHED: "abgeschlossen", RELEASING: "läuft", AIRING: "läuft gerade", NOT_YET_RELEASED: "angekündigt", NOT_YET_AIRED: "angekündigt", HIATUS: "pausiert", CANCELLED: "abgebrochen"}[s] || "");
