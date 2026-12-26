@@ -2678,3 +2678,39 @@ body.mg-modal{overflow:hidden}
 .mgp-zuletzt .mgp-cover{flex-basis:52px}
 @media(prefers-reduced-motion:reduce){.mg-glas{animation:none}}
 @media(min-width:1001px) and (max-width:1559px){.manga-seite{margin-top:66px}}
+/* Album: Suchfeld */
+.al-suche{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 6px 0 12px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.16);transition:border-color .15s,box-shadow .15s}
+.al-suche:focus-within{border-color:var(--akzent,#ffd65d);box-shadow:0 0 0 3px var(--akzent-glanz,rgba(255,214,93,.35))}
+.al-suche input{flex:1;min-width:0;height:40px;border:0;background:transparent;color:inherit;font:600 15px system-ui;outline:none}
+.al-suche input::-webkit-search-cancel-button{display:none}
+.al-suche button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:inherit;cursor:pointer}
+/* Manga: Regale links neben der Suche, bleiben beim Scrollen stehen (Ziel zum Hineinziehen immer sichtbar) */
+.mg-bereich{display:grid;grid-template-columns:minmax(270px,350px) minmax(0,1fr);gap:18px;align-items:start}
+.manga-seite .mg-regale{display:flex;flex-direction:column;gap:18px;position:sticky;top:68px;max-height:calc(100vh - 84px)}
+.manga-seite .mg-regale .mg-regal{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.manga-seite .mg-regale .mg-regal-liste{flex:0 1 auto;min-height:0;max-height:none}
+.manga-seite .mg-regale .mg-leer{margin:8px 4px}
+@media(max-width:900px){
+  .mg-bereich{grid-template-columns:minmax(0,1fr)}
+  .manga-seite .mg-regale{position:static;max-height:none;order:2}
+  .manga-seite .mg-regale .mg-regal-liste{max-height:420px}
+}
+/* Manga: eigene Lese-Links und Vorlagen */
+.mg-eigene{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.mg-eigene li{display:flex;align-items:center;gap:6px}
+.mg-eigene .mg-link{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-eigene .mg-link small{opacity:.55;font-weight:500;margin-left:6px}
+.mg-mini{flex:0 0 34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font-size:14px}
+.mg-mini:hover{background:rgba(255,255,255,.14)}
+.mg-mini.an{color:var(--akzent);border-color:var(--akzent);box-shadow:0 0 12px var(--akzent-glanz)}
+.mg-link-neu{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.mg-link-neu input{flex:1 1 150px;min-width:0;height:38px;padding:0 12px;border-radius:var(--knopf-r,10px);border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.28);color:#fff;font:600 14px system-ui;outline:none}
+.mg-link-neu input[type=url]{flex-basis:240px}
+.mg-link-neu input:focus{border-color:var(--akzent);box-shadow:0 0 0 3px var(--akzent-glanz)}
+.mg-klein{margin:6px 0 0;font-size:12.5px;color:rgba(255,255,255,.6);line-height:1.5}.mg-klein b{color:var(--akzent);font-weight:700}
+.mg-textknopf{border:0;background:none;padding:0;color:var(--akzent);font:700 inherit/inherit system-ui;font-size:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.mg-logo .mg-textknopf{display:inline-block;margin-top:10px;font-size:13px}
+.mg-quellen{width:min(640px,100%)}
+.mg-quellen h3{margin:0 40px 8px 0;font:900 24px system-ui}
+.mg-quellen code{padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.3);font-size:12.5px;word-break:break-all}
+.mg-e-knoepfe .mg-haupt{color:#fff}

@@ -131,9 +131,8 @@ async function gLadenIntern() {
   for (const [alt, neu] of Object.entries(g.alias)) if (g.nachId[neu]) { g.nachId[alt] = g.nachId[neu]; g.nachHash[hash(alt).toString(36)] = g.nachId[neu]; }
   g.karten = alle;
   // Gesammelte Staffel-Karten einmalig in die Franchise-Karte übertragen
-  const st = gStand(); let geaendert = false;
-  for (const [alt, neu] of Object.entries(g.alias)) if (st.karten[alt]) { st.karten[neu] = (st.karten[neu] || 0) + st.karten[alt]; delete st.karten[alt]; geaendert = true; }
-  if (geaendert) gSpeichern(st);
+  const st = gStand();
+  if (gKennungenAngleichen(st)) gSpeichern(st);
   // ---- Sets: eigene aus gacha/sets.json + automatische Spielreihen ----
   g.sets = [];
   try {
@@ -301,9 +300,24 @@ function gZugZeigen() {
   pruefen();
 }
 
+// Karten unter einer alten Kennung (Staffel-Karte statt Franchise-Karte, Original ohne „ORIG:“ – z. B. aus einem Tausch
+// mit einer älteren Version der Seite oder der Desktop-App) auf die heutige Karte umbuchen, sonst fehlen sie im Album
+function gKennungenAngleichen(st) {
+  if (!g.nachId || !g.karten?.length) return false;
+  const heute = id => { const k = g.nachId[id] || g.nachId["ORIG:" + id]; return k && k.id !== id ? k.id : null; };
+  let geaendert = false;
+  for (const feld of ["karten", "shiny"]) {
+    const m = st[feld]; if (!m || typeof m !== "object") continue;
+    for (const id of Object.keys(m)) { const neu = heute(id); if (!neu) continue; m[neu] = (+m[neu] || 0) + (+m[id] || 0); delete m[id]; geaendert = true; }
+  }
+  if (Array.isArray(st.vitrine)) for (const e of st.vitrine) { const neu = e && heute(e.id); if (neu) { e.id = neu; geaendert = true; } }
+  return geaendert;
+}
+const gSuchText = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 function gAlbumZeigen() {
-  const s = gStand();
-  const f = {r: "", q: "", nur: "", typ: "", attr: "", fx: "", sort: "", ...(g.filter || {})};
+  const s = gStand(); if (gKennungenAngleichen(s)) gSpeichern(s);
+  const f = {r: "", q: "", nur: "", typ: "", attr: "", fx: "", sort: "", such: "", ...(g.filter || {})};
+  const such = gSuchText(f.such);
   const duellBereit = typeof duell !== "undefined" && duell.genres;
   if (!duellBereit && typeof dDatenLaden === "function") dDatenLaden().then(() => { if (g.tab === "album" && g.el.classList.contains("offen")) gAlbumZeigen(); });
   const duellAn = duellBereit && (f.typ || f.attr || f.fx || f.sort);
@@ -313,11 +327,12 @@ function gAlbumZeigen() {
     return `<button type="button" class="al-ring${f.r === k ? " an" : ""}${fr >= 1 ? " voll" : ""}" data-al="r" data-v="${f.r === k ? "" : k}" style="--c:${c};--f:${fr.toFixed(3)}" title="${n}: ${hat} von ${alle.length}"><span><b>${Math.floor(fr * 100)}%</b></span>${n}</button>`; }).join("");
   const chip = (feld, wert, text) => `<button type="button" data-al="${feld}" data-v="${wert}" class="${f[feld] === wert ? "an" : ""}">${text}</button>`;
   g.inhalt.innerHTML = `<div class="al-ringe">${ringe}</div>
+    <div class="al-suche"><span aria-hidden="true">🔍</span><input type="search" id="alSuche" placeholder="In deinen Karten suchen …" value="${esc(f.such)}" aria-label="Karte im Album suchen" autocomplete="off">${f.such ? '<button type="button" id="alSucheWeg" aria-label="Suche leeren">✕</button>' : ""}</div>
     <div class="al-chips" role="group" aria-label="Filter">${chip("q", "", "Alle")}${chip("q", "MAL", "📺 Anime")}${chip("q", "GG", "🎮 Games")}${g.karten.some(k => k.quelle === "ORIG") ? chip("q", "ORIG", "★ " + esc(g.setName || "Originals")) : ""}
       <span class="al-trenner"></span>${chip("nur", "", "Alle Karten")}${chip("nur", "ja", "✓ Gesammelt")}${chip("nur", "nein", "? Fehlend")}${chip("nur", "shiny", "✦ Shiny")}</div>
     ${duellBereit ? `<div class="g-filter g-filter-duell"><span>⚔ Duell:</span>${dFilterHTML(f, "gf")}</div>` : ""}
     <div class="g-album${duellAn ? " mit-duell" : ""}">${(() => {
-      let liste = g.karten.filter(k => (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
+      let liste = g.karten.filter(k => (!such || (s.karten[k.id] > 0 && gSuchText(k.titel).includes(such))) &&   // Suche nur in eigenen Karten – fehlende bleiben ein Geheimnis (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
         (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id])));
       if (duellAn) liste = dSortFilter(liste.filter(k => dDef(k.id)), f, k => dDef(k.id));
       return liste.map(k => { const h = karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0});
@@ -327,8 +342,11 @@ function gAlbumZeigen() {
   const lies = () => { g.filter = {...f, ...(duellBereit ? dFilterLesen("gf") : {})}; gAlbumZeigen(); };
   g.inhalt.querySelectorAll(".g-filter select").forEach(x => x.addEventListener("change", lies));
   g.inhalt.querySelectorAll("[data-al]").forEach(b => b.addEventListener("click", () => { g.filter = {...f, [b.dataset.al]: b.dataset.v}; gAlbumZeigen(); }));
+  const sf = g.inhalt.querySelector("#alSuche"); let st;
+  sf.addEventListener("input", () => { clearTimeout(st); st = setTimeout(() => { g.filter = {...f, ...(duellBereit ? dFilterLesen("gf") : {}), such: sf.value}; const pos = sf.selectionStart; gAlbumZeigen(); const neu = g.inhalt.querySelector("#alSuche"); neu.focus(); try { neu.setSelectionRange(pos, pos); } catch {} }, 160); });
+  g.inhalt.querySelector("#alSucheWeg")?.addEventListener("click", () => { g.filter = {...f, such: ""}; gAlbumZeigen(); g.inhalt.querySelector("#alSuche").focus(); });
   const zahl = g.inhalt.querySelectorAll(".g-album .gk").length;
-  g.inhalt.querySelector(".al-chips").insertAdjacentHTML("afterend", `<p class="al-zahl">${zahl} ${zahl === 1 ? "Karte" : "Karten"} · Karte antippen zum Ansehen</p>`);
+  g.inhalt.querySelector(".al-chips").insertAdjacentHTML("afterend", `<p class="al-zahl">${zahl} ${zahl === 1 ? "Karte" : "Karten"}${f.such ? ` für „${esc(f.such)}“` : ""} · Karte antippen zum Ansehen</p>`);
 }
 
 

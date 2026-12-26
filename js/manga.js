@@ -19,9 +19,41 @@ const $ = s => document.querySelector(s);
 function laden() {
   const d = lsG("manga", {}) || {};
   M.daten = {v: 1, plan: Array.isArray(d.plan) ? d.plan.filter(Number.isInteger) : [], regal: Array.isArray(d.regal) ? d.regal.filter(Number.isInteger) : [],
-    info: d.info && typeof d.info === "object" ? d.info : {}, stand: d.stand && typeof d.stand === "object" ? d.stand : {}, zuletzt: d.zuletzt || null};
+    info: d.info && typeof d.info === "object" ? d.info : {}, stand: d.stand && typeof d.stand === "object" ? d.stand : {}, zuletzt: d.zuletzt || null,
+    links: d.links && typeof d.links === "object" ? d.links : {}, vorlagen: Array.isArray(d.vorlagen) ? d.vorlagen : []};
   return M.daten;
 }
+// ---------- Eigene Lese-Links (privat, nicht im Profil) ----------
+// Pro Serie: {n: Name, u: Adresse, std: Standard für „Weiterlesen“}. Vorlagen gelten für alle Serien.
+// Platzhalter: {titel} (Serientitel), {kapitel} (nächstes Kapitel), {id} (AniList-Nummer)
+const LINK_MAX = 10, VORLAGE_MAX = 12;
+function adresseOk(u) { u = String(u || "").trim(); if (!u || u.length > 500) return null; if (!/^[a-z]+:\/\//i.test(u)) u = "https://" + u; try { const x = new URL(u.replace(/\{(titel|kapitel|id)\}/g, "x")); return /^https?:$/.test(x.protocol) && x.hostname.includes(".") ? u : null; } catch { return null; } }
+function adresseFuellen(u, id) {
+  const i = M.daten.info[id] || {}, k = (M.daten.stand[id]?.k || 0) + 1;
+  return u.replace(/\{titel\}/g, encodeURIComponent(i.t || "")).replace(/\{kapitel\}/g, String(k)).replace(/\{id\}/g, String(id));
+}
+const hostVon = u => { try { return new URL(u.replace(/\{(titel|kapitel|id)\}/g, "x")).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const linksVon = id => (Array.isArray(M.daten.links[id]) ? M.daten.links[id] : []).filter(l => l && adresseOk(l.u));
+const standardLink = id => { const l = linksVon(id); return l.find(x => x.std) || null; };
+function eigeneHTML(id) {
+  const l = linksVon(id), v = M.daten.vorlagen.filter(x => x && adresseOk(x.u));
+  return `<h4>Meine Lese-Links</h4>
+    ${l.length ? `<ul class="mg-eigene">${l.map((x, i) => `<li><a class="mg-link${x.std ? " haupt" : ""}" data-mg-u="${e(x.u)}" href="${e(adresseFuellen(x.u, id))}" target="_blank" rel="noopener noreferrer">${x.std ? "▶ " : "🔗 "}${e(x.n || hostVon(x.u))}</a>
+      <button type="button" class="mg-mini${x.std ? " an" : ""}" data-mg-link-std="${i}" title="${x.std ? "Ist Standard für „Weiterlesen“" : "Als Standard für „Weiterlesen“ nehmen"}" aria-label="Als Standard">★</button><button type="button" class="mg-mini" data-mg-link-weg="${i}" aria-label="Link entfernen">✕</button></li>`).join("")}</ul>` : ""}
+    ${v.length ? `<div class="mg-links">${v.map(x => `<a class="mg-link" data-mg-u="${e(x.u)}" href="${e(adresseFuellen(x.u, id))}" target="_blank" rel="noopener noreferrer">🔎 ${e(x.n || hostVon(x.u))}</a>`).join("")}</div>` : ""}
+    ${l.length < LINK_MAX ? `<div class="mg-link-neu"><input type="text" maxlength="40" placeholder="Name (optional)" data-mg-link-name aria-label="Name des Links"><input type="url" maxlength="500" placeholder="https://… (auch mit {kapitel})" data-mg-link-url aria-label="Adresse"><button type="button" class="mg-knopf" data-mg-link-add>Hinzufügen</button></div>` : ""}
+    <p class="mg-klein" data-mg-link-info>Eigene Adressen öffnen sich in einem neuen Tab. <b>{kapitel}</b> wird durch das nächste Kapitel ersetzt, <b>{titel}</b> durch den Serientitel. <button type="button" class="mg-textknopf" data-mg-quellen>Vorlagen für alle Serien …</button></p>`;
+}
+function eigeneNeu(id) { const el = document.getElementById("mgEigene"); if (el) el.innerHTML = eigeneHTML(id); zeichnenRegale(); zeichnenKopf(); }
+function quellenHTML() {
+  const v = M.daten.vorlagen;
+  return `<div class="mg-detail mg-glas mg-quellen"><button type="button" class="mg-zu" data-mg-zu aria-label="Schließen">×</button><h3>Lese-Vorlagen</h3>
+    <p class="mg-info">Vorlagen erscheinen bei <b>jeder</b> Serie als Link – praktisch für die Suche bei einem Anbieter oder Händler, bei dem du legal liest. <b>{titel}</b> wird durch den Serientitel ersetzt, <b>{kapitel}</b> durch dein nächstes Kapitel.<br>Beispiel: <code>https://www.beispiel-shop.de/suche?q={titel}</code></p>
+    ${v.length ? `<ul class="mg-eigene">${v.map((x, i) => `<li><span class="mg-link">🔎 ${e(x.n || hostVon(x.u))} <small>${e(x.u)}</small></span><button type="button" class="mg-mini" data-mg-vorlage-weg="${i}" aria-label="Vorlage entfernen">✕</button></li>`).join("")}</ul>` : `<p class="mg-leer">Noch keine Vorlagen.</p>`}
+    ${v.length < VORLAGE_MAX ? `<div class="mg-link-neu"><input type="text" maxlength="40" placeholder="Name, z. B. Mein Shop" data-mg-vorlage-name aria-label="Name der Vorlage"><input type="url" maxlength="500" placeholder="https://…{titel}…" data-mg-vorlage-url aria-label="Adresse mit Platzhalter"><button type="button" class="mg-knopf" data-mg-vorlage-add>Hinzufügen</button></div>` : ""}
+    <p class="mg-klein" data-mg-vorlage-info></p></div>`;
+}
+function quellenAuf(zurueck) { const dlg = $("#mgDetail"); M.quellenZurueck = zurueck || null; dlg.hidden = false; document.body.classList.add("mg-modal"); dlg.innerHTML = quellenHTML(); dlg.querySelector("[data-mg-vorlage-url]")?.focus(); }
 let profilT = 0;
 function speichern() {
   lsS("manga", M.daten);
@@ -47,6 +79,7 @@ function kapitelSetzen(id, k) {
   if (k > 0) { M.daten.zuletzt = {id, k, z: Date.now()}; if (!M.daten.regal.includes(id)) { M.daten.plan = M.daten.plan.filter(x => x !== id); M.daten.regal.unshift(id); } }   // wer liest, hat die Serie im Regal
   speichern(); zeichnenRegale(); zeichnenKopf();
   const dk = $("#mgDetail [data-mg-kap-wert]"); if (dk) dk.value = k;
+  if (+$("#mgDetail .mg-detail")?.dataset.mgId === id) document.querySelectorAll("#mgEigene a[data-mg-u]").forEach(a => { a.href = adresseFuellen(a.dataset.mgU, id); });   // {kapitel} in den Links aktualisieren, Eingaben bleiben stehen
 }
 function toast(t) { if (typeof meldung === "function") return meldung(t, {dauer: 2400}); const el = document.getElementById("toast"); if (!el) return; el.textContent = t; el.classList.add("an"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("an"), 2200); }
 
@@ -103,13 +136,15 @@ function aufbauen() {
   const vor = document.querySelector(".kopf-reihe"); vor.parentNode.insertBefore(tabs, vor);
   const s = document.createElement("section"); s.className = "manga-seite"; s.id = "mangaSeite"; s.hidden = true; s.setAttribute("aria-label", "Manga");
   s.innerHTML = `
-    <header class="mg-glas mg-kopf"><div class="mg-logo"><h2>MANGA<span>REGAL</span></h2><small>Suchen · sammeln · weiterlesen</small></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
+    <header class="mg-glas mg-kopf"><div class="mg-logo"><h2>MANGA<span>REGAL</span></h2><small>Suchen · sammeln · weiterlesen</small><button type="button" class="mg-textknopf" data-mg-quellen>⚙ Meine Lese-Quellen</button></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
+    <div class="mg-bereich">
+    <aside class="mg-regale" aria-label="Deine Regale">
+      <section class="mg-glas mg-regal" data-mg-ziel="plan" aria-label="Plan to Read"><h3>📌 Plan to Read <small id="mgAnzPlan"></small></h3><div class="mg-regal-liste" id="mgPlan"></div></section>
+      <section class="mg-glas mg-regal" data-mg-ziel="regal" aria-label="Mein Regal"><h3>📚 Mein Regal <small id="mgAnzRegal"></small></h3><div class="mg-regal-liste" id="mgRegal"></div></section>
+    </aside>
     <section class="mg-glas mg-such" aria-label="Suche"><div class="mg-suchzeile"><span aria-hidden="true">🔍</span><input id="mgSuche" type="search" placeholder="Manga suchen – z. B. One Piece, Frieren, Chainsaw Man …" autocomplete="off" aria-label="Manga suchen"></div>
       <p class="mg-tipp">Ziehe eine Serie auf <b>Plan to Read</b> oder <b>Mein Regal</b> – oder tippe sie an.</p><div class="mg-treffer" id="mgTreffer" aria-live="polite"></div>
       <div class="mg-mehr"><button type="button" class="mg-knopf" id="mgMehr" hidden>Mehr laden</button></div></section>
-    <div class="mg-regale">
-      <section class="mg-glas mg-regal" data-mg-ziel="plan" aria-label="Plan to Read"><h3>📌 Plan to Read <small id="mgAnzPlan"></small></h3><div class="mg-regal-liste" id="mgPlan"></div></section>
-      <section class="mg-glas mg-regal" data-mg-ziel="regal" aria-label="Mein Regal"><h3>📚 Mein Regal <small id="mgAnzRegal"></small></h3><div class="mg-regal-liste" id="mgRegal"></div></section>
     </div>
     <p class="mg-quelle">Daten und Cover: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Gelesen wird bei den offiziellen Anbietern (z. B. MANGA Plus, Viz, K MANGA) – das unterstützt die Mangaka.</p>`;
   vor.parentNode.insertBefore(s, vor);
@@ -165,7 +200,7 @@ function regalEintrag(id) {
   const k = d.stand[id]?.k || 0, p = i.k ? Math.min(100, k / i.k * 100) : 0;
   return `<article class="mg-eintrag" data-mg-id="${id}" tabindex="0"><div class="mg-cover">${coverHTML(i.c, i.t, i.f)}</div>
     <div class="mg-e-text"><b>${e(i.t)}</b><small>${k ? `Kapitel ${k}${i.k ? ` / ${i.k}` : ""}` : "noch nicht angefangen"}</small>${i.k ? `<i class="mg-balken"><i style="width:${p}%"></i></i>` : ""}
-      <div class="mg-e-knoepfe"><button type="button" data-mg-kap="-1" aria-label="Ein Kapitel zurück">−</button><button type="button" data-mg-kap="1" aria-label="Ein Kapitel weiter">+1 Kap.</button><button type="button" data-mg-weg aria-label="Entfernen" title="Entfernen">✕</button></div></div></article>`;
+      <div class="mg-e-knoepfe">${standardLink(id) ? `<button type="button" class="mg-haupt" data-mg-lesen title="${e(standardLink(id).n || hostVon(standardLink(id).u))}" aria-label="Weiterlesen">▶</button>` : ""}<button type="button" data-mg-kap="-1" aria-label="Ein Kapitel zurück">−</button><button type="button" data-mg-kap="1" aria-label="Ein Kapitel weiter">+1 Kap.</button><button type="button" data-mg-weg aria-label="Entfernen" title="Entfernen">✕</button></div></div></article>`;
 }
 function zeichnenRegale() {
   const d = M.daten || laden(); if (!$("#mgPlan")) return;
@@ -176,7 +211,7 @@ function zeichnenRegale() {
 function zeichnenKopf() {
   const el = $("#mgZuletzt"); if (!el) return; const d = M.daten || laden(), z = d.zuletzt, i = z && d.info[z.id];
   el.innerHTML = i ? `<div class="mg-zl" data-mg-id="${z.id}"><div class="mg-cover">${coverHTML(i.c, i.t, i.f)}</div><div><small>Last read · ${new Date(z.z).toLocaleDateString("de-DE")}</small><b>${e(i.t)}</b><span>Kapitel ${z.k}${i.k ? ` von ${i.k}` : ""}</span>
-      <div class="mg-e-knoepfe"><button type="button" class="mg-haupt" data-mg-lesen>Weiterlesen</button><button type="button" data-mg-kap="1">+1 Kapitel</button></div></div></div>`
+      <div class="mg-e-knoepfe"><button type="button" class="mg-haupt" data-mg-lesen>${standardLink(z.id) ? `▶ Weiterlesen · ${e(standardLink(z.id).n || hostVon(standardLink(z.id).u))}` : "Weiterlesen"}</button><button type="button" data-mg-kap="1">+1 Kapitel</button></div></div></div>`
     : `<p class="mg-info">Noch nichts gelesen. Such dir unten eine Serie aus – dein zuletzt gelesenes Kapitel erscheint hier und in deinem Profil.</p>`;
 }
 
@@ -199,6 +234,7 @@ async function detailAuf(id) {
     <div class="mg-d-stand"><span>Gelesen bis Kapitel</span><button type="button" data-mg-kap="-1" aria-label="Ein Kapitel zurück">−</button><input type="number" min="0" ${m.chapters ? `max="${m.chapters}"` : ""} value="${k}" data-mg-kap-wert aria-label="Zuletzt gelesenes Kapitel"><button type="button" data-mg-kap="1" aria-label="Ein Kapitel weiter">+</button>${m.chapters ? `<small>von ${m.chapters}</small>` : ""}</div>
     <h4>Offiziell lesen</h4>${lesen.length ? `<div class="mg-links">${lesen.map(l => linkHTML(l, true)).join("")}</div>` : `<p class="mg-info">AniList kennt für diese Serie keinen offiziellen Online-Anbieter. Schau beim Verlag oder in der Bücherei – oder bei den Links unten.</p>`}
     <div class="mg-links">${info.map(l => linkHTML(l, false)).join("")}<a class="mg-link" href="${e(linkOk(m.siteUrl) || `https://anilist.co/manga/${id}`)}" target="_blank" rel="noopener">🔗 AniList</a></div>
+    <div id="mgEigene">${eigeneHTML(id)}</div>
     ${m.description ? `<p class="mg-beschreibung">${e(textAus(m.description)).replace(/\n+/g, "<br>")}</p>` : ""}</div>`;
 }
 function detailZu() { const dlg = $("#mgDetail"); dlg.hidden = true; dlg.innerHTML = ""; document.body.classList.remove("mg-modal"); }
@@ -209,17 +245,34 @@ function mediumVon(id) { return M.treffer.find(x => x.id === id) || M.details.ge
 function klick(ev) {
   if (M.ziehen?.lief) return;
   const t = ev.target;
-  if (t.closest("[data-mg-zu]") || t === $("#mgDetail")) return detailZu();
+  if (t.closest("[data-mg-zu]") || t === $("#mgDetail")) { if (M.quellenZurueck && t.closest(".mg-quellen")) { const z = M.quellenZurueck; M.quellenZurueck = null; return detailAuf(z); } return detailZu(); }
+  if (t.closest("[data-mg-quellen]")) return quellenAuf(idVon(t));
+  if (t.closest("[data-mg-vorlage-add]")) {
+    const dlg = $("#mgDetail"), u = adresseOk(dlg.querySelector("[data-mg-vorlage-url]").value), n = dlg.querySelector("[data-mg-vorlage-name]").value.trim().slice(0, 40);
+    if (!u) { dlg.querySelector("[data-mg-vorlage-info]").textContent = "Das ist keine gültige Web-Adresse (https://…)."; return; }
+    laden(); M.daten.vorlagen.push({n, u}); M.daten.vorlagen = M.daten.vorlagen.slice(0, VORLAGE_MAX); speichern(); dlg.innerHTML = quellenHTML(); return;
+  }
+  const vw = t.closest("[data-mg-vorlage-weg]"); if (vw) { laden(); M.daten.vorlagen.splice(+vw.dataset.mgVorlageWeg, 1); speichern(); $("#mgDetail").innerHTML = quellenHTML(); return; }
   const id = idVon(t);
+  if (t.closest("[data-mg-link-add]") && id) {
+    const box = document.getElementById("mgEigene"), u = adresseOk(box.querySelector("[data-mg-link-url]").value), n = box.querySelector("[data-mg-link-name]").value.trim().slice(0, 40);
+    if (!u) { box.querySelector("[data-mg-link-info]").textContent = "Das ist keine gültige Web-Adresse (https://…)."; return; }
+    laden(); const l = linksVon(id); l.push({n, u, std: !l.some(x => x.std)}); M.daten.links[id] = l.slice(0, LINK_MAX); speichern(); eigeneNeu(id); return;
+  }
+  const ls = t.closest("[data-mg-link-std]"); if (ls && id) { laden(); const l = linksVon(id), i = +ls.dataset.mgLinkStd; l.forEach((x, j) => { x.std = j === i ? !x.std : false; }); M.daten.links[id] = l; speichern(); eigeneNeu(id); return; }
+  const lw = t.closest("[data-mg-link-weg]"); if (lw && id) { laden(); const l = linksVon(id); l.splice(+lw.dataset.mgLinkWeg, 1); if (l.length && !l.some(x => x.std)) l[0].std = true; if (l.length) M.daten.links[id] = l; else delete M.daten.links[id]; speichern(); eigeneNeu(id); return; }
   const ab = t.closest("[data-mg-ab]"); if (ab && id) { ablegen(id, ab.dataset.mgAb || null, mediumVon(id)); if (!$("#mgDetail").hidden) detailAuf(id); return; }
   const kap = t.closest("[data-mg-kap]"); if (kap && id) { kapitelSetzen(id, (M.daten.stand[id]?.k || 0) + +kap.dataset.mgKap); return; }
   if (t.closest("[data-mg-weg]") && id) return ablegen(id, null);
-  if (t.closest("[data-mg-lesen]") && id) return detailAuf(id);
+  if (t.closest("[data-mg-lesen]") && id) { const l = standardLink(id); if (l) { window.open(adresseFuellen(l.u, id), "_blank", "noopener"); return; } return detailAuf(id); }   // eigener Standard-Link: direkt dorthin
   if (t.closest("a,input,button")) return;
   if (id && t.closest(".mg-karte,.mg-eintrag,.mg-zl")) detailAuf(id);
 }
 function aenderung(ev) { const w = ev.target.closest("[data-mg-kap-wert]"); if (w) { const id = idVon(w); if (id) kapitelSetzen(id, w.value); } }
-document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches?.(".mg-karte,.mg-eintrag")) detailAuf(+ev.target.dataset.mgId); });
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && ev.target.matches?.(".mg-karte,.mg-eintrag")) detailAuf(+ev.target.dataset.mgId);
+  if (ev.key === "Enter" && ev.target.matches?.("[data-mg-link-url],[data-mg-link-name],[data-mg-vorlage-url],[data-mg-vorlage-name]")) { ev.preventDefault(); ev.target.parentElement.querySelector("[data-mg-link-add],[data-mg-vorlage-add]")?.click(); }
+});
 
 // ---------- Ziehen und Ablegen (Maus und Touch) ----------
 // Maus: sofort nach ein paar Pixeln. Touch: kurz gedrückt halten, damit normales Scrollen weiter geht.

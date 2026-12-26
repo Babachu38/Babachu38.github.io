@@ -215,9 +215,11 @@ function fTauschPruefen() {
   if (!fKannGeben(t.mein)) { fSenden(t.fid, {t: "tausch-weg"}); fn.tausch = null; fHinweis("Du hast die angebotenen Karten nicht mehr – Tausch abgebrochen."); fNeu(); return; }
   const st = gStand();
   for (const [id, n] of Object.entries(t.mein.karten)) { st.karten[id] -= n; if (st.karten[id] <= 0) { delete st.karten[id]; st.vitrine = (st.vitrine || []).filter(e => e.id !== id); } }
-  for (const [id, n] of Object.entries(t.sein.karten)) st.karten[id] = (st.karten[id] || 0) + n;
+  for (const [id, n] of Object.entries(t.sein.karten)) { const neu = g.nachId[id]?.id || id; st.karten[neu] = (st.karten[neu] || 0) + n; }   // alte Kennung des Partners → heutige Karte
   st.staub = st.staub - t.mein.staub + t.sein.staub;
+  if (typeof gKennungenAngleichen === "function") gKennungenAngleichen(st);
   gSpeichern(st); t.fertig = true;
+  if (g.tab === "album" && g.el?.classList.contains("offen")) try { gAlbumZeigen(); } catch {}
   if (typeof aufgabeMelden === "function") aufgabeMelden("tausch", 1);
   try { gLeisteZeigen(); } catch {}
 }
