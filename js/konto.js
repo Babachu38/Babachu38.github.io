@@ -322,7 +322,7 @@ async function kontoSpielerZeigen() {
     <div class="f-werte">${kontoElo(p.wertungen, "schach")}${kontoElo(p.wertungen, "duell")}<div><b>${d.karten || 0}</b><small>von ${d.gesamt || g.karten.length} Karten</small></div><div><b>${d.shiny || 0}</b><small>Shinys</small></div><div><b>${d.sets || 0}</b><small>Sets fertig</small></div></div>
     <h4>Vitrine</h4>${vitrine.length ? `<div class="reihe f-vitrine">${vitrine.map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
     <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(d.top) ? mtHTML(d.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
-    ${typeof mangaProfilHTML === "function" ? mangaProfilHTML(d.manga, p.name) : ""}${typeof animeProfilHTML === "function" ? animeProfilHTML(d.anime) : ""}
+    ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(d.manga, d.anime) : ""}
     ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(d.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(d.erfolge || [], false)}` : ""}
     <p class="info-text">Dabei seit ${new Date(p.seit).toLocaleDateString("de-DE")} · Elo zählt nur Live-Partien, die beide Spieler bestätigt haben. Karten und Erfolge meldet der Spieler selbst.</p>
     <div class="g-knoepfe">${knopf}<button type="button" id="ksZimmer">🏠 Zimmer besuchen</button><button type="button" class="grau" id="ksLink">Link kopieren</button></div><p class="info-text" id="ksAus"></p></div>`;

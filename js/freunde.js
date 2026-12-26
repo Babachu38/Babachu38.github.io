@@ -574,7 +574,7 @@ function gFreundeZeigen() {
       ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
         <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
         <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : `<p class="info-text">${esc(f.name)} hat noch keine Top 4 eingetragen.</p>`}
-        ${typeof mangaProfilHTML === "function" ? mangaProfilHTML(p.manga, f.name) : ""}${typeof animeProfilHTML === "function" ? animeProfilHTML(p.anime) : ""}
+        ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(p.manga, p.anime) : ""}
         ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(p.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(p.erfolge, false)}` : ""}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
@@ -768,12 +768,18 @@ function fBoxZeigen() {
     const n = liste.filter(f => fOnline(f.id)).length;
     box.innerHTML = rahmen(n ? `${n} online` : fn.status === "laedt" ? "verbinde …" : "niemand online", `
       <ul class="fb-liste">${liste.slice(0, 10).map(f => { const on = fOnline(f.id);
-        return `<li><button type="button" data-fb class="${on ? "an" : ""}"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}"></span></span><span class="fb-text"><b>${esc(f.name)}</b>
+        return `<li><button type="button" data-fb data-fb-id="${esc(f.id)}" class="${on ? "an" : ""}" title="Profil von ${esc(f.name)} öffnen"><span class="pb-mit-punkt">${pbHTML(pbPruefen(f.bild), 34, f.name)}<span class="f-punkt${on ? " an" : ""}"></span></span><span class="fb-text"><b>${esc(f.name)}</b>
           <small>${on ? esc(fn.tun[f.id] || "ist online") : f.zuletzt ? `zuletzt online ${fVorZeit(f.zuletzt)}` : "offline"}</small></span></button></li>`; }).join("")}</ul>
       ${me.anfragen.length ? `<button type="button" class="fb-knopf" data-fb>${me.anfragen.length} Freundschaftsanfrage${me.anfragen.length > 1 ? "n" : ""} ansehen</button>` : ""}`);
   }
   const d = box.querySelector("details"); d.addEventListener("toggle", () => fKlappSetzen("freunde", d.open));
-  box.querySelectorAll("[data-fb]").forEach(b => b.addEventListener("click", () => gachaOeffnen("freunde")));
+  // Freund angetippt → direkt sein Profil (nicht die zuletzt offene Ansicht); sonst die Freundesliste
+  box.querySelectorAll("[data-fb]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.fbId || null;
+    fn.ansicht = id; fn.bildEditor = null;
+    if (id) fSenden(id, {t: "profil?"});
+    gachaOeffnen("freunde");
+  }));
 }
 fBoxZeigen();
 setInterval(() => { if (!document.hidden) fBoxZeigen(); }, 20000);
@@ -797,7 +803,7 @@ function gProfilZeigen() {
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
     <h4>Meine Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" data-mt-bearbeiten>Top 4 bearbeiten</button></div>
-    ${typeof mangaProfilHTML === "function" ? (mangaProfilHTML(p.manga) + animeProfilHTML(p.anime)) || `<h4>🎌 Animanga</h4><p class="info-text">Noch nichts im Regal. <button type="button" class="pb-link" data-haupt-tab="manga">Zum Animanga-Tab</button></p>` : ""}
+    ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(p.manga, p.anime) || `<h4>🎌 Animanga</h4><p class="info-text">Noch nichts im Regal. <button type="button" class="pb-link" data-haupt-tab="manga">Zum Animanga-Tab</button></p>` : ""}
     ${typeof erfolgeHTML === "function" ? (erfolgePruefen(), `<h4>Erfolge <small>${erfolgeFrei().length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(erfolgeFrei(), true)}`) : ""}
     <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Manga- und Anime-Regal (mit Last read/watched), Erfolge und Sammlungsstand.</p></div>`;
   const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gProfilZeigen(); };

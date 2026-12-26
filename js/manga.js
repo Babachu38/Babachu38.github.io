@@ -141,6 +141,11 @@ function profilHTML(p, art) {
 }
 window.mangaProfilHTML = p => profilHTML(p, "manga");
 window.animeProfilHTML = p => profilHTML(p, "anime");
+// Manga und Anime nebeneinander (zwei Spalten, am Handy untereinander)
+window.animangaProfilHTML = (manga, anime) => {
+  const m = profilHTML(manga, "manga"), a = profilHTML(anime, "anime");
+  return m || a ? `<div class="mgp-spalten"><div class="mgp-spalte">${m || `<h4>📚 Manga</h4><p class="mgp-leer">Noch nichts im Regal.</p>`}</div><div class="mgp-spalte">${a || `<h4>📺 Anime</h4><p class="mgp-leer">Noch nichts im Regal.</p>`}</div></div>` : "";
+};
 
 // ---------- MyAnimeList (Jikan) ----------
 // Jikan ist kostenlos und fällt ab und zu aus. Dann (oder wenn es zu lange dauert) springt AniList ein –

@@ -2733,3 +2733,98 @@ body.mg-modal{overflow:hidden}
 .mg-fw-kopf{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}.mg-fw-kopf b{font:900 18px system-ui}.mg-fw-kopf span{color:rgba(255,255,255,.75)}
 .mg-cr-knopf{display:block;width:100%;padding:13px 18px;border-radius:var(--knopf-r,10px);border:1px solid #ffb37c;background:linear-gradient(180deg,#ff8a3d,#e35f0e);color:#fff;font:800 16px system-ui;cursor:pointer;box-shadow:0 10px 26px rgba(244,117,33,.35)}
 .mg-cr-knopf:hover{filter:brightness(1.08)}
+/* Profil: Manga und Anime nebeneinander */
+.mgp-spalten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.mgp-spalte{min-width:0;padding:4px 12px 10px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.mgp-spalte>h4{margin-top:8px}
+.mgp-leer{opacity:.6;font-size:13px;margin:4px 0}
+@media (max-width:640px){.mgp-spalten{grid-template-columns:1fr}}
+
+/* ======================================================================
+   Startseite modern (Dez. 2026)
+   Struktur, Abstände, Kacheln und Bewegung für alle Stile. Die Stil-Regeln
+   (body[data-design=…]) sind spezifischer und behalten daher ihr Aussehen:
+   Farben, Rahmen, Schriften und Effekte jedes Stils bleiben erhalten.
+   ====================================================================== */
+body{--glas:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 45%,rgba(255,255,255,.04));--weich:cubic-bezier(.2,.8,.2,1)}
+
+/* --- Überschriften der Bereiche: einheitlich, mit kleinem Akzent-Strich --- */
+:is(.feeds-klapp>summary h2,.top-klapp-titel,.freunde-box .seite-klapp>summary h2,.projekte>h2){font-family:var(--titel-font,inherit);font-size:19px;letter-spacing:.01em}
+:is(.feeds-klapp,.top-klapp,.freunde-box .seite-klapp)>summary{padding:2px 0}
+.spiele-reihe::before,.top-extra::before{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:2px 0 -2px;font:800 11px/1 var(--titel-font,system-ui);letter-spacing:.22em;text-transform:uppercase;color:var(--akzent,#ffd65d)}
+.spiele-reihe::before{content:"Spiele"}
+.top-extra::before{content:"Minispiele"}
+:is(.spiele-reihe,.top-extra)::after{content:none}
+.spiele-reihe::before,.top-extra::before{padding-left:34px;background:linear-gradient(currentColor,currentColor) left center/24px 2px no-repeat}
+
+/* --- Kästen: weiche Bewegung beim Drüberfahren (alle Stile) --- */
+:is(.sr-karte,.halde-box,.gemeinschaft,.aufgaben-box,.haupt-vitrine,.projekte li a,.top-extra button,.liste a){transition:transform .22s var(--weich),box-shadow .22s var(--weich),border-color .2s,background .2s,filter .2s}
+@media (hover:hover){
+  .sr-karte:hover,.halde-box:hover,.gemeinschaft:hover{transform:translateY(-3px)}
+  .projekte li a:hover,.top-extra button:hover{transform:translateY(-2px)}
+}
+.sr-karte{position:relative;overflow:hidden}
+.sr-werte b,.hg-unter,.fb-text small,.sr-platz{font-variant-numeric:tabular-nums}
+.sr-werte div{border:1px solid rgba(255,255,255,.06)}
+.sr-kopf h3{letter-spacing:.01em}
+.sr-knoepfe button{min-height:38px;transition:filter .15s,transform .15s}
+.sr-knoepfe button:active,.hg-knoepfe button:active,.top-extra button:active{transform:scale(.97)}
+
+/* --- Gacha: Titel kräftiger, Knöpfe als Chips mit Abstand --- */
+.hg-rechts h2{font-size:22px;letter-spacing:.01em}
+.hg-knoepfe{gap:8px}
+.hg-knoepfe button{transition:filter .15s,transform .15s,background .2s,border-color .2s}
+.hg-knoepfe button:hover{transform:translateY(-1px)}
+.hg-pack .g-pack{transition:transform .3s var(--weich),filter .3s}
+@media (hover:hover){.hg-pack:hover .g-pack{transform:translateY(-4px) rotate(-2deg) scale(1.03);filter:brightness(1.08)}}
+
+/* --- Minispiele als Kachel-Raster statt langer Knopfliste --- */
+.top-extra{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:22px}
+.top-extra button{min-height:88px;flex-direction:column;gap:8px;padding:12px 8px;font-weight:700;font-size:13px;border-radius:var(--box-r,16px);line-height:1.15;text-align:center}
+.top-extra button i{width:42px;height:42px;display:grid;place-items:center;font-size:22px;border-radius:var(--knopf-r,12px);background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--akzent,#ffd65d) 16%,transparent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .25s var(--weich)}
+@media (hover:hover){.top-extra button:hover i{transform:scale(1.12) rotate(-4deg)}}
+@media (min-width:1560px){.top-extra{grid-template-columns:repeat(3,1fr);gap:8px}.top-extra button{min-height:76px;font-size:12px;padding:10px 4px}.top-extra button i{width:36px;height:36px;font-size:19px}}
+
+/* --- Feeds „Zuletzt bei Babachu“: jede Quelle als eigene Kachel --- */
+.feeds-klapp .spalten{gap:16px;margin-top:14px}
+.feeds-klapp .spalten>section{padding:14px 14px 10px;border-radius:var(--box-r,18px);background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.feeds-klapp .spalten>section>h2{font-size:15px;margin:0 0 10px;letter-spacing:.02em}
+.feeds-klapp .spalten>section>h2 a{text-decoration:none}
+
+/* --- Top 4: Bereiche als Kacheln, Cover mit sanftem Zoom --- */
+.top-seite>section{padding:12px;border-radius:var(--box-r,16px);background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.top-seite>section>h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.top-reihe a img,.top-reihe div img{transition:transform .3s var(--weich)}
+@media (hover:hover){.top-reihe a:hover img{transform:scale(1.06)}}
+
+/* --- Freunde / Spieler online / Projekte: eigene Kästen wie der Rest --- */
+:is(.freunde-box,.projekte){box-sizing:border-box;padding:14px 18px;border-radius:var(--box-r,18px);background:var(--box-bg,rgba(20,22,40,.8));border:var(--box-randb,1px) solid var(--box-rand,rgba(255,255,255,.1));box-shadow:var(--box-schatten,0 10px 30px rgba(0,0,0,.35))}
+.fb-liste button{transition:background .2s,transform .2s var(--weich)}
+@media (hover:hover){.fb-liste button:hover{transform:translateX(3px)}}
+
+/* --- Weltall (Standard): Glas-Optik mit Tiefe --- */
+body[data-design=weltall]{--box-bg:var(--glas),rgba(16,18,40,.72);--box-rand:rgba(255,255,255,.11);--box-r:22px;--box-schatten:0 24px 60px -28px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.07);--knopf-r:12px}
+body[data-design=weltall] :is(.haupt-gacha,.sr-karte,.aufgaben-box,.halde-box,.gemeinschaft,.haupt-vitrine,.freunde-box,.projekte){background:var(--box-bg);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+body[data-design=weltall] .halde-box{background:var(--glas),linear-gradient(160deg,rgba(26,30,58,.8),rgba(48,38,28,.72))}
+body[data-design=weltall] .haupt-gacha{position:relative;isolation:isolate}
+body[data-design=weltall] .haupt-gacha::after{content:"";position:absolute;z-index:-1;left:-40px;top:50%;width:300px;height:300px;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle,rgba(140,120,255,.32),transparent 65%);pointer-events:none}
+body[data-design=weltall] :is(.sr-karte,.halde-box,.gemeinschaft):hover{border-color:rgba(160,170,255,.35);box-shadow:0 28px 60px -26px rgba(0,0,0,.9),0 0 0 1px rgba(160,170,255,.15),inset 0 1px 0 rgba(255,255,255,.09)}
+body[data-design=weltall] .sr-werte div{background:rgba(255,255,255,.045)}
+body[data-design=weltall] .hg-knoepfe button:not(.hg-haupt){background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12)}
+body[data-design=weltall] .top-extra button{background:var(--glas),rgba(16,18,40,.6);border-color:rgba(255,255,255,.1)}
+body[data-design=weltall] .top-extra button:hover{border-color:rgba(160,170,255,.45);background:var(--glas),rgba(40,44,90,.7)}
+body[data-design=weltall] .top-extra button i{background:linear-gradient(145deg,rgba(140,150,255,.28),rgba(140,150,255,.08))}
+body[data-design=weltall] .liste a:hover{transform:translateX(3px)}
+@media(min-width:1560px){body[data-design=weltall] .top{background:var(--glas),rgba(12,13,30,.55);border-radius:22px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}}
+
+/* Bewegung reduzieren, wenn gewünscht */
+@media (prefers-reduced-motion:reduce){:is(.sr-karte,.halde-box,.gemeinschaft,.projekte li a,.top-extra button,.top-extra button i,.liste a,.fb-liste button,.hg-pack .g-pack,.top-reihe img){transition:none!important;transform:none!important}}
+.top-extra{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.top-extra button:last-child:nth-child(odd){grid-column:auto}
+.gemeinschaft:empty{display:none}
+@media (max-width:560px){.top-extra{grid-template-columns:repeat(3,1fr)}}
+/* Hauptknöpfe in der Knopffarbe des jeweiligen Stils (statt überall Discord-Blau) */
+body:not([data-design=weltall]) :is(.fb-knopf,.mt-knopf.gross){background:var(--knopf-haupt);border:1px solid var(--knopf-haupt-rand);border-radius:var(--knopf-r);color:#fff}
+body:is([data-design=ff7],[data-design=smt],[data-design=p3],[data-design=aa]) :is(.sr-knoepfe button.sr-los,.hg-knoepfe button.hg-haupt){background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand);color:#fff}
+body[data-design=p3] :is(.sr-knoepfe button.sr-los,.hg-knoepfe button.hg-haupt,.fb-knopf,.mt-knopf.gross){color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+body[data-design=aa] :is(.sr-knoepfe button.sr-los,.hg-knoepfe button.hg-haupt,.fb-knopf,.mt-knopf.gross){box-shadow:3px 3px 0 #000}
