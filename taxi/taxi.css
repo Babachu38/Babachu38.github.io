@@ -362,3 +362,8 @@ body.parkour .vr-geld,body.parkour .vr-katzen,body.parkour #vrFahrt,body.parkour
 .pk-zeiten{display:flex;justify-content:center;gap:10px;margin:6px 0 10px;font:800 14px system-ui}.pk-zeiten span{opacity:.45}.pk-zeiten span.ok{opacity:1}
 @media (max-width:600px){.pk-zeit{font-size:34px;top:30px}.pk-ziele{top:70px;font-size:10px}.pk-count{font-size:80px}}
 #vrMenue:not([hidden]) ~ .pk-hud{display:none}
+.pk-abschnitt{display:flex;align-items:baseline;gap:8px;margin:14px 0 0;padding-bottom:3px;border-bottom:3px solid var(--tinte);font:italic 900 18px system-ui;color:var(--tinte);text-transform:uppercase;letter-spacing:.04em}
+.pk-abschnitt small{font:600 12px system-ui;color:#fff8e7;opacity:.8;letter-spacing:0}
+.pk-auswahl{max-height:86vh;overflow-y:auto}
+.pk-karte .pk-fae{display:inline-block;margin-top:2px;padding:1px 6px;border:2px solid #1b1430;background:#ffd23f;font:700 11px system-ui;color:#1b1430}
+.pk-karte.gimmick{box-shadow:4px 4px 0 var(--pkf),0 0 0 2px #ffd23f inset}

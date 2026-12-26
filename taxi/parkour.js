@@ -18,9 +18,107 @@ const surf = (x, z, l, w, h, y, o = {}) => ({t: "surf", x, z, l, w, h, y, ...o})
 const wand = (x, z, b, l, y0, y1, o = {}) => ({t: "wand", x, z, b, l, y0, y1, ...o});
 const konvoi = o => ({t: "konvoi", ...o});   // {spuren: [{x, v, ab}], z0, z1, y, abstand}
 const cp = (x, y, z, o = {}) => ({t: "cp", x, y, z, ...o});
-const ziel = (x, y, z) => ({t: "ziel", x, y, z});
+const ziel = (x, y, z, o = {}) => ({t: "ziel", x, y, z, ...o});
 const boost = (x, z, y, o = {}) => ({t: "boost", x, z, y, ...o});
 const sprungfeld = (x, z, y, o = {}) => ({t: "sprung", x, z, y, kraft: 28, ...o});
+const beweg = (x, z, b, l, y, o = {}) => ({t: "beweg", x, z, b, l, y, amp: 8, w: 1.2, ph: 0, ...o});   // Pendel-Plattform (schwingt quer hin und her)
+const schieber = (x, z, b, l, y0, y1, o = {}) => ({t: "schieber", x, z, b, l, y0, y1, amp: 10, w: 1.5, ph: 0, ...o});   // Schiebewand quer über den Weg
+const brech = (x, z, b, l, y, o = {}) => ({t: "brech", x, z, b, l, y, ...o});   // bröckelt kurz nach dem Drüberfahren weg
+const barriere = (x, z, b, l, y0, y1, o = {}) => ({t: "barriere", x, z, b, l, y0, y1, ...o});   // Geisterwand: nur mit Geisterfahrt passierbar
+
+// ---------- Kurs-Bauer: legt Teile entlang eines Pfads ab (für die kurvigen Level ab 9) ----------
+// Der Stift hat Position (x, z), Höhe y und Richtung h (0 = vorwärts/−z, positiv = nach links).
+// Jede Operation setzt Teile und schiebt den Stift weiter. „weg“ ist die Ideallinie mit Hinweisen (S = springen,
+// D = Doppelsprung, T = Dreifachsprung, F = Fähigkeit, L/R = zur linken/rechten Wand lenken) – nur für Tests.
+function kurs(bau) {
+  const k = {x: 0, z: 12, y: 0, h: 0}, teile = [], weg = [];
+  const vor = (d, q = 0, h = k.h) => [k.x - Math.sin(h) * d + Math.cos(h) * q, k.z - Math.cos(h) * d - Math.sin(h) * q];
+  const wp = (akt = 0) => weg.push([+k.x.toFixed(2), +k.y.toFixed(2), +k.z.toFixed(2), akt]);
+  const geh = (d, dy = 0, schritt = 6, akt = 0) => {   // geradeaus laufen und unterwegs Wegpunkte setzen
+    const n = Math.max(1, Math.ceil(d / schritt)), y0 = k.y;
+    for (let i = 1; i <= n; i++) { [k.x, k.z] = vor(d / n); k.y = y0 + dy * i / n; if (i === n && akt) wp(akt); else wp(); }
+    [k.x, k.z] = [k.x, k.z];
+  };
+  const markieren = (z, bis = weg.length - 1, n = 4) => { for (let i = Math.max(0, bis - n); i <= bis; i++) if (!weg[i][3]) weg[i][3] = z; };   // Hinweis für den Test-Bot: hier auf bewegliche Teile achten
+  const api = {
+    k, teile, weg,
+    // Plattform geradeaus (mit dy: Rampe). o.b = Breite, o.brech = bröckelt
+    gerade(len, o = {}) {
+      const b = o.b ?? 10, dy = o.dy || 0;
+      if (o.brech) { const n = Math.ceil(len / 8); for (let i = 0; i < n; i++) { const [cx, cz] = vor(len * (i + .5) / n, o.q || 0); teile.push(brech(cx, cz, b, len / n + .3, k.y, {ry: k.h})); } }
+      else { const [cx, cz] = vor(len / 2, o.q || 0);
+        if (dy) teile.push(rampe(cx, cz, b, len + .4, k.y, k.y + dy, {ry: k.h, kurve: o.kurve}));
+        else teile.push(platte(cx, cz, b, len + .4, k.y, {ry: k.h})); }
+      geh(len, dy); if (o.akt) weg[weg.length - 1][3] = o.akt; return api;
+    },
+    // Kurve auf Plattform-Stücken: Winkel w (+ = links), Radius r, o.dy = Höhenänderung über die ganze Kurve
+    bogen(w, r, o = {}) {
+      const b = o.b ?? 10, n = Math.max(2, Math.ceil(Math.abs(w) * r / (o.seg || 6))), dt = w / n, c = 2 * r * Math.sin(Math.abs(dt) / 2), dyS = (o.dy || 0) / n;
+      // Steigende Kurven: alle Stücke teilen sich eine Höhenfunktion über den Winkel um den Kurvenmittelpunkt (sonst gäbe es kleine Stufen an den Stößen)
+      const sg = Math.sign(w), mx = k.x - Math.cos(k.h) * r * sg, mz = k.z + Math.sin(k.h) * r * sg, bh = dyS ? {cx: mx, cz: mz, a0: Math.atan2(k.z - mz, k.x - mx), da: -w, y0: k.y, dy: o.dy} : null;
+      for (let i = 0; i < n; i++) {
+        const hm = k.h + dt / 2, [cx, cz] = vor(c / 2, 0, hm), Ls = c + b * Math.abs(dt) + .6;
+        if (dyS) { const st = dyS / c, ex = (Ls - c) / 2; teile.push(rampe(cx, cz, b, Ls, k.y - st * ex, k.y + dyS + st * ex, {ry: hm, seg: true, bh: {...bh, tm: (i + .5) / n}})); }
+        else teile.push((o.brech ? brech : platte)(cx, cz, b, Ls, k.y, {ry: hm, seg: true}));
+        [k.x, k.z] = vor(c, 0, hm); k.h += dt; k.y += dyS; wp();
+      }
+      return api;
+    },
+    // Lücke + Landeplattform, die lang genug ist für die Flugweite bei Vollgas (akt: S/D = Sprung, G = vom Schienenende, 0 = rollen lassen)
+    sprung(d, dy = 0, akt = "S", o = {}) {
+      const v = o.v ?? 38, t = akt === "D" ? .556 + (13 + Math.sqrt(169 + 54 * Math.max(0, 4.17 - dy))) / 27 : akt === "G" ? (14 + Math.sqrt(Math.max(0, 196 - 54 * dy))) / 27
+        : akt === "S" || akt === "SL" || akt === "SR" ? (15 + Math.sqrt(Math.max(0, 225 - 54 * dy))) / 27 : Math.sqrt(Math.max(.05, -2 * dy / 27));
+      api.luecke(d, dy, akt === "G" ? 0 : akt); return api.gerade(Math.max(o.len ?? 12, v * t - d + 16), o);
+    },
+    luecke(d, dy = 0, akt = "S") { k.absprung = Math.max(0, weg.length - 1); if (akt) { if (weg.length) weg[weg.length - 1][3] = akt; else wp(akt); } geh(d, dy, 8); return api; },
+    // Schiene: o.vor = gerades Anfangsstück, w = Kurvenwinkel danach, dy = Höhenänderung
+    schiene(len, o = {}) {
+      const vorL = Math.min(len, o.vor ?? 14), rest = len - vorL, w = o.w || 0, y0 = k.y, dy = o.dy || 0, pts = [[k.x, k.y, k.z]];
+      const n1 = Math.max(1, Math.ceil(vorL / 5)); for (let i = 1; i <= n1; i++) { [k.x, k.z] = vor(vorL / n1); k.y = y0 + dy * (vorL * i / n1) / len; pts.push([k.x, k.y, k.z]); wp(); }
+      if (rest > 0) { const n = Math.max(2, Math.ceil(rest / 4)), s = rest / n;
+        for (let i = 1; i <= n; i++) { const hm = k.h + w / n / 2; [k.x, k.z] = vor(s, 0, hm); k.h += w / n; k.y = y0 + dy * (vorL + s * i) / len; pts.push([k.x, k.y, k.z]); wp(); } }
+      teile.push(schiene(pts.map(p => p.map(v => +v.toFixed(2))))); return api;
+    },
+    // Surf-Rampe (First auf Stifthöhe + o.oben, Standard −3), gebogen mit o.w; der Stift liegt danach auf First-Höhe
+    surf(len, o = {}) {
+      k.y += o.oben ?? -3; const w = o.w || 0, n = Math.max(1, Math.ceil(Math.abs(w) / .07)), s = len / n, br = o.breit ?? 8, h = o.h ?? 10;
+      for (let i = 0; i < n; i++) { const hm = k.h + w / n / 2, [cx, cz] = vor(s / 2, 0, hm); teile.push(surf(cx, cz, s + (n > 1 ? 2 : 0), br, h, k.y, {ry: hm}));
+        for (let j = 1; j <= 2; j++) { const [x, z] = vor(s * j / 2, 0, hm); weg.push([+x.toFixed(2), +k.y.toFixed(2), +z.toFixed(2), 0]); }
+        [k.x, k.z] = vor(s, 0, hm); k.h += w / n; }
+      return api;
+    },
+    // Wand zum Wallrun neben dem Weg (seite +1 = rechts, −1 = links); der Stift bleibt stehen
+    wand(len, seite, o = {}) { const q = seite * (o.abst ?? 3.6), [cx, cz] = vor((o.ab || 0) + len / 2, q); teile.push(wand(cx, cz, 1.6, len, k.y - (o.unten ?? 14), k.y + (o.oben ?? 9), {ry: k.h})); return api; },
+    turm(o = {}) { const [cx, cz] = vor((o.ab ?? 6) + 7); teile.push(wand(cx, cz, o.b ?? 16, 14, k.y - (o.unten ?? 12), k.y + o.hoch, {ry: k.h, turm: true})); return api; },
+    pendel(len, o = {}) { markieren("P", k.absprung); const [cx, cz] = vor(len / 2); teile.push(beweg(cx, cz, o.b ?? 10, len, k.y, {ry: k.h, amp: o.amp ?? 8, w: o.w ?? 1.2, ph: o.ph || 0})); geh(len); return api; },
+    schieber(o = {}) { markieren("Q", weg.length - 1, 7); const [cx, cz] = vor(o.ab ?? 0); teile.push(schieber(cx, cz, o.b ?? 12, o.dicke ?? 3, k.y - 2, k.y + (o.hoch ?? 7), {ry: k.h, amp: o.amp ?? 11, w: o.w ?? 1.6, ph: o.ph || 0})); return api; },
+    barriere(o = {}) { const [cx, cz] = vor(o.ab ?? 0); teile.push(barriere(cx, cz, o.b ?? 160, o.dicke ?? 4, k.y - 45, k.y + 55, {ry: k.h})); return api; },
+    // LKW-Konvoi quer über den Weg (o.ab = Abstand zur Straßenmitte, spuren = [{v, ab, abstand}], o.richtung ±1)
+    quer(o = {}) {
+      const [cx, cz] = vor(o.ab ?? 14), n = o.spuren.length, sp = o.spuren.map((s, i) => ({x: (i - (n - 1) / 2) * 5, ...s}));
+      teile.push(konvoi({spuren: sp, z0: o.lang ?? 120, z1: -(o.lang ?? 120), y: k.y + (o.hoch ?? 1.2), abstand: o.abstand ?? 26, ry: k.h + (o.richtung === -1 ? -Math.PI / 2 : Math.PI / 2), px: cx, pz: cz}));
+      return api;
+    },
+    // Konvoi in Fahrtrichtung (Clustertruck): Stift läuft mit
+    konvoi(len, o = {}) {
+      const [cx, cz] = vor(len / 2), sp = o.spuren || [{x: -5, v: 15, ab: 6}, {x: 0, v: 18, ab: 0}, {x: 5, v: 12, ab: 11}];
+      teile.push(konvoi({spuren: sp, z0: len / 2 + 10, z1: -len / 2, y: k.y + (o.hoch ?? 0), abstand: o.abstand ?? 22, ry: k.h, px: cx, pz: cz})); geh(len, 0, 8); return api;
+    },
+    cp(zurueck = 9) {   // Checkpoint etwas hinter den Stift legen, damit man nach dem Respawn nicht an einer Kante steht
+      let i = weg.length - 1, s = 0; while (i > 0 && s < zurueck) { s += Math.hypot(weg[i][0] - weg[i - 1][0], weg[i][2] - weg[i - 1][2]); i--; }
+      const p = weg[i] || [k.x, k.y, k.z], q = weg[Math.min(weg.length - 1, i + 1)] || p, h = q === p ? k.h : Math.atan2(-(q[0] - p[0]), -(q[2] - p[2]));
+      teile.push(cp(p[0], p[1], p[2], {ry: h})); return api; },
+    ziel() { teile.push(ziel(k.x, k.y, k.z, {ry: k.h})); return api; },
+    boost(ab = 4) { const [x, z] = vor(ab); teile.push(boost(x, z, k.y, {ry: k.h})); return api; },
+    feld(ab = 3, kraft = 28) { const [x, z] = vor(ab); teile.push(sprungfeld(x, z, k.y, {kraft, ry: k.h})); return api; },
+    akt(a) { if (weg.length) weg[weg.length - 1][3] = a; return api; },
+    versatz(q) { [k.x, k.z] = vor(0, q); wp(); return api; },
+    dreh(w) { k.h += w; return api; }
+  };
+  bau(api);
+  return {teile, weg};
+}
+
 
 const LEVEL = [
   {id: "abflug", name: "Abflug", ort: "Marktplatz", rot: 0, schwer: 1, zeiten: [10, 13, 19], farbe: ["#3d5a80", "#e0fbfc", "#ee6c4d"],
@@ -76,6 +174,140 @@ const LEVEL = [
       wand(0, -448, 16, 14, -8, 24, {turm: true}), platte(0, -468, 16, 26, 24), schiene([[0, 24, -484], [0, 22, -540], [6, 18, -600], [6, 18, -620]]),
       platte(6, -660, 22, 56, 14), ziel(6, 14, -676)]}
 ];
+// ---------- Level 9–28: kurvig, schwer, mit Gimmick-Leveln (dort ist genau eine Katzen-Fähigkeit eingebaut) ----------
+const NL = (meta, fn) => ({...meta, ...kurs(fn)});
+const PI = Math.PI;
+LEVEL.push(
+  NL({id: "kurven", name: "Kurvenstar", ort: "Alter Botanischer Garten", schwer: 3, zeiten: [18, 24, 33], farbe: ["#22223b", "#f2e9e4", "#c9ada7"],
+    text: "Schmale Plattformen in engen Kurven – jede Lücke kommt direkt aus einer Kurve heraus.",
+    tipp: "Vor jeder Lücke kurz gerade ausrichten, dann springen. In der Luft ändert Lenken nicht die Flugbahn!"},
+    k => k.gerade(50, {b: 12}).bogen(-.9, 40).gerade(14).sprung(28, -2).bogen(1.5, 34).gerade(14).sprung(30, 0).cp()
+      .bogen(-1.3, 32).gerade(10, {dy: 3}).sprung(34, -4).bogen(.9, 42).gerade(8).schiene(60, {vor: 12, w: -.9, dy: 2}).sprung(30, -3, "G", {b: 14, len: 34}).ziel()),
+  NL({id: "spirale", name: "Wendeltreppe", ort: "Stiftskirche", schwer: 3, zeiten: [19, 25, 35], farbe: ["#3d405b", "#f4f1de", "#e07a5f"],
+    text: "Eine Spirale rund um den Kirchturm hinauf, oben ab ins Leere und auf der anderen Seite wieder hinunter.",
+    tipp: "Auf der Spirale Gas halten und gleichmäßig lenken. Wer runterfällt, landet eine Runde tiefer."},
+    k => k.gerade(40, {b: 12}).bogen(2 * PI * 1.1, 36, {dy: 20, b: 11}).gerade(36).cp(30).sprung(30, -8).bogen(-PI * .9, 36, {dy: -10}).gerade(16).cp()
+      .bogen(.8, 36).gerade(14, {b: 9}).gerade(10, {dy: 3, b: 9}).sprung(50, -6, "D", {b: 14, len: 40}).ziel()),
+  NL({id: "zickzack", name: "Zickzack", ort: "Hölderlinturm", schwer: 3, zeiten: [25, 33, 45], farbe: ["#0b3954", "#bfd7ea", "#ff5a5f"],
+    text: "Kurze Plattformen, jede schräg zur letzten: Lenken, ausrichten, springen – im Takt.",
+    tipp: "Auf jeder Plattform zuerst die Kurve fahren, erst kurz vor der Kante springen."},
+    k => { k.gerade(40, {b: 10}).bogen(.6, 30, {b: 9}).gerade(14, {b: 9});
+      [-1.2, 1.2, -1.2, 1.2, -1.2, 1.2].forEach((w, i) => { k.sprung(26 + (i % 3), i % 2 ? -1 : 0, "S", {b: 9}).bogen(w, 32, {b: 9}).gerade(16, {b: 9}); if (i === 2) k.cp(); });
+      k.sprung(28, -1, "S", {b: 14, len: 30}).ziel(); }),
+  NL({id: "bogenbahn", name: "Bogenbahn", ort: "Anlagensee", schwer: 3, zeiten: [18, 24, 33], farbe: ["#1b263b", "#e0e1dd", "#ffd166"],
+    text: "Ein Netz aus gebogenen Schienen. Am Schienenende schießt du hoch – genau auf die nächste Schiene.",
+    tipp: "Auf der Schiene lenkt der Volvo von selbst. Gas halten, damit du am Ende weit genug fliegst."},
+    k => k.gerade(50, {b: 12}).schiene(60, {vor: 12, w: 1, dy: 1}).luecke(11, 1.8, 0).schiene(62, {vor: 28, w: -1.4, dy: -1}).sprung(30, -3, "G", {b: 12}).cp()
+      .bogen(.8, 40).gerade(10).schiene(70, {vor: 14, w: 1.6, dy: 3}).luecke(11, 1.8, 0).schiene(58, {vor: 28, w: -1}).luecke(11, 1.8, 0).schiene(54, {vor: 28, w: .8, dy: -4})
+      .sprung(30, -3, "G", {b: 14, len: 36}).ziel()),
+  NL({id: "wolken", name: "Wolkenmeer", ort: "Neckarmüller", schwer: 3, fae: "schweben", faeCd: 5, zeiten: [25, 33, 45], farbe: ["#48cae4", "#f8f9fa", "#ff99c8"],
+    text: "Gimmick-Level 🫧: Die nächste Insel schwebt viel zu hoch – nur mit dem Schwebeflug kommst du hinauf.",
+    tipp: "Abspringen, sofort E / RB, und am höchsten Punkt nochmal springen: Im Schweben trägt der Doppelsprung riesig weit nach oben."},
+    k => k.gerade(60, {b: 12}).luecke(75, 15, "SFD").gerade(70, {b: 12}).cp(60).bogen(-1.2, 40).gerade(30).sprung(32, -2).bogen(1.1, 36).gerade(14)
+      .luecke(90, 15, "SFD").gerade(70, {b: 12}).cp(60).bogen(1, 40).gerade(30).luecke(70, 16, "SFD").gerade(70, {b: 14}).ziel()),
+  NL({id: "kreisel", name: "Kreiselsurf", ort: "Uhlanddenkmal", schwer: 4, zeiten: [20, 26, 36], farbe: ["#240046", "#e0aaff", "#ff6d00"],
+    text: "Gebogene Surf-Rampen: Die Rampe dreht sich unter dir weg – bleib nah am First.",
+    tipp: "Zum First hin lenken hält dich oben. In der Kurve musst du stärker gegenlenken."},
+    k => k.gerade(60, {b: 12}).gerade(10, {dy: 2, b: 12}).surf(130, {w: .35}).sprung(8, -7, 0, {v: 48, b: 16}).cp().bogen(-1.1, 36, {b: 12}).gerade(10, {b: 12})
+      .gerade(10, {dy: 2, b: 12}).surf(140, {w: -.4}).sprung(8, -7, 0, {v: 48, b: 16}).cp().bogen(.9, 36, {b: 12}).gerade(10, {dy: 2, b: 12}).surf(120, {w: .3})
+      .sprung(8, -7, 0, {v: 48, b: 16, len: 36}).ziel()),
+  NL({id: "pendel", name: "Pendelbrücke", ort: "Mensa Wilhelmstraße", schwer: 4, zeiten: [21, 28, 38], farbe: ["#003049", "#eae2b7", "#f77f00"],
+    text: "Die schmalen Plattformen schwingen quer hin und her. Rollen lassen statt springen – und den richtigen Moment abpassen.",
+    tipp: "Über die kleinen Lücken einfach drüberrollen. Wenn die Pendel-Plattform gerade weg ist: auf der breiten Plattform davor warten."},
+    k => k.gerade(50, {b: 12}).luecke(6, -1.5, 0).pendel(30, {amp: 6, w: 1.1}).luecke(6, -1.5, 0).gerade(24, {b: 18}).bogen(1.2, 36, {b: 12}).gerade(20, {b: 14}).cp()
+      .luecke(6, -1.5, 0).pendel(28, {amp: 7, w: 1.4, ph: 1}).luecke(6, -1.5, 0).gerade(18, {b: 18}).luecke(6, -1.5, 0).pendel(28, {amp: 7, w: 1.4, ph: 2.6}).luecke(6, -1.5, 0)
+      .gerade(24, {b: 18}).bogen(-1, 36, {b: 12}).gerade(20, {b: 14}).cp()
+      .luecke(6, -1.5, 0).pendel(28, {amp: 8, w: 1, b: 9}).luecke(6, -1.5, 0).gerade(18, {b: 18}).luecke(6, -1.5, 0).pendel(28, {amp: 8, w: 1.3, ph: 3.1, b: 9}).luecke(6, -1.5, 0)
+      .gerade(18, {b: 18}).luecke(6, -1.5, 0).pendel(28, {amp: 8, w: 1.2, ph: .5, b: 9}).luecke(6, -1.5, 0).gerade(30, {b: 18}).ziel()),
+  NL({id: "quer", name: "Querverkehr", ort: "Französisches Viertel", schwer: 4, zeiten: [17, 23, 31], farbe: ["#2b2d42", "#edf2f4", "#ffb703"],
+    text: "LKW-Konvois kreuzen deinen Weg. Spring durch die Lücken – oder lande auf einem Dach und hüpf weiter.",
+    tipp: "Die LKWs sind höher als du. Warte auf eine Lücke im Verkehr. Die Straße darunter ist tabu!"},
+    k => k.gerade(60, {b: 12}).quer({ab: 16, hoch: 3.2, spuren: [{v: 14, ab: 0}, {v: 18, ab: 9}, {v: 12, ab: 17}]}).sprung(32, 0, "S", {b: 12}).bogen(-.9, 40).gerade(12).cp()
+      .quer({ab: 18, hoch: 3.2, richtung: -1, spuren: [{v: 16, ab: 4}, {v: 12, ab: 0}, {v: 20, ab: 13}, {v: 15, ab: 7}]}).sprung(36, 0, "D", {b: 12}).bogen(1.1, 36).gerade(14).cp()
+      .quer({ab: 16, hoch: 3.2, spuren: [{v: 22, ab: 3}, {v: 17, ab: 11}, {v: 25, ab: 0}]}).sprung(32, 0, "S", {b: 10}).bogen(-.7, 36, {b: 10}).gerade(10, {b: 10})
+      .quer({ab: 16, hoch: 3.2, richtung: -1, spuren: [{v: 20, ab: 0}, {v: 24, ab: 8}, {v: 18, ab: 16}]}).sprung(32, 0, "S", {b: 14, len: 36}).ziel()),
+  NL({id: "geisterhaus", name: "Geisterhaus", ort: "Alte Burse", schwer: 3, fae: "geist", faeCd: 4.5, zeiten: [19, 25, 35], farbe: ["#10002b", "#e0aaff", "#9d4edd"],
+    text: "Gimmick-Level 👻: Lila Geisterwände versperren den Weg – mit der Geisterfahrt fährst du einfach hindurch.",
+    tipp: "E / RB kurz vor der Wand: 5 Sekunden Geisterfahrt. Die Wände sind zu hoch und zu breit zum Umfahren."},
+    k => k.gerade(40, {b: 12}).akt("F").gerade(30, {b: 12}).barriere({ab: 2}).gerade(40).bogen(1, 40).gerade(20).barriere({ab: 2}).gerade(30).cp()
+      .bogen(-1.3, 34).gerade(16).akt("F").gerade(14).barriere({ab: 2}).sprung(30, -2).barriere({ab: 2}).gerade(14).bogen(1.4, 34).barriere({ab: 2}).gerade(16).cp()
+      .bogen(-.8, 40).gerade(20).akt("F").gerade(10).barriere({ab: 2}).gerade(20, {dy: 3}).luecke(34, -4).barriere({ab: 6}).gerade(30).barriere({ab: 2}).bogen(.9, 36).gerade(30, {b: 14}).ziel()),
+  NL({id: "broesel", name: "Bröselweg", ort: "Loretto", schwer: 4, zeiten: [17, 23, 31], farbe: ["#3c2f2f", "#fff4e6", "#be9b7b"],
+    text: "Die braunen Platten bröckeln weg, kurz nachdem du drüberfährst. Bloß nicht anhalten!",
+    tipp: "Immer Vollgas. Wer auf Bröselplatten bremst, fällt."},
+    k => k.gerade(40, {b: 12}).gerade(24, {b: 9, brech: true}).bogen(1.2, 34, {b: 9, brech: true}).gerade(10, {b: 9, brech: true}).sprung(28, -1, "S", {b: 9, brech: true})
+      .bogen(-1.4, 32, {b: 9, brech: true}).gerade(14).cp().bogen(.9, 36, {b: 9, brech: true, dy: 4}).gerade(8, {b: 9, brech: true}).sprung(30, -2, "S", {b: 8, brech: true})
+      .bogen(-1, 30, {b: 8, brech: true}).gerade(10, {b: 8, brech: true}).sprung(26, 0).cp().bogen(1.6, 34, {b: 8, brech: true}).gerade(10, {b: 8, brech: true})
+      .sprung(32, -3, "S", {b: 14, len: 36}).ziel()),
+  NL({id: "wandspirale", name: "Wandspirale", ort: "Clubhaus", schwer: 4, zeiten: [24, 32, 44], farbe: ["#283618", "#fefae0", "#bc6c25"],
+    text: "Wallrun-Ketten zwischen schrägen Wänden, dazwischen Kurven und eine Turm-Kletterei.",
+    tipp: "Von der Kante rollen und zur Wand lenken = Wallrun. Leertaste springt zur Wand gegenüber, dann sofort andersrum lenken."},
+    k => k.gerade(34, {b: 9}).gerade(16, {b: 5}).wand(70, 1, {ab: 2, oben: 26}).luecke(50, 0, "R").akt("SL").wand(78, -1, {ab: -4, oben: 26}).luecke(62, 0, 0).akt("X").luecke(14, -2, 0)
+      .gerade(30, {b: 12}).cp().bogen(1.3, 36).gerade(30).gerade(16, {b: 5}).wand(70, -1, {ab: 2, oben: 26}).luecke(48, 0, "L").akt("SR").wand(78, 1, {ab: -4, oben: 26}).luecke(62, 0, 0).akt("X")
+      .luecke(14, -2, 0).gerade(30, {b: 12}).cp().bogen(-1, 36).gerade(16).turm({hoch: 16, ab: 4}).luecke(20, 16, "S").gerade(26, {b: 14}).sprung(24, -4, "S", {b: 14, len: 36}).ziel()),
+  NL({id: "himmelstreppe", name: "Himmelstreppe", ort: "Kunsthalle", schwer: 4, fae: "sprung", zeiten: [24, 32, 44], farbe: ["#03045e", "#caf0f8", "#00b4d8"],
+    text: "Gimmick-Level 🦘: Jede Stufe ist zwölf Meter hoch – nur mit dem Dreifachsprung kommst du hinauf.",
+    tipp: "Früh abspringen: Drei Sprünge brauchen Strecke. Am höchsten Punkt jeweils neu springen."},
+    k => k.gerade(70, {b: 12}).akt("T").gerade(36, {b: 12}).luecke(10, 12, 0).gerade(56, {b: 11}).bogen(.8, 36, {b: 10}).gerade(30).akt("T").gerade(36).luecke(10, 12, 0).gerade(52).cp(40)
+      .bogen(-1, 34).gerade(30).akt("T").gerade(36).luecke(12, 12, 0).gerade(50).bogen(.9, 34).gerade(30).akt("T").gerade(36).luecke(10, 12.5, 0).gerade(52).cp(40)
+      .bogen(-.7, 40).gerade(20, {b: 9}).sprung(36, -3, "S", {b: 14, len: 36}).ziel()),
+  NL({id: "achterbahn", name: "Achterbahn", ort: "Lustnau", schwer: 4, zeiten: [23, 30, 42], farbe: ["#590d22", "#fff0f3", "#ff4d6d"],
+    text: "Rauf, runter, Schiene, Sprung: eine Achterbahn hoch über Lustnau.",
+    tipp: "Bergab wirst du schneller – dann fliegst du auch weiter."},
+    k => k.gerade(40, {b: 12}).bogen(.9, 40, {dy: 5}).gerade(18).schiene(80, {vor: 10, w: -1.6, dy: -10}).sprung(30, -3, "G").bogen(1.4, 34, {dy: 6}).gerade(12, {dy: 3})
+      .sprung(40, -6).cp().bogen(-1.2, 36, {dy: -6}).gerade(10).schiene(60, {vor: 10, w: 1.2, dy: 6}).luecke(11, 1.8, 0).schiene(60, {vor: 28, w: -1, dy: -6})
+      .sprung(30, -3, "G").cp().bogen(2, 36, {dy: 10}).gerade(24).sprung(34, -6, "S", {b: 14, len: 40}).ziel()),
+  NL({id: "schiebetuer", name: "Schiebetüren", ort: "Lustnauer Tor", schwer: 4, zeiten: [18, 24, 33], farbe: ["#1d3557", "#f1faee", "#e63946"],
+    text: "Rote Schiebewände rauschen quer über die Brücke. Durch, wenn die Lücke offen ist.",
+    tipp: "Kurz Gas wegnehmen, bis die Wand zur Seite geschoben ist – dann Vollgas durch."},
+    k => k.gerade(40, {b: 10}).schieber({ab: 14, amp: 12, w: 1.4, b: 10, hoch: 9}).gerade(30, {b: 10}).bogen(1, 36).gerade(10).schieber({ab: 8, amp: 12, w: 1.8, ph: 1.3, b: 10, hoch: 9})
+      .schieber({ab: 24, amp: 12, w: 1.8, ph: 2.8, b: 10, hoch: 9}).gerade(32).cp().sprung(26, -1).bogen(-1.3, 34).gerade(10).schieber({ab: 8, amp: 12, w: 2, ph: .4, b: 10, hoch: 9})
+      .gerade(24).sprung(28, 0).schieber({ab: 5, amp: 12, w: 2.2, ph: 2, b: 10, hoch: 9}).gerade(22).cp().bogen(.9, 40).gerade(10)
+      .schieber({ab: 6, amp: 12, w: 2.4, ph: 1, b: 10, hoch: 9}).schieber({ab: 18, amp: 12, w: 2.4, ph: 2.5, b: 10, hoch: 9}).gerade(30, {b: 14}).ziel()),
+  NL({id: "turbotakt", name: "Turbotakt", ort: "Morgenstelle", schwer: 5, fae: "zeitlupe", faeCd: 6, zeiten: [23, 30, 42], farbe: ["#001219", "#e9d8a6", "#ee9b00"],
+    text: "Gimmick-Level 🌀: Alles hier ist viel zu schnell – Schiebewände, Pendel, LKWs. Mit der Zeitlupe wird es machbar.",
+    tipp: "E / RB vor jeder schnellen Stelle: 4 Sekunden Bullet-Time. Der Countdown für die nächste Zeitlupe ist kurz."},
+    k => k.gerade(40, {b: 10}).akt("F").gerade(16, {b: 10}).schieber({ab: 6, amp: 12, w: 4.5, b: 10, hoch: 9}).schieber({ab: 20, amp: 12, w: 4.5, ph: 2, b: 10, hoch: 9}).gerade(34, {b: 10}).cp()
+      .bogen(1.1, 36).gerade(20).akt("F").gerade(6).luecke(6, -1.5, 0).pendel(28, {amp: 8, w: 3.6}).luecke(6, -1.5, 0).gerade(16, {b: 18}).luecke(6, -1.5, 0).pendel(28, {amp: 8, w: 3.6, ph: 2}).luecke(6, -1.5, 0).gerade(24, {b: 18}).cp()
+      .bogen(-1, 36).gerade(20).akt("F").gerade(6).quer({ab: 16, hoch: 3.2, spuren: [{v: 42, ab: 0}, {v: 38, ab: 9}, {v: 46, ab: 17}], abstand: 20}).sprung(32, 0)
+      .bogen(.8, 36).gerade(10).akt("F").gerade(10).schieber({ab: 4, amp: 12, w: 5, b: 10, hoch: 9}).gerade(6).luecke(6, -1.5, 0).pendel(28, {amp: 9, w: 4, ph: 1}).luecke(6, -1.5, 0).gerade(30, {b: 20}).ziel()),
+  NL({id: "slalom", name: "Slalom", ort: "Klinikum Schnarrenberg", schwer: 5, zeiten: [24, 32, 44], farbe: ["#212529", "#f8f9fa", "#06d6a0"],
+    text: "Sieben Meter breit, enge Kurven, Lücken mitten im Slalom. Für Präzisionsfahrer.",
+    tipp: "Die Kurven sind so eng, dass du bei Vollgas rausfliegst – kurz vom Gas gehen."},
+    k => { k.gerade(40, {b: 9});
+      [1.3, -1.3, 1.3, -1.5, 1.5, -1.3, 1.4, -1.6].forEach((w, i) => { k.bogen(w, 30, {b: 8}).gerade(i % 2 ? 18 : 9, {b: 8}); if (i % 2) k.sprung(24 + i, i % 4 === 1 ? -2 : 1, "S", {b: 8}); if (i === 3) k.cp(); });
+      k.boost().gerade(26, {b: 8}).sprung(44, -4, "S", {v: 52, b: 14, len: 36}).ziel(); }),
+  NL({id: "ohnenetz", name: "Ohne Netz", ort: "Waldhäuser-Ost", schwer: 5, fae: "zeitsprung", faeCd: 4, tiefe: 70, zeiten: [26, 34, 47], farbe: ["#14213d", "#e5e5e5", "#fca311"],
+    text: "Gimmick-Level ⏪: Keine Checkpoints! Wer fällt, muss mit dem Zeitsprung zurückspulen – sonst geht es von vorn los.",
+    tipp: "Beim Fallen sofort E / RB: Der Volvo springt 4 Sekunden zurück. Du hast nur kurz Zeit, bevor du ganz unten bist."},
+    k => k.gerade(40, {b: 10}).bogen(-.8, 36, {b: 9}).gerade(22, {b: 9}).sprung(32, -2, "S", {b: 9}).bogen(1.3, 30, {b: 8}).gerade(22, {b: 8}).sprung(30, 0, "S", {b: 8})
+      .schiene(56, {vor: 10, w: -1.2, dy: 2}).sprung(30, -3, "G", {b: 8}).bogen(-1.4, 30, {b: 8, brech: true}).gerade(10, {b: 8, brech: true}).sprung(28, -1, "S", {b: 8})
+      .bogen(1, 34, {b: 8, dy: 5}).gerade(10, {dy: 3, b: 8}).sprung(52, -6, "D", {b: 8}).bogen(-1.2, 30, {b: 7}).gerade(10, {b: 7}).luecke(6, -1.5, 0)
+      .pendel(28, {amp: 7, w: 1.3, b: 8}).luecke(6, -1.5, 0).gerade(14, {b: 18}).bogen(1.5, 32, {b: 8}).gerade(22, {b: 8}).sprung(34, -2, "S", {b: 12, len: 30}).ziel()),
+  NL({id: "sturmfront", name: "Sturmfront", ort: "Wassersilo", schwer: 5, zeiten: [29, 38, 53], farbe: ["#0d1b2a", "#e0e1dd", "#00b4d8"],
+    text: "Gebogene Surf-Rampe, Querverkehr, Bröselplatten und eine Schienenkurve – nacheinander, ohne Pause.",
+    tipp: "Nach der Surf-Rampe kommt sofort der Querverkehr. Dahinter bröckelt der Weg."},
+    k => k.gerade(40, {b: 12}).gerade(10, {dy: 2, b: 12}).surf(140, {w: -.35}).sprung(8, -7, 0, {v: 48, b: 14}).cp().bogen(1, 36).gerade(12)
+      .quer({ab: 16, hoch: 3.2, spuren: [{v: 18, ab: 0}, {v: 22, ab: 9}, {v: 15, ab: 17}]}).sprung(32, 0, "S", {b: 9, brech: true}).bogen(-1.4, 32, {b: 9, brech: true})
+      .gerade(10, {b: 9, brech: true}).sprung(28, 0).cp().bogen(.7, 40).gerade(10).schiene(70, {vor: 12, w: 1.8, dy: 3}).luecke(11, 1.8, 0).schiene(56, {vor: 28, w: -1.2, dy: -3})
+      .sprung(30, -3, "G", {b: 10}).bogen(-1, 34, {b: 10}).gerade(10, {dy: 2, b: 12}).surf(120, {w: .35}).sprung(8, -7, 0, {v: 48, b: 16, len: 36}).ziel()),
+  NL({id: "labyrinth", name: "Luftlabyrinth", ort: "Weststadt", schwer: 5, zeiten: [27, 36, 49], farbe: ["#3a0ca3", "#f72585", "#4cc9f0"],
+    text: "Wallruns, Pendel, Schienen und eine Spirale – das Labyrinth über der Weststadt.",
+    tipp: "Am Ende der Wallrun-Strecke lenken loslassen, dann fällst du auf die Plattform."},
+    k => k.gerade(34, {b: 9}).gerade(16, {b: 5}).wand(70, 1, {ab: 2, oben: 26}).luecke(50, 0, "R").akt("SL").wand(78, -1, {ab: -4, oben: 26}).luecke(62, 0, 0).akt("X").luecke(14, -2, 0).gerade(26, {b: 12}).cp()
+      .bogen(1.2, 34).gerade(10).luecke(6, -1.5, 0).pendel(28, {amp: 7, w: 1.4}).luecke(6, -1.5, 0).gerade(16, {b: 18}).luecke(6, -1.5, 0).pendel(28, {amp: 7, w: 1.4, ph: 2.2}).luecke(6, -1.5, 0).gerade(20, {b: 18}).cp()
+      .bogen(PI * .7, 34, {dy: 10, b: 10}).gerade(30).schiene(66, {vor: 10, w: -1.5, dy: -4}).luecke(11, 1.8, 0).schiene(58, {vor: 28, w: 1.3, dy: -4}).sprung(30, -3, "G")
+      .bogen(-1, 34).gerade(10, {dy: 3}).sprung(36, -4, "S", {b: 14, len: 36}).ziel()),
+  NL({id: "himmelsritt", name: "Himmelsritt", ort: "Marktplatz", schwer: 5, zeiten: [37, 49, 67], farbe: ["#000000", "#ffd60a", "#ff006e"],
+    text: "Das Finale: alles, was du gelernt hast, in einem langen Ritt über die Altstadt.",
+    tipp: "Spirale, Surf, Wallrun, Querverkehr, Brösel, Schienen, Pendel – nimm dir Zeit für die Checkpoints."},
+    k => k.gerade(40, {b: 12}).bogen(PI, 34, {dy: 12, b: 11}).gerade(10, {dy: 2}).surf(120, {w: .35}).sprung(8, -7, 0, {v: 48, b: 14}).cp()
+      .bogen(-1, 36).gerade(30, {b: 9}).gerade(16, {b: 5}).wand(70, 1, {ab: 2, oben: 26}).luecke(50, 0, "R").akt("SL").wand(78, -1, {ab: -4, oben: 26}).luecke(62, 0, 0).akt("X").luecke(14, -2, 0).gerade(24, {b: 12}).cp()
+      .quer({ab: 16, hoch: 3.2, spuren: [{v: 18, ab: 0}, {v: 14, ab: 9}, {v: 21, ab: 17}]}).sprung(32, 0, "S", {b: 9, brech: true}).bogen(1.3, 32, {b: 9, brech: true}).gerade(10, {b: 9, brech: true})
+      .sprung(28, -1).cp().bogen(-.8, 40).gerade(10).schiene(66, {vor: 12, w: 1.4, dy: 3}).luecke(11, 1.8, 0).schiene(58, {vor: 28, w: -1.4, dy: -3}).sprung(30, -3, "G")
+      .luecke(6, -1.5, 0).pendel(28, {amp: 7, w: 1.3}).luecke(6, -1.5, 0).gerade(14, {b: 18}).cp().bogen(1.2, 34, {b: 9}).gerade(20, {b: 9}).gerade(10, {b: 9, dy: 3}).sprung(52, -6, "D", {b: 14, len: 40}).ziel())
+);
+const ABSCHNITTE = [["Grundkurs", 0, 8], ["Profi", 8, 18], ["Meister", 18, 28]];
 const LEVEL_NACH = Object.fromEntries(LEVEL.map((l, i) => [l.id, {...l, nr: i + 1}]));
 const levelFrei = i => i < 2 || !!daten.level[LEVEL[i - 1].id];
 const medaille = (L, t) => t <= L.zeiten[0] ? 3 : t <= L.zeiten[1] ? 2 : t <= L.zeiten[2] ? 1 : 0;
@@ -83,10 +315,19 @@ const MED = ["", "🥉", "🥈", "🥇"];
 const zeitText = t => t == null ? "–" : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 
 // ---------- Aufbau ----------
-const ZUSTAND = {meshes: [], kollStart: 0, grindStart: 0, surfs: [], waende: [], cps: [], pads: [], lkws: [], strassen: [], ziel: null, Y0: 0, minY: 0};
+const ZUSTAND = {meshes: [], kollStart: 0, grindStart: 0, surfs: [], waende: [], cps: [], pads: [], lkws: [], beweger: [], strassen: [], ziel: null, Y0: 0, minY: 0};
+const kp = (e, x, z) => { const r = e.ry || 0, c = Math.cos(r), s = Math.sin(r); return [(e.px || 0) + x * c + z * s, (e.pz || 0) - x * s + z * c]; };   // Punkt im Rahmen eines gedrehten Teils (Konvoi)
 let L = null;   // aktuelles Level (mit Ursprung und Höhe)
 function weltPunkt(x, z) { const a = L.rot, c = Math.cos(a), s = Math.sin(a); return [L.ox + x * c + z * s, L.oz - x * s + z * c]; }
 function lokaleAchsen(ry = 0) { const a = L.rot + ry; return {ax: Math.cos(a), az: -Math.sin(a), bx: Math.sin(a), bz: Math.cos(a), a}; }
+function richtungWaehlen(def, o) {   // Kurs so drehen, dass er ganz in der Stadt liegt (gewünschte Richtung zuerst)
+  const pts = []; for (const e of def.teile) { if (e.t === "schiene") for (const [x, , z] of e.pts) pts.push([x, z]); else if (e.x != null) pts.push([e.x, e.z]); }
+  const rand = r => { const c = Math.cos(r), s = Math.sin(r); let m = Infinity;
+    for (const [x, z] of pts) { const wx = o[0] + x * c + z * s, wz = o[1] - x * s + z * c; m = Math.min(m, wx - G.x0, G.x1 - wx, wz - G.z0, G.z1 - wz); } return m; };
+  const r0 = def.rot || 0; let best = r0, bm = rand(r0);
+  if (bm < 40) for (let i = 1; i < 16; i++) { const r = r0 + i * Math.PI / 8, m = rand(r); if (m > bm) { bm = m; best = r; } if (m >= 40) { best = r; break; } }
+  return best;
+}
 function hoeheBestimmen(def) {   // höchster Boden unter dem ganzen Kurs + Luft über den Dächern
   let max = -Infinity, dach = -Infinity;
   const p = (x, z) => { const [wx, wz] = weltPunkt(x, z); max = Math.max(max, bodenY(wx, wz));
@@ -94,7 +335,7 @@ function hoeheBestimmen(def) {   // höchster Boden unter dem ganzen Kurs + Luft
       if (Math.abs(dx * bx.ax + dz * bx.az) < bx.hx + 14 && Math.abs(dx * bx.bx + dz * bx.bz) < bx.hz + 14) dach = Math.max(dach, bx.y1); } };
   for (const e of def.teile) {
     if (e.t === "schiene") { for (const [x, , z] of e.pts) p(x, z); continue; }
-    if (e.t === "konvoi") { for (const s of e.spuren) for (let z = e.z1; z <= e.z0; z += 20) p(s.x, z); continue; }
+    if (e.t === "konvoi") { for (const s of e.spuren) for (let z = e.z1; z <= e.z0; z += 20) p(...kp(e, s.x, z)); continue; }
     const b = (e.b || e.w * 2 || 4) / 2, l = (e.l || 4) / 2; for (const [dx, dz] of [[0, 0], [-b, -l], [b, -l], [-b, l], [b, l]]) p(e.x + dx, e.z + dz);
   }
   return Math.max(max + 58, dach + 30);
@@ -126,9 +367,9 @@ function kollEintrag(x, z, b, l, ry, y0, y1, extra) {
 }
 function aufbauen(def) {
   const o = W.orte[def.ort] || [0, 0];
-  L = {...def, ox: o[0], oz: o[1]}; L.Y0 = hoeheBestimmen(def); const Y0 = L.Y0;
+  L = {...def, ox: o[0], oz: o[1], rot: richtungWaehlen(def, o)}; L.Y0 = hoeheBestimmen(def); const Y0 = L.Y0;
   ZUSTAND.kollStart = KOLL.boxen.length; ZUSTAND.grindStart = GRIND.linien.length;
-  ZUSTAND.surfs = []; ZUSTAND.waende = []; ZUSTAND.cps = []; ZUSTAND.pads = []; ZUSTAND.lkws = []; ZUSTAND.strassen = []; ZUSTAND.meshes = []; ZUSTAND.ziel = null;
+  ZUSTAND.surfs = []; ZUSTAND.waende = []; ZUSTAND.cps = []; ZUSTAND.pads = []; ZUSTAND.lkws = []; ZUSTAND.beweger = []; ZUSTAND.strassen = []; ZUSTAND.meshes = []; ZUSTAND.ziel = null;
   const [FK, FO, FA] = def.farbe, b = new Bau(); let minY = 0;
   const box = (x, y, z, bb, h, l, farbe, ry = 0) => { const [wx, wz] = weltPunkt(x, z); b.box(bb, h, l, farbe, wx, Y0 + y, wz, L.rot + ry); };
   for (const e of def.teile) {
@@ -138,16 +379,17 @@ function aufbauen(def) {
       box(e.x, e.y - d / 2 - .06, e.z, e.b, d, e.l, FK, ry); box(e.x, e.y - .03, e.z, e.b - .3, .06, e.l - .3, FO, ry);
       // Karo-Streifen an den Enden (dort wird gesprungen) und Leuchtkanten an den Seiten
       const n = Math.max(2, Math.round(e.b / 2)), w = e.b / n;
-      for (const sz of [-1, 1]) for (let i = 0; i < n; i++) if (i % 2 === 0) box(e.x - e.b / 2 + w * (i + .5), e.y + .005, e.z + sz * (e.l / 2 - .9), w, .05, 1.6, FA, ry);
+      if (!e.seg) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) if (i % 2 === 0) box(e.x - e.b / 2 + w * (i + .5), e.y + .005, e.z + sz * (e.l / 2 - .9), w, .05, 1.6, FA, ry);
       for (const sx of [-1, 1]) box(e.x + sx * (e.b / 2 - .15), e.y + .02, e.z, .3, .1, e.l - .2, FA, ry);
-      // Schwebe-Triebwerke unter der Plattform
-      for (const [px, pz] of [[-.32, -.35], [.32, -.35], [-.32, .35], [.32, .35]]) box(e.x + px * e.b, e.y - d - .5, e.z + pz * e.l, 1.4, 1, 1.4, "#3a3a46", ry);
+      // Schwebe-Triebwerke unter der Plattform (Kurvenstücke: nur eins in der Mitte)
+      for (const [px, pz] of e.seg ? [[0, 0]] : [[-.32, -.35], [.32, -.35], [-.32, .35], [.32, .35]]) box(e.x + px * e.b, e.y - d - .5, e.z + pz * e.l, 1.4, 1, 1.4, "#3a3a46", ry);
       kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + e.y - d, Y0 + e.y, {wand: Y0 + e.y});
     } else if (e.t === "rampe") {
       const unten = Math.min(e.y0, e.y1) - 1.2, [wx, wz] = weltPunkt(e.x, e.z);
       b.teil(geoKeil(e.b, e.l, Y0 + e.y0, Y0 + e.y1, Y0 + unten), FA, wx, 0, wz, L.rot + ry);
-      box(e.x, (e.y0 + e.y1) / 2 + .02, e.z, .3, .1, e.l, FO, ry);
-      kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + unten, Y0 + Math.max(e.y0, e.y1), {wand: Y0 + Math.max(e.y0, e.y1), rampe: {lo: Y0 + e.y0, hi: Y0 + e.y1, kurve: e.kurve || 1}});
+      if (!e.seg) box(e.x, (e.y0 + e.y1) / 2 + .02, e.z, .3, .1, e.l, FO, ry);
+      kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + unten, Y0 + Math.max(e.y0, e.y1), {wand: Y0 + Math.max(e.y0, e.y1), rampe: {lo: Y0 + e.y0, hi: Y0 + e.y1, kurve: e.kurve || 1,
+        bh: e.bh ? {...e.bh, y0: Y0 + e.bh.y0, ox: L.ox, oz: L.oz, c: Math.cos(L.rot), s: Math.sin(L.rot)} : null}});
       minY = Math.min(minY, e.y0);
     } else if (e.t === "wand") {
       box(e.x, (e.y0 + e.y1) / 2, e.z, e.b, e.y1 - e.y0, e.l, e.turm ? FK : FA, ry);
@@ -171,10 +413,19 @@ function aufbauen(def) {
         minY = Math.min(minY, Math.min(ay, by) - Y0);
       }
     } else if (e.t === "konvoi") konvoiBauen(e, b, Y0);
+    else if (e.t === "beweg" || e.t === "brech" || e.t === "schieber") bewegerBauen(e, ry, Y0, def.farbe);
+    else if (e.t === "barriere") {   // Geisterwand: durchscheinend, keine Landefläche, nicht zu erklettern
+      const [wx, wz] = weltPunkt(e.x, e.z), g = new T.Group(), h = e.y1 - e.y0;
+      const m = new T.Mesh(new T.BoxGeometry(e.b, h, e.l), new T.MeshBasicMaterial({color: "#9d4edd", transparent: true, opacity: .32, depthWrite: false}));
+      g.add(m); for (let y = 3; y < h; y += 6) { const st = new T.Mesh(new T.BoxGeometry(e.b + .1, .5, e.l + .1), new T.MeshBasicMaterial({color: "#e0aaff", transparent: true, opacity: .55, depthWrite: false})); st.position.y = y - h / 2; g.add(st); }
+      g.position.set(wx, Y0 + (e.y0 + e.y1) / 2, wz); g.rotation.y = L.rot + ry; vr.szene.add(g); ZUSTAND.meshes.push(g);
+      kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + e.y0, Y0 + e.y1, {geisterwand: true});
+    }
     else if (e.t === "cp") ZUSTAND.cps.push(ringBauen(e, false));
     else if (e.t === "ziel") ZUSTAND.ziel = zielBauen(e);
     else if (e.t === "boost" || e.t === "sprung") ZUSTAND.pads.push(padBauen(e));
   }
+  for (const e of def.teile) if (e.t === "beweg" || e.t === "brech") minY = Math.min(minY, e.y);
   const m = b.mesh(.06); m.traverse(x => { x.castShadow = x.receiveShadow = x.isMesh; x.frustumCulled = false; }); vr.szene.add(m); ZUSTAND.meshes.push(m);
   ZUSTAND.minY = Y0 + minY;
   if (typeof FIRST_CACHE !== "undefined") FIRST_CACHE.clear();
@@ -185,6 +436,7 @@ function abbauen() {
   for (const c of ZUSTAND.cps) entsorgen(c.mesh);
   for (const p of ZUSTAND.pads) entsorgen(p.mesh);
   for (const s of ZUSTAND.strassen) entsorgen(s.mesh);
+  for (const w of ZUSTAND.beweger) entsorgen(w.mesh);
   if (ZUSTAND.ziel) entsorgen(ZUSTAND.ziel.mesh);
   if (PK.geistMesh) { entsorgen(PK.geistMesh); PK.geistMesh = null; }
   // Kollision und Grind-Linien des Levels wieder entfernen
@@ -193,7 +445,7 @@ function abbauen() {
   const gs = ZUSTAND.grindStart;
   if (GRIND.linien.length > gs) { for (const [k, l] of GRIND.gitter) { const f = []; for (let i = 0; i < l.length; i += 2) if (l[i] < gs) f.push(l[i], l[i + 1]); GRIND.gitter.set(k, f); } GRIND.linien.length = gs; }
   if (typeof FIRST_CACHE !== "undefined") FIRST_CACHE.clear();
-  ZUSTAND.meshes = []; ZUSTAND.lkws = []; ZUSTAND.waende = []; ZUSTAND.cps = []; ZUSTAND.pads = []; ZUSTAND.surfs = []; ZUSTAND.strassen = []; ZUSTAND.ziel = null; L = null;
+  ZUSTAND.meshes = []; ZUSTAND.lkws = []; ZUSTAND.beweger = []; ZUSTAND.waende = []; ZUSTAND.cps = []; ZUSTAND.pads = []; ZUSTAND.surfs = []; ZUSTAND.strassen = []; ZUSTAND.ziel = null; L = null;
 }
 // Bewegliche Kästen (LKWs) im Kollisionsraster verschieben
 function zellen(x, z, r, f) { const Z = KOLL.zelle; for (let i = Math.floor((x - r) / Z); i <= Math.floor((x + r) / Z); i++) for (let k = Math.floor((z - r) / Z); k <= Math.floor((z + r) / Z); k++) f(zk(i, k)); }
@@ -216,58 +468,99 @@ function lkwVorlage(farbe) {
 }
 function konvoiBauen(e, b, Y0) {
   lkwVorlagen ||= LKW_FARBEN.map(lkwVorlage);
-  const laenge = e.z0 - e.z1, ach = lokaleAchsen(0);
+  const laenge = e.z0 - e.z1, ry = e.ry || 0, ach = lokaleAchsen(ry), wp_ = (x, z) => weltPunkt(...kp(e, x, z));
   // die Straße darunter: berühren = zurück zum Checkpoint
   const xs = e.spuren.map(s => s.x), xmin = Math.min(...xs) - 3, xmax = Math.max(...xs) + 3, mx = (xmin + xmax) / 2, br = xmax - xmin, yS = e.y - 4.45;
-  const bs = new Bau(), [sx, sz] = weltPunkt(mx, (e.z0 + e.z1) / 2);
-  bs.box(br, .5, laenge + 30, "#2d2d38", sx, Y0 + yS - .25, sz, L.rot);
-  for (const s of e.spuren.slice(0, -1)) { const [lx, lz] = weltPunkt(s.x + 2.5, (e.z0 + e.z1) / 2); bs.box(.25, .06, laenge + 30, "#f1faee", lx, Y0 + yS + .02, lz, L.rot, false); }
-  for (const sg of [-1, 1]) { const [lx, lz] = weltPunkt(mx + sg * (br / 2 - .2), (e.z0 + e.z1) / 2); bs.box(.4, .3, laenge + 30, "#ff3b30", lx, Y0 + yS + .1, lz, L.rot, false); }
+  const bs = new Bau(), [sx, sz] = wp_(mx, (e.z0 + e.z1) / 2);
+  bs.box(br, .5, laenge + 30, "#2d2d38", sx, Y0 + yS - .25, sz, L.rot + ry);
+  for (const s of e.spuren.slice(0, -1)) { const [lx, lz] = wp_(s.x + 2.5, (e.z0 + e.z1) / 2); bs.box(.25, .06, laenge + 30, "#f1faee", lx, Y0 + yS + .02, lz, L.rot + ry, false); }
+  for (const sg of [-1, 1]) { const [lx, lz] = wp_(mx + sg * (br / 2 - .2), (e.z0 + e.z1) / 2); bs.box(.4, .3, laenge + 30, "#ff3b30", lx, Y0 + yS + .1, lz, L.rot + ry, false); }
   const sm = bs.mesh(.05); vr.szene.add(sm); ZUSTAND.strassen.push({mesh: sm, cx: sx, cz: sz, hx: br / 2, hz: (laenge + 30) / 2, ach, y: Y0 + yS});
   let n = 0;
   for (const s of e.spuren) {
     const abst = s.abstand || e.abstand, anzahl = Math.floor(laenge / abst);
     for (let i = 0; i < anzahl; i++) {
       const mesh = lkwVorlagen[(n * 3 + i) % LKW_FARBEN.length].clone(); vr.szene.add(mesh);
-      const anhaenger = kollEintrag(s.x, e.z0, 3.2, 12, 0, Y0 + e.y - 3.3, Y0 + e.y, {wand: Y0 + e.y, lkw: true});
-      const kabine = kollEintrag(s.x, e.z0, 3, 3.4, 0, Y0 + e.y - 3.8, Y0 + e.y - .8, {wand: Y0 + e.y - .8, lkw: true});
-      ZUSTAND.lkws.push({mesh, anhaenger, kabine, x: s.x, s0: (i * abst + (s.ab || 0)) % laenge, v: s.v, z0: e.z0, laenge, y: Y0 + e.y, wx: 0, wz: 0, vx: 0, vz: 0});
+      const anhaenger = kollEintrag(...kp(e, s.x, e.z0), 3.2, 12, ry, Y0 + e.y - 3.3, Y0 + e.y, {wand: Y0 + e.y, lkw: true});
+      const kabine = kollEintrag(...kp(e, s.x, e.z0), 3, 3.4, ry, Y0 + e.y - 3.8, Y0 + e.y - .8, {wand: Y0 + e.y - .8, lkw: true});
+      ZUSTAND.lkws.push({e, mesh, anhaenger, kabine, x: s.x, s0: (i * abst + (s.ab || 0)) % laenge, v: s.v, z0: e.z0, laenge, y: Y0 + e.y, wx: 0, wz: 0, vx: 0, vz: 0});
     }
     n++;
   }
 }
 function lkwsUpdate(t) {
   for (const k of ZUSTAND.lkws) {
-    const s = (k.s0 + k.v * t) % k.laenge, z = k.z0 - s, [wx, wz] = weltPunkt(k.x, z), [cx, cz] = weltPunkt(k.x, z - 8);
+    const s = (k.s0 + k.v * t) % k.laenge, z = k.z0 - s, [wx, wz] = weltPunkt(...kp(k.e, k.x, z)), [cx, cz] = weltPunkt(...kp(k.e, k.x, z - 8));
     k.vx = (wx - k.wx) ; k.vz = (wz - k.wz); const sprung = Math.hypot(k.vx, k.vz) > 5;   // zurück an den Anfang gesprungen?
     k.dx = sprung ? 0 : k.vx; k.dz = sprung ? 0 : k.vz; k.wx = wx; k.wz = wz;
     boxSetzen(k.anhaenger, wx, wz); boxSetzen(k.kabine, cx, cz);
-    k.mesh.position.set(wx, k.y, wz); k.mesh.rotation.y = L.rot;
+    k.mesh.position.set(wx, k.y, wz); k.mesh.rotation.y = L.rot + (k.e.ry || 0);
     const sk = Math.min(1, s / 12, (k.laenge - s) / 12); k.mesh.scale.setScalar(Math.max(.01, sk));   // am Anfang/Ende ein- und ausblenden
   }
+}
+// ---------- Bewegliche Teile: Pendel-Plattformen, Schiebewände, Bröckel-Platten ----------
+function bewegerBauen(e, ry, Y0, [FK, FO, FA]) {
+  const [wx, wz] = weltPunkt(e.x, e.z), bb = new Bau(), ach = lokaleAchsen(ry);
+  let idx, y;
+  if (e.t === "schieber") {
+    const h = e.y1 - e.y0; y = Y0 + e.y0;
+    bb.box(e.b, h, e.l, "#ef233c", 0, h / 2, 0); for (let yy = 1.5; yy < h; yy += 2.5) bb.box(e.b + .1, .5, e.l + .1, "#ffd23f", 0, yy, 0);
+    idx = kollEintrag(e.x, e.z, e.b, e.l, ry, Y0 + e.y0, Y0 + e.y1, {schieber: true});   // ohne Dach: man kann nicht drauf landen
+  } else {
+    const d = 1.2, br = e.t === "brech"; y = Y0 + e.y;
+    bb.box(e.b, d, e.l, br ? "#7a4a35" : FK, 0, -d / 2 - .06, 0).box(e.b - .3, .06, e.l - .3, br ? "#d9a066" : FO, 0, -.03, 0);
+    if (br) for (let i = -2; i <= 2; i++) bb.box(.18, .03, e.l * .7, "#4a2a1a", i * e.b / 6, .01, (i % 2) * e.l * .1, .5 * (i % 2 ? 1 : -1));
+    else { for (const sx of [-1, 1]) bb.box(.3, .12, e.l - .2, FA, sx * (e.b / 2 - .15), .03, 0); bb.box(2, 1.2, 2, "#3a3a46", 0, -d - .7, 0); }
+    idx = kollEintrag(e.x, e.z, e.b, e.l, ry, y - d, y, {wand: y});
+  }
+  const m = bb.mesh(.06); m.traverse(x => { x.castShadow = x.isMesh; x.frustumCulled = false; }); m.position.set(wx, y, wz); m.rotation.y = L.rot + ry; vr.szene.add(m);
+  ZUSTAND.beweger.push({art: e.t, e, mesh: m, anhaenger: idx, x0: wx, z0: wz, wx, wz, y, ach, dx: 0, dz: 0, fall: 0, weg: false});
+}
+function bewegerUpdate(dt) {
+  for (const m of ZUSTAND.beweger) {
+    if (m.art === "brech") {
+      m.dx = m.dz = 0; if (!m.fall) continue; m.fall += dt; const s = m.fall - .5;
+      if (s < 0) { m.mesh.position.x = m.wx + Math.sin(m.fall * 70) * .08; continue; }   // wackelt kurz …
+      if (!m.weg) { m.weg = true; const b = KOLL.boxen[m.anhaenger]; boxSetzen(m.anhaenger, b.x, b.z, -1e4, -1e4 + 1); tonEffekt("crash", 6); }   // … und fällt
+      m.mesh.position.set(m.wx, m.y - 12 * s * s, m.wz); m.mesh.rotation.z = s * .5; m.mesh.visible = s < 3; continue;
+    }
+    const off = m.e.amp * Math.sin(m.e.w * (PK.weltT || 0) + m.e.ph), wx = m.x0 + m.ach.ax * off, wz = m.z0 + m.ach.az * off;
+    m.dx = wx - m.wx; m.dz = wz - m.wz; m.wx = wx; m.wz = wz; boxSetzen(m.anhaenger, wx, wz); m.mesh.position.x = wx; m.mesh.position.z = wz;
+  }
+}
+function bewegerReset() {
+  for (const m of ZUSTAND.beweger) if (m.art === "brech" && m.fall) {
+    m.fall = 0; m.mesh.position.set(m.wx, m.y, m.wz); m.mesh.rotation.z = 0; m.mesh.visible = true;
+    if (m.weg) { m.weg = false; const b = KOLL.boxen[m.anhaenger]; boxSetzen(m.anhaenger, b.x, b.z, m.y - 1.2, m.y); }
+  }
+}
+function brechPruefen(a) {
+  if (!a.boden) return;
+  for (const m of ZUSTAND.beweger) { if (m.art !== "brech" || m.fall) continue; const b = KOLL.boxen[m.anhaenger]; if (Math.abs(a.y - b.y1) > .5) continue;
+    const dx = a.x - b.x, dz = a.z - b.z; if (Math.abs(dx * b.ax + dz * b.az) <= b.hx + .3 && Math.abs(dx * b.bx + dz * b.bz) <= b.hz + .3) { m.fall = 1e-4; tonEffekt("klong"); } }
 }
 // ---------- Checkpoints, Ziel, Felder ----------
 function ringBauen(e, istZiel) {
   const [wx, wz] = weltPunkt(e.x, e.z), g = new T.Group();
   const ring = new T.Mesh(new T.TorusGeometry(4.2, .38, 10, 32), new T.MeshBasicMaterial({color: "#4cc9f0"}));
   const innen = new T.Mesh(new T.TorusGeometry(3.7, .08, 6, 32), new T.MeshBasicMaterial({color: "#ffffff", transparent: true, opacity: .7}));
-  g.add(ring, innen); g.position.set(wx, L.Y0 + e.y + 3.2, wz); g.rotation.y = L.rot; vr.szene.add(g);
-  return {mesh: g, ring, x: wx, z: wz, y: L.Y0 + e.y, th: L.rot, an: false};
+  g.add(ring, innen); g.position.set(wx, L.Y0 + e.y + 3.2, wz); g.rotation.y = L.rot + (e.ry || 0); vr.szene.add(g);
+  return {mesh: g, ring, x: wx, z: wz, y: L.Y0 + e.y, th: L.rot + (e.ry || 0), an: false};
 }
 function zielBauen(e) {
   const [wx, wz] = weltPunkt(e.x, e.z), g = new T.Group(), karo = new T.MeshBasicMaterial({map: texturKaro("#111", "#fff")});
   for (const s of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(.8, 8, .8), karo); p.position.set(s * 7, 4, 0); g.add(p); }
   const balken = new T.Mesh(new T.BoxGeometry(15, 1.6, .5), karo); balken.position.y = 8.4; g.add(balken);
   const ring = new T.Mesh(new T.TorusGeometry(3.4, .45, 10, 32), new T.MeshBasicMaterial({color: "#ffd23f"})); ring.position.y = 3.8; g.add(ring);
-  g.position.set(wx, L.Y0 + e.y, wz); g.rotation.y = L.rot; vr.szene.add(g);
+  g.position.set(wx, L.Y0 + e.y, wz); g.rotation.y = L.rot + (e.ry || 0); vr.szene.add(g);
   return {mesh: g, ring, x: wx, z: wz, y: L.Y0 + e.y};
 }
 function padBauen(e) {
   const [wx, wz] = weltPunkt(e.x, e.z), sprung = e.t === "sprung";
   const m = sprung ? new T.Mesh(new T.CylinderGeometry(2.6, 2.6, .25, 24), new T.MeshBasicMaterial({map: texturKaro("#06d6a0", "#118ab2", 6)}))
     : new T.Mesh(new T.BoxGeometry(5, .12, 8), new T.MeshBasicMaterial({map: texturPfeile("#ff9e00")}));
-  m.position.set(wx, L.Y0 + e.y + .08, wz); m.rotation.y = L.rot; vr.szene.add(m);
-  return {mesh: m, art: e.t, x: wx, z: wz, y: L.Y0 + e.y, kraft: e.kraft, th: L.rot, cd: 0, ach: lokaleAchsen(0)};
+  m.position.set(wx, L.Y0 + e.y + .08, wz); m.rotation.y = L.rot + (e.ry || 0); vr.szene.add(m);
+  return {mesh: m, art: e.t, x: wx, z: wz, y: L.Y0 + e.y, kraft: e.kraft, th: L.rot + (e.ry || 0), cd: 0, ach: lokaleAchsen(e.ry || 0)};
 }
 
 // ---------- Surf-Physik (keine Reibung auf der Schräge) ----------
@@ -296,7 +589,8 @@ function surfSchritt(a, ein, dt, f) {
   // Hilfe: die Bewegung quer zur Rampe klingt etwas ab (sonst ist das Surfen sehr zappelig)
   const vs = vx * r.sx + vz * r.sz, ds = vs * (1 - Math.exp(-1.1 * dt)); vx -= r.sx * ds; vz -= r.sz * ds;
   a.x += vx * dt; a.y += vy * dt; a.z += vz * dt;
-  const g = surfSuchen({x: a.x, z: a.z, y: a.y - .5});   // noch über der Rampe?
+  let g = surfSuchen({x: a.x, z: a.z, y: a.y - .5});   // noch über der Rampe?
+  if (g && g.r !== r && a.y < g.ys + 1.5) { a.vx = vx; a.vy = vy; a.vz = vz; a.surf = {r: g.r}; return; }   // nächstes Stück einer gebogenen Rampe
   if (g && g.r === r) { if (a.y < g.ys || (Math.abs(g.s) < 1.6 && a.y < g.ys + 1.4 && vy > 0)) { a.y = g.ys; vn = vx * nx + vy * ny + vz * nz; if (vn < 0) { vx -= vn * nx; vy -= vn * ny; vz -= vn * nz; } } }
   a.vx = vx; a.vy = vy; a.vz = vz;
   if (Math.hypot(vx, vz) > 1) a.th = Math.atan2(-vx, -vz);
@@ -317,7 +611,7 @@ function wallrunFangen(a, ein) {
     const b = KOLL.boxen[idx]; if (a.y > b.y1 - 1.2 || a.y < b.y0) continue;
     const dx = a.x - b.x, dz = a.z - b.z, lx = dx * b.ax + dz * b.az, lz = dx * b.bx + dz * b.bz;
     const qx = kl(lx, -b.hx, b.hx), qz = kl(lz, -b.hz, b.hz), wx = b.x + b.ax * qx + b.bx * qz, wz = b.z + b.az * qx + b.bz * qz, d = Math.hypot(a.x - wx, a.z - wz);
-    if (d > 2.8 || d < .05 || Math.abs(lz) > b.hz - 1) continue;
+    if (d > 3.4 || d < .05 || Math.abs(lz) > b.hz - 1) continue;
     const nx = (a.x - wx) / d, nz = (a.z - wz) / d; let tx = -nz, tz = nx; if (a.vx * tx + a.vz * tz < 0) { tx = -tx; tz = -tz; }
     const v = Math.max(Math.abs(a.vx * tx + a.vz * tz), 17);
     a.x = wx + nx * 1.05; a.z = wz + nz * 1.05; a.th = Math.atan2(-tx, -tz);
@@ -335,7 +629,8 @@ PK.schritt = (a, ein, dt) => {
   if (ZUSTAND.waende.length && wallrunFangen(a, ein)) return false;
   const f = surfSuchen(a);
   if (!a.surf) { if (!f || a.surfSperre > 0 || (!a.boden && a.vy > 2)) return false; a.surf = {r: f.r}; tonEffekt("landung"); if (!PK.surfGezeigt) { PK.surfGezeigt = true; tippZeigen("SURFEN!", 1); } }
-  if (!f || f.r !== a.surf.r) { a.surf = null; return false; }
+  if (!f) { a.surf = null; return false; }
+  if (f.r !== a.surf.r) a.surf = {r: f.r};
   surfSchritt(a, ein, dt, f);
   return true;
 };
@@ -354,9 +649,11 @@ PK.starten = id => {
   PK.beenden(true);
   const def = LEVEL_NACH[id] || LEVEL_NACH.abflug; aufbauen(def); hudBauen();
   PK.aktiv = true; PK.id = def.id; PK.fertig = false; PK.zeit = 0; PK.countdown = 3.4; PK.respawns = 0; PK.cpN = 0; PK.letzterCount = null; PK.aufLkw = null; PK.surfGezeigt = false;
-  PK.aufnahme = []; PK.aufT = 0; PK.lkwT = 0;
+  PK.aufnahme = []; PK.aufT = 0; PK.lkwT = 0; PK.weltT = 0;
+  faeZuruecksetzen();
   const a = vr.auto, [sx, sz] = weltPunkt(0, 0);
   PK.cp = {x: sx, z: sz, y: L.Y0, th: L.rot};
+  if (L.fae) { const f = FAEHIGKEITEN[L.fae]; setTimeout(() => { if (PK.aktiv && PK.id === def.id) blitz(`${f.icon} ${f.name.toUpperCase()}${f.aktiv ? " · E / RB" : ""}`); }, 3500); }
   Object.assign(a, autoNeu(sx, sz, L.rot)); a.y = L.Y0 + .05; a.boden = true; a.sicher = {x: sx, z: sz, th: L.rot};
   vr.kamPos = null; vr.kamTh = null;
   document.body.classList.add("parkour");
@@ -374,17 +671,24 @@ PK.beenden = (still) => {
   if (hud) { hud.remove(); hud = null; }
 };
 PK.neustart = () => { if (PK.id) PK.starten(PK.id); };
+// Katzen-Fähigkeiten gibt es im Parkour nur in den Gimmick-Leveln – dort ist die passende Fähigkeit fest eingebaut
+PK.faehigkeit = id => LEVEL_NACH[id]?.fae || null;
+function faeZuruecksetzen() {
+  const a = vr.auto; if (a) { a.schweben = 0; a.geist = 0; } vr.zeitlupe = 0; vr.verlauf = []; vr.verlaufT = 0;
+  if (vr.fae) vr.fae.cd = 0;
+}
 PK.zumCheckpoint = (grund) => {
   if (!PK.aktiv || PK.fertig) return;
   const c = PK.cp, a = vr.auto;
   Object.assign(a, autoNeu(c.x, c.z, c.th)); a.y = c.y + .05; a.boden = true; a.sicher = {x: c.x, z: c.z, th: c.th}; a.surf = null; a.surfSperre = .3;
   vr.kamPos = null; vr.kamTh = null; vr.platsch = 0; PK.respawns++; PK.aufLkw = null;
+  bewegerReset(); faeZuruecksetzen();
   blitz(grund || "↺ CHECKPOINT"); tonEffekt("klong");
 };
 function cpPruefen(a) {
   for (const c of ZUSTAND.cps) {
     if (c.an) continue;
-    if (Math.hypot(a.x - c.x, a.z - c.z) < 5.5 && Math.abs(a.y - c.y) < 6) {
+    if (Math.hypot(a.x - c.x, a.z - c.z) < 6.5 && Math.abs(a.y - c.y) < 7) {
       c.an = true; c.ring.material.color.set("#57cc99"); PK.cp = {x: c.x, z: c.z, y: c.y, th: c.th}; PK.cpN++;
       tonEffekt("kasse"); blitz(`CHECKPOINT ${PK.cpN}/${ZUSTAND.cps.length} · ${zeitText(PK.zeit)}`); staubPuff(c.x, c.y + 3, c.z, 10, "#4cc9f0", 1.2, 5, .5);
     }
@@ -405,7 +709,8 @@ function padsPruefen(a, dt) {
 function lkwTragen(a) {
   // Volvo auf einem LKW-Dach fährt mit; beim Absprung nimmt er den Schwung des LKWs mit
   let auf = null;
-  if (a.boden) for (const k of ZUSTAND.lkws) {
+  if (a.boden) for (const k of [...ZUSTAND.lkws, ...ZUSTAND.beweger]) {
+    if (k.art === "schieber" || k.art === "brech") continue;
     const b = KOLL.boxen[k.anhaenger]; if (Math.abs(a.y - b.y1) > .4) continue;
     const dx = a.x - b.x, dz = a.z - b.z; if (Math.abs(dx * b.ax + dz * b.az) <= b.hx + .3 && Math.abs(dx * b.bx + dz * b.bz) <= b.hz + .3) { auf = k; break; }
   }
@@ -432,11 +737,14 @@ PK.update = echt => {
   }
   if (PK.fertig) return;
   PK.zeit += dt; PK.letztDt = dt;
-  lkwsUpdate(PK.lkwT = (PK.lkwT || 0) + dt);
-  lkwTragen(a); padsPruefen(a, dt); cpPruefen(a);
+  const wdt = dt * (vr.zeitlupe > 0 ? .35 : 1); PK.weltT += wdt;   // Zeitlupe bremst LKWs und bewegliche Teile
+  lkwsUpdate(PK.lkwT = (PK.lkwT || 0) + wdt); bewegerUpdate(wdt);
+  lkwTragen(a); brechPruefen(a); padsPruefen(a, dt); cpPruefen(a);
+  if (vr.fae && L.faeCd && vr.fae.cd > L.faeCd) vr.fae.cd = L.faeCd;
   for (const c of ZUSTAND.cps) { c.ring.rotation.z += dt * (c.an ? 2 : .6); }
-  const z = ZUSTAND.ziel; if (z) { z.ring.rotation.y += dt * 2.5; if (Math.hypot(a.x - z.x, a.z - z.z) < 7.5 && a.y > z.y - 2 && a.y < z.y + 8) zielErreicht(); }
-  if (a.y < ZUSTAND.minY - 24 || (a.boden && a.y < ZUSTAND.minY - 8)) PK.zumCheckpoint("↺ ABGESTÜRZT");
+  const z = ZUSTAND.ziel; if (z) { z.ring.rotation.y += dt * 2.5; if (Math.hypot(a.x - z.x, a.z - z.z) < 7.5 && a.y > z.y - 2 && a.y < z.y + 8) {
+    if (PK.cpN >= ZUSTAND.cps.length || !L.weg) zielErreicht(); else if (!PK.fehltT || PK.zeit - PK.fehltT > 2) { PK.fehltT = PK.zeit; blitz(`⚠ ${ZUSTAND.cps.length - PK.cpN} CHECKPOINT${ZUSTAND.cps.length - PK.cpN > 1 ? "S" : ""} FEHLT`); } } }
+  if (a.y < ZUSTAND.minY - (L.tiefe || 24) || (a.boden && a.y < ZUSTAND.minY - 8)) PK.zumCheckpoint("↺ ABGESTÜRZT");
   else if (strasseBeruehrt(a)) PK.zumCheckpoint("↺ NICHT DIE STRASSE!");
   // Aufnahme für den Geist
   PK.aufT += dt; if (PK.aufT >= .05 && PK.aufnahme.length < 12000) { PK.aufT = 0; const m = vr.auto3d; PK.aufnahme.push(+a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2), +a.th.toFixed(3), +(m?.pitch || 0).toFixed(2), +(m?.roll || 0).toFixed(2)); }
@@ -486,10 +794,11 @@ PK.levelMenue = () => {
   PK.beenden(); vr.zustand = "menue"; vr.menueArt = "pklevel"; const box = menueBox();
   const sterne = n => "★".repeat(n) + "☆".repeat(5 - n);
   box.innerHTML = `<div class="vr-karte-box pk-auswahl"><h2>PARKOUR<span>LEVEL</span></h2><p>Hoch über Tübingen: Plattformen, Schanzen, Schienen, Surf-Rampen und LKW-Konvois. Erreich das Ziel so schnell wie möglich – Stürze bringen dich zum letzten Checkpoint.</p>
-    <div class="pk-karten">${LEVEL.map((l, i) => { const d = daten.level[l.id], frei = levelFrei(i);
-      return `<button type="button" class="pk-karte${frei ? "" : " zu"}" ${frei ? `data-pk="${l.id}"` : "disabled"} style="--pkf:${l.farbe[2]};--pkk:${l.farbe[0]}">
-        <span class="pk-nr">${i + 1}</span><b>${esc(l.name)}</b><small>über ${esc(l.ort)}</small><i class="pk-sterne">${sterne(l.schwer)}</i>
-        <span class="pk-med">${frei ? (d ? `${MED[d.medaille] || "✔"} ${zeitText(d.best)}` : "noch nicht geschafft") : "🔒 vorheriges Level schaffen"}</span></button>`; }).join("")}</div>
+    ${ABSCHNITTE.map(([titel, von, bis]) => `<h3 class="pk-abschnitt">${titel}<small>${LEVEL.slice(von, bis).filter(l => daten.level[l.id]).length}/${bis - von}</small></h3><div class="pk-karten">${LEVEL.slice(von, bis).map((l, j) => { const i = von + j, d = daten.level[l.id], frei = levelFrei(i), f = l.fae ? FAEHIGKEITEN[l.fae] : null;
+      return `<button type="button" class="pk-karte${frei ? "" : " zu"}${f ? " gimmick" : ""}" ${frei ? `data-pk="${l.id}"` : "disabled"} style="--pkf:${l.farbe[2]};--pkk:${l.farbe[0]}">
+        <span class="pk-nr">${i + 1}</span><b>${esc(l.name)}</b><small>über ${esc(l.ort)}</small><i class="pk-sterne">${sterne(l.schwer)}</i>${f ? `<span class="pk-fae" title="${esc(f.text)}">${f.icon} ${esc(f.name)}</span>` : ""}
+        <span class="pk-med">${frei ? (d ? `${MED[d.medaille] || "✔"} ${zeitText(d.best)}` : "noch nicht geschafft") : "🔒 vorheriges Level schaffen"}</span></button>`; }).join("")}</div>`).join("")}
+    <p class="vr-klein">Katzen-Fähigkeiten sind im Parkour aus – außer in den Gimmick-Leveln, die genau eine Fähigkeit mitbringen.</p>
     <ul class="vr-steuerung"><li><kbd>R</kbd> / ${taste("BACK")} zum Checkpoint</li><li><kbd>⌫</kbd> / ${taste("Y")} Level neu starten</li><li>Medaillen und Bestzeiten bringen Sternenstaub</li><li>Deine Bestzeit fährt als Geist mit</li></ul>
     <div class="vr-knoepfe"><button type="button" class="vr-grau" data-pk-zurueck>Zurück</button></div></div>`;
   box.querySelectorAll("[data-pk]").forEach(b => b.addEventListener("click", () => { vr.pkLevel = b.dataset.pk; spielStarten(); }));

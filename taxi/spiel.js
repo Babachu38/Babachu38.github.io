@@ -1236,6 +1236,11 @@ const P = {MAX: 38, BOOST_MAX: 52, MOTOR: 23, BREMSE: 36, RUECK: 13, GRIP: 9, DR
 function autoNeu(x, z, th) { return {x, z, y: bodenY(x, z), th, vx: 0, vz: 0, vy: 0, om: 0, boden: true, luft: 0, sicher: {x, z, th}, sicherT: 0, boost: 0, boostCd: 0, drift: 0, lenkVis: 0, raddreh: 0, grind: null, wallrun: null, wandSperre: 0, grindSperre: 0, dives: 0, diveCd: 0, dive: 0, wand: null, gasSperre: false, bremsSperre: false, lp: 0, pv: 0}; }
 // Dachhöhe an (x, z), wenn das Auto von oben kommt (Satteldach: First längs der Hausbreite)
 function dachHoehe(b, lx, lz) {
+  if (b.rampe?.bh) {   // Parkour-Kurve mit Steigung: Höhe über den Winkel um den Kurvenmittelpunkt (nahtlos über alle Stücke)
+    const h = b.rampe.bh, wx = b.x + b.ax * lx + b.bx * lz - h.ox, wz = b.z + b.az * lx + b.bz * lz - h.oz, x = wx * h.c - wz * h.s, z = wx * h.s + wz * h.c;
+    let w = Math.atan2(z - h.cz, x - h.cx) - h.a0; const soll = h.tm * h.da; w += Math.round((soll - w) / (2 * Math.PI)) * 2 * Math.PI;
+    return h.y0 + h.dy * kl(w / h.da, 0, 1);
+  }
   if (b.rampe) { const t = kl(.5 - lz / (2 * b.hz), 0, 1), r = b.rampe; return r.lo + (r.hi - r.lo) * (r.kurve !== 1 ? Math.pow(t, r.kurve) : t); }   // Parkour-Schanze: steigt nach vorn
   if (b.hf) {   // Wahrzeichen: gemessenes Höhenfeld (nächster Messpunkt)
     const i = Math.round(kl((lx / b.hx + 1) / 2, 0, 1) * (b.nu - 1)), j = Math.round(kl((lz / b.hz + 1) / 2, 0, 1) * (b.nv - 1));
@@ -1258,13 +1263,13 @@ function grindLinie(pts, typ) {   // pts: [[x, z, y], ...]
   }
 }
 function grindSuchen(x, z, y) {
-  const Z = GRIND.Z, gx = Math.floor(x / Z), gz = Math.floor(z / Z); let best = null, bd = 2.6;
+  const Z = GRIND.Z, gx = Math.floor(x / Z), gz = Math.floor(z / Z); let best = null, bd = 3.3;
   for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
     const l = GRIND.gitter.get((gx + ox) + "|" + (gz + oz)); if (!l) continue;
     for (let k = 0; k < l.length; k += 2) {
       const L = GRIND.linien[l[k]], i = l[k + 1], [ax, az, ay] = L.pts[i], [bx, bz, by] = L.pts[i + 1], dx = bx - ax, dz = bz - az, ll = dx * dx + dz * dz || 1;
       const u = kl(((x - ax) * dx + (z - az) * dz) / ll, 0, 1), px = ax + dx * u, pz = az + dz * u, d = Math.hypot(x - px, z - pz), ly = ay + (by - ay) * u;
-      if (d < bd && d < (L.weit ? 2.6 : 1.5) && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
+      if (d < bd && d < (L.weit ? 3.3 : 1.5) && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
     }
   }
   return best;
@@ -1630,7 +1635,7 @@ const MODI = {
   lang: {name: "Lange Schicht", zeit: 180, icon: "🌆", text: "3 Minuten Startzeit – genug für die weiten Fahrten nach WHO oder zur Morgenstelle."},
   marathon: {name: "Nachtschicht", zeit: 420, icon: "🌙", text: "7 Minuten Startzeit für richtig viele Fahrgäste am Stück."},
   frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."},
-  parkour: {name: "Parkour", zeit: null, icon: "🏁", text: "Level hoch über Tübingen: schwebende Plattformen, Schanzen, Grind-Schienen, Surf-Rampen wie in den CS-Surf-Maps und LKW-Konvois wie in Clustertruck. Erreich das Ziel so schnell wie möglich – Medaillen bringen Sternenstaub."},
+  parkour: {name: "Parkour", zeit: null, icon: "🏁", text: "Level hoch über Tübingen: schwebende Plattformen, Schanzen, Grind-Schienen, Surf-Rampen wie in den CS-Surf-Maps und LKW-Konvois wie in Clustertruck. 28 Level, Kurven, Pendel, Schiebewände und Bröselplatten – Katzen-Fähigkeiten gibt es nur in den Gimmick-Leveln. Medaillen bringen Sternenstaub."},
   kampf: {name: "Straßenkampf", zeit: null, icon: "🥊", text: "Zu Fuß als Katze durch Tübingen: Straßenschlägereien mit Kombos, drei Kampfstilen, Heat-Aktionen, Bossen und einem Skilltree. Am besten mit Controller (Xbox oder PlayStation). Der Volvo steht bereit – einsteigen mit △/Y oder F."}
 };
 const ohneUhr = () => MODI[vr.modus]?.zeit == null;   // Freie Fahrt und Straßenkampf laufen ohne Uhr
@@ -3085,11 +3090,12 @@ function spielStarten() {
     if (!vr.pkLevel) { window.PARKOUR.levelMenue(); return; }
   }
   tonStart(); window.KAMPF?.beenden(); window.PARKOUR?.beenden();
-  const karte = gewaehlteKarte();
-  vr.fae = karte ? {id: faehigkeitFuer(karte), karte, cd: 0} : null;
+  // Im Parkour gibt es keine Katzen-Fähigkeiten – außer in Gimmick-Leveln, die eine bestimmte Fähigkeit fest mitbringen
+  const pk = (vr.modusWahl || "arcade") === "parkour", karte = pk ? null : gewaehlteKarte(), faeId = pk ? window.PARKOUR?.faehigkeit(vr.pkLevel) : karte ? faehigkeitFuer(karte) : null;
+  vr.fae = faeId ? {id: faeId, karte, cd: 0} : null;
   const fk = $("#vrFae");
   fk.hidden = !vr.fae;
-  if (vr.fae) { const f = FAEHIGKEITEN[vr.fae.id]; fk.innerHTML = `${karte.bild ? `<img src="${esc(karte.bild)}" alt="">` : ""}<b>${f.icon}</b><small>${esc(f.name)}${f.aktiv ? " · E" : ""}</small>`; fk.classList.toggle("passiv", !f.aktiv); }
+  if (vr.fae) { const f = FAEHIGKEITEN[vr.fae.id]; fk.innerHTML = `${karte?.bild ? `<img src="${esc(karte.bild)}" alt="">` : ""}<b>${f.icon}</b><small>${esc(f.name)}${f.aktiv ? " · E" : ""}</small>`; fk.classList.toggle("passiv", !f.aktiv); }
   $("#vrFaeTouch").hidden = !(vr.fae && FAEHIGKEITEN[vr.fae.id].aktiv);
   const start = vr.ziele.find(z => z.n === "Hauptbahnhof") || vr.ziele[0], n = naechsteStrasse(start.x, start.z);
   vr.auto = autoNeu(start.x, start.z, n.s ? Math.atan2(-n.s.dx, -n.s.dz) : 0);
