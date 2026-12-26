@@ -2567,3 +2567,114 @@ body[data-design=zls] :is(.aufgaben-box,.haupt-gacha,.halde-box,.gemeinschaft,.s
 .g-nav .g-nav-gruppe .g-nav-kopf{margin-top:4px}
 .g-nav .g-nav-gruppe .g-nav-unter{min-height:32px;padding-left:26px;font-size:13px;color:#e8d79a!important;position:relative}
 .g-nav .g-nav-gruppe .g-nav-unter::before{content:"";position:absolute;left:14px;top:50%;width:7px;height:1px;background:rgba(255,214,93,.5)}
+
+/* ===================== Zweiter Tab: Manga (Glas, Farben des Stils) ===================== */
+.haupt-tabs{position:fixed;top:12px;left:168px;z-index:8;display:flex;gap:2px;padding:3px;height:44px;box-sizing:border-box;border-radius:12px;background:rgba(20,22,40,.6);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.haupt-tabs button{border:0;border-radius:9px;padding:0 14px;background:transparent;color:rgba(255,255,255,.78);font:700 14px system-ui;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.haupt-tabs button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.haupt-tabs button[aria-pressed=true]{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));color:#fff;box-shadow:inset 0 0 0 1px var(--akzent),0 0 18px var(--akzent-glanz)}
+@media(max-width:1000px){.haupt-tabs{position:static;margin:-14px auto 0;align-self:center}}
+body.tab-manga :is(.kopf-reihe,.haupt-gacha,.spiele-reihe,.aufgaben-box,.haupt-zeile,.feeds-klapp,.top,.projekte){display:none!important}
+.manga-seite{width:100%;max-width:1180px;display:flex;flex-direction:column;gap:18px;color:#f1f2f8}
+.manga-seite[hidden]{display:none}
+@media(min-width:1560px){.manga-seite{max-width:calc(100vw - 680px)}}
+.mg-glas{position:relative;background:linear-gradient(140deg,rgba(255,255,255,.15),rgba(255,255,255,.03) 55%,rgba(255,255,255,.07)),rgba(18,20,42,.42);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid rgba(255,255,255,.18);border-radius:var(--box-r,18px);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.22);padding:clamp(14px,2vw,24px);animation:mgRein .45s cubic-bezier(.2,.9,.25,1.05) both}
+@keyframes mgRein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.mg-kopf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 34px;align-items:center}
+.mg-logo h2{margin:0;font:900 clamp(32px,4.4vw,54px)/.95 system-ui;letter-spacing:-.5px;color:#fff;text-shadow:0 6px 32px var(--akzent-glanz)}
+.mg-logo h2 span{color:var(--akzent);margin-left:.16em}
+.mg-logo small{display:block;margin-top:8px;font:700 12px system-ui;letter-spacing:.32em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.mg-zl{display:flex;gap:16px;align-items:center;padding:12px;border-radius:calc(var(--knopf-r,10px) + 4px);background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);cursor:pointer}
+.mg-zl .mg-cover{width:76px;flex:0 0 76px}
+.mg-zl small{display:block;color:var(--akzent);font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase}
+.mg-zl b{display:block;font:800 18px system-ui;margin:3px 0}.mg-zl span{color:rgba(255,255,255,.72);font-size:14px}
+.mg-suchzeile{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 16px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18);transition:border-color .15s,box-shadow .15s}
+.mg-suchzeile:focus-within{border-color:var(--akzent);box-shadow:0 0 0 4px var(--akzent-glanz)}
+.mg-suchzeile input{flex:1;min-width:0;height:46px;border:0;background:transparent;color:#fff;font:600 16px system-ui;outline:none}
+.mg-suchzeile input::placeholder{color:rgba(255,255,255,.45)}
+.mg-tipp{margin:10px 4px 6px;color:rgba(255,255,255,.6);font-size:13px}.mg-tipp b{color:var(--akzent)}
+.mg-treffer{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;margin-top:8px}
+.mg-info{grid-column:1/-1;margin:6px 2px;color:rgba(255,255,255,.66);font-size:14px}
+.mg-trend{color:var(--akzent);font-weight:700}
+.mg-karte{position:relative;display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:calc(var(--knopf-r,10px) + 2px);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:transform .15s,background .15s,box-shadow .15s}
+.mg-karte:hover,.mg-karte:focus-visible{transform:translateY(-3px);background:rgba(255,255,255,.12);box-shadow:0 10px 26px rgba(0,0,0,.35),0 0 0 1px var(--mgf,var(--akzent));outline:none}
+.mg-karte.drin{opacity:.72}
+.mg-karte b{font:700 13px/1.25 system-ui;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mg-karte small{font-size:11.5px;color:rgba(255,255,255,.58)}
+.mg-cover{position:relative;aspect-ratio:2/3;border-radius:var(--knopf-r,8px);overflow:hidden;background:rgba(0,0,0,.3);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.mg-cover img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.mg-cover-leer{display:grid;place-items:center;width:100%;height:100%;font:900 26px system-ui;color:#fff;background:linear-gradient(135deg,#444a7a,#1a1c33)}
+.mg-marke{position:absolute;top:6px;left:6px;font-style:normal;font-size:16px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.mg-schnell{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:4px;opacity:0;transition:opacity .15s}
+.mg-karte:hover .mg-schnell,.mg-karte:focus-within .mg-schnell{opacity:1}
+@media(hover:none){.mg-schnell{opacity:1}}
+.mg-schnell button,.mg-e-knoepfe button,.mg-d-stand button{border:1px solid rgba(255,255,255,.22);background:rgba(12,14,30,.72);color:#fff;border-radius:8px;min-width:32px;height:30px;font:700 13px system-ui;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mg-schnell button:hover,.mg-e-knoepfe button:hover,.mg-d-stand button:hover{border-color:var(--akzent);background:rgba(255,255,255,.16)}
+.mg-mehr{display:flex;justify-content:center;margin-top:14px}
+.mg-knopf{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:700 14px system-ui;padding:10px 18px;border-radius:var(--knopf-r,10px);cursor:pointer}
+.mg-knopf:hover{background:rgba(255,255,255,.16)}
+.mg-knopf.an{border-color:var(--akzent);box-shadow:0 0 0 1px var(--akzent),0 6px 20px var(--akzent-glanz);background:rgba(255,255,255,.16)}
+.mg-knopf.grau{opacity:.8}
+.mg-regale{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.mg-regale{grid-template-columns:1fr}.mg-kopf{grid-template-columns:1fr}}
+.mg-regal{min-height:220px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.mg-regal h3{margin:0 0 12px;font:800 13px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--akzent)}
+.mg-regal h3 small{color:rgba(255,255,255,.55);letter-spacing:0}
+.mg-regal.mg-drueber{border-color:var(--akzent);box-shadow:0 0 0 2px var(--akzent),0 0 40px var(--akzent-glanz),0 18px 50px rgba(0,0,0,.35);transform:scale(1.01)}
+body.mg-zieht .mg-regal{border-style:dashed}
+.mg-regal-liste{display:flex;flex-direction:column;gap:10px;max-height:560px;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
+.mg-leer{margin:28px 10px;text-align:center;color:rgba(255,255,255,.5);font-size:14px;border:1px dashed rgba(255,255,255,.2);border-radius:var(--knopf-r,10px);padding:26px 14px}
+.mg-eintrag{display:flex;gap:12px;padding:8px;border-radius:calc(var(--knopf-r,10px) + 2px);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.mg-eintrag:hover{background:rgba(255,255,255,.1)}
+.mg-eintrag .mg-cover{width:58px;flex:0 0 58px}
+.mg-e-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mg-e-text b{font:700 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-e-text small{color:rgba(255,255,255,.62);font-size:12.5px}
+.mg-balken{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.mg-balken i{display:block;height:100%;background:var(--akzent);border-radius:9px}
+.mg-e-knoepfe{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap}
+.mg-e-knoepfe button{padding:0 10px}
+.mg-e-knoepfe .mg-haupt{background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand)}
+.mg-quelle{margin:0 4px;font-size:12px;color:rgba(255,255,255,.5);text-align:center}.mg-quelle a{color:inherit}
+.mg-geist{position:fixed;left:0;top:0;width:80px;z-index:60;pointer-events:none;filter:drop-shadow(0 14px 22px rgba(0,0,0,.5))}
+.mg-geist .mg-cover{border:2px solid var(--akzent)}
+.mg-quelle-karte{opacity:.4}
+.mg-gehalten{transform:scale(.96)!important;box-shadow:0 0 0 2px var(--akzent)!important}
+body.mg-zieht{cursor:grabbing;user-select:none;-webkit-user-select:none}
+/* Detailansicht */
+.mg-detail-hinter{position:fixed;inset:0;z-index:40;display:flex;padding:clamp(10px,3vw,40px);overflow-y:auto;background:rgba(4,5,14,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mg-detail-hinter[hidden]{display:none}
+body.mg-modal{overflow:hidden}
+.mg-detail{margin:auto;width:min(780px,100%);background:linear-gradient(140deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 55%),rgba(18,20,42,.72)}
+.mg-zu{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;font-size:22px;cursor:pointer}
+.mg-d-kopf{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:start}
+.mg-cover.gross{box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 1px var(--mgf,transparent)}
+.mg-d-kopf h3{margin:0 40px 6px 0;font:900 clamp(22px,3vw,30px)/1.1 system-ui;color:#fff}
+.mg-d-meta{margin:0 0 8px;color:rgba(255,255,255,.66);font-size:14px}
+.mg-genres{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.mg-genres span{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:12px}
+.mg-d-regal{display:flex;flex-wrap:wrap;gap:8px}
+.mg-d-stand{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 4px;padding:12px 14px;border-radius:var(--knopf-r,10px);background:rgba(0,0,0,.22);border-left:3px solid var(--akzent)}
+.mg-d-stand span{font-weight:700;margin-right:4px}
+.mg-d-stand input{width:78px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;font:700 15px system-ui;text-align:center}
+.mg-d-stand small{color:rgba(255,255,255,.6)}
+.mg-detail h4{margin:18px 0 8px;font:800 12px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--akzent)}
+.mg-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.mg-link{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:var(--knopf-r,10px);border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;text-decoration:none;font:700 14px system-ui}
+.mg-link small{opacity:.6;font-weight:600}
+.mg-link:hover{background:rgba(255,255,255,.15)}
+.mg-link.haupt{background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand);box-shadow:0 8px 22px var(--akzent-glanz)}
+.mg-beschreibung{margin:14px 0 0;color:rgba(240,242,250,.82);line-height:1.55;font-size:14.5px;max-height:220px;overflow-y:auto;scrollbar-width:thin}
+@media(max-width:520px){.mg-d-kopf{grid-template-columns:96px minmax(0,1fr);gap:14px}.mg-treffer{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}}
+/* Manga im Profil */
+.mgp{display:flex;flex-direction:column;gap:8px}
+.mgp-zuletzt{display:flex;gap:12px;align-items:center;padding:8px;border-radius:12px;background:rgba(255,255,255,.05)}
+.mgp-zuletzt div{display:flex;flex-direction:column;gap:2px;min-width:0}.mgp-zuletzt small{color:var(--akzent,#ffd65d);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.1em}.mgp-zuletzt b{font-size:15px}.mgp-zuletzt span{font-size:13px;opacity:.75}
+.mgp-titel{opacity:.7;font-size:12px}
+.mgp-reihe{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.mgp-cover{position:relative;flex:0 0 58px;aspect-ratio:2/3;border-radius:7px;overflow:hidden;background:#2a2d4a;display:grid;place-items:center;color:#fff;text-decoration:none;font-weight:800;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.mgp-cover img{width:100%;height:100%;object-fit:cover}
+.mgp-cover b{position:absolute;right:3px;bottom:3px;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.72);font-size:10px}
+.mgp-zuletzt .mgp-cover{flex-basis:52px}
+@media(prefers-reduced-motion:reduce){.mg-glas{animation:none}}
+@media(min-width:1001px) and (max-width:1559px){.manga-seite{margin-top:66px}}

@@ -161,7 +161,7 @@ function fMeinProfil() {
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
     shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length,
     raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 12)} : null,
-    bilder: fProfilBilder(s)};
+    bilder: fProfilBilder(s), manga: typeof mangaProfil === "function" ? mangaProfil() : null};
 }
 // Bilder der Karten, die im Zimmer hängen (Poster + Vitrine) – damit das Zimmer-Wallpaper ohne die Kartendaten auskommt
 function fProfilBilder(s) {
@@ -187,7 +187,7 @@ function fProfilPruefen(p) {
     top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null,
     spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null,
     erfolge: (Array.isArray(p.erfolge) ? p.erfolge : []).filter(id => typeof ERFOLGE !== "undefined" && ERFOLGE.some(x => x.id === id)).slice(0, 100),
-    raum: fRaumPruefen(p.raum)};
+    raum: fRaumPruefen(p.raum), manga: typeof mangaPruefen === "function" ? mangaPruefen(p.manga) : null};
 }
 
 // ----- Live-Tausch -----
@@ -572,6 +572,7 @@ function gFreundeZeigen() {
       ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
         <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
         <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : `<p class="info-text">${esc(f.name)} hat noch keine Top 4 eingetragen.</p>`}
+        ${typeof mangaProfilHTML === "function" ? mangaProfilHTML(p.manga, f.name) : ""}
         ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(p.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(p.erfolge, false)}` : ""}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
@@ -794,8 +795,9 @@ function gProfilZeigen() {
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
     <h4>Meine Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" data-mt-bearbeiten>Top 4 bearbeiten</button></div>
+    ${typeof mangaProfilHTML === "function" ? mangaProfilHTML(p.manga) || `<h4>📚 Manga</h4><p class="info-text">Noch nichts im Regal. <button type="button" class="pb-link" data-haupt-tab="manga">Zum Manga-Tab</button></p>` : ""}
     ${typeof erfolgeHTML === "function" ? (erfolgePruefen(), `<h4>Erfolge <small>${erfolgeFrei().length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(erfolgeFrei(), true)}`) : ""}
-    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Erfolge und Sammlungsstand.</p></div>`;
+    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Manga-Regal (mit Last read), Erfolge und Sammlungsstand.</p></div>`;
   const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gProfilZeigen(); };
   document.getElementById("pfBild").addEventListener("click", bildAuf); document.getElementById("pfBild2").addEventListener("click", bildAuf);
   document.getElementById("pfName").addEventListener("change", e => {
