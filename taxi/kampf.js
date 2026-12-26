@@ -342,7 +342,7 @@ function hudBauen() {
     <div class="kh-ziel" id="khZiel" hidden><b id="khZName"></b><small id="khZTitel"></small><div class="kh-zleben"><i id="khZLeben"></i><em id="khZLebenWeg"></em></div></div>
     <div class="kh-leisten" id="khLeisten"></div><div class="kh-texte" id="khTexte"></div><div class="kh-prompt" id="khPrompt" hidden></div>
     <div class="kh-banner" id="khBanner"></div><div class="kh-hilfe" id="khHilfe"></div><div class="kh-heatname" id="khHeatName"></div>
-    <div class="kh-speed" id="khSpeed"></div><div class="kh-blitz" id="khBlitz"></div><div class="kh-kombo" id="khKombo"><b>0</b><small>TREFFER</small><em></em></div><div class="kh-kname" id="khKName"></div>`;
+    <div class="kh-speed" id="khSpeed"></div><div class="kh-blitz" id="khBlitz"></div><div class="kh-kombo" id="khKombo"><b>0</b><small>TREFFER</small><em></em></div><div class="kh-kname" id="khKName"></div><div class="kh-br" id="khBR" hidden></div>`;
   document.body.appendChild(hud);
   menueEl = el("div", "vr-menue kampf-menue"); menueEl.id = "kampfMenue"; menueEl.hidden = true; document.body.appendChild(menueEl);
   menueEl.addEventListener("click", e => {
@@ -498,10 +498,11 @@ function effekteUpdate(dt, echt) {
   // Kombozähler
   const kb = $("#khKombo"); if (!kb) return; const an = K.hitN >= 3 && vr.uhr - K.hitT < 1.6;
   if (an) { if (kb.firstChild.textContent !== String(K.hitN)) { kb.firstChild.textContent = K.hitN; kb.classList.remove("puls"); void kb.offsetWidth; kb.classList.add("puls"); const w = K.hitN >= 30 ? "KATZENGOTT!" : K.hitN >= 20 ? "WAHNSINN!" : K.hitN >= 12 ? "FANTASTISCH!" : K.hitN >= 7 ? "SUPER!" : "GUT!"; kb.lastChild.textContent = w; } }
-  else if (K.hitN >= 3 && kb.classList.contains("an")) { if (K.hitN >= 10 && G.kampf) { const bonus = K.hitN * 4; G.beute += bonus; comicText(`KOMBO-BONUS +${bonus} €`, S.x, S.y + 2.6, S.z, "geld"); } K.hitN = 0; }
+  else if (K.komboSpeichern && vr.uhr - K.hitT >= 1.6) { K.komboSpeichern = false; speichern(); }
+  if (!an && K.hitN >= 3 && kb.classList.contains("an")) { if (K.hitN >= 10 && G.kampf) { const bonus = K.hitN * 4; G.beute += bonus; comicText(`KOMBO-BONUS +${bonus} €`, S.x, S.y + 2.6, S.z, "geld"); } K.hitN = 0; }
   kb.classList.toggle("an", an);
 }
-function trefferZaehlen() { K.hitN = vr.uhr - (K.hitT || -9) < 1.6 ? (K.hitN || 0) + 1 : 1; K.hitT = vr.uhr; }
+function trefferZaehlen() { K.hitN = vr.uhr - (K.hitT || -9) < 1.6 ? (K.hitN || 0) + 1 : 1; K.hitT = vr.uhr; if (K.hitN > (daten.besteKombo || 0)) { daten.besteKombo = K.hitN; K.komboSpeichern = true; } }
 
 // ---------- Gegner ----------
 const G = {liste: [], kampf: false, beute: 0, besiegt: 0, heatN: 0, schadenGenommen: 0, boss: null, zielI: 0, begegnungT: 40, tokens: 0};
@@ -528,6 +529,7 @@ function kampfBeginnen(art, titel) {
 }
 function kampfEnde(sieg) {
   if (!G.kampf) return; G.kampf = false; vr.fluchtVon = null;
+  if (BR.an) { G.boss = null; G.bossE = null; if (sieg) brGeschafft(); return; }
   if (sieg) {
     const bonus = G.schadenGenommen < 1 ? Math.round(G.beute * .25) : 0, summe = G.beute + bonus;
     daten.geld += summe; daten.siege++; speichern(); tonEffekt("kasse"); setTimeout(() => tonEffekt("kasse"), 180);
@@ -866,6 +868,15 @@ function zugAuswerten(zug, t, dt) {
       const dir = h.winkel < -.5 ? [dx / (d || 1), dz / (d || 1)] : null;
       if (trefferAufGegner(e, rausch ? {...h, schaden: h.schaden * 1.5} : h, dir)) { if (h.alle) e.letzterMehrfach = t; else { gs.add(e); S.getroffen.add(e); } S.trefferN++; }
     }
+    // andere Spieler (online) treffen – sie bekommen den Treffer bei sich zugestellt
+    if (!BR.an) for (const f of window.ONLINE?.kaempfer?.() || []) {
+      const gs = S.getroffenH[hi] ??= new Set(), key = "o:" + f.id; if (gs.has(key) && !(h.alle && t - (f.letzt || -9) >= h.alle)) continue;
+      const dx = f.x - S.x, dz = f.z - S.z, d = Math.hypot(dx, dz), c = (dx * -Math.sin(S.th) + dz * -Math.cos(S.th)) / (d || 1);
+      if (d > h.reich * 1.15 || (h.winkel > -1 && c < h.winkel) || Math.abs(f.y - S.y - S.ky) > (zug.luft ? 3 : 1.8)) continue;
+      gs.add(key); f.letzt = t;
+      window.ONLINE.treffer(f.id, {schaden: Math.round(h.schaden * kraft() * .6), stoss: h.stoss, hoch: h.hoch, nieder: h.nieder, schwer: h.schwer, unblockbar: h.unblockbar, stun: h.stun});
+      tonEffekt(h.schwer ? "hart" : "schlag", 14); comicText(h.text || (h.schwer ? "WUMMS!" : "PAFF!"), f.x, f.y + 2.1, f.z, h.schwer ? "gross" : ""); staubPuff(f.x, f.y + 1.3, f.z, 4, "#ffd0d0", .5, 3); heatDazu(3); trefferZaehlen();
+    }
     // Passanten angreifen = Streit anfangen (Obdachlose nie)
     if (!h.alle || t - (S.passantT || -9) > .3) for (const p of vr.passanten) {
       if (PASSANTEN[p.typ].sitzt || p.weg || p.sprung) continue; const dx = p.x - S.x, dz = p.z - S.z, d = Math.hypot(dx, dz); if (d > h.reich * 1.1 || (dx * -Math.sin(S.th) + dz * -Math.cos(S.th)) / (d || 1) < .2) continue;
@@ -1096,6 +1107,11 @@ function poseAusZug(z, t, dt) {
 function koUpdate(dt) {
   S.flug += dt; S.kvy -= 20 * dt; S.ky = Math.max(0, S.ky + S.kvy * dt); bewegen(S, S.kfx * S.kv * dt, S.kfz * S.kv * dt); S.kv *= Math.exp(-2 * dt);
   S.kipp = lerp(S.kipp || 0, +Math.PI / 2, Math.min(1, 7 * dt)); poseMisch(S.pose, P_LIEGEN, Math.min(1, 8 * dt), S.pose);
+  if (S.zt > 3 && BR.an) { brEnde(false); return; }
+  if (S.zt > 3 && S.pvpKo) {   // im Kräftemessen mit anderen Spielern umgehauen: kostet nichts
+    S.pvpKo = false; S.hp = S.hpMax; S.heat = 0; S.zustand = "frei"; S.kipp = 0; S.ky = 0; S.zt = 0; S.unverw = 3;
+    meldungZeigen(`Du wachst auf … <b>${esc(S.pvpVon || "Jemand")}</b> hat dich umgehauen. Das kostet dich nichts.`, "gelb"); return;
+  }
   if (S.zt > 3) {   // wieder aufwachen: 10 % der Kampfkasse sind weg, die Gegner ziehen ab
     const weg = Math.round(daten.geld * .1); daten.geld -= weg; daten.kos++; speichern();
     for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; vr.fluchtVon = null;
@@ -1308,6 +1324,8 @@ function hudUpdateK() {
   const z = (G.bossE && lebend(G.bossE) && G.kampf) ? G.bossE : (K.ziel && lebend(K.ziel) && G.kampf) ? K.ziel : null, zb = $("#khZiel");
   zb.hidden = !z;
   if (z) { $("#khZName").textContent = z.name; $("#khZTitel").textContent = z.titel || ""; const p = z.hp / z.hpMax * 100; $("#khZLeben").style.width = p + "%"; z.lebenWeg = lerp(z.lebenWeg ?? p, p, .06); $("#khZLebenWeg").style.width = z.lebenWeg + "%"; zb.classList.toggle("boss", !!z.boss); }
+  // Bossrush: Runde und Zeit
+  { const br = $("#khBR"); br.hidden = !(BR.an || BR.fertig); if (!br.hidden) br.innerHTML = `<b>👑 BOSSRUSH</b><span>${BR.runde ? (BR.runde < BR_RUNDEN ? `Runde ${BR.runde}/${BR_RUNDEN}` : "FINALE") : "gleich geht's los"}</span><em>${brZeit(BR.t)}</em>`; }
   // kleine Lebensleisten über den Gegnern
   for (const e of G.liste) { const p = e.leiste; if (!p) continue; const s = lebend(e) && G.kampf && e !== z ? zuBild(e.x, e.y + 2.35 * e.basis + (e.ky || 0), e.z) : null; p.style.display = s ? "" : "none"; if (s) { p.style.transform = `translate(${s[0]}px,${s[1]}px)`; p.firstChild.style.width = e.hp / e.hpMax * 100 + "%"; } }
   // Aufforderungen: Heat-Aktion, Einsteigen
@@ -1367,23 +1385,25 @@ K.update = echt => {
   const ein = eingabe(); K.letzteEin = ein;
   if (ein.pause) { pause(true); return; }
   if (ein.skills) { K.menue("skills"); return; }
-  if (ein.einsteigen && !G.kampf && autoNahe() && !(S.zustand === "angriff")) { einsteigen(); return; }
+  if (ein.einsteigen && !G.kampf && !BR.an && autoNahe() && !(S.zustand === "angriff")) { einsteigen(); return; }
   K.holCd = Math.max(0, (K.holCd || 0) - echt);
-  if (ein.autoHolen) autoHolen();
+  if (ein.autoHolen && !BR.an) autoHolen();
+  if (BR.an) { BR.t += echt; if (BR.pause > 0 && !G.kampf) { BR.pause -= echt; if (BR.pause <= 0) brRunde(BR.runde + 1); } }
   spielerUpdate(dt, ein);
   gegnerUpdate(dt); geworfeneObjekte(); geschosseUpdate(dt); effekteUpdate(dt, echt);
   // Charaktere nicht ineinander
   for (const e of G.liste) { if (!lebend(e) || e.zustand === "gegriffen" || e.zustand === "heat" || e.zustand === "fliegt") continue; const dx = e.x - S.x, dz = e.z - S.z, d = Math.hypot(dx, dz); if (d < .95 && d > .01) { const p = (.95 - d) / 2; bewegen(e, dx / d * p, dz / d * p, .35); bewegen(S, -dx / d * p, -dz / d * p); } }
   // Verkehr: wer auf der Fahrbahn steht, wird umgefahren
-  for (const n of vr.verkehr) { if (Math.hypot(n.x - S.x, n.z - S.z) < 1.9 && (n.vAkt || 0) > 3 && !["fliegt", "liegt", "ko", "heat"].includes(S.zustand) && !(S.unverw > 0)) { const fx = -Math.sin(n.th), fz = -Math.cos(n.th); trefferAufSpieler({x: n.x - fx, z: n.z - fz, kraft: 1}, {schaden: 12, stoss: 8, hoch: 4, nieder: true, schwer: true, unblockbar: true}); tonEffekt("hupe"); comicText("HUUUP!", n.x, bodenY(n.x, n.z) + 2, n.z, "gross"); n.knapp = 3; }
-    for (const e of G.liste) if (lebend(e) && e.zustand !== "fliegt" && Math.hypot(n.x - e.x, n.z - e.z) < 1.9 && (n.vAkt || 0) > 3) { const fx = -Math.sin(n.th), fz = -Math.cos(n.th); trefferAufGegner(e, {schaden: 25, stoss: 9, hoch: 5, nieder: true, schwer: true, text: "ÜBERFAHREN!"}, [fx, fz]); } }
+  const autoAbst = (n, x, z) => { if (n.px == null) return Math.hypot(n.x - x, n.z - z); const dx = n.x - n.px, dz = n.z - n.pz, L = dx * dx + dz * dz, t = L ? kl(((x - n.px) * dx + (z - n.pz) * dz) / L, 0, 1) : 0; return Math.hypot(n.px + dx * t - x, n.pz + dz * t - z); };
+  for (const n of [...vr.verkehr, ...(window.ONLINE?.autos?.() || [])]) { if (autoAbst(n, S.x, S.z) < 1.9 && (n.vAkt || 0) > 3 && !["fliegt", "liegt", "ko", "heat"].includes(S.zustand) && !(S.unverw > 0)) { const fx = -Math.sin(n.th), fz = -Math.cos(n.th); trefferAufSpieler({x: n.x - fx, z: n.z - fz, kraft: 1}, {schaden: 12, stoss: 8, hoch: 4, nieder: true, schwer: true, unblockbar: true}); tonEffekt("hupe"); comicText("HUUUP!", n.x, bodenY(n.x, n.z) + 2, n.z, "gross"); n.knapp = 3; }
+    for (const e of G.liste) if (lebend(e) && e.zustand !== "fliegt" && autoAbst(n, e.x, e.z) < 1.9 && (n.vAkt || 0) > 3) { const fx = -Math.sin(n.th), fz = -Math.cos(n.th); trefferAufGegner(e, {schaden: 25, stoss: 9, hoch: 5, nieder: true, schwer: true, text: "ÜBERFAHREN!"}, [fx, fz]); } }
   // Fokus für Passanten, Tauben, Karte
   vr.fluchtVon = G.kampf ? {x: S.x, z: S.z} : null; if (G.kampf) { G.zx ??= S.x; G.zz ??= S.z; } else { G.zx = G.zz = null; }
   // Heilung und Heat außerhalb von Kämpfen
   if (!G.kampf && S.zustand !== "ko") { S.hp = Math.min(S.hpMax, S.hp + (hat("k_schnurr") ? 9 : 3) * dt); S.heat = Math.max(0, S.heat - 6 * dt); }
   if (!G.kampf) for (const e of [...G.liste]) if (Math.hypot(e.x - S.x, e.z - S.z) > 75) gegnerWeg(e);
   // Begegnungen
-  if (!G.kampf && !G.liste.length && S.zustand === "frei") {
+  if (!G.kampf && !G.liste.length && S.zustand === "frei" && !BR.an) {
     G.begegnungT -= dt;
     for (const b of K.bossOrte()) { if (G.liste.length) break; const neu = !daten.bosse[b.id] || Date.now() - daten.bosse[b.id] > 10 * 60000; if (neu && Math.hypot(b.p[0] - S.x, b.p[1] - S.z) < 45) bossWecken(b); }
     if (!G.liste.length && G.begegnungT <= 0) { G.begegnungT = 35 + Math.random() * 40; const typ = wahl(FEINDLICH); gruppeSpawnen(typ, 3 + Math.floor(Math.random() * 3), Math.random() < .45); }
@@ -1397,6 +1417,63 @@ K.karte = (g, X, Z, s, zoom) => {   // Minikarte: Bosse, Gegner, geparkter Volvo
   if (K.zuFuss) { g.fillStyle = "#ffe14d"; g.strokeStyle = "#111"; g.lineWidth = r(2); g.beginPath(); g.rect(X(vr.auto.x) - r(5), Z(vr.auto.z) - r(3.5), r(10), r(7)); g.fill(); g.stroke(); }
   for (const b of K.bossOrte()) { const besiegt = daten.bosse[b.id]; g.fillStyle = besiegt ? "#9aa0a6" : "#ff2e88"; g.beginPath(); g.arc(X(b.p[0]), Z(b.p[1]), r(7), 0, 7); g.fill(); g.lineWidth = r(2.5); g.stroke(); g.fillStyle = "#fff"; g.font = `bold ${r(9)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(besiegt ? "✓" : "☠", X(b.p[0]), Z(b.p[1]) + r(.5)); }
   for (const e of G.liste) if (lebend(e)) { g.fillStyle = e.boss ? "#ff2e88" : "#ff4136"; g.beginPath(); g.arc(X(e.x), Z(e.z), r(e.boss ? 5 : 3.5), 0, 7); g.fill(); }
+};
+
+// ---------- Bossrush: alle Bosse nacheinander, zum Schluss alle vier zusammen ----------
+const BR = K.br = {an: false, runde: 0, t: 0, pause: 0, fertig: false};
+const BR_RUNDEN = BOSSE.length + 1;
+const brZeit = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+function brPunkt(r, w) {   // freier Platz im Kreis um die Katze
+  for (let v = 0; v < 30; v++) { const ww = w + v * .63, rr = r + (v % 3) * 2, x = S.x + Math.sin(ww) * rr, z = S.z + Math.cos(ww) * rr;
+    if (imFeld(x, z, 10) && wasserBei(x, z) == null && !hindernisBei(x, z, bodenY(x, z), .6) && Math.abs(bodenY(x, z) - S.y) < 2) return [x, z]; }
+  return [S.x + 2, S.z + 2];
+}
+function brRunde(n) {
+  BR.runde = n; const finale = n > BOSSE.length, liste = finale ? BOSSE : [BOSSE[n - 1]];
+  liste.forEach((b, i) => {
+    const [x, z] = brPunkt(10, S.th + Math.PI + i * 1.6), e = gegnerNeu(b.typ, x, z, {boss: b, th: Math.atan2(-(S.x - x), -(S.z - z))});
+    if (finale) { e.hp = e.hpMax = Math.round(e.hpMax * .45); e.geld = 0; } e.zustand = "kreisen"; e.zt = 0;
+    if (i === 0) { G.boss = b; G.bossE = e; }
+  });
+  if (!finale) for (let i = 0; i < (n >= 3 ? 2 : 1); i++) { const [x, z] = brPunkt(8, S.th + 2 + i * 2), e = gegnerNeu(liste[0].typ, x, z, {}); e.zustand = "kreisen"; }
+  kampfBeginnen("boss", finale ? "FINALE · Alle Bosse auf einmal!" : `Runde ${n}/${BR_RUNDEN} · ${liste[0].name}`);
+}
+function brGeschafft() {
+  if (BR.runde >= BR_RUNDEN) { brEnde(true); return; }
+  S.hp = Math.min(S.hpMax, S.hp + S.hpMax * .35); S.heat = Math.min(maxHeat(), S.heat + 50);
+  banner(`RUNDE ${BR.runde} GESCHAFFT`, `${brZeit(BR.t)} · +35 % Leben · ${BR.runde + 1 === BR_RUNDEN ? "Jetzt kommen ALLE Bosse …" : "Nächster Boss in 4 Sekunden …"}`, "boss");
+  tonEffekt("kasse"); BR.pause = 4;
+}
+function brEnde(sieg) {
+  if (!BR.an) return;
+  BR.an = false; BR.fertig = true; const zeit = BR.t, runden = sieg ? BR_RUNDEN : BR.runde - 1;
+  for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; G.bossE = null; vr.fluchtVon = null;
+  const lohn = Math.max(0, runden) * 1500 + (sieg ? 5000 : 0); daten.geld += lohn;
+  const alt = daten.bossrushBest || 0, neu = sieg && (!alt || zeit < alt); if (neu) daten.bossrushBest = Math.round(zeit * 100) / 100;
+  daten.bossrushRunden = Math.max(daten.bossrushRunden || 0, runden); speichern();
+  if (sieg) { banner("BOSSRUSH GESCHAFFT!", `${brZeit(zeit)}${neu ? " · NEUER REKORD!" : ""}`, "sieg"); tonEffekt("kasse"); setTimeout(() => tonEffekt("kasse"), 200); }
+  setTimeout(() => window.bossrushErgebnis?.({sieg, zeit, runden, gesamt: BR_RUNDEN, lohn, rekord: neu, best: daten.bossrushBest || 0}), sieg ? 2200 : 400);
+}
+// ---------- Schnittstelle für andere Spieler (taxi/online.js) ----------
+K.online = {
+  figurBauen: skin => katzeKaempferBauen(skin === "volvo" ? "standard" : skin || "standard"),
+  zustand() {   // was die anderen von mir sehen
+    if (!K.aktiv || !K.zuFuss || !K.figur) return null;
+    const r = v => Math.round(v * 100) / 100, p = S.pose;
+    return {x: r(S.x), y: r(S.y), z: r(S.z), th: r(S.th), q: [...p.r, ...p.al, ...p.ar, ...p.bl, ...p.br].map(r), k: r(S.kipp || 0), ky: r((S.ky || 0) + (S.bob || 0) - (S.duck || 0)), d: r(S.drehOff || 0),
+      sa: r((S.salto || 0) + (S.luft ? -(S.sprungSalto || 0) : 0)), ro: r(S.rolle || 0), hp: r(S.hp / S.hpMax), st: S.zustand};
+  },
+  zeichnen(g, o) {   // fremde Katze mit den empfangenen Werten zeichnen
+    const q = o.q || [], p = o.pose ??= poseKopie(P_STAND); if (q.length === 15) TEILE.forEach((t, i) => { p[t][0] = q[i * 3]; p[t][1] = q[i * 3 + 1]; p[t][2] = q[i * 3 + 2]; });
+    figurZeichnen(g, o, p, o.k || 0, o.ky || 0, o.d || 0, false, o.sa || 0, o.ro || 0);
+  },
+  treffer(q, h, von) {   // ein anderer Spieler hat mich getroffen
+    if (!K.aktiv || !K.zuFuss || BR.an || !lsGet("vrPvp", true) || S.zustand === "ko") return false;
+    const ok = trefferAufSpieler({x: q.x, z: q.z, kraft: 1}, h);
+    if (ok && S.zustand === "ko") { S.pvpKo = true; S.pvpVon = von; }
+    if (ok) comicText(h.schwer ? "AUA!" : "AU!", S.x, S.y + 2.2, S.z);
+    return ok;
+  }
 };
 
 // ---------- Ein- und Aussteigen, Start, Ende ----------
@@ -1426,13 +1503,16 @@ function einsteigen() {
   const a = vr.auto; a.vx = a.vz = 0; a.boden = true;
 }
 K.nachTeleport = () => { if (!K.aktiv) return; for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; vr.fluchtVon = null; if (K.zuFuss) { const a = vr.auto, rx = Math.cos(a.th), rz = -Math.sin(a.th); zuFussSetzen(a.x - rx * 2, a.z - rz * 2, a.th); } };
-K.starten = () => {
+K.starten = (opt = {}) => {
   hudBauen(); figurAnlegen(); K.aktiv = true; Object.assign(daten, lsGet(SPEICHER, {}));
+  Object.assign(BR, {an: !!opt.bossrush, runde: 0, t: 0, pause: 4.5, fertig: false});
+  if (BR.an) { const [mx, mz] = W.orte["Marktplatz"], p = strassenPunkt(mx, mz); if (p) { Object.assign(vr.auto, autoNeu(p.x, p.z, p.th)); vr.kamPos = null; vr.kamTh = null; } }
   S.hpMax = maxLeben(); S.hp = S.hpMax; S.heat = 0; S.stil = "kater"; S.objekt = null; S.griff = null;
   for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; G.begegnungT = 25;
   const a = vr.auto, rx = Math.cos(a.th), rz = -Math.sin(a.th); zuFussSetzen(a.x - rx * 2.2, a.z - rz * 2.2, a.th);
   document.body.classList.add("kampf-modus");
-  setTimeout(() => { if (K.aktiv) banner("STRASSENKAMPF", "Tübingen · " + (PAD.aktiv ? "Controller bereit" : "Mit Controller am besten – oder Tastatur") + ` · ${taste("BACK")} Skilltree`, "start"); }, vr.intro ? 1500 : 100);
+  if (BR.an) setTimeout(() => { if (K.aktiv) banner("BOSSRUSH", `Alle ${BOSSE.length} Bosse nacheinander, dann alle zusammen · Zeit läuft!`, "boss"); }, vr.intro ? 1500 : 100);
+  else setTimeout(() => { if (K.aktiv) banner("STRASSENKAMPF", "Tübingen · " + (PAD.aktiv ? "Controller bereit" : "Mit Controller am besten – oder Tastatur") + ` · ${taste("BACK")} Skilltree`, "start"); }, vr.intro ? 1500 : 100);
   if (document.body.classList.contains("touch") && !PAD.gp) setTimeout(() => meldungZeigen("Für den Straßenkampf brauchst du einen Controller (per Bluetooth verbinden) oder eine Tastatur.", "gelb"), 2000);
   if (!lsGet("kampfHilfeGesehen", false)) { lsSet("kampfHilfeGesehen", true); setTimeout(() => { if (K.aktiv && vr.zustand === "spiel") K.menue("hilfe"); }, 3200); }
 };
@@ -1442,9 +1522,10 @@ K.beenden = () => {
   for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; vr.fluchtVon = null;
   if (S.objekt) { S.objekt.getragen = false; S.objekt = null; }
   if (K.figur) { entsorgen(K.figur); K.figur = null; }
+  BR.an = false; BR.fertig = false;
   K.aktiv = false; K.zuFuss = false; vr.fokus = null; K.heat = null; if (vr.auto3d?.katze) vr.auto3d.katze.visible = true;
   document.body.classList.remove("kampf-fuss", "kampf-modus", "kampf-heat-aktion"); if (hud) hud.classList.remove("an"); if (menueEl) menueEl.hidden = true;
 };
 // für Tests
-K._intern = {trefferAufSpieler, PUFFER, S, G, daten, PL, GA, SKILLS, BOSSE, gegnerNeu, kampfBeginnen, heatMoeglich, trefferAufGegner, speichern, hat, FX, GESCHOSSE, verlaengerung, angriffStarten, weichen, TYPEN, menueZeigenK};
+K._intern = {BR, brRunde, brEnde, trefferAufSpieler, PUFFER, S, G, daten, PL, GA, SKILLS, BOSSE, gegnerNeu, kampfBeginnen, heatMoeglich, trefferAufGegner, speichern, hat, FX, GESCHOSSE, verlaengerung, angriffStarten, weichen, TYPEN, menueZeigenK};
 })();

@@ -6,6 +6,8 @@ const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https:
 const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
 const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
+// Das Volvo-Taxi (eigene Seite ohne dieses Skript) liest Adresse und öffentlichen Schlüssel von hier, um die Bestenliste zu laden
+if (KONTO_URL && KONTO_KEY) try { localStorage.setItem("kontoZugang", JSON.stringify({url: KONTO_URL, key: KONTO_KEY})); } catch {}
 const KONTO_NICHT_SYNC = ["schachLive", "duellLive", "songLive", "lautstaerke", "songLaut", "seiteKlapp", "gmOffen"];
 const KONTO_NAME_RE = /^[A-Za-z0-9ÄÖÜäöüß_.-]{3,20}$/;
 const KONTO_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -77,7 +79,7 @@ async function kontoNachLogin(gerade) {
   await kontoSyncStart();
   kontoProfilSenden(true);
   kontoOnlineMelden();
-  kontoSongSync();
+  kontoSongSync(); kontoTaxiSync();
   kontoNeu();
 }
 async function kontoAnmelden() {
@@ -144,7 +146,7 @@ async function kontoHochladen(erzwingen = false) {
   catch (e) { ko.dirty = true; ko.status = "Speichern fehlgeschlagen – neuer Versuch gleich."; kontoStatusZeigen(); kontoPlanen(30000); return; }
   if (!r?.ok) { try { kontoKonflikt(await kontoRpc("stand_laden")); } catch {} return; }
   ko.konflikt = null; kontoSyncMerken(r.version, h, kontoKern(d), d); ko.status = "gespeichert"; kontoStatusZeigen();
-  kontoProfilSenden(); kontoSongSync();
+  kontoProfilSenden(); kontoSongSync(); kontoTaxiSync();
 }
 // höchstens ein paar Sekunden nach der ersten Änderung speichern (weitere Änderungen schieben das nicht hinaus)
 function kontoPlanen(ms = 8000) { if (!ko.user || ko.konflikt || !ko.syncBereit || ko.timer) return; ko.timer = setTimeout(() => { ko.timer = null; kontoHochladen(); }, ms); }
@@ -254,7 +256,7 @@ function kontoZeigen() {
       aus.textContent = "Speichert …";
       try { ko.profil = await kontoRpc("profil_anlegen", {p_name: n}); } catch (e) { aus.textContent = kontoFehlerText(e); return; }
       if (!lsGet("gachaName", "")) lsSet("gachaName", n);
-      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoOnlineMelden(); kontoSongSync(); kontoZeigen();
+      ko.fehler = ""; kontoZeigen(); await kontoSyncStart(); kontoProfilSenden(true); kontoOnlineMelden(); kontoSongSync(); kontoTaxiSync(); kontoZeigen();
     };
     document.getElementById("koNameOk").addEventListener("click", ok);
     document.getElementById("koName").addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
@@ -382,6 +384,21 @@ async function kontoWeltZeigen(spiel, el, artist) {
     + `<p class="info-text">${song ? "Zählt der beste Durchgang (10 Songs, höchstens 10.000 Punkte) von allen Spielern mit öffentlichem Profil. Song-Rekorde meldet jeder Browser selbst." 
       : "Gewertet werden Live-Partien zwischen zwei angemeldeten Spielern, wenn beide Browser dasselbe Ergebnis melden – höchstens 10 pro Tag gegen denselben Gegner. Alle starten bei 1000 Elo."}${kontoId() ? "" : " Melde dich unter Gacha → Account an, um mitzumachen."}</p>`;
   el.querySelectorAll("[data-ks-profil]").forEach(b => b.addEventListener("click", () => { if (typeof rlSchliessen === "function") rlSchliessen(); kontoSpielerOeffnen(b.dataset.ksProfil); }));
+}
+
+// Volvo-Taxi: Bestzeiten (Parkour), Schicht-Rekorde und Straßenkampf an die weltweite Bestenliste melden
+function kontoTaxiDaten() {
+  const r = {}, pk = (lsGet("parkourDaten", {}) || {}).level || {};
+  for (const [id, d] of Object.entries(pk)) if (/^[a-z0-9]{1,24}$/.test(id) && d && +d.best > 0) r["pk:" + id] = +d.best;
+  for (const [m, key] of [["arcade", "vrRekord"], ["lang", "vrRekord_lang"], ["marathon", "vrRekord_marathon"]]) { const v = +lsGet(key, 0) || 0; if (v > 0) r["taxi:" + m] = v; }
+  const k = lsGet("kampfDaten", {}) || {}; if (+k.siege > 0) r["kampf:siege"] = +k.siege; if (+k.besteKombo > 0) r["kampf:kombo"] = +k.besteKombo; if (+k.bossrushBest > 0) r["kampf:bossrush"] = +k.bossrushBest;
+  return r;
+}
+async function kontoTaxiSync() {
+  if (!ko.user || !ko.profil) return;
+  const r = kontoTaxiDaten(), h = ko.user.id + ":" + kontoHash({k: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]))});
+  if (!Object.keys(r).length || lsGet("kontoTaxiHash", "") === h) return;
+  try { await kontoRpc("taxi_rekorde_melden", {p_rekorde: r}); lsSet("kontoTaxiHash", h); } catch {}
 }
 
 // Eigene Song-Quiz-Rekorde an die weltweite Rangliste melden (nur wenn sich etwas geändert hat)

@@ -1269,7 +1269,7 @@ function grindSuchen(x, z, y) {
     for (let k = 0; k < l.length; k += 2) {
       const L = GRIND.linien[l[k]], i = l[k + 1], [ax, az, ay] = L.pts[i], [bx, bz, by] = L.pts[i + 1], dx = bx - ax, dz = bz - az, ll = dx * dx + dz * dz || 1;
       const u = kl(((x - ax) * dx + (z - az) * dz) / ll, 0, 1), px = ax + dx * u, pz = az + dz * u, d = Math.hypot(x - px, z - pz), ly = ay + (by - ay) * u;
-      if (d < bd && d < (L.weit ? 3.3 : 1.5) && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
+      if (d < bd && d < (L.eng ? 1.2 : L.weit ? 3.3 : 1.5) && y - ly > -.8 && y - ly < 1.6) { bd = d; best = {L, i, u, y: ly}; }
     }
   }
   return best;
@@ -1636,7 +1636,8 @@ const MODI = {
   marathon: {name: "Nachtschicht", zeit: 420, icon: "🌙", text: "7 Minuten Startzeit für richtig viele Fahrgäste am Stück."},
   frei: {name: "Freie Fahrt", zeit: null, icon: "🗺️", text: "Ohne Uhr: Tübingen erkunden, Sprünge suchen, Fahrgäste mitnehmen, wann du willst. Kein Sternenstaub."},
   parkour: {name: "Parkour", zeit: null, icon: "🏁", text: "Level hoch über Tübingen: schwebende Plattformen, Schanzen, Grind-Schienen, Surf-Rampen wie in den CS-Surf-Maps und LKW-Konvois wie in Clustertruck. 28 Level, Kurven, Pendel, Schiebewände und Bröselplatten – Katzen-Fähigkeiten gibt es nur in den Gimmick-Leveln. Medaillen bringen Sternenstaub."},
-  kampf: {name: "Straßenkampf", zeit: null, icon: "🥊", text: "Zu Fuß als Katze durch Tübingen: Straßenschlägereien mit Kombos, drei Kampfstilen, Heat-Aktionen, Bossen und einem Skilltree. Am besten mit Controller (Xbox oder PlayStation). Der Volvo steht bereit – einsteigen mit △/Y oder F."}
+  kampf: {name: "Straßenkampf", zeit: null, icon: "🥊", text: "Zu Fuß als Katze durch Tübingen: Straßenschlägereien mit Kombos, drei Kampfstilen, Heat-Aktionen, Bossen und einem Skilltree. Am besten mit Controller (Xbox oder PlayStation). Der Volvo steht bereit – einsteigen mit △/Y oder F."},
+  bossrush: {name: "Bossrush", zeit: null, icon: "👑", text: "Alle Bosse von Tübingen nacheinander auf dem Marktplatz – zum Schluss alle vier auf einmal. Zwischen den Runden gibt es nur ein bisschen Leben zurück. Die Zeit läuft, deine Bestzeit kommt in die weltweite Bestenliste."},
 };
 const ohneUhr = () => MODI[vr.modus]?.zeit == null;   // Freie Fahrt und Straßenkampf laufen ohne Uhr
 const rekordKey = m => m === "arcade" ? "vrRekord" : "vrRekord_" + m;
@@ -1665,6 +1666,7 @@ function tonStart() {
     const q = ctx.createBufferSource(); q.buffer = buf; q.loop = true; const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 2.5;
     ton.reifen = ctx.createGain(); ton.reifen.gain.value = 0; q.connect(bp).connect(ton.reifen).connect(ton.master); q.start();
   } catch { ton.ctx = null; }
+  if (ton.ctx) musikSpielen(vr.zustand !== "laden");
 }
 function tonEffekt(art, staerke = 1) {
   const ctx = ton.ctx; if (!ctx || vr.stumm) return;
@@ -1700,8 +1702,9 @@ function tonUpdate(a) {
   const f = 48 + gang * 9 + rpm * 62 + (vr.ein.gas ? 8 : 0), t = ton.ctx.currentTime;
   ton.o1.frequency.setTargetAtTime(f, t, .05); ton.o2.frequency.setTargetAtTime(f * 1.505, t, .05);
   ton.lp.frequency.setTargetAtTime(380 + v * 22 + (vr.ein.gas ? 300 : 0), t, .08);
-  ton.motor.gain.setTargetAtTime(vr.fokus ? 0 : vr.zustand === "spiel" ? .2 : .05, t, .1);
-  ton.reifen.gain.setTargetAtTime(vr.zustand === "spiel" ? a.drift * .32 : 0, t, .05);
+  const motorAn = lsGet("vrMotor", true);
+  ton.motor.gain.setTargetAtTime(vr.fokus || !motorAn ? 0 : vr.zustand === "spiel" ? .2 : .05, t, .1);
+  ton.reifen.gain.setTargetAtTime(vr.zustand === "spiel" && motorAn ? a.drift * .32 : 0, t, .05);
 }
 // Musik: taxi/musik.mp3 läuft in Dauerschleife (falls vorhanden)
 const musik = {el: null, da: false};
@@ -1711,9 +1714,46 @@ function musikVorbereiten() {
   el.addEventListener("error", () => { musik.da = false; menueAktualisieren(); }, {once: true});
 }
 function musikSpielen(an) {
-  if (!musik.el) return;
   const aus = vr.stumm || !lsGet("vrMusik", true);
-  if (an && !aus) { musik.el.volume = vr.zustand === "spiel" ? .45 : .25; musik.el.play().catch(() => {}); } else musik.el.pause();
+  if (musik.da && musik.el) { synthMusik(false); if (an && !aus) { musik.el.volume = vr.zustand === "spiel" ? .45 : .25; musik.el.play().catch(() => {}); } else musik.el.pause(); return; }
+  musik.el?.pause(); synthMusik(an && !aus);   // ohne eigene Datei: selbst erzeugte Arcade-Musik
+}
+// ----- Eigene Arcade-Musik (Web Audio, ohne Datei): Schlagzeug, Bass, Arpeggio und Melodie in Schleife -----
+const SM = {an: false, timer: 0, next: 0, step: 0, gain: null};
+const SM_AKKORDE = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];   // Am – F – C – G
+const SM_B = [[50, 53, 57], [52, 55, 59], [53, 57, 60], [52, 56, 59]];             // Dm – Em – F – E
+const SM_MELODIE = [[0, 7, 3], [3, 9, 2], [6, 12, 2], [8, 10, 2], [10, 7, 2], [12, 4, 4]];   // Schritt, Ton (Halbtöne über dem Grundton), Länge
+const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+function synthMusik(an) {
+  if (!an) { if (SM.an) { SM.an = false; clearInterval(SM.timer); if (SM.gain && ton.ctx) SM.gain.gain.setTargetAtTime(0, ton.ctx.currentTime, .15); } return; }
+  if (!ton.ctx) return;   // startet beim ersten Klick (Browser erlauben Ton erst nach einer Eingabe)
+  const ctx = ton.ctx;
+  if (!SM.gain) { SM.gain = ctx.createGain(); SM.gain.connect(ton.master); }
+  SM.gain.gain.setTargetAtTime(vr.zustand === "spiel" ? .55 : .32, ctx.currentTime, .3);
+  if (SM.an) return;
+  SM.an = true; SM.next = ctx.currentTime + .08;
+  SM.timer = setInterval(() => { while (SM.next < ctx.currentTime + .2) { smSchritt(SM.step, SM.next); SM.step++; SM.next += 60 / 132 / 4; } }, 40);
+}
+function smSchritt(i, t) {
+  const ctx = ton.ctx, s = i % 16, takt = Math.floor(i / 16) % 12, teilB = takt >= 8, ak = (teilB ? SM_B : SM_AKKORDE)[takt % 4], g = SM.gain, d = 60 / 132 / 4;
+  const ton1 = (freq, start, dauer, typ, laut, filter = 0) => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = typ; o.frequency.value = freq; let n = o;
+    if (filter) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filter; o.connect(f); n = f; }
+    n.connect(e).connect(g); e.gain.setValueAtTime(0, start); e.gain.linearRampToValueAtTime(laut, start + .006); e.gain.exponentialRampToValueAtTime(.0008, start + dauer); o.start(start); o.stop(start + dauer + .02); };
+  const rausch = (start, dauer, typ, freq, laut) => { const q = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain(); q.buffer = ton.rauschen; f.type = typ; f.frequency.value = freq;
+    q.connect(f).connect(e).connect(g); e.gain.setValueAtTime(laut, start); e.gain.exponentialRampToValueAtTime(.0008, start + dauer); q.start(start, Math.random() * .5); q.stop(start + dauer + .02); };
+  // Schlagzeug
+  if (s % 8 === 0 || (teilB && s === 10) || (!teilB && s === 14 && takt % 2)) { const o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+    o.connect(e).connect(g); e.gain.setValueAtTime(.9, t); e.gain.exponentialRampToValueAtTime(.001, t + .28); o.start(t); o.stop(t + .3); }
+  if (s === 4 || s === 12) { rausch(t, .16, "bandpass", 1900, .45); ton1(190, t, .1, "triangle", .2); }
+  if (takt % 4 === 3 && s >= 12 && !teilB) rausch(t, .1, "bandpass", 1400 - (s - 12) * 200, .3);   // kleiner Fill
+  if (s % 2 === 0) rausch(t, s % 4 === 2 ? .05 : .03, "highpass", 7500, s % 4 === 2 ? .13 : .06);
+  // Bass: Achtel mit Oktavsprüngen
+  if (s % 2 === 0) { const n = ak[0] - 24 + (s === 6 || s === 14 ? 12 : 0) + (s === 10 && teilB ? 7 : 0); ton1(hz(n), t, d * 1.8, "sawtooth", .2, 750); }
+  // Arpeggio
+  ton1(hz(ak[s % 3] + 12 + (s >= 8 ? 12 : 0)), t, d * .9, "triangle", .045);
+  // Melodie (Motiv, im B-Teil eine Quarte höher)
+  for (const [st, n, l] of SM_MELODIE) if (st === s && (takt % 2 === 0 || st < 8)) {
+    const f = hz(ak[0] + n + 12 + (teilB ? 5 : 0)); ton1(f, t, d * l * 1.1, "square", .055, 2600); ton1(f * 1.006, t, d * l * 1.1, "square", .03, 2600); }
 }
 
 // ----- Szene -----
@@ -2491,7 +2531,7 @@ function springen() {
   a.gasSperre = !!vr.ein?.gas; a.bremsSperre = !!vr.ein?.bremse;   // schon gehaltenes W/S löst keinen Salto aus
   if (a.wallrun) {   // Absprung von der Wand beim Wallrun
     const w = a.wallrun; a.wallrun = null; a.boden = false; a.vx = w.tx * w.v * .9 + w.nx * 9; a.vz = w.tz * w.v * .9 + w.nz * 9; a.vy = 13 * kraft; a.x += w.nx * .5; a.z += w.nz * .5;
-    a.th = Math.atan2(-a.vx, -a.vz); a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; a.dives = 0; a.diveCd = 0; a.wandSperre = .3;
+    a.th = Math.atan2(-a.vx, -a.vz); a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.luft = 0; a.sprungZahl = 1; a.dives = 0; a.diveCd = 0; a.wandSperre = .12; a.wandWeg = {nx: w.nx, nz: w.nz, t: vr.uhr};   // kurz: so klappt Wand-zu-Wand (die alte Wand fängt nicht gleich wieder)
     tonEffekt("sprung", 2); effekt("sprung"); trick("WALLRUN-SPRUNG", 2); return;
   }
   if (a.grind) { a.grind = null; a.grindSperre = .35; a.boden = false; a.vy = 15 * kraft; a.lp = a.pv = a.saltoWeg = a.spinWeg = 0; a.sprungZahl = 1; a.luft = 0; a.dives = 0; a.diveCd = 0; tonEffekt("sprung", 1); return; }
@@ -2738,7 +2778,8 @@ function tasteRunter(e) {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && vr.zustand === "spiel") e.preventDefault();
   if ((e.code === "Escape" || e.code === "KeyP") && vr.zustand === "karte") { pause(false); return; }
   if (e.code === "Escape" || e.code === "KeyP") { if (vr.zustand === "spiel") pause(true); else if (vr.zustand === "pause") pause(false); return; }
-  if (e.code === "KeyH" && vr.zustand === "spiel") { tonEffekt("hupe"); if (Math.random() < .3) setTimeout(() => tonEffekt("miau"), 250); }
+  if (e.code === "KeyH" && vr.zustand === "spiel") { tonEffekt("hupe"); window.ONLINE?.hupe(); if (Math.random() < .3) setTimeout(() => tonEffekt("miau"), 250); }
+  if (/^Digit[5-9]$/.test(e.code) && vr.zustand === "spiel" && window.ONLINE?.an && !e.repeat) window.ONLINE.emote(+e.code.slice(5) - 5);   // 5–9: Emotes für die anderen
   if (e.code === "KeyM") { vr.stumm = !vr.stumm; lsSet("vrStumm", vr.stumm); if (ton.master) ton.master.gain.value = vr.stumm ? 0 : .45; musikSpielen(vr.zustand !== "laden"); }
   if (e.code === "KeyN") { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(vr.zustand !== "laden"); menueAktualisieren(); }
   if (e.code === "KeyR" && vr.zustand === "spiel") zuruecksetzen();
@@ -2814,6 +2855,7 @@ function schleife(jetzt) {
   }
   if (vr.zustand !== "pause") { verkehrUpdate(dt); propsUpdate(dt); taubenUpdate(dt, vr.uhr); weltAnimieren(dt); staubUpdate(dt); }
   autoZeichnen(echt); kameraUpdate(echt); if (vr.modus === "kampf" && window.KAMPF && vr.zustand !== "menue") window.KAMPF.zeichnen(echt);
+  window.ONLINE?.update(echt);   // andere Spieler (Freie Fahrt und Straßenkampf)
   kachelnSichtbar();
   const hs = vr.kam.far * .92; for (const h of [vr.himmel.himmel, vr.himmel.wolken]) { h.position.copy(vr.kam.position); h.scale.setScalar(hs); }
   vr.himmel.wolken.rotation.y += dt * .004; vr.himmel.himmel.material.uniforms.zeit.value = vr.uhr;
@@ -3050,13 +3092,17 @@ function menueZeigen(art, daten = {}) {
       <h3>Legendäre Karte</h3>${kartenHTML}
       <ul class="vr-steuerung"><li><kbd>W</kbd><kbd>↑</kbd> Gas</li><li><kbd>S</kbd><kbd>↓</kbd> Bremse</li><li><kbd>A</kbd><kbd>D</kbd> Lenken</li><li><kbd>Shift</kbd> Boost</li><li><kbd>Leertaste</kbd> Springen – immer Doppelsprung</li><li><kbd>Shift</kbd> in der Luft: Spiral-Dive (bis 3× pro Sprung)</li><li>Auf spitzen Dächern landen: First-Grind</li><li>In der Luft: <kbd>W</kbd><kbd>S</kbd> Salto · <kbd>A</kbd><kbd>D</kbd> Drehen</li><li>Mit <kbd>W</kbd> oder <kbd>S</kbd> gegen eine Hauswand springen: Wand hochfahren · auf Dächern landen</li><li>Schräg an eine Wand springen + <kbd>A</kbd>/<kbd>D</kbd> halten: Wallrun</li><li>Auf Schienen, Oberleitung, Brückengeländer und Neckarmauer landen: Grind</li><li>🐾 30 goldene Pfoten hoch über der Stadt</li><li>Mit Boost durch Bäume brettern</li><li><kbd>E</kbd> Fähigkeit</li>${modus === "frei" ? `<li><kbd>T</kbd> Karte &amp; Teleport</li>` : ""}<li><kbd>H</kbd> Hupe · <kbd>R</kbd> zurück auf die Straße · <kbd>C</kbd> Kamera · <kbd>M</kbd> Ton · <kbd>N</kbd> Musik</li></ul>
       <div class="vr-optionen"><span>Grafik:</span>${Object.entries(GRAFIK).map(([k, g]) => `<button type="button" data-grafik="${k}" class="${vr.grafik === k ? "an" : ""}">${g.name}</button>`).join("")}
-        <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>${musik.da ? "" : `<small class="vr-klein">(noch keine Datei: <code>taxi/musik.mp3</code>)</small>`}</div>
+        <span>Musik:</span><button type="button" data-musik class="${lsGet("vrMusik", true) ? "an" : ""}">${lsGet("vrMusik", true) ? "an" : "aus"}</button>
+        <span>Motor:</span><button type="button" data-motor class="${lsGet("vrMotor", true) ? "an" : ""}">${lsGet("vrMotor", true) ? "an" : "aus"}</button>
+        <span>Online:</span><button type="button" data-online class="${lsGet("vrOnline", true) ? "an" : ""}">${lsGet("vrOnline", true) ? "an" : "aus"}</button></div>
+      ${modus === "frei" || modus === "kampf" ? `<p class="vr-klein">🌍 ${lsGet("vrOnline", true) ? "Online an: Du siehst alle anderen, die gerade Freie Fahrt oder Straßenkampf spielen – Hupe (<b>H</b>), Emotes (<b>5</b>–<b>9</b>), Zusammenstöße und im Straßenkampf Kräftemessen." : "Online aus: Du spielst allein."}</p>` : ""}
+      <button type="button" class="vr-grau vr-bl-knopf" data-vr="bestenliste">🌍 Weltweite Bestenliste</button>
       ${rekord && modus !== "frei" ? `<p class="vr-rekord">🏆 Rekord (${esc(MODI[modus].name)}): <b>${rekord} €</b></p>` : ""}
       <p class="vr-klein">${tag.tag === heuteTag() ? "Sternenstaub hast du heute schon bekommen – fahr für den Rekord!" : "Einmal am Tag gibt's Sternenstaub für deine Einnahmen (bis 60 ✨)."}</p>
       <p class="vr-pad-status" id="vrPadStatus"></p><button type="button" class="vr-grau vr-pad-knopf" data-vr="padtest">🎮 Controller testen</button>
-      <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">${modus === "parkour" ? "Level wählen 🏁" : modus === "kampf" ? "Losziehen 🥊" : "Schicht starten 🚕"}</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
+      <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">${modus === "parkour" ? "Level wählen 🏁" : modus === "kampf" ? "Losziehen 🥊" : modus === "bossrush" ? "Bossrush starten 👑" : modus === "frei" ? "Losfahren 🗺️" : "Schicht starten 🚕"}</button><a class="vr-grau" href="index.html">Zur Seite</a></div><p class="vr-quelle">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Höhendaten: Mapzen Terrain Tiles</p></div>`;
   } else if (art === "pause") {
-    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}${window.PARKOUR?.aktiv && vr.modus === "parkour" ? `<button type="button" class="vr-los" data-vr="pkcp">↺ Zum Checkpoint <small>(R)</small></button><button type="button" class="vr-grau" data-vr="pkneu">⟲ Level neu starten</button><button type="button" class="vr-grau" data-vr="pkauswahl">🏁 Level-Auswahl</button>` : ""}<button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() && vr.modus !== "parkour" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}${vr.modus !== "parkour" ? `<button type="button" class="vr-grau" data-vr="start">Neu starten</button>` : ""}${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
+    box.innerHTML = `<div class="vr-karte-box klein"><h2>PAUSE</h2><div class="vr-knoepfe senkrecht"><button type="button" class="vr-los" data-vr="weiter">Weiter</button>${window.KAMPF && vr.modus === "kampf" ? `<button type="button" class="vr-los" data-vr="kampfskills">🥊 Kampf-Fähigkeiten <small>(${taste("BACK")})</small></button><button type="button" class="vr-grau" data-vr="kampfhilfe">🎮 Steuerung</button><button type="button" class="vr-grau" data-vr="kombos">📜 Kombo-Liste</button>` : ""}${window.PARKOUR?.aktiv && vr.modus === "parkour" ? `<button type="button" class="vr-los" data-vr="pkcp">↺ Zum Checkpoint <small>(R)</small></button><button type="button" class="vr-grau" data-vr="pkneu">⟲ Level neu starten</button><button type="button" class="vr-grau" data-vr="pkauswahl">🏁 Level-Auswahl</button>` : ""}${onlinePauseHTML()}<button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-musik>🎵 Musik: ${lsGet("vrMusik", true) ? "an" : "aus"} <small>(N)</small></button><button type="button" class="vr-grau" data-motor>🔊 Motor: ${lsGet("vrMotor", true) ? "an" : "aus"}</button><button type="button" class="vr-grau" data-vr="padtest">🎮 Controller testen</button>${ohneUhr() && vr.modus !== "parkour" ? `<button type="button" class="vr-los" data-vr="karte">🗺️ Karte &amp; Teleport <small>(T)</small></button>` : ""}${vr.modus !== "parkour" ? `<button type="button" class="vr-grau" data-vr="start">Neu starten</button>` : ""}${vr.modus === "frei" ? `<button type="button" class="vr-grau" data-vr="fertig">Fahrt beenden &amp; Bilanz</button>` : ""}<button type="button" class="vr-grau" data-vr="menue">${ohneUhr() ? "Zum Menü" : "Schicht beenden"}</button></div></div>`;
   } else if (art === "ende") {
     const s = daten;
     box.innerHTML = `<div class="vr-karte-box"><h2>${s.frei ? "FAHRT<span>VORBEI</span>" : "SCHICHT<span>VORBEI</span>"}</h2>
@@ -3066,7 +3112,7 @@ function menueZeigen(art, daten = {}) {
       <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Nochmal</button><button type="button" class="vr-grau" data-vr="menue">Menü</button><a class="vr-grau" href="index.html">Zur Seite</a></div></div>`;
   }
 }
-function menueAktualisieren() { if (vr.menueArt === "start" && vr.zustand === "menue") menueZeigen("start"); }
+function menueAktualisieren() { if (vr.menueArt === "start" && vr.zustand === "menue") menueZeigen("start"); else if (vr.zustand === "pause" && vr.menueArt === "pause") menueZeigen("pause"); }
 // Straßenkampf liegt in einer eigenen Datei und wird erst geladen, wenn man ihn spielt
 function parkourLaden() {
   return window.PARKOUR ? Promise.resolve() : new Promise((ok, fehler) => {
@@ -3079,7 +3125,7 @@ function kampfLaden() {
   });
 }
 function spielStarten() {
-  if ((vr.modusWahl || "arcade") === "kampf" && !window.KAMPF) {
+  if (["kampf", "bossrush"].includes(vr.modusWahl || "arcade") && !window.KAMPF) {
     const b = document.querySelector('[data-vr="start"]'); if (b) { b.disabled = true; b.textContent = "Lädt Straßenkampf …"; }
     kampfLaden().then(() => spielStarten()).catch(() => { if (b) { b.disabled = false; b.textContent = "Schicht starten 🚕"; } meldungZeigen("Der Straßenkampf konnte nicht geladen werden – prüf die Verbindung.", "rot"); });
     return;
@@ -3103,8 +3149,8 @@ function spielStarten() {
   if (vr.kam) { const ziel = W.orte["Stiftskirche"]; vr.intro = vr.zustand === "menue" || vr.zustand === "ende" ? {t: 0, x: vr.kam.position.x, y: vr.kam.position.y, z: vr.kam.position.z, lx: ziel[0], ly: 8, lz: ziel[1], fov: vr.kam.fov} : null; }
   gaesteAufraeumen(); for (const p of vr.passanten || []) entsorgen(p.g); vr.passanten = [];
   if (vr.auto3d) { vr.auto3d.pitch = 0; vr.auto3d.feder = vr.auto3d.federV = 0; }
-  vr.modus = vr.modusWahl || "arcade"; vr.startUhr = performance.now(); vr.fahrzeit = 0;
-  vr.geld = 0; vr.zeit = MODI[vr.modus].zeit ?? 0; vr.fahrt = null; vr.combo = {n: 0, t: 0}; vr.driftZeit = 0; vr.platsch = 0; vr.wackeln = 0;
+  vr.bossrush = vr.modusWahl === "bossrush"; vr.modus = vr.bossrush ? "kampf" : vr.modusWahl || "arcade"; vr.startUhr = performance.now(); vr.fahrzeit = 0;
+  vr.geld = 0; vr.zeit = MODI[vr.modusWahl || vr.modus]?.zeit ?? 0; vr.fahrt = null; vr.combo = {n: 0, t: 0}; vr.driftZeit = 0; vr.platsch = 0; vr.wackeln = 0;
   vr.statistik = {fahrten: 0, trinkgeld: 0, drifts: 0, sprung: 0, umgefahren: 0, baden: 0};
   for (const f of vr.fahrgaeste || []) entsorgen(f.g);
   vr.fahrgaeste = []; fahrtEnde();
@@ -3113,7 +3159,8 @@ function spielStarten() {
   musikSpielen(true);
   const sprTipp = document.body.classList.contains("touch") ? " · ⤒ springt (2×)" :  " · <b>Leertaste</b> springt (2×)";
   if (vr.modus !== "kampf" && vr.modus !== "parkour") meldungZeigen((vr.modus === "frei" ? `Freie Fahrt – Tübingen gehört dir!${document.body.classList.contains("touch") ? "" : " <b>T</b> = Karte"}` : vr.fae ? `Los geht's! ${FAEHIGKEITEN[vr.fae.id].icon} ${esc(FAEHIGKEITEN[vr.fae.id].name)} ist dabei.` : "Los geht's – such dir einen Fahrgast!") + sprTipp, "gruen");
-  tonEffekt("miau"); if (vr.modus === "kampf") window.KAMPF.starten(); else if (vr.modus === "parkour") window.PARKOUR.starten(vr.pkLevel); else setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
+  onlinePassend();
+  tonEffekt("miau"); if (vr.modus === "kampf") window.KAMPF.starten({bossrush: vr.bossrush}); else if (vr.modus === "parkour") window.PARKOUR.starten(vr.pkLevel); else setTimeout(() => { if (vr.zustand === "spiel") tippZeigen("LOS!", 0); }, vr.intro ? 1300 : 50);
 }
 function spielEnde() {
   vr.zustand = "ende"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden();
@@ -3152,18 +3199,25 @@ async function taxiStarten() {
   vr.fahrerSkin = UEBERGABE?.skin && SKINS[UEBERGABE.skin === "volvo" ? "standard" : UEBERGABE.skin] ? UEBERGABE.skin : "standard";
   const lade = $("#vrLaden");
   musikVorbereiten();
+  document.addEventListener("pointerdown", () => tonStart(), {once: true});   // Ton (und Musik) erst nach der ersten Eingabe – so wollen es die Browser
+  document.addEventListener("keydown", () => tonStart(), {once: true});
   $("#vrKarte").addEventListener("click", () => { if (ohneUhr() && vr.zustand === "spiel") karteUmschalten(); });
   // Bedienung
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-vr],[data-karte],[data-fahrer],[data-grafik],[data-musik],[data-modus]"); if (!b) return;
+    const b = e.target.closest("[data-vr],[data-karte],[data-fahrer],[data-grafik],[data-musik],[data-motor],[data-online],[data-pvp],[data-emote],[data-zu-spieler],[data-modus]"); if (!b) return;
+    if (b.hasAttribute("data-online")) { lsSet("vrOnline", !lsGet("vrOnline", true)); onlinePassend(); menueZeigen(vr.zustand === "pause" ? "pause" : "start"); return; }
+    if (b.hasAttribute("data-pvp")) { lsSet("vrPvp", !lsGet("vrPvp", true)); menueZeigen("pause"); return; }
+    if (b.dataset.emote != null) { window.ONLINE?.emote(+b.dataset.emote); pause(false); return; }
+    if (b.dataset.zuSpieler) { const sp = window.ONLINE?.liste().find(x => x.key === b.dataset.zuSpieler); if (sp) teleport(null, sp.x + 6, sp.z + 6); return; }
     if (b.dataset.modus) { vr.modusWahl = b.dataset.modus; lsSet("vrModus", vr.modusWahl); menueZeigen("start"); return; }
     if (b.dataset.karte != null) { lsSet("vrKarteWahl", b.dataset.karte); menueZeigen("start"); return; }
     if (b.dataset.fahrer) { vr.fahrerSkin = b.dataset.fahrer; fahrerSetzen(vr.fahrerSkin); tonStart(); tonEffekt("miau"); menueZeigen("start"); return; }
     if (b.dataset.grafik) { vr.grafik = b.dataset.grafik; lsSet("vrGrafik", vr.grafik); grafikAnwenden(); menueZeigen("start"); return; }
-    if (b.hasAttribute("data-musik")) { lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(true); menueZeigen("start"); return; }
+    if (b.hasAttribute("data-musik")) { tonStart(); lsSet("vrMusik", !lsGet("vrMusik", true)); musikSpielen(true); menueZeigen(vr.zustand === "pause" ? "pause" : "start"); return; }
+    if (b.hasAttribute("data-motor")) { tonStart(); lsSet("vrMotor", !lsGet("vrMotor", true)); menueZeigen(vr.zustand === "pause" ? "pause" : "start"); return; }
     const was = b.dataset.vr;
     if (was === "start") spielStarten(); else if (was === "pause") pause(true); else if (was === "weiter") pause(false);
-    else if (was === "menue") { vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); window.PARKOUR?.beenden(); vr.pkLevel = null; menueZeigen("start"); musikSpielen(true); }
+    else if (was === "menue") { window.ONLINE?.beenden(); vr.zustand = "menue"; fahrtEnde(); gaesteAufraeumen(); window.KAMPF?.beenden(); window.PARKOUR?.beenden(); vr.pkLevel = null; menueZeigen("start"); musikSpielen(true); }
     else if (was === "pkcp") { pause(false); window.PARKOUR?.zumCheckpoint(); }
     else if (was === "pkneu") { pause(false); window.PARKOUR?.neustart(); }
     else if (was === "pkauswahl") { vr.zustand = "menue"; window.PARKOUR?.levelMenue(); }
@@ -3171,6 +3225,7 @@ async function taxiStarten() {
     else if (was === "kampfhilfe") window.KAMPF?.menue("hilfe");
     else if (was === "kombos") window.KAMPF?.menue("kombos");
     else if (was === "padtest") padTestOeffnen();
+    else if (was === "bestenliste") blOeffnen(vr.zustand === "pause" ? "pause" : vr.menueArt === "pklevel" || vr.menueArt === "pkende" ? vr.menueArt : "start");
     else if (was === "fae") faehigkeitAusloesen();
     else if (was === "karte") { vr.zustand = "karte"; menueZeigen("karte"); }
     else if (was === "tp") teleport(b.dataset.ort);
@@ -3290,3 +3345,137 @@ function teleport(ort, x, z) {
   pause(false); effekt("zeitsprung"); tonEffekt("kraft"); vr.kamPos = null; vr.kamTh = null; staubPuff(p.x, bodenY(p.x, p.z) + .4, p.z, 10, "#c9f2ff", 1, 4, 2);
   meldungZeigen(ort ? `Teleportiert: <b>${esc(ort === "Alter Botanischer Garten" ? "Pippin im Botanischen Garten" : ort)}</b>` : "Teleportiert!", "gruen");
 }
+
+// ----- Weltweite Bestenliste (Supabase) -----
+// Angemeldet wird auf der Startseite (Gacha → Account). Diese Seite liest nur Adresse, öffentlichen Schlüssel und – solange
+// gültig – die Anmeldung aus dem Browser-Speicher. Lesen geht immer, melden nur angemeldet.
+const BL = {tab: "pk", cache: null, zeit: 0, detail: {}, zurueck: "start"};
+function blZugang() {
+  try {
+    const z = JSON.parse(localStorage.getItem("kontoZugang") || "null"); if (!z?.url || !z?.key) return null;
+    const ref = new URL(z.url).hostname.split(".")[0]; let tok = null, uid = null;
+    try { const s = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) || "null"); if (s?.access_token && (s.expires_at || 0) * 1000 > Date.now() + 30000) { tok = s.access_token; uid = s.user?.id || null; } } catch {}
+    return {url: z.url, key: z.key, tok, uid};
+  } catch { return null; }
+}
+async function blRpc(fn, args) {
+  const z = blZugang(); if (!z) throw new Error("kein_zugang");
+  const h = {apikey: z.key, "Content-Type": "application/json"}; if (z.tok) h.Authorization = "Bearer " + z.tok;
+  const r = await fetch(`${z.url}/rest/v1/rpc/${fn}`, {method: "POST", headers: h, body: JSON.stringify(args || {})});
+  if (!r.ok) throw new Error("http_" + r.status); return r.json();
+}
+function blMeine() {
+  const r = {}, pk = (lsGet("parkourDaten", {}) || {}).level || {};
+  for (const [id, d] of Object.entries(pk)) if (/^[a-z0-9]{1,24}$/.test(id) && d && +d.best > 0) r["pk:" + id] = +d.best;
+  for (const m of ["arcade", "lang", "marathon"]) { const v = +lsGet(rekordKey(m), 0) || 0; if (v > 0) r["taxi:" + m] = v; }
+  const k = lsGet("kampfDaten", {}) || {}; if (+k.siege > 0) r["kampf:siege"] = +k.siege; if (+k.besteKombo > 0) r["kampf:kombo"] = +k.besteKombo; if (+k.bossrushBest > 0) r["kampf:bossrush"] = +k.bossrushBest;
+  return r;
+}
+async function blMelden() {   // eigene Rekorde melden (nur wenn angemeldet und sich etwas geändert hat)
+  const z = blZugang(); if (!z?.tok) return false;
+  const r = blMeine(), h = z.uid + ":" + JSON.stringify(Object.keys(r).sort().map(k => [k, r[k]]));
+  if (!Object.keys(r).length || lsGet("kontoBlGemeldet", "") === h) return true;
+  try { await blRpc("taxi_rekorde_melden", {p_rekorde: r}); lsSet("kontoBlGemeldet", h); BL.cache = null; BL.detail = {}; return true; } catch { return false; }
+}
+function blWertText(art, w) {
+  if (w == null) return "–";
+  if (art.startsWith("pk:") || art === "kampf:bossrush") { const t = +w; return `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`; }
+  if (art.startsWith("taxi:")) return `${Math.round(w).toLocaleString("de-DE")} €`;
+  return art === "kampf:kombo" ? `${w} Treffer` : `${w} Siege`;
+}
+function blKategorien(tab) {
+  if (tab === "pk") return (window.PARKOUR?._intern.LEVEL || []).map((l, i) => ({art: "pk:" + l.id, name: `${i + 1}. ${l.name}`, klein: l.fae ? "Gimmick" : ""}));
+  if (tab === "taxi") return ["arcade", "lang", "marathon"].map(m => ({art: "taxi:" + m, name: `${MODI[m].icon} ${MODI[m].name}`, klein: MODI[m].zeit >= 120 ? MODI[m].zeit / 60 + " Min." : MODI[m].zeit + " s"}));
+  return [{art: "kampf:bossrush", name: "👑 Bossrush", klein: "Bestzeit, alle Bosse"}, {art: "kampf:siege", name: "🥊 Gewonnene Kämpfe", klein: "insgesamt"}, {art: "kampf:kombo", name: "🌀 Längste Kombo", klein: "Treffer am Stück"}];
+}
+async function blOeffnen(zurueck) {
+  if (zurueck) BL.zurueck = zurueck;
+  if (!window.PARKOUR) { try { await parkourLaden(); } catch {} }
+  vr.menueArt = "bestenliste"; const box = $("#vrMenue"); box.hidden = false; document.body.classList.add("im-menue");
+  const z = blZugang();
+  const tabs = [["pk", "🏁 Parkour"], ["taxi", "🚕 Taxi"], ["kampf", "🥊 Straßenkampf"]].map(([k, n]) => `<button type="button" class="${BL.tab === k ? "an" : ""}" data-bl-tab="${k}">${n}</button>`).join("");
+  box.innerHTML = `<div class="vr-karte-box bl-box"><h2>BESTEN<span>LISTE</span><small>weltweit</small></h2><div class="vr-optionen bl-tabs">${tabs}</div>
+    <div class="bl-liste" id="blListe"><p class="vr-klein">Lädt …</p></div>
+    <p class="vr-klein bl-info">${!z ? "Öffne einmal die Startseite, damit die Bestenliste weiß, wo sie laden soll." : z.tok ? "Du bist angemeldet – deine Bestzeiten und Rekorde zählen automatisch." : "Nicht angemeldet: Melde dich auf der Startseite unter <b>Gacha → Account</b> mit Discord an, dann zählen deine Zeiten. Deine Rekorde werden dort auch nachgemeldet."}</p>
+    <div class="vr-knoepfe"><button type="button" class="vr-grau" data-bl-zurueck>Zurück</button></div></div>`;
+  box.querySelectorAll("[data-bl-tab]").forEach(b => b.addEventListener("click", () => { BL.tab = b.dataset.blTab; blOeffnen(); }));
+  box.querySelector("[data-bl-zurueck]").addEventListener("click", blZurueck);
+  const el = box.querySelector("#blListe"), meine = blMeine();
+  if (z) {
+    await blMelden();
+    if (!BL.cache || Date.now() - BL.zeit > 60000) { try { BL.cache = await blRpc("taxi_uebersicht"); BL.zeit = Date.now(); } catch { BL.cache = null; } }
+  }
+  if (!el.isConnected || vr.menueArt !== "bestenliste") return;
+  const ue = BL.cache || {}, kat = blKategorien(BL.tab);
+  el.innerHTML = (z && !BL.cache ? `<p class="vr-klein">Die Bestenliste konnte gerade nicht geladen werden – unten stehen deine eigenen Rekorde.</p>` : "") + kat.map(k => {
+    const u = ue[k.art], mein = u?.mein ?? meine[k.art];
+    return `<button type="button" class="bl-zeile" data-bl-art="${k.art}"><span class="bl-name"><b>${esc(k.name)}</b>${k.klein ? `<small>${esc(k.klein)}</small>` : ""}</span>
+      <span class="bl-wr">${u ? `🥇 <b>${blWertText(k.art, u.best)}</b><small>${esc(u.name)} · ${u.n} ${u.n === 1 ? "Eintrag" : "Einträge"}</small>` : `<small>noch kein Eintrag</small>`}</span>
+      <span class="bl-du">${mein != null ? `<b>${blWertText(k.art, mein)}</b><small>${u?.platz ? `dein Platz ${u.platz}` : "du (lokal)"}</small>` : "<small>–</small>"}</span></button>`; }).join("");
+  el.querySelectorAll("[data-bl-art]").forEach(b => b.addEventListener("click", () => blDetail(b.dataset.blArt)));
+  const erst = el.querySelector("button"); if (PAD.aktiv && erst) { erst.focus({preventScroll: true}); erst.classList.add("pad-fokus"); }
+}
+async function blDetail(art) {
+  const box = $("#vrMenue"), kat = [...blKategorien("pk"), ...blKategorien("taxi"), ...blKategorien("kampf")].find(k => k.art === art);
+  box.innerHTML = `<div class="vr-karte-box bl-box"><h2>BESTEN<span>LISTE</span><small>${esc(kat?.name || art)}</small></h2><div class="bl-liste" id="blListe"><p class="vr-klein">Lädt …</p></div>
+    <div class="vr-knoepfe"><button type="button" class="vr-grau" data-bl-uebersicht>Zur Übersicht</button></div></div>`;
+  box.querySelector("[data-bl-uebersicht]").addEventListener("click", () => blOeffnen());
+  const el = box.querySelector("#blListe");
+  let liste; try { liste = BL.detail[art] && Date.now() - BL.detail[art].t < 60000 ? BL.detail[art].l : await blRpc("taxi_rangliste", {p_art: art}); BL.detail[art] = {t: Date.now(), l: liste}; }
+  catch { if (el.isConnected) el.innerHTML = `<p class="vr-klein">Die Bestenliste konnte nicht geladen werden.</p>`; return; }
+  if (!el.isConnected) return;
+  const med = i => ["🥇", "🥈", "🥉"][i - 1] || i, u = BL.cache?.[art];
+  el.innerHTML = liste.length ? liste.map(x => `<div class="bl-platz${x.ich ? " ich" : ""}"><span class="bl-p">${med(x.platz)}</span><b>${esc(x.name)}${x.ich ? " (du)" : ""}</b><span>${blWertText(art, x.wert)}</span></div>`).join("")
+    + (u?.platz > 100 ? `<div class="bl-platz ich"><span class="bl-p">${u.platz}</span><b>du</b><span>${blWertText(art, u.mein)}</span></div>` : "")
+    : `<p class="vr-klein">Hier hat noch niemand mit Account einen Eintrag – sei die oder der Erste!</p>`;
+}
+function blZurueck() {
+  const z = BL.zurueck; BL.zurueck = "start";
+  if (z === "pause") { vr.menueArt = "pause"; menueZeigen("pause"); }
+  else if ((z === "pklevel" || z === "pkende") && window.PARKOUR) window.PARKOUR.levelMenue();
+  else { vr.zustand = vr.zustand === "pause" ? "pause" : "menue"; menueZeigen(vr.zustand === "pause" ? "pause" : "start"); }
+}
+// Nach dem Ziel im Parkour: melden und den weltweiten Platz zeigen
+async function blNachZiel(levelId, el) {
+  const art = "pk:" + levelId, z = blZugang(); if (!z || !el) return;
+  await blMelden(); BL.cache = null; delete BL.detail[art];
+  try { const ue = await blRpc("taxi_uebersicht"); BL.cache = ue; BL.zeit = Date.now(); const u = ue[art]; if (!el.isConnected || !u) return;
+    el.innerHTML = `🌍 Weltrekord <b>${blWertText(art, u.best)}</b> (${esc(u.name)})${u.platz ? ` · dein Platz <b>${u.platz}</b> von ${u.n}` : z.tok ? "" : " · melde dich auf der Startseite an, damit deine Zeit zählt"}`; el.hidden = false; } catch {}
+}
+
+// ----- Online (taxi/online.js): in Freier Fahrt und Straßenkampf sehen sich alle Spieler -----
+function onlineLaden() {
+  return window.ONLINE ? Promise.resolve() : new Promise((ok, fehler) => {
+    const sc = document.createElement("script"); const v = V || (document.querySelector('script[src*="taxi/spiel.js"]')?.src.split("v=")[1] || ""); sc.src = `taxi/online.js${v ? "?v=" + v : ""}`; sc.onload = () => window.ONLINE ? ok() : fehler(new Error("online")); sc.onerror = fehler; document.body.appendChild(sc);
+  });
+}
+function onlinePassend() {   // an in Freier Fahrt und Straßenkampf (nicht im Bossrush), sonst aus
+  const soll = lsGet("vrOnline", true) && vr.zustand !== "menue" && (vr.modus === "frei" || (vr.modus === "kampf" && !vr.bossrush));
+  if (soll) onlineLaden().then(() => { if (lsGet("vrOnline", true) && (vr.modus === "frei" || (vr.modus === "kampf" && !vr.bossrush))) window.ONLINE.starten(); }).catch(() => meldungZeigen("Der Online-Modus konnte nicht geladen werden.", "gelb"));
+  else window.ONLINE?.beenden();
+}
+function onlinePauseHTML() {
+  if (!(vr.modus === "frei" || (vr.modus === "kampf" && !vr.bossrush))) return "";
+  const O = window.ONLINE, an = lsGet("vrOnline", true), leute = O?.an ? O.liste() : [];
+  let h = `<button type="button" class="vr-grau" data-online>🌍 Online: ${an ? "an" : "aus"}</button>`;
+  if (an && vr.modus === "kampf") h += `<button type="button" class="vr-grau" data-pvp>🥊 Andere dürfen mich hauen: ${lsGet("vrPvp", true) ? "ja" : "nein"}</button>`;
+  if (O?.an) {
+    h += `<div class="on-emotes">${O.EMOTES.map(([e, t], i) => `<button type="button" data-emote="${i}" title="${esc(t)} (Taste ${i + 5})">${e}</button>`).join("")}</div>`;
+    h += leute.length ? `<div class="on-pliste"><small>Zu einem Spieler teleportieren:</small>${leute.slice(0, 8).map(p => `<button type="button" class="vr-grau" data-zu-spieler="${esc(p.key)}">${p.zuFuss ? "🐾" : "🚕"} ${esc(p.name)}</button>`).join("")}</div>`
+      : `<p class="vr-klein">Gerade ist sonst niemand in Freier Fahrt oder im Straßenkampf.</p>`;
+  } else if (an) h += `<p class="vr-klein">${window.ONLINE?.fehler ? "Keine Verbindung – du spielst allein." : "Verbindet …"}</p>`;
+  return h;
+}
+// Bossrush vorbei: Ergebnis
+window.bossrushErgebnis = r => {
+  if (vr.modus !== "kampf" || !vr.bossrush) return;
+  vr.zustand = "ende"; window.KAMPF?.beenden(); musikSpielen(true);
+  const z = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`, box = $("#vrMenue");
+  box.hidden = false; document.body.classList.add("im-menue"); vr.menueArt = "bossrush";
+  box.innerHTML = `<div class="vr-karte-box"><h2>BOSS<span>RUSH</span><small>${r.sieg ? "geschafft!" : "K.O."}</small></h2>
+    <div class="vr-ergebnis"><b>${r.sieg ? z(r.zeit) : `Runde ${r.runden + 1}/${r.gesamt}`}</b><small>${r.sieg ? (r.rekord ? "🏆 Neue Bestzeit!" : `Bestzeit: ${z(r.best)}`) : `${r.runden} von ${r.gesamt} Runden geschafft · ${z(r.zeit)}`}</small></div>
+    ${r.lohn ? `<p class="vr-lohn">+${r.lohn.toLocaleString("de-DE")} € Kampfkasse</p>` : ""}
+    <p class="vr-klein">${r.sieg ? "Deine Bestzeit landet in der weltweiten Bestenliste (Straßenkampf → Bossrush), wenn du angemeldet bist." : "Tipp: Zwischen den Runden gibt es 35 % Leben zurück – spar dir Heat für das Finale mit allen Bossen."}</p>
+    <div class="vr-knoepfe"><button type="button" class="vr-los" data-vr="start">Nochmal 👑</button><button type="button" class="vr-grau" data-vr="bestenliste">🌍 Bestenliste</button><button type="button" class="vr-grau" data-vr="menue">Menü</button></div></div>`;
+  if (typeof blMelden === "function") blMelden();
+};

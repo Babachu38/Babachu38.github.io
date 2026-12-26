@@ -48,3 +48,14 @@ Wenn sich `einrichtung.sql` ändert, einfach den neuen Inhalt noch einmal im SQL
 - Kostenlos bis 50.000 aktive Nutzer im Monat.
 - Kostenlose Projekte werden pausiert, wenn eine Woche lang niemand die Datenbank benutzt. Dann im Supabase-Dashboard auf **Resume project** klicken – alle Daten sind noch da.
 - Accounts können im Bereich **Gacha → Account** jederzeit komplett gelöscht werden.
+
+## Update Dezember 2026: weltweite Bestenliste fürs Volvo-Taxi
+`einrichtung.sql` enthält jetzt am Ende die Tabelle `taxi_rekorde` und drei Funktionen (`taxi_rekorde_melden`, `taxi_rangliste`, `taxi_uebersicht`).
+Einfach den kompletten neuen Inhalt von `einrichtung.sql` noch einmal im **SQL Editor** ausführen – bestehende Daten bleiben erhalten.
+Bis das passiert ist, zeigt die Bestenliste im Taxi nur „konnte nicht geladen werden“ und deine eigenen Rekorde.
+
+
+## Update Dezember 2026 (2): Online-Spieler und Bossrush
+- **Bossrush in der Bestenliste:** Die drei Taxi-Funktionen kennen jetzt die Kategorie `kampf:bossrush` (Bestzeit, kleiner ist besser). Dafür `einrichtung.sql` noch einmal komplett im **SQL Editor** ausführen.
+- **Online in Freier Fahrt und Straßenkampf:** braucht nichts Neues in der Datenbank. Wer gerade da ist, läuft über Supabase Realtime (Kanal `taxi-welt`, Presence). Die Positionen gehen direkt von Browser zu Browser (PeerJS/WebRTC) und zählen deshalb nicht gegen das Supabase-Kontingent. Nur wenn eine direkte Verbindung nicht klappt (strenge Firewall), springt Supabase Broadcast mit höchstens 4 Nachrichten pro Sekunde ein.
+- Kostenloses Supabase-Kontingent: 200 gleichzeitige Verbindungen und 2 Millionen Realtime-Nachrichten im Monat – für die Seite mehr als genug.

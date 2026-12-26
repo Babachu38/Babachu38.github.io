@@ -355,3 +355,80 @@ grant execute on function public.konto_ich(), public.profil_anlegen(text), publi
   public.stand_laden(), public.stand_speichern(jsonb, bigint, text, boolean), public.ergebnis_melden(text, text, uuid, numeric),
   public.konto_loeschen(), public.song_rekorde_melden(jsonb), public.gemeinschaft_beitragen(integer), public.gemeinschaft_abholen() to authenticated;
 grant execute on function public.profil_holen(text), public.spieler_suchen(text), public.rangliste_welt(text), public.profile_zu_ids(uuid[]), public.song_rangliste(text), public.gemeinschaft_stand() to anon, authenticated;
+
+-- ============================================================================
+-- Volvo-Taxi: weltweite Bestenliste (Parkour-Level, Taxi-Schichten, Straßenkampf)
+-- art: "pk:<level>" = Bestzeit in Sekunden (kleiner ist besser),
+--      "taxi:arcade|lang|marathon" = Rekord in €, "kampf:siege" / "kampf:kombo" = Siege bzw. längste Kombo,
+--      "kampf:bossrush" = Bestzeit im Bossrush in Sekunden (kleiner ist besser)
+-- Gemeldet vom Browser des Spielers (wie die Song-Quiz-Rekorde), mit Plausibilitätsgrenzen.
+-- ============================================================================
+create table if not exists public.taxi_rekorde (
+  id   uuid not null references auth.users on delete cascade,
+  art  text not null check (art ~ '^(pk|taxi|kampf):[a-z0-9]{1,24}$'),
+  wert numeric not null check (wert > 0 and wert < 1000000),
+  zeit timestamptz not null default now(),
+  primary key (id, art)
+);
+create index if not exists taxi_rekorde_art on public.taxi_rekorde (art, wert);
+alter table public.taxi_rekorde enable row level security;
+revoke all on public.taxi_rekorde from anon, authenticated;
+
+create or replace function public.taxi_rekorde_melden(p_rekorde jsonb) returns integer
+language plpgsql security definer set search_path = public as $$
+declare u uuid := public._ich(); k text; v jsonb; n integer := 0; w numeric; ok boolean;
+begin
+  if jsonb_typeof(p_rekorde) <> 'object' then raise exception 'ungueltig'; end if;
+  if not exists (select 1 from public.profile where id = u) then return 0; end if;
+  for k, v in select * from jsonb_each(p_rekorde) limit 200 loop
+    continue when k !~ '^(pk|taxi|kampf):[a-z0-9]{1,24}$' or jsonb_typeof(v) <> 'number';
+    w := (v #>> '{}')::numeric;
+    ok := case when k like 'pk:%' then w between 3 and 3600
+               when k = 'kampf:bossrush' then w between 30 and 7200
+               when k like 'taxi:%' then w between 1 and 200000
+               when k = 'kampf:kombo' then w between 1 and 3000
+               else w between 1 and 100000 end;
+    continue when not ok;
+    if k like 'pk:%' or k = 'kampf:bossrush' then
+      w := round(w, 2);
+      insert into public.taxi_rekorde (id, art, wert) values (u, k, w)
+        on conflict (id, art) do update set wert = excluded.wert, zeit = now() where taxi_rekorde.wert > excluded.wert;
+    else
+      w := floor(w);
+      insert into public.taxi_rekorde (id, art, wert) values (u, k, w)
+        on conflict (id, art) do update set wert = excluded.wert, zeit = now() where taxi_rekorde.wert < excluded.wert;
+    end if;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- Top 100 einer Wertung (nur öffentliche Profile)
+create or replace function public.taxi_rangliste(p_art text) returns jsonb
+language sql security definer set search_path = public stable as $$
+  select coalesce(jsonb_agg(x order by platz), '[]'::jsonb) from (
+    select jsonb_build_object('name', p.name, 'bild', p.bild, 'wert', t.wert, 'ich', coalesce(p.id = auth.uid(), false),
+             'platz', row_number() over (order by case when p_art like 'pk:%' or p_art = 'kampf:bossrush' then t.wert else -t.wert end, t.zeit)) as x,
+           row_number() over (order by case when p_art like 'pk:%' or p_art = 'kampf:bossrush' then t.wert else -t.wert end, t.zeit) as platz
+    from public.taxi_rekorde t join public.profile p on p.id = t.id
+    where t.art = p_art and p.sichtbar
+    order by platz limit 100) s
+$$;
+
+-- Überblick über alle Wertungen: Bester, Anzahl Teilnehmer, eigener Wert und Platz
+create or replace function public.taxi_uebersicht() returns jsonb
+language sql security definer set search_path = public stable as $$
+  with r as (
+    select t.art, t.id, t.wert, p.name,
+           row_number() over (partition by t.art order by case when t.art like 'pk:%' or t.art = 'kampf:bossrush' then t.wert else -t.wert end, t.zeit) as platz,
+           count(*) over (partition by t.art) as n
+    from public.taxi_rekorde t join public.profile p on p.id = t.id
+    where p.sichtbar)
+  select coalesce(jsonb_object_agg(a.art, jsonb_build_object('best', a.wert, 'name', a.name, 'n', a.n, 'mein', m.wert, 'platz', m.platz)), '{}'::jsonb)
+  from r a left join r m on m.art = a.art and m.id = auth.uid()
+  where a.platz = 1
+$$;
+
+revoke all on function public.taxi_rekorde_melden(jsonb), public.taxi_rangliste(text), public.taxi_uebersicht() from public;
+grant execute on function public.taxi_rekorde_melden(jsonb) to authenticated;
+grant execute on function public.taxi_rangliste(text), public.taxi_uebersicht() to anon, authenticated;

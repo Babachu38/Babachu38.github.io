@@ -367,3 +367,43 @@ body.parkour .vr-geld,body.parkour .vr-katzen,body.parkour #vrFahrt,body.parkour
 .pk-auswahl{max-height:86vh;overflow-y:auto}
 .pk-karte .pk-fae{display:inline-block;margin-top:2px;padding:1px 6px;border:2px solid #1b1430;background:#ffd23f;font:700 11px system-ui;color:#1b1430}
 .pk-karte.gimmick{box-shadow:4px 4px 0 var(--pkf),0 0 0 2px #ffd23f inset}
+/* Weltweite Bestenliste */
+.vr-bl-knopf{margin:8px 0 0}
+.bl-box{width:min(760px,97vw)!important;max-height:88vh;overflow-y:auto}
+.bl-tabs{margin:4px 0 10px}
+.bl-liste{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.bl-zeile{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border:3px solid var(--tinte);background:#fff;color:var(--tinte);text-align:left;cursor:pointer;box-shadow:3px 3px 0 var(--tinte);font-family:system-ui}
+.bl-zeile:hover,.bl-zeile.pad-fokus{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--pink)}
+.bl-zeile b{display:block;font-weight:900}
+.bl-zeile small{display:block;font-size:12px;color:#5d5470}
+.bl-name b{font:italic 900 15px system-ui}
+.bl-wr b{color:#b8860b;display:inline}
+.bl-du{text-align:right}
+.bl-platz{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:7px 10px;border:2px solid var(--tinte);background:#fff;font-family:system-ui}
+.bl-platz.ich{background:var(--gelb);font-weight:800}
+.bl-p{font:900 17px system-ui;text-align:center}
+.pk-welt{margin:6px 0;padding:6px 10px;border:2px dashed var(--tinte);background:#fff;font-size:14px}
+@media (max-width:560px){.bl-zeile{grid-template-columns:1fr 1fr}.bl-du{grid-column:1/-1;text-align:left}}
+.pk-karte .pk-fae.pk-extrem{background:#ff3d7f;color:#fff}
+/* Bossrush-Anzeige (oben in der Mitte) */
+.kh-br{position:fixed;top:12px;left:50%;transform:translateX(-50%) skewX(-8deg);z-index:6;display:flex;align-items:center;gap:12px;padding:6px 16px;background:var(--tinte);color:#fff;border:3px solid var(--gelb);border-radius:6px;box-shadow:4px 4px 0 rgba(0,0,0,.35);font:italic 900 15px/1 system-ui;pointer-events:none;white-space:nowrap}
+.kh-br[hidden]{display:none}
+.kh-br b{color:var(--gelb);letter-spacing:1px}.kh-br span{opacity:.9}.kh-br em{font:900 18px/1 ui-monospace,monospace;font-style:normal;color:#fff;min-width:64px;text-align:right}
+@media (max-width:720px){.kh-br{top:58px;font-size:12px;gap:8px;padding:4px 10px}.kh-br em{font-size:14px;min-width:50px}}
+/* Online: Namensschilder, Sprechblasen, Spielerliste */
+#onTags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.on-tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;translate:-50% -100%;transition:opacity .3s;will-change:transform}
+.on-tag b{font:800 12px/1 system-ui;color:#fff;background:rgba(20,16,30,.72);padding:3px 7px;border-radius:999px;border:1.5px solid rgba(255,210,63,.8);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.on-tag i{display:block;width:56px;height:5px;border-radius:3px;background:linear-gradient(90deg,#4ade80 var(--hp,100%),rgba(0,0,0,.5) var(--hp,100%));border:1px solid rgba(0,0,0,.6)}
+.on-blase{order:-1;font:700 13px/1.2 system-ui;background:#fff;color:#222;padding:5px 9px;border-radius:12px;box-shadow:2px 2px 0 rgba(0,0,0,.3);white-space:nowrap;animation:onPop .25s ease-out}
+.on-blase[hidden]{display:none}
+@keyframes onPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.on-liste{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 12px;max-width:70vw;font:600 12px/1.25 system-ui;color:#fff;text-shadow:1px 1px 0 #000,0 0 3px #000;pointer-events:none}
+.on-liste b{font-weight:800;color:var(--gelb)}
+.on-liste:empty,body.im-menue .on-liste,body.im-menue #onTags{display:none}
+.on-emotes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.on-emotes button{font-size:22px;width:46px;height:42px;border-radius:10px;border:2px solid var(--tinte);background:#fff;cursor:pointer}
+.on-emotes button:hover{background:var(--gelb)}
+.on-pliste{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow:auto}
+.on-pliste small{opacity:.75;text-align:center}
+body.touch .on-liste{bottom:calc(100px + env(safe-area-inset-bottom))}
