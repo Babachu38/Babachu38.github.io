@@ -317,6 +317,13 @@ function fSpielAnfrage(id, spiel, icon, text, info, annehmen, ablehnen, jaText =
   fHinweis(`${text}${info ? ` <small>(${esc(info)})</small>` : ""}`, [[jaText, () => fSAErledigen(a.key, true)], ["Ablehnen", () => fSAErledigen(a.key, false)]], 60000);
   fSAZeigen(true);
 }
+// Allgemeine Hinweise in der Glocke (z. B. „neue Folge“ aus dem Animanga-Tab) – bleiben einen Tag
+window.glockeHinweis = ({key, icon = "🔔", text, info = "", jaText = "Öffnen", annehmen = () => {}, dauer = 864e5, titel = "🔔 Hinweis"}) => {
+  const alt = fSA.findIndex(a => a.key === key); if (alt >= 0) fSA.splice(alt, 1);
+  const a = {key, von: null, spiel: "hinweis", icon, text: esc(text), info, jaText, zeit: Date.now(), annehmen, ablehnen: () => {}, dauer, titel};
+  fSA.unshift(a); if (fSA.length > 20) fSA.pop();
+  fSABenachrichtigen(a); fSAZeigen(true);
+};
 // ----- Benachrichtigungen: Ton, Browser-Mitteilung (wenn der Tab im Hintergrund ist) und blinkender Tab-Titel -----
 const fSAEinst = () => ({ton: true, push: false, ...lsGet("saEinst", {})});
 function fSATon() {
@@ -340,10 +347,10 @@ function fSABenachrichtigen(a) {
   if (e.ton) fSATon();
   fSATitelBlinken();
   // In der Desktop-App immer über das System melden (auch wenn das Fenster in der Taskleiste ist)
-  if (typeof IN_APP !== "undefined" && IN_APP) { appBenachrichtigen("🔔 Spieleanfrage", String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : "")); return; }
+  if (typeof IN_APP !== "undefined" && IN_APP) { appBenachrichtigen(a.titel || "🔔 Spieleanfrage", String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : "")); return; }
   if (e.push && document.hidden && "Notification" in window && Notification.permission === "granted") {
     try {
-      const n = new Notification("🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
+      const n = new Notification(a.titel || "🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
       n.onclick = () => { try { window.focus(); } catch {} fSAPanel(true); n.close(); };
       setTimeout(() => n.close(), F_SA_DAUER);
     } catch {}
@@ -367,7 +374,7 @@ function fSAErledigen(key, ja) {
   document.getElementById("saPanel")?.setAttribute("hidden", "");
   try { ja ? a.annehmen() : a.ablehnen(); } catch {}
 }
-function fSAAufraeumen() { const jetzt = Date.now(); for (let i = fSA.length - 1; i >= 0; i--) if (jetzt - fSA[i].zeit > F_SA_DAUER) fSA.splice(i, 1); }
+function fSAAufraeumen() { const jetzt = Date.now(); for (let i = fSA.length - 1; i >= 0; i--) if (jetzt - fSA[i].zeit > (fSA[i].dauer || F_SA_DAUER)) fSA.splice(i, 1); }
 function fSAZeigen(neu) {
   fSAAufraeumen();
   const n = fSA.length, glocke = document.getElementById("saGlocke"), zahl = document.getElementById("saZahl"), kachel = document.getElementById("saKachelZahl");
@@ -376,8 +383,10 @@ function fSAZeigen(neu) {
   if (glocke) { glocke.classList.toggle("hat", !!n); if (neu) { glocke.classList.remove("klingelt"); void glocke.offsetWidth; glocke.classList.add("klingelt"); } }
   const panel = document.getElementById("saPanel"); if (!panel || panel.hidden) return;
   const me = fStand();
-  panel.innerHTML = `<div class="sa-kopf"><b>🔔 Spieleanfragen</b><button type="button" class="sa-zu" aria-label="Schließen">×</button></div>
+  panel.innerHTML = `<div class="sa-kopf"><b>🔔 Anfragen & Hinweise</b><button type="button" class="sa-zu" aria-label="Schließen">×</button></div>
     ${n ? fSA.map(a => { const f = fFreund(a.von), rest = Math.max(0, Math.ceil((F_SA_DAUER - (Date.now() - a.zeit)) / 60000));
+      if (a.von == null) return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)}</small></div>
+        <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ausblenden</button></div></div>`;
       return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)} · ${fOnline(a.von) ? "online" : "offline"} · läuft in ${rest} Min. ab</small></div>
         <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ablehnen</button></div></div>`; }).join("")
       : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory, Poker oder Blackjack einladen, landen die Einladungen hier.</small></p>'}

@@ -477,12 +477,22 @@ function gTauschZeigen() {
 function gSetsZeigen() {
   const s = gStand();
   if (!g.sets.length) { g.inhalt.innerHTML = '<p class="info" style="text-align:center">Noch keine Sets vorhanden.</p>'; return; }
-  const liste = g.sets.map(set => {
+  const sf = g.setFilter ||= {art: "", status: "", suche: ""}, such = sf.suche.trim().toLowerCase();
+  const istOrig = set => set.karten.filter(k => k.quelle === "ORIG").length * 2 >= set.karten.length;   // überwiegend Original-Karten
+  const alle = g.sets.map(set => {
     const hat = set.karten.filter(k => s.karten[k.id]).length;
     const fertig = hat === set.karten.length, belohnt = !!s.sets[set.name];
-    return {set, hat, fertig, belohnt, abholbar: fertig && !belohnt, erledigt: fertig && belohnt};
-  }).sort((a, b) => (b.abholbar - a.abholbar) || (a.erledigt - b.erledigt) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
+    return {set, hat, fertig, belohnt, abholbar: fertig && !belohnt, erledigt: fertig && belohnt, orig: istOrig(set)};
+  });
+  const liste = alle.filter(x => (!sf.art || (sf.art === "orig") === x.orig)
+      && (!sf.status || (sf.status === "offen" ? !x.fertig : sf.status === "abholbar" ? x.abholbar : sf.status === "fertig" ? x.erledigt : sf.status === "fast" ? !x.fertig && x.hat / x.set.karten.length >= .75 : true))
+      && (!such || x.set.name.toLowerCase().includes(such) || x.set.karten.some(k => s.karten[k.id] && k.titel.toLowerCase().includes(such))))
+    .sort((a, b) => (b.abholbar - a.abholbar) || (a.erledigt - b.erledigt) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
   g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spielreihen erkennt die Seite selbst.</p>
+    <div class="g-filter g-set-filter"><input id="gsSuche" type="search" placeholder="Set oder Karte suchen …" value="${esc(sf.suche)}" aria-label="Sets durchsuchen">
+      <div class="g-set-art" role="group" aria-label="Art">${[["", `Alle (${alle.length})`], ["orig", `Originals (${alle.filter(x => x.orig).length})`], ["franchise", `Franchises (${alle.filter(x => !x.orig).length})`]].map(([v, n]) => `<button type="button" data-gs-art="${v}" class="${sf.art === v ? "an" : ""}" aria-pressed="${sf.art === v}">${n}</button>`).join("")}</div>
+      <select id="gsStatus" aria-label="Fortschritt"><option value="">Jeder Fortschritt</option><option value="offen"${sf.status === "offen" ? " selected" : ""}>Noch offen</option><option value="fast"${sf.status === "fast" ? " selected" : ""}>Fast fertig (ab 75 %)</option><option value="abholbar"${sf.status === "abholbar" ? " selected" : ""}>Belohnung abholbar</option><option value="fertig"${sf.status === "fertig" ? " selected" : ""}>Vervollständigt</option></select></div>
+    ${liste.length ? "" : '<p class="info" style="text-align:center">Keine Sets für diesen Filter.</p>'}
     <div class="g-sets">${liste.map(({set, hat, belohnt, abholbar, erledigt}, i) => `<section class="g-set${erledigt ? " abgeholt" : abholbar ? " fertig" : ""}">
       <div class="g-set-kopf"><div><h3>${esc(set.name)}</h3><small>${esc([set.text, set.eigen && !set.auto ? "eigenes Set" : ""].filter(Boolean).join(" · "))}</small></div>
         <div class="g-set-lohn">${erledigt ? "✓ Vervollständigt" : abholbar ? `<button type="button" data-set="${i}">+${set.belohnung} ✨ abholen</button>` : belohnt ? '<small class="g-set-schon">Belohnung schon erhalten</small>' : `+${set.belohnung} ✨`}</div></div>
@@ -490,6 +500,10 @@ function gSetsZeigen() {
       <div class="g-set-info">${hat}/${set.karten.length} Karten${belohnt && !erledigt ? " · neue Karten dazugekommen" : ""}</div>
       <div class="g-set-karten">${set.karten.map(k => `<span class="mini r-${k.r}${s.karten[k.id] ? "" : " fehlt"}" data-id="${esc(k.id)}" title="${esc(s.karten[k.id] ? k.titel : "Noch nicht gesammelt")}">${k.bild && s.karten[k.id] ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "?"}</span>`).join("")}</div>
     </section>`).join("")}</div>`;
+  const gs = document.getElementById("gsSuche");
+  gs.addEventListener("input", () => { sf.suche = gs.value; const pos = gs.selectionStart; gSetsZeigen(); const n = document.getElementById("gsSuche"); n.focus(); n.setSelectionRange(pos, pos); });
+  g.inhalt.querySelectorAll("[data-gs-art]").forEach(b => b.addEventListener("click", () => { sf.art = b.dataset.gsArt; gSetsZeigen(); }));
+  document.getElementById("gsStatus").addEventListener("change", e => { sf.status = e.target.value; gSetsZeigen(); });
   g.inhalt.querySelectorAll("button[data-set]").forEach(b => b.addEventListener("click", () => {
     const set = liste[+b.dataset.set].set, st = gStand();
     if (st.sets[set.name] || set.karten.some(k => !st.karten[k.id])) return;
@@ -902,7 +916,9 @@ function gOpferZeigen(ergebnis) {
   const neuUebrig = ziel ? g.karten.filter(k => opferErlaubt(k) && k.r === ziel && !s.karten[k.id]).length : 0;
   const moeglich = typ && anzahl && g.karten.some(k => opferErlaubt(k) && k.r === ziel);
   const bereit = moeglich && wahl.length === anzahl;
-  const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (ritual !== "aufstieg" || OPFER_AUF[k.r]) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
+  const art = g.opferArt || "";
+  const artOk = k => !art || (art === "doppelt" ? normal(s, k.id) >= 2 : art === "drei" ? normal(s, k.id) >= 3 : art === "orig" ? k.quelle === "ORIG" : art === "franchise" ? k.quelle !== "ORIG" : true);
+  const liste = g.karten.filter(k => opferErlaubt(k) && normal(s, k.id) > 0 && (!typ || k.r === typ) && (ritual !== "aufstieg" || OPFER_AUF[k.r]) && artOk(k) && (!g.opferSuche || k.titel.toLowerCase().includes(g.opferSuche.toLowerCase())))
     .sort((a, b) => R[a.r].i - R[b.r].i || normal(s, b.id) - normal(s, a.id) || a.titel.localeCompare(b.titel));
   const letzte = Object.entries(g.opferWahl).filter(([id, n]) => n >= normal(s, id)).map(([id]) => g.nachId[id].titel);
   const plaetze = Array.from({length: Math.max(anzahl, wahl.length, 5)}, (_, i) => wahl[i]
@@ -924,9 +940,10 @@ function gOpferZeigen(ergebnis) {
     <section>
       <div class="g-filter" style="margin:0 0 8px">
         <select id="goTyp" aria-label="Seltenheit"${wahl.length ? " disabled" : ""}><option value="">Alle Seltenheiten</option>${SELTENHEIT.filter(([k]) => ritual !== "aufstieg" || OPFER_AUF[k]).map(([k, n]) => `<option value="${k}"${typ === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+        <select id="goArt" aria-label="Welche Karten zeigen"><option value="">Alle Karten</option><option value="doppelt"${art === "doppelt" ? " selected" : ""}>Nur doppelte (2× und mehr)</option><option value="drei"${art === "drei" ? " selected" : ""}>Nur 3× und mehr</option><option value="orig"${art === "orig" ? " selected" : ""}>Nur Originals</option><option value="franchise"${art === "franchise" ? " selected" : ""}>Nur Franchises</option></select>
         <input id="goSuche" placeholder="Karte suchen …" value="${esc(g.opferSuche || "")}" aria-label="Karte suchen">
       </div>
-      <p class="info-text" style="margin:0 0 6px">Karte antippen = auf den Altar legen. Doppelte stehen oben. Shiny-Karten und die Katze können nicht geopfert werden.</p>
+      <p class="info-text" style="margin:0 0 6px">Karte antippen = auf den Altar legen. Doppelte stehen oben${art ? ` · ${liste.length} ${liste.length === 1 ? "Karte" : "Karten"}` : ""}. Shiny-Karten und die Katze können nicht geopfert werden.</p>
       <div class="g-tausch-karten" id="goKarten" style="max-height:460px">${liste.map(k => { const rest = normal(s, k.id) - (g.opferWahl[k.id] || 0);
         return `<button type="button" data-id="${esc(k.id)}" ${rest <= 0 || (anzahl && wahl.length >= anzahl) ? "disabled" : ""} aria-label="${esc(k.titel)} opfern (${rest}× übrig)"><span class="gk-klein">${karteHTML(k, {anzahl: rest})}</span></button>`; }).join("")
         || '<p class="info">Keine passenden Karten.</p>'}</div>
@@ -949,6 +966,7 @@ function gOpferZeigen(ergebnis) {
     gOpferZeigen();
   });
   document.getElementById("goTyp").addEventListener("change", e => { g.opferFilter = e.target.value; gOpferZeigen(); });
+  document.getElementById("goArt").addEventListener("change", e => { g.opferArt = e.target.value; gOpferZeigen(); });
   const suche = document.getElementById("goSuche");
   suche.addEventListener("input", () => { g.opferSuche = suche.value; const pos = suche.selectionStart; gOpferZeigen(); const n = document.getElementById("goSuche"); n.focus(); n.setSelectionRange(pos, pos); });
   document.getElementById("goOpfern").addEventListener("click", () => opfern(ritual, typ));

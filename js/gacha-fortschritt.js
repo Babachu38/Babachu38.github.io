@@ -31,7 +31,7 @@ const SKILL_BAEUME = [
   {id: "katze", n: "Katze", i: "🐟", c: "#ffb36b", text: "Katze füttern", knoten: [
     {id: "gourmet", n: "Feinschmeckerin", i: "🍽", max: 5, kosten: [{s: 200}, {s: 400}, {s: 800}, {s: 1600}, {s: 3200}], wert: [0, .05, .1, .15, .2, .25],
       text: v => v ? `+${fpct(v)} Sternenstaub für jede verfütterte Karte` : "Mehr Sternenstaub für jede verfütterte Karte"},
-    {id: "magen", n: "Großer Magen", i: "🫃", max: 3, braucht: ["gourmet", 2], kosten: [{s: 600}, {s: 1500}, {s: 3000}], wert: [250, 280, 310, 340],
+    {id: "magen", n: "Großer Magen", i: "🫃", max: 3, braucht: ["gourmet", 2], kosten: [{s: 600}, {s: 1500}, {s: 3000}], wert: [1000, 1100, 1200, 1300],
       text: v => `Die Katze frisst bis zu ${v} ✨ pro Tag`},
     {id: "muellliebe", n: "Müll-Liebhaberin", i: "🗑", max: 1, braucht: ["gourmet", 1], kosten: [{s: 800}], wert: [6, 10],
       text: v => `Müll-Rares sind ${v} ✨ wert (statt 6)`},

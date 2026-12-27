@@ -46,6 +46,17 @@ function kontoLaden() {
   });
   return ko.laden;
 }
+// Supabase Edge Function aufrufen (mit dem Login des Nutzers) – z. B. „mal“ für die MyAnimeList-Verbindung
+window.kontoAngemeldet = () => kontoAktiv() && !!ko.user;
+window.kontoFunktion = async (name, body) => {
+  if (!kontoAktiv()) throw new Error("kein_konto");
+  const c = await kontoLaden();
+  const {data: sitz} = await c.auth.getSession();
+  if (!sitz?.session) throw new Error("nicht_angemeldet");
+  const {data, error} = await c.functions.invoke(name, {body});
+  if (error) { let m = error.message || "fehler"; try { const j = await error.context?.json?.(); if (j?.fehler) m = j.fehler; } catch {} throw new Error(m); }
+  return data;
+};
 async function kontoRpc(fn, args = {}) {
   const c = await kontoLaden();
   const {data, error} = await c.rpc(fn, args);
