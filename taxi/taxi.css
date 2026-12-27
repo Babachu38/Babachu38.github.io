@@ -128,7 +128,10 @@ body.touch .vr-fae small{font-size:10px}
 /* Große Karte der Freien Fahrt */
 body.frei .vr-karte{cursor:pointer;pointer-events:auto}
 .vr-gk{max-width:min(940px,96vw);width:100%}
-.vr-gk-feld{position:relative;width:min(100%,calc((100vh - 230px) * 1.02));margin:10px auto;border:4px solid #141018;border-radius:14px;overflow:hidden;cursor:crosshair;box-shadow:6px 6px 0 #141018;background:#3d5a35}
+.vr-gk-rahmen{position:relative;height:min(66vh,calc(100vh - 235px));min-height:220px;margin:10px 0;border:4px solid #141018;border-radius:14px;overflow:auto;background:#2f4a2c;box-shadow:6px 6px 0 #141018;overscroll-behavior:contain;scrollbar-width:thin}
+.vr-gk-feld{position:relative;margin:0 auto;cursor:grab;background:#3d5a35}.vr-gk-feld:active{cursor:grabbing}
+.vr-gk-zoom{position:absolute;right:26px;bottom:86px;display:flex;flex-direction:column;gap:6px;z-index:4}.vr-gk-zoom button{width:38px;height:38px;border:2px solid #141018;border-radius:10px;background:#fff6d8;color:#141018;font:800 20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:2px 2px 0 #141018}.vr-gk-zoom button:hover{background:#ffd23f}
+.vr-gk{position:relative}
 .vr-gk-feld img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
 .vr-gk-ort{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;border:2px solid #141018;border-radius:999px;background:#fff6d8;color:#141018;font:700 11px/1.1 system-ui,sans-serif;cursor:pointer;box-shadow:2px 2px 0 #141018;white-space:nowrap;z-index:1}
 .vr-gk-ort i{font-style:normal;font-size:15px}

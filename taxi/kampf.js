@@ -1570,7 +1570,7 @@ K.nachTeleport = () => { if (!K.aktiv) return; for (const e of [...G.liste]) geg
 K.starten = (opt = {}) => {
   hudBauen(); figurAnlegen(); K.aktiv = true; Object.assign(daten, lsGet(SPEICHER, {}));
   Object.assign(BR, {an: !!opt.bossrush, runde: 0, t: 0, pause: 4.5, fertig: false});
-  if (BR.an) { const [mx, mz] = W.orte["Marktplatz"], p = strassenPunkt(mx, mz); if (p) { Object.assign(vr.auto, autoNeu(p.x, p.z, p.th)); vr.kamPos = null; vr.kamTh = null; } }
+  if (BR.an) { const [mx, mz] = W.orte["Marktplatz"], p = strassenPunkt(mx, mz, true); if (p) { Object.assign(vr.auto, autoNeu(p.x, p.z, p.th)); vr.kamPos = null; vr.kamTh = null; } }
   S.hpMax = maxLeben(); S.hp = S.hpMax; S.heat = 0; S.stil = "kater"; S.objekt = null; S.griff = null;
   for (const e of [...G.liste]) gegnerWeg(e); G.kampf = false; G.boss = null; G.begegnungT = 25;
   const a = vr.auto, rx = Math.cos(a.th), rz = -Math.sin(a.th); zuFussSetzen(a.x - rx * 2.2, a.z - rz * 2.2, a.th);

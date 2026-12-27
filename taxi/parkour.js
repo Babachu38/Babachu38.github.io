@@ -311,7 +311,7 @@ LEVEL.push(
       .schiene(56, {vor: 10, w: -1.2, dy: 2}).sprung(30, -3, "G", {b: 8}).bogen(-1.4, 30, {b: 8, brech: true}).gerade(10, {b: 8, brech: true}).sprung(28, -1, "S", {b: 8})
       .bogen(1, 34, {b: 8, dy: 5}).gerade(10, {dy: 3, b: 8}).sprung(52, -6, "D", {b: 8}).bogen(-1.2, 30, {b: 7}).gerade(10, {b: 7}).luecke(6, -1.5, 0)
       .pendel(28, {amp: 7, w: 1.3, b: 8}).luecke(6, -1.5, 0).gerade(14, {b: 18}).bogen(1.5, 32, {b: 8}).gerade(22, {b: 8}).sprung(34, -2, "S", {b: 12, len: 30}).ziel()),
-  NL({id: "sturmfront", name: "Sturmfront", ort: "Wassersilo", schwer: 5, zeiten: [29, 38, 53], farbe: ["#0d1b2a", "#e0e1dd", "#00b4d8"],
+  NL({id: "sturmfront", name: "Sturmfront", ort: "Blaue Brücke", schwer: 5, zeiten: [29, 38, 53], farbe: ["#0d1b2a", "#e0e1dd", "#00b4d8"],
     text: "Gebogene Surf-Rampe, Querverkehr, Bröselplatten und eine Schienenkurve – nacheinander, ohne Pause.",
     tipp: "Nach der Surf-Rampe kommt sofort der Querverkehr. Dahinter bröckelt der Weg."},
     k => k.gerade(40, {b: 12}).gerade(10, {dy: 2, b: 12}).surf(140, {w: -.35}).sprung(8, -7, 0, {v: 48, b: 14}).cp().bogen(1, 36).gerade(12)

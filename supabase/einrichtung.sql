@@ -432,17 +432,3 @@ $$;
 revoke all on function public.taxi_rekorde_melden(jsonb), public.taxi_rangliste(text), public.taxi_uebersicht() from public;
 grant execute on function public.taxi_rekorde_melden(jsonb) to authenticated;
 grant execute on function public.taxi_rangliste(text), public.taxi_uebersicht() to anon, authenticated;
-
--- ===== MyAnimeList-Verbindung (Animanga-Tab) =====
--- Die MAL-Zugangsschlüssel liegen nur hier und sind nur für die Edge Function „mal“ (Service-Rolle) lesbar.
--- Keine Policies → angemeldete Nutzer und Gäste können die Tabelle weder lesen noch schreiben.
-create table if not exists public.mal_konten (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  access_token text not null,
-  refresh_token text not null,
-  laeuft_ab timestamptz not null,
-  mal_name text not null default '',
-  aktualisiert timestamptz not null default now()
-);
-alter table public.mal_konten enable row level security;
-revoke all on table public.mal_konten from anon, authenticated;

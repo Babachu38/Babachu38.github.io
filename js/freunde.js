@@ -161,7 +161,7 @@ function fMeinProfil() {
   return {name: fName(), karten: Object.keys(s.karten).filter(id => s.karten[id] > 0).length, gesamt: g.karten?.length || 0,
     shiny: Object.values(s.shiny || {}).reduce((a, n) => a + n, 0), vitrine: (s.vitrine || []).slice(0, 6), top: typeof mtLaden === "function" ? mtLaden() : null, spiele: typeof rlMeineDaten === "function" ? rlMeineDaten() : null, erfolge: typeof erfolgeFrei === "function" ? erfolgeFrei() : [], siege: sp.siege || 0, niederlagen: sp.niederlagen || 0, sets: Object.keys(s.sets || {}).length,
     raum: s.raum ? {a: {...(s.raum.aktiv || {})}, p: (s.raum.poster || []).slice(0, 3), d: (s.raum.deko || []).slice(0, 12)} : null,
-    bilder: fProfilBilder(s), manga: typeof mangaProfil === "function" ? mangaProfil() : null, anime: typeof animeProfil === "function" ? animeProfil() : null};
+    bilder: fProfilBilder(s)};
 }
 // Bilder der Karten, die im Zimmer hängen (Poster + Vitrine) – damit das Zimmer-Wallpaper ohne die Kartendaten auskommt
 function fProfilBilder(s) {
@@ -187,7 +187,7 @@ function fProfilPruefen(p) {
     top: typeof mtPruefen === "function" && p.top ? mtPruefen(p.top) : null,
     spiele: typeof rlPruefen === "function" && p.spiele ? rlPruefen(p.spiele) : null,
     erfolge: (Array.isArray(p.erfolge) ? p.erfolge : []).filter(id => typeof ERFOLGE !== "undefined" && ERFOLGE.some(x => x.id === id)).slice(0, 100),
-    raum: fRaumPruefen(p.raum), manga: typeof mangaPruefen === "function" ? mangaPruefen(p.manga) : null, anime: typeof animePruefen === "function" ? animePruefen(p.anime) : null};
+    raum: fRaumPruefen(p.raum)};
 }
 
 // ----- Live-Tausch -----
@@ -317,13 +317,6 @@ function fSpielAnfrage(id, spiel, icon, text, info, annehmen, ablehnen, jaText =
   fHinweis(`${text}${info ? ` <small>(${esc(info)})</small>` : ""}`, [[jaText, () => fSAErledigen(a.key, true)], ["Ablehnen", () => fSAErledigen(a.key, false)]], 60000);
   fSAZeigen(true);
 }
-// Allgemeine Hinweise in der Glocke (z. B. „neue Folge“ aus dem Animanga-Tab) – bleiben einen Tag
-window.glockeHinweis = ({key, icon = "🔔", text, info = "", jaText = "Öffnen", annehmen = () => {}, dauer = 864e5, titel = "🔔 Hinweis"}) => {
-  const alt = fSA.findIndex(a => a.key === key); if (alt >= 0) fSA.splice(alt, 1);
-  const a = {key, von: null, spiel: "hinweis", icon, text: esc(text), info, jaText, zeit: Date.now(), annehmen, ablehnen: () => {}, dauer, titel};
-  fSA.unshift(a); if (fSA.length > 20) fSA.pop();
-  fSABenachrichtigen(a); fSAZeigen(true);
-};
 // ----- Benachrichtigungen: Ton, Browser-Mitteilung (wenn der Tab im Hintergrund ist) und blinkender Tab-Titel -----
 const fSAEinst = () => ({ton: true, push: false, ...lsGet("saEinst", {})});
 function fSATon() {
@@ -347,10 +340,10 @@ function fSABenachrichtigen(a) {
   if (e.ton) fSATon();
   fSATitelBlinken();
   // In der Desktop-App immer über das System melden (auch wenn das Fenster in der Taskleiste ist)
-  if (typeof IN_APP !== "undefined" && IN_APP) { appBenachrichtigen(a.titel || "🔔 Spieleanfrage", String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : "")); return; }
+  if (typeof IN_APP !== "undefined" && IN_APP) { appBenachrichtigen("🔔 Spieleanfrage", String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : "")); return; }
   if (e.push && document.hidden && "Notification" in window && Notification.permission === "granted") {
     try {
-      const n = new Notification(a.titel || "🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
+      const n = new Notification("🔔 Spieleanfrage", {body: String(a.text).replace(/<[^>]*>/g, "") + (a.info ? ` (${a.info})` : ""), tag: "sa-" + a.key, icon: document.querySelector("link[rel~=icon]")?.href || undefined});
       n.onclick = () => { try { window.focus(); } catch {} fSAPanel(true); n.close(); };
       setTimeout(() => n.close(), F_SA_DAUER);
     } catch {}
@@ -374,7 +367,7 @@ function fSAErledigen(key, ja) {
   document.getElementById("saPanel")?.setAttribute("hidden", "");
   try { ja ? a.annehmen() : a.ablehnen(); } catch {}
 }
-function fSAAufraeumen() { const jetzt = Date.now(); for (let i = fSA.length - 1; i >= 0; i--) if (jetzt - fSA[i].zeit > (fSA[i].dauer || F_SA_DAUER)) fSA.splice(i, 1); }
+function fSAAufraeumen() { const jetzt = Date.now(); for (let i = fSA.length - 1; i >= 0; i--) if (jetzt - fSA[i].zeit > F_SA_DAUER) fSA.splice(i, 1); }
 function fSAZeigen(neu) {
   fSAAufraeumen();
   const n = fSA.length, glocke = document.getElementById("saGlocke"), zahl = document.getElementById("saZahl"), kachel = document.getElementById("saKachelZahl");
@@ -383,10 +376,8 @@ function fSAZeigen(neu) {
   if (glocke) { glocke.classList.toggle("hat", !!n); if (neu) { glocke.classList.remove("klingelt"); void glocke.offsetWidth; glocke.classList.add("klingelt"); } }
   const panel = document.getElementById("saPanel"); if (!panel || panel.hidden) return;
   const me = fStand();
-  panel.innerHTML = `<div class="sa-kopf"><b>🔔 Anfragen & Hinweise</b><button type="button" class="sa-zu" aria-label="Schließen">×</button></div>
+  panel.innerHTML = `<div class="sa-kopf"><b>🔔 Spieleanfragen</b><button type="button" class="sa-zu" aria-label="Schließen">×</button></div>
     ${n ? fSA.map(a => { const f = fFreund(a.von), rest = Math.max(0, Math.ceil((F_SA_DAUER - (Date.now() - a.zeit)) / 60000));
-      if (a.von == null) return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)}</small></div>
-        <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ausblenden</button></div></div>`;
       return `<div class="sa-eintrag"><span class="sa-icon">${a.icon}</span><div class="sa-text"><b>${a.text}</b><small>${a.info ? esc(a.info) + " · " : ""}${fVorZeit(a.zeit)} · ${fOnline(a.von) ? "online" : "offline"} · läuft in ${rest} Min. ab</small></div>
         <div class="sa-knoepfe"><button type="button" data-sa-ja="${a.key}">${esc(a.jaText)}</button><button type="button" class="grau" data-sa-nein="${a.key}">Ablehnen</button></div></div>`; }).join("")
       : '<p class="sa-leer">Keine offenen Spieleanfragen.<br><small>Wenn dich Freunde zu Duell, Schach, Song-Quiz, Memory, Poker oder Blackjack einladen, landen die Einladungen hier.</small></p>'}
@@ -583,7 +574,6 @@ function gFreundeZeigen() {
       ${p ? `<div class="f-werte"><div><b>${p.karten}</b><small>von ${p.gesamt || g.karten.length} Karten</small></div><div><b>${p.shiny}</b><small>Shinys</small></div><div><b>${p.sets}</b><small>Sets fertig</small></div><div><b>${p.siege} : ${p.niederlagen}</b><small>Duelle (S : N)</small></div></div>
         <h4>Vitrine</h4>${p.vitrine.filter(e => g.nachId[e.id]).length ? `<div class="reihe f-vitrine">${p.vitrine.filter(e => g.nachId[e.id]).map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
         <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : `<p class="info-text">${esc(f.name)} hat noch keine Top 4 eingetragen.</p>`}
-        ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(p.manga, p.anime) : ""}
         ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(p.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(p.erfolge, false)}` : ""}
         ${!fOnline(f.id) && f.zuletzt ? `<p class="info-text">Stand vom ${new Date(f.zuletzt).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})} – ${esc(f.name)} ist gerade offline.</p>` : ""}`
       : `<p class="info-text">${fOnline(f.id) ? "Lädt …" : `${esc(f.name)} ist offline – das Profil erscheint, sobald ihr beide online seid.`}</p>`}
@@ -812,9 +802,8 @@ function gProfilZeigen() {
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" id="pfVitrine">Vitrine bearbeiten</button></div>
     <h4>Meine Top 4</h4>${typeof mtHat === "function" && mtHat(p.top) ? mtHTML(p.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
     <div class="g-knoepfe" style="justify-content:flex-start"><button type="button" class="grau" data-mt-bearbeiten>Top 4 bearbeiten</button></div>
-    ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(p.manga, p.anime) || `<h4>🎌 Animanga</h4><p class="info-text">Noch nichts im Regal. <button type="button" class="pb-link" data-haupt-tab="manga">Zum Animanga-Tab</button></p>` : ""}
     ${typeof erfolgeHTML === "function" ? (erfolgePruefen(), `<h4>Erfolge <small>${erfolgeFrei().length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(erfolgeFrei(), true)}`) : ""}
-    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Manga- und Anime-Regal (mit Last read/watched), Erfolge und Sammlungsstand.</p></div>`;
+    <p class="info-text">Deine Freunde sehen Profilbild, Name, Vitrine, Top 4, Erfolge und Sammlungsstand.</p></div>`;
   const bildAuf = () => { fn.bildEditor = {b: pbPruefen(me.bild), suche: ""}; gProfilZeigen(); };
   document.getElementById("pfBild").addEventListener("click", bildAuf); document.getElementById("pfBild2").addEventListener("click", bildAuf);
   document.getElementById("pfName").addEventListener("change", e => {

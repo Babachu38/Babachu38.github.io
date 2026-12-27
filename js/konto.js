@@ -46,17 +46,6 @@ function kontoLaden() {
   });
   return ko.laden;
 }
-// Supabase Edge Function aufrufen (mit dem Login des Nutzers) – z. B. „mal“ für die MyAnimeList-Verbindung
-window.kontoAngemeldet = () => kontoAktiv() && !!ko.user;
-window.kontoFunktion = async (name, body) => {
-  if (!kontoAktiv()) throw new Error("kein_konto");
-  const c = await kontoLaden();
-  const {data: sitz} = await c.auth.getSession();
-  if (!sitz?.session) throw new Error("nicht_angemeldet");
-  const {data, error} = await c.functions.invoke(name, {body});
-  if (error) { let m = error.message || "fehler"; try { const j = await error.context?.json?.(); if (j?.fehler) m = j.fehler; } catch {} throw new Error(m); }
-  return data;
-};
 async function kontoRpc(fn, args = {}) {
   const c = await kontoLaden();
   const {data, error} = await c.rpc(fn, args);
@@ -333,7 +322,6 @@ async function kontoSpielerZeigen() {
     <div class="f-werte">${kontoElo(p.wertungen, "schach")}${kontoElo(p.wertungen, "duell")}<div><b>${d.karten || 0}</b><small>von ${d.gesamt || g.karten.length} Karten</small></div><div><b>${d.shiny || 0}</b><small>Shinys</small></div><div><b>${d.sets || 0}</b><small>Sets fertig</small></div></div>
     <h4>Vitrine</h4>${vitrine.length ? `<div class="reihe f-vitrine">${vitrine.map(e => karteHTML(g.nachId[e.id], {shiny: e.shiny})).join("")}</div>` : '<p class="info-text">Noch nichts ausgestellt.</p>'}
     <h4>Top 4</h4>${typeof mtHat === "function" && mtHat(d.top) ? mtHTML(d.top) : '<p class="info-text">Noch keine Top 4 eingetragen.</p>'}
-    ${typeof animangaProfilHTML === "function" ? animangaProfilHTML(d.manga, d.anime) : ""}
     ${typeof erfolgeHTML === "function" ? `<h4>Erfolge <small>${(d.erfolge || []).length}/${ERFOLGE.length}</small></h4>${erfolgeHTML(d.erfolge || [], false)}` : ""}
     <p class="info-text">Dabei seit ${new Date(p.seit).toLocaleDateString("de-DE")} · Elo zählt nur Live-Partien, die beide Spieler bestätigt haben. Karten und Erfolge meldet der Spieler selbst.</p>
     <div class="g-knoepfe">${knopf}<button type="button" id="ksZimmer">🏠 Zimmer besuchen</button><button type="button" class="grau" id="ksLink">Link kopieren</button></div><p class="info-text" id="ksAus"></p></div>`;
