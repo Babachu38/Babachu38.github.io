@@ -1418,6 +1418,7 @@ K.kamera = dt => {
   const ib = vr.intro;   // Kamerafahrt vom Rundflug herunter
   if (ib) { ib.t += dt; const g = Math.min(1, ib.t / 1.8), h = sstep(0, .8, g), hy = sstep(.3, 1, g); cx = lerp(ib.x, cx, h); cz = lerp(ib.z, cz, h); cy = lerp(ib.y, cy, hy);
     k.position.set(cx, cy, cz); k.lookAt(lerp(ib.lx, K.blick.x, sstep(0, .75, g)), lerp(ib.ly, K.blick.y, sstep(0, .75, g)), lerp(ib.lz, K.blick.z, sstep(0, .75, g))); k.fov = lerp(ib.fov, 60, h); k.updateProjectionMatrix(); if (g >= 1) vr.intro = null; return; }
+  if (TUNNEL.innen) { [cx, cy, cz] = tunnelKamera([cx, cy, cz]); K.kp.set(cx, cy, cz); }
   k.position.set(cx, cy, cz); k.lookAt(K.blick); k.fov = lerp(k.fov, (K.heat ? 50 : G.kampf ? 62 : 58) - fovKick + (S.sprint && Math.hypot(S.vx, S.vz) > 8 ? 9 : 0), Math.min(1, (K.kick ? 9 : 4) * dt)); k.updateProjectionMatrix();
 };
 

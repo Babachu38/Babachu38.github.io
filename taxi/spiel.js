@@ -46,8 +46,7 @@ function weltLesen(j, boden) {
   // Ufermauer der Neckarfront: oben ein schmaler Uferweg (zählt wie ein Brückendeck als Boden)
   W.kaiY = 5; W.decks.push({w: 10.4, k: 10, p: W.kai.map(([x, z], i) => { const [nx, nz] = kaiNormal(i); return [x - nx * 4.9, z - nz * 4.9]; }), y: W.kai.map(() => W.kaiY)});
   segmenteBauen();
-  // Schlossbergtunnel als Verbindung für das Navi (gemalt wird er nicht)
-  for (const [n, s] of W.tunnel) { const e = q => { let b = null, bd = 20; for (const st of W.strassen) if (st.k <= 2) for (const p of [st.p[0], st.p[st.p.length - 1]]) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; b = p; } } return b; }, a = e(n), c = e(s); if (a && c) W.strassen.push({k: 0, w: 8.2, p: [a, c], d: 1, t: 1}); }
+  tunnelLesen();
 }
 const kaiNormal = i => { const K = W.kai, a = K[Math.max(0, i - 1)], b = K[Math.min(K.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };   // zeigt zum Wasser
 // Geländehöhe (bilinear), ohne Brücken
@@ -68,8 +67,41 @@ function deckBei(x, z) {
   }
   return best;
 }
-// Bodenhöhe: Gelände oder Brücke. Mit y (eigene Höhe) zählt eine Brücke nur, wenn man nicht unter ihr durchfährt.
+// ---------- Tunnel: echte Röhren unter dem Gelände ----------
+// innen = der Tunnel, in dem Auto/Katze (oder ihre Kamera) gerade steckt: dann zählt dort auch ohne Höhenangabe der Tunnelboden
+const TUNNEL = {liste: [], innen: null};
+function tunnelLesen() {
+  TUNNEL.liste = W.tunnel.map(t => {
+    const [ax, az] = t.a, [bx, bz] = t.b, L = Math.hypot(bx - ax, bz - az), q = {...t, ax, az, bx, bz, L, dx: (bx - ax) / L, dz: (bz - az) / L, hw: t.w / 2};
+    // Verbindung für das Navi (wird nicht auf den Boden gemalt)
+    const e = (p, k) => { let b = null, bd = 20; for (const st of W.strassen) if (st.k <= k && !st.t) for (const r of [st.p[0], st.p[st.p.length - 1]]) { const d = Math.hypot(r[0] - p[0], r[1] - p[1]); if (d < bd) { bd = d; b = r; } } return b; };
+    const rad = t.art === "rad", a = e(t.a, rad ? 9 : 2), c = e(t.b, rad ? 9 : 2);
+    if (a && c) { const s = {k: rad ? 3 : 0, w: t.w - .6, p: [a, c], d: 1, t: 1}; if (rad) s.z = 1; q.seg = {ax: a[0], az: a[1], bx: c[0], bz: c[1], L: Math.hypot(c[0] - a[0], c[1] - a[1]), s: W.strassen.length, i: 0, w: s.w, k: s.k, z: s.z}; q.seg.dx = (q.seg.bx - q.seg.ax) / q.seg.L; q.seg.dz = (q.seg.bz - q.seg.az) / q.seg.L; W.strassen.push(s); }
+    return q;
+  });
+}
+const tunnelU = (t, x, z) => (x - t.ax) * t.dx + (z - t.az) * t.dz, tunnelV = (t, x, z) => (z - t.az) * t.dx - (x - t.ax) * t.dz, tunnelY = (t, u) => t.ya + (t.yb - t.ya) * kl(u / t.L, 0, 1);
+// Tunnelboden an dieser Stelle (oder null); y = eigene Höhe
+function tunnelBoden(x, z, y) {
+  for (const t of TUNNEL.liste) {
+    const u = tunnelU(t, x, z); if (u < 0 || u > t.L || Math.abs(tunnelV(t, x, z)) > t.hw + .3) continue;
+    const f = tunnelY(t, u); if (y === 1e9 ? TUNNEL.innen === t : y < f + t.h - .4 && y > f - 6) return f;
+  }
+  return null;
+}
+function tunnelMerken(x, y, z) {   // einmal pro Bild für die Spielfigur; bleibt noch 14 m hinter dem Ausgang stehen, solange die Kamera drin ist
+  for (const t of TUNNEL.liste) { const u = tunnelU(t, x, z), r = TUNNEL.innen === t ? 14 : 1; if (u > -r && u < t.L + r && Math.abs(tunnelV(t, x, z)) < t.hw + r * .3 && y < tunnelY(t, u) + t.h) return TUNNEL.innen = t; }
+  return TUNNEL.innen = null;
+}
+function tunnelKamera(p) {   // Kamera in der Röhre halten (p = Vector3 oder [x, y, z])
+  const t = TUNNEL.innen; if (!t) return p; const arr = Array.isArray(p); let [x, y, z] = arr ? p : [p.x, p.y, p.z];
+  const u = tunnelU(t, x, z), aus = Math.max(0, -u, u - t.L); if (aus > 9) return p;
+  const f = tunnelY(t, u), v = tunnelV(t, x, z), m = t.hw - .55 + aus * .5, c = kl(v, -m, m); x += (c - v) * -t.dz; z += (c - v) * t.dx; y = kl(y, f + .5, f + t.h - .4 + aus * .3);
+  if (arr) return [x, y, z]; p.set(x, y, z); return p;
+}
+// Bodenhöhe: Gelände, Brücke oder Tunnel. Mit y (eigene Höhe) zählt eine Brücke nur, wenn man nicht unter ihr durchfährt.
 function gelaende(x, z, y = 1e9) {
+  const t = tunnelBoden(x, z, y); if (t != null) return t;
   const h = gelaendeRoh(x, z), d = deckBei(x, z);
   return d != null && d > h && y > d - 2 ? d : h;
 }
@@ -440,8 +472,9 @@ const FARBEN = {
     ["#c9ced2", "#b3bcc2", "#d8dadb", "#a9b2b8", "#cfc4b2"],                                                   // halle
     ["#e9e4d8", "#d9d3c6", "#efe9dc", "#c9c5bc"],                                                               // garage
     ["#d8c49c", "#cbb68c", "#e6dcc4"],                                                                          // kirche
-    ["#f6d98a", "#f3c9a4", "#cfe3cf", "#f1b9a6", "#f8edd2", "#e9a878", "#f2e2b4", "#d9c6de", "#fbf3e2"]],       // Neckarfront
-  dach: [["#a8442f", "#8e3a2a", "#b5543a", "#9b4a30"], ["#a8452f", "#7d3a2f", "#6a5a56", "#9b5a3a", "#a35238", "#8c4433"], ["#8e3d30", "#74433a", "#7a3a2e", "#9a4a36"], ["#6a6d75"], ["#6a6d75"], ["#6a6d75"], ["#8a3f30", "#5d636e"], ["#7a8088", "#a35238"], ["#6f7780", "#7e858c"], ["#8f5a45", "#6f7378"], ["#8e3a2a", "#4f5868"], ["#9c4630", "#8a3c2b", "#a9543a"]]
+    ["#f6d98a", "#f3c9a4", "#cfe3cf", "#f1b9a6", "#f8edd2", "#e9a878", "#f2e2b4", "#d9c6de", "#fbf3e2"],       // Neckarfront
+    ["#c3bdae", "#bdb7a9"], ["#b3aea2"], ["#c9c5bb"], ["#c4ccd0"], ["#2c3a35"], ["#d6dade"]],   // Galerie-Hochhaus, Betonmasse, Lamellen, UB, Mensa, Streifen
+  dach: [["#a8442f", "#8e3a2a", "#b5543a", "#9b4a30"], ["#a8452f", "#7d3a2f", "#6a5a56", "#9b5a3a", "#a35238", "#8c4433"], ["#8e3d30", "#74433a", "#7a3a2e", "#9a4a36"], ["#6a6d75"], ["#6a6d75"], ["#6a6d75"], ["#8a3f30", "#5d636e"], ["#7a8088", "#a35238"], ["#6f7780", "#7e858c"], ["#8f5a45", "#6f7378"], ["#8e3a2a", "#4f5868"], ["#9c4630", "#8a3c2b", "#a9543a"], ["#6a6d75"], ["#6a6d75"], ["#6a6d75"], ["#6a6d75"], ["#4a5250"], ["#6a6d75"]]
 };
 
 // ---------- Boden: Bodenart-Bild + Straßenmaske ----------
@@ -464,9 +497,10 @@ function bodenMaterial(maske, rechteck, marken) {
   mat.customProgramCacheKey = () => "boden";
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, BODEN.uni, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ; varying float vSteil;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWeltXZ = (modelMatrix * vec4(position, 1.)).xz; vSteil = 1. - normal.y;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ; varying float vSteil; uniform sampler2D tMaske, tLand, tAsph, tPfl, tGeh, tGras, tMakro; uniform vec4 uMaske, uLand; uniform float uMarken;\nfloat kante(float v) { float e = clamp(fwidth(v) * .9, .04, .5); return smoothstep(.5 - e, .5 + e, v); }")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ; varying float vSteil; varying float vWeltY;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWeltXZ = (modelMatrix * vec4(position, 1.)).xz; vWeltY = (modelMatrix * vec4(position, 1.)).y; vSteil = 1. - normal.y;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vWeltXZ; varying float vSteil; varying float vWeltY; uniform vec4 uTunA[3]; uniform vec4 uTunB[3]; uniform float uTunH[3]; uniform sampler2D tMaske, tLand, tAsph, tPfl, tGeh, tGras, tMakro; uniform vec4 uMaske, uLand; uniform float uMarken;\nfloat kante(float v) { float e = clamp(fwidth(v) * .9, .04, .5); return smoothstep(.5 - e, .5 + e, v); }")
       .replace("#include <color_fragment>", `#include <color_fragment>
+        for (int i = 0; i < 3; i++) { vec2 r = vWeltXZ - uTunA[i].xy; float tu = dot(r, uTunA[i].zw); if (tu > 0. && tu < uTunB[i].x && abs(dot(r, vec2(-uTunA[i].w, uTunA[i].z))) < uTunB[i].w) { float tf = mix(uTunB[i].y, uTunB[i].z, tu / uTunB[i].x); if (vWeltY > tf - .6 && vWeltY < tf + uTunH[i]) discard; } }   // hier verläuft eine Tunnelröhre
         vec2 wackel = vec2(texture2D(tMakro, vWeltXZ / 19.).r, texture2D(tMakro, vWeltXZ / 19. + .43).r) - .5;   // Ränder der Flächen leicht unregelmäßig
         vec4 land = texture2D(tLand, (vWeltXZ + wackel * 3.2 - uLand.xy) / uLand.zw);
         float gr = texture2D(tGras, vWeltXZ / 3.2).r, gr2 = texture2D(tGras, vWeltXZ / 1.1 + .37).r, mak = texture2D(tMakro, vWeltXZ / 70.).r, mak2 = texture2D(tMakro, vWeltXZ / 23. + .5).r;
@@ -500,7 +534,7 @@ function bodenVorbereiten() {
   const n = LAND.b * LAND.h, d = new Uint8Array(n * 4), tab = LAND.farben.map((f, i) => [...f, Math.round((LAND.gras[i] || 0) * 255)]);
   for (let i = 0; i < n; i++) { const f = tab[LAND.idx[i]] || tab[0], o = i * 4; d[o] = f[0]; d[o + 1] = f[1]; d[o + 2] = f[2]; d[o + 3] = f[3]; }
   const land = new T.DataTexture(d, LAND.b, LAND.h, T.RGBAFormat); land.colorSpace = T.SRGBColorSpace; land.generateMipmaps = true; land.minFilter = T.LinearMipmapLinearFilter; land.magFilter = T.LinearFilter; land.anisotropy = 4; land.needsUpdate = true; land.onUpdate = () => { land.source.data.data = null; land.onUpdate = null; };
-  BODEN.uni = {tLand: {value: land}, uLand: {value: new T.Vector4(LAND.x0, LAND.z0, LAND.b * LAND.px, LAND.h * LAND.px)}, tAsph: {value: asph}, tPfl: {value: pfl}, tGeh: {value: geh}, tGras: {value: gras}, tMakro: {value: makro}};
+  BODEN.uni = {tLand: {value: land}, uLand: {value: new T.Vector4(LAND.x0, LAND.z0, LAND.b * LAND.px, LAND.h * LAND.px)}, tAsph: {value: asph}, tPfl: {value: pfl}, tGeh: {value: geh}, tGras: {value: gras}, tMakro: {value: makro}, uTunA: {value: TUNNEL.liste.map(t => new T.Vector4(t.ax, t.az, t.dx, t.dz))}, uTunB: {value: TUNNEL.liste.map(t => new T.Vector4(t.L, t.ya, t.yb, t.hw + .25))}, uTunH: {value: TUNNEL.liste.map(t => t.h + .2)}};
   // Gepflasterte Plätze der Altstadt (Bodenart 1) als kleines Bild für die Masken
   { let a0 = LAND.b, a1 = 0, b0 = LAND.h, b1 = 0; for (let k = 0; k < LAND.h; k++) for (let i = 0; i < LAND.b; i++) if (LAND.idx[k * LAND.b + i] === 1) { if (i < a0) a0 = i; if (i > a1) a1 = i; if (k < b0) b0 = k; if (k > b1) b1 = k; }
     const q = document.createElement("canvas"); q.width = Math.max(1, a1 - a0 + 1); q.height = Math.max(1, b1 - b0 + 1); const g = q.getContext("2d"), im = g.createImageData(q.width, q.height); for (let k = 0; k < q.height; k++) for (let i = 0; i < q.width; i++) { const o = (k * q.width + i) * 4; im.data[o + 1] = 255; im.data[o + 3] = LAND.idx[(k + b0) * LAND.b + i + a0] === 1 ? 255 : 0; } g.putImageData(im, 0, 0);
@@ -736,6 +770,7 @@ function gelaenderFrei(d, x, z, y, fuss) {
   const l = SEG.gs.get(zk(Math.floor(x / SEG.zelle), Math.floor(z / SEG.zelle))) || [];
   return l.some(i => { const q = SEG.strasse[i]; if (W.strassen[q.s].d || q.z || q.k > 3) return false; const u = kl((x - q.ax) * q.dx + (z - q.az) * q.dz, 0, q.L); return Math.hypot(x - q.ax - q.dx * u, z - q.az - q.dz * u) < q.w / 2 + .5; });
 }
+const strasseQuer = (x, z) => (SEG.gs.get(zk(Math.floor(x / SEG.zelle), Math.floor(z / SEG.zelle))) || []).some(i => { const q = SEG.strasse[i]; if (W.strassen[q.s].d || q.z || q.k > 3) return false; const u = kl((x - q.ax) * q.dx + (z - q.az) * q.dz, 0, q.L); return Math.hypot(x - q.ax - q.dx * u, z - q.az - q.dz * u) < q.w / 2 + .9; });
 // ---------- Brücken: Fahrbahnplatte, Gehwege, Geländer; Steinbogenbrücken über den Neckar ----------
 function brueckenBauen(szene, welt, kachel) {
   const seite = (d, off) => d.p.map(([x, z], i) => { const [px, pz] = d.p[Math.max(0, i - 1)], [qx, qz] = d.p[Math.min(d.p.length - 1, i + 1)], l = Math.hypot(qx - px, qz - pz) || 1; return [x - (qz - pz) / l * off, z + (qx - px) / l * off, d.y[i]]; });
@@ -757,7 +792,10 @@ function brueckenBauen(szene, welt, kachel) {
     for (const S of [A, B]) {
       const vz = S === A ? 1 : -1, offen = [];
       for (let i = 0; i < S.length - 1; i++) {
-        const [ax, az, ay] = S[i], [bx, bz, by] = S[i + 1], l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax), rz = Math.atan2(by - ay, l), mx = (ax + bx) / 2, mz = (az + bz) / 2, my = (ay + by) / 2; if (l < .3) continue;
+        let [ax, az, ay] = S[i], [bx, bz, by] = S[i + 1];
+        { const l0 = Math.hypot(bx - ax, bz - az), kurz = Math.min(4.2, l0 * .6);   // Brückenkopf an einer Kreuzung: Geländer endet vor der Querstraße
+          if (i === 0 && strasseQuer(ax, az)) { const u = kurz / l0; ax = lerp(ax, bx, u); az = lerp(az, bz, u); ay = lerp(ay, by, u); } if (i === S.length - 2 && strasseQuer(bx, bz)) { const u = 1 - kurz / l0; bx = lerp(ax, bx, u); bz = lerp(az, bz, u); by = lerp(ay, by, u); } }
+        const l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax), rz = Math.atan2(by - ay, l), mx = (ax + bx) / 2, mz = (az + bz) / 2, my = (ay + by) / 2; if (l < .3) continue;
         { const px = mx - (bz - az) / l * vz * .2, pz = mz + (bx - ax) / l * vz * .2; if (gelaenderFrei(d, px, pz, my, fuss)) { offen.push(i); continue; } }
         { bau.teil(new T.BoxGeometry(l + .05, .09, .09), "#5f6a70", mx, my + gh, mz, ry, 0, rz, false).teil(new T.BoxGeometry(l + .05, .06, .06), "#5f6a70", mx, my + gh * .5, mz, ry, 0, rz, false); const n = Math.max(1, Math.round(l / 2)); for (let k = 0; k < n; k++) { const u = (k + .5) / n; bau.box(.08, gh, .08, "#5f6a70", lerp(ax, bx, u), lerp(ay, by, u) + gh / 2, lerp(az, bz, u), ry, false); } }
         kollBox(mx, mz, l / 2 + .1, .22, ry, my - dick, my + gh + .1);
@@ -886,6 +924,31 @@ function haeuserBauen(szene, welt, kachel) {
             }
             bank = false;
           }
+          vec3 glasF = vec3(-1.); float lichtAb = .82, bLo = 0., bHi = 0., bSt = 1., bDeck = .8;   // b…: Fensterband für die Ferne
+          if (t >= 12 && t <= 17) {
+            rahmen = bank = kreuz = platte = fenster = false; float rand = step(abs(u), br * .5 - .12);
+            if (t == 12) {   // umlaufende Galerien (Platten und Geländer sind echte Teile), dahinter dunkle Paneele
+              float by = mod(y, 3.6), fr = abs(mod(u, 1.5) - .75), pan = hsh(vec2(floor(u / 1.5), floor(y / 3.6)) + (seiteX ? 7. : 0.)); bSt = 3.6; bLo = .5; bHi = 3.3; bDeck = .95;
+              fenster = rand > .5 && y > .1 && by > .5 && by < 3.3 && y < oben - .25; if (fenster && fr > .7) { fenster = false; farbe = vec3(.52, .54, .56); } else if (fenster && by < 1.25) { fenster = false; farbe = vec3(.27, .3, .35); } else if (fenster && pan > .82) glasF = vec3(.4, .43, .45); else glasF = vec3(.13, .17, .23) + pan * .06; lichtAb = .93; }
+            else if (t == 13) {   // Sichtbeton über einem verglasten Erdgeschoss
+              bSt = 60.; bLo = .3; bHi = 3.4; float fr = abs(mod(u, 2.4) - 1.2); fenster = rand > .5 && y > .25 && y < 3.4; if (fenster && fr > 1.1) { fenster = false; farbe = vec3(.16, .17, .19); }
+              else if (!fenster && y > 3.4) { float br2 = fract(u / .24); farbe = wand * (.93 + .07 * step(.12, br2)) * (.9 + .1 * hsh(vec2(floor(u / .24), 3.))) * (1. - .22 * smoothstep(oben - 2.4, oben, y) * hsh(vec2(floor(u / .7), 5.))); if (abs(y - 6.) < .05) farbe *= .8; if (y > 6.6 && y < 7.7 && mod(u, 14.) > 5.) { fenster = true; } } }
+            else if (t == 14) {   // Raster aus schrägen Betonlamellen vor dunklem Glas
+              float by = mod(y, 4.), et = floor(y / 4.), q = u / .95, tr = 1.; bSt = 4.; bLo = .2; bHi = 3.8; bDeck = .62;
+              for (int i = -1; i <= 1; i++) { float kq = floor(q) + float(i), sch = (hsh(vec2(kq, et) + (seiteX ? 7. : 0.)) - .5) * .34; tr = min(tr, abs(q - kq - .5 - sch * (by - 2.) * .95)); }
+              if (by < .22 || by > 3.8 || y > oben - .5 || rand < .5) farbe = wand; else if (tr < .15) farbe = wand * .97; else { fenster = true; glasF = vec3(.1, .14, .18); } lichtAb = .9; }
+            else if (t == 15) {   // Universitätsbibliothek: silberne Brüstungen, dunkle Sonnenschutz-Lamellen, grüne Wand im Erdgeschoss
+              float by = mod(y, 3.9), fr = abs(mod(u, 1.6) - .8); bSt = 3.9; bLo = 1.25; bHi = 3.8; bDeck = .85;
+              if (y < 3.7) { fenster = y > .2 && fr < .74 && rand > .5; if (!seiteX && vNo.z < 0. && u > br * .5 - 17. && y > .1) { fenster = false; farbe = vec3(.5, .72, .16); } else if (!fenster) farbe = vec3(.2, .22, .25); }
+              else if (by < 1.25) farbe = by < .08 || by > 1.17 ? vec3(.93) : fr > .74 ? vec3(.9) : vec3(.66, .73, .78); else farbe = by > 3.75 ? vec3(.9) : fract(by / .17) < .5 ? vec3(.24, .26, .29) : vec3(.42, .45, .48); }
+            else if (t == 16) {   // Mensa Wilhelmstraße: dunkle Kupferbänder, petrolfarbene Profile, große Scheiben
+              vec3 pet = vec3(.05, .42, .47); float fr = abs(mod(u, 3.2) - 1.6); bSt = 60.; bLo = 5.3; bHi = 9.; bDeck = .9;
+              if (y < .7) farbe = pet; else if (y < 3.4 || y > 5.3 && y < 9.) { fenster = fr < 1.5 && rand > .5 && abs(y - 6.7) > .06; if (!fenster) farbe = pet; glasF = vec3(.42, .56, .66); }
+              else if (y > 9. && y < 9.7) farbe = fract(y / .18) < .55 ? vec3(.93) : vec3(.5); else farbe = wand * (.85 + .15 * step(.14, fract(y / .42))) * (.92 + .16 * hsh(vec2(floor(u / 6.4), floor(y / .42)))); lichtAb = .95; }
+            else {   // senkrechte Streifen aus hellen und dunklen Paneelen
+              float by = mod(y, 3.8), sp = floor(u / .8), hs2 = hsh(vec2(sp, floor(y / 3.8)) + (seiteX ? 7. : 0.)); bSt = 3.8; bLo = .4; bHi = 3.5; bDeck = .55;
+              if (by < .3) farbe = vec3(.86); else if (hs2 > .5) { fenster = by > .5; glasF = vec3(.16, .2, .27); } else farbe = hs2 > .25 ? vec3(.88, .9, .92) : vec3(.33, .37, .43); }
+          }
           if (t == 8) { fenster = y > oben - 2.2 && y < oben - 1.2 && abs(fu) < 1.1 && ki >= 0. && ki < nW; rahmen = false; bank = false; kreuz = false; }
           if (t == 2 && kf < .5 && y > .3 && y < 3.2 && ki >= 0. && ki < nW && abs(fu) < 1.15) { fenster = true; rahmen = false; kreuz = abs(fu) < .05; }   // Schaufenster
           if (t == 0) {   // Fachwerk: Balken
@@ -896,7 +959,7 @@ function haeuserBauen(szene, welt, kachel) {
           float saatQ = floor(vSaat * 512. + .5) / 512.;
           bool laden = (t == 11 || (t == 1 || t == 0) && fract(saatQ * 13.7) > .5) && zelle && fy < fh && abs(fu) > fb * .5 + .14 && abs(fu) < fb * .5 + .14 + fb * .42;
           // Haustür: Mitte der Vorderseite, im Erdgeschoss statt des Fensters
-          bool tuer = (t == 0 || t == 1 || t == 7 || t == 11) && !seiteX && vNo.z > .5 && abs(u - s0 - floor(nW * .5) * abst) < .6 && y > -.1 && y < 2.2;
+          bool tuer = (t == 0 || t == 1 || t == 7 || t == 11) && !seiteX && vNo.z > .5 && abs(u - s0 - floor(nW * .5) * abst) < .6 && y > -.1 && y < 2.2 && bodenQ < 2.2;   // nicht über einem hohen Sockel schweben lassen
           if (tuer) { fenster = false; rahmen = false; bank = false; laden = false; }
           if (t == 9) {   // Garage: Schwingtor an der kurzen Seite, sonst glatte Wand
             fenster = rahmen = bank = kreuz = laden = tuer = false; float nG = max(1., floor(br / 3.)), gb = br / nG, gu = mod(u + br * .5, gb) - gb * .5;
@@ -909,13 +972,17 @@ function haeuserBauen(szene, welt, kachel) {
           if (y < -.12 && t != 9) { vec2 st = vec2(u / 1.1 + .5 * mod(floor(y / .5), 2.), y / .5); float fu2 = step(.07, fract(st.x)) * step(.1, fract(st.y)); farbe = mix(vec3(.55, .5, .42), vec3(.74, .68, .57) * (.92 + .14 * hsh(floor(st))), fu2); fenster = false; }
           if (fenster) {
             float h = hsh(vec2(ki, kf) + (seiteX ? 7. : 0.) + (vNo.x + vNo.z > 0. ? 3. : 0.));
-            farbe = h > .82 ? vec3(1., .86, .5) : vec3(.15, .24, .36) + h * .08 + (fy / fh) * .06;
-            if (h > .82) lichtAn = vec3(.55, .42, .2);
+            farbe = h > lichtAb ? vec3(1., .86, .5) : (glasF.x >= 0. ? glasF : vec3(.15, .24, .36)) + h * .08 + (glasF.x >= 0. ? 0. : (fy / fh) * .06);
+            if (h > lichtAb) lichtAn = vec3(.55, .42, .2);
             if (kreuz) farbe = rahmenF;
           }
-          // in der Ferne: Details weich ausblenden statt flimmern
-          float px = fwidth(u) + fwidth(y), fern = smoothstep(.18, .45, px);
-          diffuseColor.rgb = mix(farbe, mix(wand, vec3(.2, .27, .36), t == 4 ? .55 : (t == 3 || t == 5) ? .4 : .22), fern);
+          // in der Ferne: Fenster zu Bändern zusammenfassen, erst ganz weit weg zu einer Fläche (nicht flimmern, aber auch nie eine kahle graue Kiste)
+          float pu = fwidth(u), pv = fwidth(y), fern = smoothstep(.2, .55, max(pu, pv) * 1.5), weitF = smoothstep(.55, 1.5, pv), yb;
+          if (t < 12) { bSt = stock; bLo = unten; bHi = unten + fh; bDeck = fb / abst; if (t == 3) { bSt = 2.9; bLo = .95; bHi = 2.45; bDeck = .8; } else if (t == 4) { bSt = 3.6; bLo = .55; bHi = 3.05; bDeck = .92; } else if (t == 5) { bSt = 3.6; bLo = 1.1; bHi = 2.6; bDeck = .85; } }
+          yb = t < 12 && t != 3 && t != 4 && t != 5 ? y - unten - floor((y - unten) / bSt) * bSt + unten : mod(y, bSt);
+          float w2 = max(pv, .04), bandF = (smoothstep(bLo - w2, bLo + w2, yb) - smoothstep(bHi - w2, bHi + w2, yb)) * step(.3, y) * step(y, oben - .3) * bDeck, mittel = clamp((bHi - bLo) / bSt, 0., 1.) * bDeck; if (t == 8 || t == 9 || t == 10) { bandF = 0.; mittel = .1; }
+          if (bSt > 50.) mittel = .45;
+          diffuseColor.rgb = mix(farbe, mix(wand, glasF.x >= 0. && t >= 12 ? glasF : vec3(.2, .27, .36), mix(bandF, mittel, weitF)), fern);
           lichtAn *= 1. - fern * .6;
         }`)
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += lichtAn;");
@@ -927,14 +994,14 @@ function haeuserBauen(szene, welt, kachel) {
     const key = kachelKey(x, z); let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push(hs);
     const extra = {wand, dach: 0, haus: typ};
     if (dd === 1) { extra.dach = dh; } else if (dd === 2) { extra.dach = dh; extra.fx = Math.max(.2, b / 2 - t / 2 * .9); } else if (dd === 3) extra.wand = wand + dh * .85; else if (dd === 4) { extra.art = 4; extra.ph = dh; } else if (dd === 5) { extra.art = 5; extra.ph = dh; }
-    kollBox(x, z, b / 2, t / 2, -a, durch ? y0 - .2 : y0 - 5, wand + dh, extra);
+    kollBox(x, z, b / 2, t / 2, -a, durch ? y0 - .2 : y0 - 1.5, wand + dh, extra);
   }
   const o = new T.Object3D(), schB = new Bau(); schB.box(.75, 2.4, .75, "#8a4a38", 0, 1.2, 0).box(.95, .22, .95, "#5b3a30", 0, 2.4, 0);
   const schGeo = schB.geometrie(), schMat = toon("#ffffff", {vertexColors: true}), detMat = MAT.detail ??= new T.MeshToonMaterial({color: "#ffffff", vertexColors: true, gradientMap: stufen(), side: T.DoubleSide});
   for (const [key, l] of proKachel) {
     const m = new T.InstancedMesh(geo, hausMat, l.length), km = new T.InstancedMesh(kgeo, konturMat(.05), l.length), aTyp = new Float32Array(l.length), aSaat = new Float32Array(l.length), aBoden = new Float32Array(l.length), D = new DachNetz(), sch = [], technik = new Bau(); let tn = 0;
     l.forEach((hs, i) => {
-      const {x, z, b, t, h, a, typ, y0, hang, dd, dh, fi, s, wand, durch} = hs, tief = durch ? .1 : 1, hoch = wand - y0 + tief, pal = FARBEN.wand[typ], wf = farbe(fi >= 0 ? W.farben[fi] : pal[Math.floor(s * pal.length) % pal.length]), dp = FARBEN.dach[typ], df = farbe(dp[Math.floor(s * 97) % dp.length]);
+      const {x, z, b, t, h, a, typ, y0, hang, dd, dh, fi, s, wand, durch} = hs, tief = durch ? .1 : 1, hoch = wand - y0 + tief, pal = FARBEN.wand[typ], sb = fract1(Math.sin(Math.round(wand * 10) * 1.713 + typ + fi * .37) * 437.5), wf = farbe(fi >= 0 ? W.farben[fi] : pal[Math.floor(sb * pal.length) % pal.length]), dp = FARBEN.dach[typ], df = farbe(typ === 6 && W.besonders.Bonatzbau && Math.hypot(x - W.besonders.Bonatzbau[0], z - W.besonders.Bonatzbau[1]) < 40 ? "#b0452e" : dp[Math.floor(sb * 97) % dp.length]);   // sb: gleich für alle Teile eines Hauses (gleiche Traufhöhe) → eine Wand- und Dachfarbe
       o.position.set(x, y0 - tief, z); o.rotation.set(0, -a, 0); o.scale.set(b, hoch, t); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, wf);
       aTyp[i] = typ; aSaat[i] = s; aBoden[i] = hang + .3 + tief;
       if (dd) dachBauen(D, hs, wand, wf, df);
@@ -943,6 +1010,7 @@ function haeuserBauen(szene, welt, kachel) {
         for (const [p, q] of [[[-X, -Z], [X, -Z]], [[X, -Z], [X, Z]], [[X, Z], [-X, Z]], [[-X, Z], [-X, -Z]]]) D.flaeche([[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], ah, q[1]], [p[0], ah, p[1]]], r, {innen: [0, 0, 0]});
         if (b * t > 220 && typ !== 9) { const cx = (s - .5) * b * .4, cz = (fract1(s * 7) - .5) * t * .3, c = Math.cos(a), sn = Math.sin(a), tb = Math.min(7, b * .25), tt = Math.min(5, t * .3), th = typ === 3 ? 3 : 2.2; technik.box(tb, th, tt, "#aab0b4", x + cx * c - cz * sn, wand + th / 2, z + cx * sn + cz * c, -a); if (b > 24) technik.box(3, 1.2, 2, "#8f969b", x - cx * c - cz * sn, wand + .6, z - cx * sn + cz * c, -a); tn++; }
       }
+      if (typ === 12) { galerien(technik, hs, wf, hs.fi >= 0); tn++; } else if (typ === 3 && wand - y0 - hang > 24) { balkone(technik, hs, s); tn++; }
       if (dd === 1 && s > .3 && b > 5 && t / 2 - Math.max(t * .2, 1.75) > .7 && typ !== 9 && typ !== 10 && typ !== 8) {   // Schornstein auf der Dachschräge – mit Abstand zum First (dort wird gegrindet)
         const lz = Math.max(t * .2, 1.75) * (s > .65 ? 1 : -1), lx = b * (s - .5) * .6, c = Math.cos(a), sn = Math.sin(a); sch.push([x + lx * c - lz * sn, wand + dh * (1 - Math.abs(lz) / (t / 2)) - .6, z + lx * sn + lz * c, -a]);
       }
@@ -955,6 +1023,23 @@ function haeuserBauen(szene, welt, kachel) {
   }
 }
 const fract1 = v => v - Math.floor(v);
+// Umlaufende Galerien mit Brüstung (Hochhäuser der Morgenstelle, Kliniken Schnarrenberg) und Zickzack-Treppen an der Stirnseite
+function galerien(B, {x, z, b, t, a, y0, hang, wand}, wf, klinik) {
+  const u0 = y0 + hang + .3, n = Math.round((wand - u0) / 3.6), c = Math.cos(a), sn = Math.sin(a), hell = "#" + wf.clone().lerp(new T.Color("#ffffff"), .18).getHexString(), rand = klinik ? .9 : 1.25, br = klinik ? 1.15 : .55, setz = (w, h, d, f, lx, y, lz, k = false, rx = 0) => rx ? B.teil(new T.BoxGeometry(w, h, d), f, x + lx * c - lz * sn, y, z + lx * sn + lz * c, -a, rx, 0, k) : B.box(w, h, d, f, x + lx * c - lz * sn, y, z + lx * sn + lz * c, -a, k);
+  for (let k = 1; k <= n; k++) {
+    const y = u0 + k * 3.6; setz(b + 2 * rand, br, t + 2 * rand, hell, 0, y - .1 + (klinik ? .3 : 0), 0);
+    if (k < n && !klinik) for (const s of [-1, 1]) { setz(b + 2 * rand, .2, .12, "#e6e2d8", 0, y + .95, s * (t / 2 + rand - .08)); setz(.12, .2, t + 2 * rand, "#e6e2d8", s * (b / 2 + rand - .08), y + .95, 0); }
+  }
+  if (!klinik && n >= 6) { const w = Math.atan2(3.6, 5.4), l = Math.hypot(3.6, 5.4) + .5; for (let k = 1; k < n - 1; k++) for (const s of [1]) setz(1.3, .95, l, hell, s * (b / 2 + rand + .65), u0 + (k + .5) * 3.6 + .45, 0, false, w); }
+}
+// Balkonbänder an beiden Langseiten der Wohnhochhäuser
+function balkone(B, {x, z, b, t, a, y0, hang, wand}, s) {
+  const u0 = y0 + hang + .3, n = Math.floor((wand - u0 - 1.2) / 2.9), c = Math.cos(a), sn = Math.sin(a), blau = b * t > 500 || wand - u0 > 56, setz = (w, h, d, f, lx, y, lz) => B.box(w, h, d, f, x + lx * c - lz * sn, y, z + lx * sn + lz * c, -a, false), L = b - 1.6, F = Math.max(1, Math.round(L / 6.5));
+  for (let k = 1; k <= n; k++) for (const sd of [-1, 1]) {
+    const y = u0 + k * 2.9; for (let i = 0; i < F; i++) { const lx = (i - (F - 1) / 2) * L / F, vor = .62 + (i % 2) * .22; setz(L / F - .12, .95, vor * 2, blau ? "#8d97ad" : "#efece4", lx, y + .3, sd * t / 2); if (blau) setz(L / F - .1, .17, vor * 2 + .06, (k * 3 + (i >> 1) * 2 + (sd > 0 ? 1 : 0)) % 4 < 2 ? "#3d7fe8" : "#b05a84", lx, y + .86, sd * t / 2); }
+  }
+  if (!blau) for (const sd of [-1, 1]) setz(.5, wand - u0 - 1, Math.min(3, t * .3), s < .35 ? "#2f7a57" : s < .7 ? "#b5382f" : "#3b6fb5", sd * (b / 2 + .1), (wand + u0) / 2, 0);   // farbiger Treppenhaus-Streifen
+}
 
 // ---------- Bäume ----------
 function baeumeBauen(szene, welt, kachel) {
@@ -967,7 +1052,7 @@ function baeumeBauen(szene, welt, kachel) {
   }
   const proKachel = new Map();
   for (let i = 0; i < W.baeume.length; i += 4) {
-    const x = W.baeume[i], z = W.baeume[i + 1]; { const n = naechsteStrasse(x, z); if (n.rand < (n.s && n.s.z ? -.2 : .75)) continue; }
+    const x = W.baeume[i], z = W.baeume[i + 1]; { const n = naechsteStrasse(x, z); if (n.rand < (n.s && n.s.z ? -.2 : .75)) continue; if (TUNNEL.liste.some(t => { const u = tunnelU(t, x, z), v = Math.abs(tunnelV(t, x, z)); return u > -26 && u < t.L + 26 && v < t.hw + 2.4 && gelaendeRoh(x, z) < tunnelY(t, u) + t.h + 4; })) continue; }   // nicht vor und direkt über den Tunnelportalen
     const s = W.baeume[i + 2], typ = W.baeume[i + 3], key = kachelKey(x, z) + "|" + typ, y = gelaendeRoh(x, z);
     let l = proKachel.get(key); if (!l) proKachel.set(key, l = []); l.push([x, z, s, y, kollKreis(x, z, .5 * s, y - 3, y + 7.5 * s, {krone: {y: y + 4.6 * s, r: 2.8 * s}})]);
   }
@@ -983,17 +1068,37 @@ function baeumeBauen(szene, welt, kachel) {
   }
 }
 
-// ---------- Schlossbergtunnel: Portale; wer hineinfährt, kommt auf der anderen Seite wieder heraus ----------
+// ---------- Tunnel: Röhre mit Lampen, gekachelten Wänden und Portalen (man fährt wirklich hindurch) ----------
 function tunnelBauen(szene, welt, kachel) {
-  welt.tunnel = [];
-  for (const [n, s] of W.tunnel) {
-    const l = Math.hypot(s[0] - n[0], s[1] - n[1]), dx = (s[0] - n[0]) / l, dz = (s[1] - n[1]) / l;
-    for (const [q, vx, vz, ziel] of [[n, dx, dz, s], [s, -dx, -dz, n]]) {   // vx/vz zeigt in den Berg hinein
-      const y = gelaende(q[0], q[1]), b = new Bau(), ry = Math.atan2(-vx, -vz);   // lokal -z = in den Berg
-      b.box(1.2, 7, 5, "#bdb6a6", -5.6, 3.5, -1).box(1.2, 7, 5, "#bdb6a6", 5.6, 3.5, -1).box(12.4, 1.6, 5, "#c9c2b2", 0, 7.2, -1).box(13.4, .5, .8, "#8f897c", 0, 8.2, 1.4).box(10, 6.6, .3, "#14161c", 0, 3.3, -2.2, 0, false).box(3.4, .8, .15, "#2456a6", 0, 7.2, 1.55, 0, false).box(9, .12, .2, "#ffe9a8", 0, 6, -2, 0, false);
-      const m = b.mesh(.06); m.position.set(q[0], y, q[1]); m.rotation.y = ry; kachel(kachelKey(...q)).add(m);
-      for (const sd of [-1, 1]) kollBox(q[0] + Math.cos(ry) * 5.6 * sd, q[1] - Math.sin(ry) * 5.6 * sd, .6, 2.5, ry, y - 2, y + 8);
-      welt.tunnel.push({x: q[0], z: q[1], vx, vz, zx: ziel[0], zz: ziel[1], L: l});
+  const innenMat = new T.MeshBasicMaterial({vertexColors: true}), hell = (h, f) => "#" + new T.Color(h).multiplyScalar(f).getHexString();
+  for (const t of TUNNEL.liste) {
+    const rad = t.art === "rad", {L, hw, h} = t, neig = Math.atan2(t.yb - t.ya, L), ry = Math.atan2(-t.dx, -t.dz), b = new Bau(), n = Math.round(L / 4), l = L / n, lampe = rad ? 2 : 3;
+    const wand = rad ? "#efe7d6" : "#d9d5ca", sockel = rad ? "#3f8f8a" : "#7f868e", bunt = ["#ff8f6b", "#ffd166", "#6fc3df", "#8bd17c", "#c79be8", "#ff9ec4"];
+    for (let i = 0; i < n; i++) {   // lokal: -z = in Fahrtrichtung a → b
+      const z = -(i + .5) * l, li = i % lampe === 0 ? 1 : .8, streif = (y, hh, f) => { for (const s of [-1, 1]) b.box(.4, hh, l, hell(f, li), s * (hw + .2), y, z, 0, false); };
+      b.box(2 * hw + .8, .3, l, hell(rad ? "#77736c" : "#565a63", .8 + li * .2), 0, -.13, z, 0, false);
+      streif(.55, 1.1, sockel); streif(1.1 + (h - 1.1) / 2, h - 1.1, wand); b.box(2 * hw + .8, .4, l, hell(rad ? "#cfc7b4" : "#a9a69d", li), 0, h + .2, z, 0, false);
+      for (const s of [-1, 1]) { b.box(.05, .1, l, "#ffffff", s * (hw - .02), 1.12, z, 0, false); if (!rad) b.box(.5, .16, l, "#b9b4a8", s * (hw - .25), .08, z, 0, false); }
+      if (rad && i % 2 === 1) for (const s of [-1, 1]) { const f = bunt[(i * 7 + (s > 0 ? 3 : 0)) % 6], g = bunt[(i * 5 + (s > 0 ? 1 : 4)) % 6]; b.box(.05, 1.1 + (i % 3) * .2, 1.7, f, s * (hw - .02), 2.15, z - .7, 0, false).box(.07, .7, .7, g, s * (hw - .02), 2.0 + (i % 4) * .12, z + .8, 0, false); }   // bunte Bilder an den Wänden
+      if (i % lampe === 0) { if (rad) b.box(.34, .1, 1.7, "#fffbe8", 0, h - .06, z, 0, false); else for (const s of [-1, 1]) b.box(.4, .12, 2.6, "#fff3cf", s * hw * .5, h - .07, z, 0, false); }
+      if (i % 2 === 0) b.box(rad ? .1 : .16, .02, rad ? 1.4 : 2.2, "#f3efe2", 0, .03, z, 0, false);
+      if (!rad && i % 12 === 6) b.box(.08, .5, .9, "#1f9d55", hw - .04, 2.4, z, 0, false).box(.1, .22, .5, "#ffffff", hw - .05, 2.4, z, 0, false);   // Notausgang-Schild
+    }
+    const m = new T.Mesh(b.geometrie(), innenMat); m.position.set(t.ax, t.ya, t.az); m.rotation.order = "YXZ"; m.rotation.set(neig, ry, 0); szene.add(m);
+    for (let u = 0; u < L; u += 12) { const e = Math.min(12, L - u) / 2, um = u + e, f = tunnelY(t, um); for (const s of [-1, 1]) kollBox(t.ax + t.dx * um - t.dz * s * (hw + .35), t.az + t.dz * um + t.dx * s * (hw + .35), .35, e + .05, ry, f - 3, f + h); }
+    for (const [x, z, y, dr] of [[t.ax, t.az, t.ya, ry + Math.PI], [t.bx, t.bz, t.yb, ry]]) {   // Portale: lokal +z zeigt in den Berg, Vorderseite bei -z
+      const p = new Bau(), st = rad ? "#d6c7a3" : "#bdb6a6", d2 = rad ? "#b9a77f" : "#8f897c", sb = rad ? 1.5 : 1.6, H = h + (rad ? 1.5 : 1.7), fl = rad ? 5.2 : 1;   // fl = Länge der Flügelmauern
+      for (const s of [-1, 1]) { p.box(sb, H + 2, 1.3, st, s * (hw + sb / 2), H / 2 - 1, .3); p.box(.9, h * .62 + 1.4, fl, st, s * (hw + sb + .1), h * .31 - 1.1, .2 - fl / 2); p.box(1.05, .22, fl + .2, d2, s * (hw + sb + .1), h * .62 - .3, .2 - fl / 2, 0, false); }
+      p.box(2 * hw + .1, H - h, 1.3, st, 0, (h + H) / 2, .3); p.box(2 * hw + 2 * sb + .7, .45, 1.8, d2, 0, H + .15, .3);
+      if (!rad) for (const s of [-1, 1]) p.box(.18, 2.2, .1, "#d23b2f", s * (hw + .35), 1.4, -.4, 0, false).box(.18, .55, .12, "#ffffff", s * (hw + .35), 1.4, -.41, 0, false);
+      const g = p.mesh(.06), tafel = new T.Mesh(new T.PlaneGeometry(rad ? 4.6 : 6.4, rad ? .7 : .95), new T.MeshBasicMaterial({map: canvasTex(512, 76, (c, bb, hh) => { c.fillStyle = "#1d5fa8"; c.fillRect(0, 0, bb, hh); c.strokeStyle = "#fff"; c.lineWidth = 5; c.strokeRect(5, 5, bb - 10, hh - 10); c.fillStyle = "#fff"; c.font = "700 42px Inter, Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t.n, bb / 2, hh / 2 + 2); })}));
+      tafel.position.set(0, (h + H) / 2, -.4); tafel.rotation.y = Math.PI; g.add(tafel);
+      if (rad) {   // rundes blaues Radweg-Schild
+        const sch = new T.Mesh(new T.CircleGeometry(.52, 24), new T.MeshBasicMaterial({map: canvasTex(128, 128, (c, bb, hh) => { c.fillStyle = "#1d6fb8"; c.fillRect(0, 0, bb, hh); c.strokeStyle = "#fff"; c.lineWidth = 6; c.beginPath(); c.arc(64, 64, 58, 0, 7); c.stroke(); for (const q of [40, 88]) { c.beginPath(); c.arc(q, 78, 16, 0, 7); c.stroke(); } c.beginPath(); c.moveTo(40, 78); c.lineTo(54, 50); c.lineTo(80, 50); c.lineTo(88, 78); c.moveTo(54, 50); c.lineTo(66, 78); c.lineTo(80, 50); c.moveTo(46, 44); c.lineTo(60, 44); c.moveTo(80, 50); c.lineTo(76, 38); c.lineTo(86, 38); c.stroke(); })})); sch.position.set(-(hw + sb / 2), 2.4, -.4); sch.rotation.y = Math.PI; g.add(sch);
+      }
+      g.position.set(x, y, z); g.rotation.y = dr; szene.add(g);
+      const c = Math.cos(dr), sn = Math.sin(dr), w = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+      for (const s of [-1, 1]) { kollBox(...w(s * (hw + sb / 2 + .02), .3), sb / 2, .65, dr, y - 2, y + H); kollBox(...w(s * (hw + sb + .1), .2 - fl / 2), .45, fl / 2, dr, y - 2, y + h * .62); }
     }
   }
 }
@@ -1193,7 +1298,7 @@ function wahrzeichenBauen(szene, welt, kachel) {
     const b = new Bau(), lang = w > t, L = Math.max(w, t), B = Math.min(w, t), ry = -a + (lang ? 0 : Math.PI / 2), steig = L > 40, y = gelaende(x, z), h = steig ? 4.6 : 3.4, bs = steig ? .76 : .16;
     if (steig) { b.box(L + 70, bs + .6, B - 3.4, "#b9b3a6", 0, bs / 2 - .3, 0).box(L + 70, .05, .5, "#f4f1e8", 0, bs + .02, B / 2 - 2.6, 0, false).box(L + 70, .05, .5, "#f4f1e8", 0, bs + .02, -B / 2 + 2.6, 0, false); kollBox(x, z, (L + 70) / 2, (B - 3.4) / 2, ry, y - 1, y + bs, {wand: y + bs, dach: 0}); }
     b.box(L, .34, B, steig ? "#8b9096" : "#e9ecee", 0, h, 0).box(L + .1, .12, B + .1, steig ? "#6d7278" : "#c3c9cd", 0, h + .22, 0, 0, false);
-    const n = Math.max(2, Math.round(L / (steig ? 9 : 4.5))); for (let i = 0; i < n; i++) { const u = (i + .5) * L / n - L / 2; b.zyl(.13, .16, h, 6, "#5f666d", u, h / 2, 0); if (steig && i % 2) { b.box(2.2, .45, .6, "#8b5a35", u + 3, bs + .25, 0, 0, false); b.box(.18, 1, 2.4, "#1d3f8f", u - 2, h - 1, 0, 0, false); } const [px, pz] = lokal(x, z, ry, u, 0); kollKreis(px, pz, .2, y - 1, y + h); }
+    const n = Math.max(2, Math.round(L / (steig ? 9 : 4.5))); for (let i = 0; i < n; i++) { const u = (i + .5) * L / n - L / 2; b.zyl(.13, .16, h + 1.8, 6, "#5f666d", u, h / 2 - .9, 0); if (steig && i % 2) { b.box(2.2, .45, .6, "#8b5a35", u + 3, bs + .25, 0, 0, false); b.box(.18, 1, 2.4, "#1d3f8f", u - 2, h - 1, 0, 0, false); } const [px, pz] = lokal(x, z, ry, u, 0); kollKreis(px, pz, .2, y - 1, y + h); }
     setzen(b, x, z, ry, .05, {y}); kollBox(x, z, L / 2, B / 2, ry, y + h - .3, y + h + .3, {wand: y + h + .28, dach: 0});
   }
   // Uhlanddenkmal
@@ -1211,6 +1316,84 @@ function wahrzeichenBauen(szene, welt, kachel) {
   { const b = new Bau(), x = 120, z = 25; for (let i = 0; i < 10; i++) { const tx = -14 + (i % 5) * 7, tz = i < 5 ? 5.6 : 9.4, y = gelaende(x + tx, z + tz) - gelaende(x, z); if (wasserRoh(x + tx, z + tz) != null) continue; b.box(2.4, .1, .9, "#a8703f", tx, y + .85, tz).box(2.4, .1, .35, "#a8703f", tx, y + .5, tz + .8, 0, false).box(2.4, .1, .35, "#a8703f", tx, y + .5, tz - .8, 0, false).zyl(.06, .06, 2.7, 5, "#eee", tx, y + 1.35, tz, false).teil(new T.ConeGeometry(1.9, .7, 8), i % 3 ? "#f6f0e0" : "#e2001a", tx, y + 2.9, tz); kollKreis(x + tx, z + tz, 1, y + gelaende(x, z) - 1, y + gelaende(x, z) + 1); } setzen(b, x, z, 0, .04, {y: gelaende(x, z)}); }
   // ----- Klinikum: Hubschrauberlandeplatz auf dem höchsten Klinikdach ergänzt die echten Grundrisse -----
   { let best = null; for (const k of KOLL.boxen) if (k.haus === 5 && k.hx * k.hz > 500 && (!best || k.y1 > best.y1)) best = k; if (best) { const b = new Bau(); b.zyl(9, 9, .5, 24, "#4f5560", 0, .5, 0).box(1.1, .1, 7, "#ffffff", -2, .82, 0, 0, false).box(1.1, .1, 7, "#ffffff", 2, .82, 0, 0, false).box(3, .1, 1.1, "#ffffff", 0, .82, 0, 0, false); setzen(b, best.x, best.z, 0, .05, {y: best.wand}); } }
+  // ----- Cyber Valley I (Maria-von-Linden-Straße 1): weißer Sockel, drei Geschosse mit prismenförmigen Rahmen, geneigten Solarmodulen und Folienkissen-Dach -----
+  // Viereck als Bauteil (p: vier Punkte, Normale zeigt weg von „innen“)
+  const viereck = (b, p, f, innen) => { const g = new T.BufferGeometry(), v = q => new T.Vector3(...q), n = v(p[1]).sub(v(p[0])).cross(v(p[2]).sub(v(p[0]))).normalize(), m = v(p[0]).add(v(p[2])).multiplyScalar(.5).sub(v(innen)); if (n.dot(m) < 0) { p = [...p].reverse(); n.negate(); }
+    const d = []; for (const k of [0, 1, 2, 0, 2, 3]) d.push(...p[k]); g.setAttribute("position", new T.Float32BufferAttribute(d, 3)); g.setAttribute("normal", new T.Float32BufferAttribute([0, 1, 2, 3, 4, 5].flatMap(() => [n.x, n.y, n.z]), 3)); return b.teil(g, f, 0, 0, 0, 0, 0, 0, false); };
+  const tafelText = (txt, bg, fg, px = 512, py = 96, gr = 54) => new T.MeshBasicMaterial({map: canvasTex(px, py, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.font = `700 ${gr}px Inter, Arial, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, w / 2, h / 2 + 3); })});
+  { const X = -145, Z = -2135, E = [[-171, -2162.5], [-118.5, -2161], [-120, -2106], [-172.5, -2119]].map(([x, z]) => [x - X, z - Z]), y0 = gelaende(-116, -2128), b = new Bau(), EG = 4.6, GH = 4.15, N = 3, OK = EG + N * GH, KISSEN = "#eef5fa";
+    const WEISS = "#f3f4f2", PV = "#26365c", PV2 = "#31467a", RAHM = "#8d949c", GLS = "#2c3b49", mitte = [0, 0];
+    // Baukörper: Sockel zurückgesetzt, Obergeschosse als dunkler Glaskern
+    const poly = (r, ya, yb, f) => { const kante = E.map((p, i) => { const w = E[(i + 1) % 4], L = Math.hypot(w[0] - p[0], w[1] - p[1]); let nx = (w[1] - p[1]) / L, nz = -(w[0] - p[0]) / L; if (nx * (p[0] + w[0]) + nz * (p[1] + w[1]) < 0) { nx = -nx; nz = -nz; } return [nx, nz, nx * p[0] + nz * p[1] - r]; }), q = E.map((_, i) => { const a = kante[(i + 3) % 4], c = kante[i], d = a[0] * c[1] - a[1] * c[0]; return [(a[2] * c[1] - a[1] * c[2]) / d, (a[0] * c[2] - a[2] * c[0]) / d]; }); for (let i = 0; i < 4; i++) { const p = q[i], w = q[(i + 1) % 4]; viereck(b, [[p[0], ya, p[1]], [w[0], ya, w[1]], [w[0], yb, w[1]], [p[0], yb, p[1]]], f, [0, (ya + yb) / 2, 0]); } viereck(b, q.map(([x, z]) => [x, yb, z]), f === GLS ? "#c9ced2" : f, [0, yb - 5, 0]); return q; };
+    poly(2.45, -3.5, EG, WEISS); poly(1.5, EG, OK, GLS); poly(1.2, EG - .35, EG + .1, "#dfe3e4"); poly(.9, OK - .1, OK + .55, "#aeb4ba");
+    for (let i = 0; i < 4; i++) {   // vier Fassaden
+      const [ax, az] = E[i], [bx, bz] = E[(i + 1) % 4], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L; let nx = dz, nz = -dx; if (nx * (ax + bx) + nz * (az + bz) < 0) { nx = -nx; nz = -nz; }
+      const P = (u, y, o) => [ax + dx * u + nx * o, y, az + dz * u + nz * o], ry = Math.atan2(nx, nz), inn = [0, 8, 0];
+      // Sockel: Fensterband und senkrechte weiße Lamellen (vor dem Eingang auf der Ostseite offen)
+      const ost = i === 1, eing = [L * .5 - 6.5, L * .5 + 6.5];
+      viereck(b, [P(3, EG - 1.5, -2.35), P(L - 3, EG - 1.5, -2.35), P(L - 3, EG - .4, -2.35), P(3, EG - .4, -2.35)], "#27333d", inn);
+      for (let u = 1.5; u < L - 1.5; u += .62) if (!(ost && u > eing[0] && u < eing[1])) { const q = P(u, 1.05, -.45); b.box(.34, 3.1, .16, "#fbfbf9", q[0], q[1] + (i === 0 || i === 3 ? .4 : 0), q[2], ry, false); }
+      if (ost) { viereck(b, [P(eing[0], -.6, -2.3), P(eing[1], -.6, -2.3), P(eing[1], EG - .5, -2.3), P(eing[0], EG - .5, -2.3)], "#1d2730", inn); for (let k = 0; k <= 8; k++) { const q = P(lerp(eing[0], eing[1], k / 8), 1.9, -2.2); b.box(.14, 4.4, .14, "#59636b", q[0], q[1], q[2], ry, false); } { const q = P(L * .5, 2.7, -2.2); b.box(13, .16, .16, "#59636b", q[0], q[1], q[2], ry, false); } }
+      for (let g = 0; g < N; g++) {
+        const y = EG + g * GH, F = Math.round(L / 6.6), fl = L / F;
+        for (let k = 0; k < F; k++) {
+          const u0 = k * fl, u1 = u0 + fl, um = (k + g) % 2 ? u0 + fl * .32 : u0 + fl * .68, tief = .95, flach = .35, yt = y + GH, ym = y + GH - 1.55, inn2 = P((u0 + u1) / 2, y + 2, -4);
+          // geneigte Solarmodule: oben an der Decke, unten ausgestellt; der Knick wandert von Feld zu Feld
+          for (const [ua, ub, oa, ob] of [[u0, um, flach, tief], [um, u1, tief, flach]]) { const n = Math.max(1, Math.round((ub - ua) / 1.35)); for (let q = 0; q < n; q++) { const s0 = q / n, s1 = (q + 1) / n, a0 = lerp(ua, ub, s0) + .03, a1 = lerp(ua, ub, s1) - .03; viereck(b, [P(a0, yt - .06, .02), P(a1, yt - .06, .02), P(a1, ym, lerp(oa, ob, s1)), P(a0, ym, lerp(oa, ob, s0))], (q + k + g) % 2 ? PV : PV2, inn2); } 
+            viereck(b, [P(ua, ym, oa), P(ub, ym, ob), P(ub, ym - .16, ob - .02), P(ua, ym - .16, oa - .02)], "#c4c9ce", inn2); viereck(b, [P(ua, ym - .16, oa), P(ub, ym - .16, ob), P(ub, ym - .16, -1.4), P(ua, ym - .16, -1.4)], "#3a4550", P((ua + ub) / 2, ym + 2, 0)); }
+          // schräge Rahmen: gefaltete, helle Prismen zwischen den Feldern
+          for (const [ut, ob] of [[u0, flach], [um, tief]]) { const uf = ut + (ut === um ? ((k + g) % 2 ? -.7 : .7) : 0); viereck(b, [P(ut - .22, ym, ob), P(ut + .22, ym, ob), P(uf + .1, y + .25, .1), P(uf - .1, y + .25, .1)], RAHM, inn2); viereck(b, [P(ut + .22, ym, ob), P(ut + .22, ym, -1.3), P(uf + .1, y + .25, -1.3), P(uf + .1, y + .25, .1)], "#6f767e", P(ut - 3, y + 2, -.5)); viereck(b, [P(ut - .22, ym, ob), P(ut - .22, ym, -1.3), P(uf - .1, y + .25, -1.3), P(uf - .1, y + .25, .1)], "#a3aab1", P(ut + 3, y + 2, -.5)); }
+          for (let q = 1; q < 5; q++) { const c = P(lerp(u0, u1, q / 5), y + 1.4, -1.38); b.box(.09, 2.6, .1, "#8f979e", c[0], c[1], c[2], ry, false); }
+        }
+        const q = P(L / 2, y + .12, -.45); b.box(L - 1, .24, 1.7, "#cfd4d7", q[0], q[1], q[2], ry, false); const r2 = P(L / 2, y + 1.05, .02); b.box(L - 1, .05, .05, "#aeb5bb", r2[0], r2[1], r2[2], ry, false);
+      }
+      const e = P(0, 0, -.35); b.box(.9, OK - EG + .5, .9, "#59616b", e[0], (OK + EG) / 2, e[2], ry, false);   // Gebäudekante
+    }
+    // Dach: Atrium mit Folienkissen, Solarfelder, weißer Technikaufbau
+    for (let k = 0; k < 6; k++) b.teil(new T.CylinderGeometry(1.75, 1.75, 19, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, .62, 1), KISSEN, 0, OK + .9, -11 + k * 3.5, 0, 0, 0, false);
+    b.box(20.4, 1.1, 22.4, "#b9c0c5", 0, OK + .4, -2.2).box(9, 3.6, 13, WEISS, -17.5, OK + 1.9, -14);
+    for (const [px, pz, n, m] of [[14.5, -20, 3, 9], [14.5, 8, 3, 5], [-17.5, 6, 2, 5]]) for (let r = 0; r < m; r++) for (let q = 0; q < n; q++) b.teil(new T.BoxGeometry(2.7, .1, 1.7), PV, px + (q - (n - 1) / 2) * 2.9, OK + .95, pz + r * 2.5, 0, .3, 0, false);
+    const m = setzen(b, X, Z, 0, .06, {y: y0}); for (const [k, u] of [[1, 12], [1, 44], [2, 26]]) { const [ax, az] = E[k], [bx, bz] = E[(k + 1) % 4], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, sg = dz * (ax + bx) - dx * (az + bz) > 0 ? 1 : -1, nx = dz * sg, nz = -dx * sg, t = new T.Mesh(new T.PlaneGeometry(8.4, 1.25), tafelText("CYBER VALLEY I", "#1c2733", "#f3f4f2", 560, 84, 56)); t.position.set(ax + dx * u - nx * .3, 1.75, az + dz * u - nz * .3); t.rotation.y = Math.atan2(nx, nz); m.add(t); }
+    box(X, Z - 5.5, 25.8, 21.6, .02, 20); box(X - 13, Z + 18.5, 12.7, 3.2, .25, 20); box(X + 10.6, Z + 20.5, 13.6, 6, .25, 20);
+    platz(-109, -2134, 8);
+  }
+  // ----- Cyber Valley II nebenan: Rohbau mit Betondecken, Stützen, roten Absturzgeländern, Gerüst und Baukran -----
+  { const X = -143, Z = -2202.5, y0 = gelaende(-114, -2200), b = new Bau(), B2 = 27, T2 = 38, BET = "#b9b5aa", BET2 = "#a6a297", GH = 4.1, ROT = "#c8392b";
+    for (let g = 0; g <= 3; g++) { const y = g * GH, voll = g < 3; if (voll) b.box(2 * B2, .4, 2 * T2, BET, 0, y + GH - .2, 0); else b.box(2 * B2 * .55, .4, 2 * T2 * .6, BET, -8, y + GH - .2, -12);
+      const bx = voll ? B2 : B2 * .55, tz = voll ? T2 : T2 * .6, ox = voll ? 0 : -8, oz = voll ? 0 : -12;
+      for (const s of [-1, 1]) { for (let k = 0; k <= 8; k++) b.box(.55, GH - .4, .55, BET2, ox + s * (bx - .6), y + (GH - .4) / 2, oz + lerp(-tz + .6, tz - .6, k / 8), 0, false); for (let k = 1; k < 6; k++) b.box(.55, GH - .4, .55, BET2, ox + lerp(-bx + .6, bx - .6, k / 6), y + (GH - .4) / 2, oz + s * (tz - .6), 0, false); }
+      if (voll) for (const h of [.55, 1.1]) for (const s of [-1, 1]) { b.box(.07, .13, 2 * T2, ROT, s * (B2 - .1), y + GH + h, 0, 0, false).box(2 * B2, .13, .07, ROT, 0, y + GH + h, s * (T2 - .1), 0, false); }
+    }
+    b.box(2 * B2, 3.2, 2 * T2, "#8f8b80", 0, -1.9, 0).box(2 * B2 - 5, 3 * GH - .6, 2 * T2 - 5, "#5d5a54", 0, 1.5 * GH - .3, 0, 0, false).box(7, 4 * GH + 2.4, 7, BET, 10, 2 * GH + 1.2, 6).box(6, 4 * GH + 2, 6, BET, -14, 2 * GH + 1, -20);
+    for (let k = 0; k < 7; k++) for (const e of [0, 1, 2]) { b.box(.1, 3 * GH + 1, .1, "#c9cdd1", B2 + 1.3, 1.5 * GH, -T2 + 4 + k * 6 + e * 0, 0, false); b.box(1.2, .1, 6, "#b98a4e", B2 + .7, e * GH + 1.9, -T2 + 7 + k * 6, 0, false); }   // Gerüst zur Maria-von-Linden-Straße
+    for (let k = 0; k < 9; k++) b.box(.12, 1.6 + (k * 7 % 5) * .25, .12, "#8a5a3c", -20 + (k % 3) * 4 + 8, 4 * GH + .8, -22 + Math.floor(k / 3) * 4, 0, false);   // Anschlusseisen
+    const m = setzen(b, X, Z, 0, .06, {y: y0}); { const t = new T.Mesh(new T.PlaneGeometry(8.4, 2.4), new T.MeshBasicMaterial({map: canvasTex(512, 146, (c, w, h) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#1f6f8b"; c.fillRect(0, 0, w, 18); c.fillStyle = "#1c2733"; c.textAlign = "center"; c.font = "700 44px Inter, Arial, sans-serif"; c.fillText("CYBER VALLEY II", w / 2, 72); c.font = "500 26px Inter, Arial, sans-serif"; c.fillText("Hier wird gebaut – fertig 2028", w / 2, 116); })})); t.position.set(B2 + 2.3, 2.9, T2 - 4); t.rotation.y = Math.PI / 2; m.add(t); }
+    box(X, Z, B2, T2, 0, 17);
+    const k = new Bau(), GE = "#f2b21b", KH = 34, [kx, kz] = [-109.5, -2236]; k.box(4.4, 1, 4.4, BET, 0, .3, 0); for (let i = 0; i < 17; i++) { k.box(1.5, .1, 1.5, GE, 0, 1 + i * 2, 0, 0, false); for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.box(.16, 2, .16, GE, sx * .7, 2 + i * 2, sz * .7, 0, false); k.teil(new T.BoxGeometry(.1, 2.4, .1), GE, 0, 2 + i * 2, .7, 0, 0, i % 2 ? .6 : -.6, false).teil(new T.BoxGeometry(.1, 2.4, .1), GE, 0, 2 + i * 2, -.7, 0, 0, i % 2 ? -.6 : .6, false); }
+    k.box(1.8, 2, 1.8, "#f4f4f0", .4, KH + 1.6, 0).box(1.85, .9, 1.2, "#33506b", .5, KH + 1.8, 0, 0, false).pyramide(1.4, 1.4, 6, GE, 0, KH + 2.4, 0).box(44, .22, .22, GE, -16, KH + 3, .55, 0, false).box(44, .22, .22, GE, -16, KH + 3, -.55, 0, false).box(44, .22, .22, GE, -16, KH + 4.1, 0, 0, false); for (let i = 0; i < 22; i++) k.teil(new T.BoxGeometry(.1, 1.5, .1), GE, 5 - i * 2, KH + 3.5, .3, 0, 0, i % 2 ? .75 : -.75, false);
+    k.box(3.4, 2.4, 1.7, "#9a968c", 7, KH + 2, 0).box(.1, 14, .1, "#3a3a3a", -26, KH - 4, 0, 0, false).box(1.2, .7, .8, GE, -26, KH - 11, 0).box(5, .3, 2.2, BET2, -26, KH - 13.5, 0);
+    setzen(k, kx, kz, .5, .05, {y: gelaende(kx, kz) - .2}); kollBox(kx, kz, 1.3, 1.3, .5, gelaende(kx, kz) - 2, gelaende(kx, kz) + KH);
+    const c = new Bau(); for (let i = 0; i < 4; i++) c.box(6, 2.6, 2.4, ["#3f6f9f", "#e9e9e4", "#b8432f", "#e9e9e4"][i], (i % 2) * 6.3, 1.3 + Math.floor(i / 2) * 2.65, 0); c.teil(new T.ConeGeometry(4, 2.6, 9), "#c9a26b", 22, 1.1, 1, 0, 0, 0, false); setzen(c, -75, -2224, 0); kasten(-75, -2224, 0, 3.1, 0, 6.2, 1.3, 5.5);
+  }
+  // ----- Universitätsbibliothek: Portalbau vor dem Bonatzbau (1912), Lichtdach und rot-grüner Turm am Neubau -----
+  if (W.besonders.Bonatzbau) { const p = [.864, .503], [fx, fz] = [296.5, -610.5], x = fx + p[0] * 5.2, z = fz + p[1] * 5.2, ry = Math.atan2(-p[0], -p[1]), b = new Bau(), ST = "#b3a68c", ST2 = "#c8bca3", y = gelaende(x, z);   // lokal +z = Straßenseite
+    b.box(31, 5.4, 6.4, ST, 0, 2.7, 0).box(31.6, .45, 7, ST2, 0, 5.5, 0).box(31.4, .3, .3, ST2, 0, 6.75, 3.1, 0, false).box(31.4, .3, .3, ST2, 0, 5.85, 3.1, 0, false);
+    for (let i = 0; i < 40; i++) if (Math.abs(i - 19.5) > 5) b.box(.2, .75, .2, ST2, -15.4 + i * .79, 6.3, 3.1, 0, false);
+    for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const u = s * (5.9 + i * 2.35); b.box(1.15, 2.6, .12, "#e9e3d2", u, 2.7, 3.22, 0, false).box(.9, 2.35, .16, GLAS, u, 2.7, 3.24, 0, false).box(.06, 2.35, .2, "#e9e3d2", u, 2.7, 3.25, 0, false).box(.9, .06, .2, "#e9e3d2", u, 3, 3.25, 0, false).box(.5, 5.2, .35, ST2, u + s * 1.17, 2.7, 3.3, 0, false); } b.kugel(.55, ST2, s * 3.4, 7.7, 3.4).zyl(.35, .5, 1, 8, ST2, s * 3.4, 6.9, 3.4, false); }
+    b.zyl(4.6, 4.7, 5.5, 20, ST, 0, 2.75, 1.6).zyl(4.9, 4.9, .4, 20, ST2, 0, 5.6, 1.6).zyl(4.6, 4.6, .3, 20, ST2, 0, 6.8, 1.6, false); for (let i = 0; i < 12; i++) { const w = i / 11 * Math.PI; b.box(.24, .85, .24, ST2, Math.cos(w) * 4.45, 6.3, 1.6 + Math.sin(w) * 4.45, 0, false); }
+    b.box(2.2, 3.4, .3, "#4a3a2c", 0, 2.4, 6.2, 0, false).box(2.7, .35, .5, ST2, 0, 4.3, 6.2, 0, false); for (const s of [-1, 1]) b.box(1, 2.4, .3, GLAS, s * 3, 2.9, 5.1, s * .7, false); for (let i = 0; i < 4; i++) b.box(5 + i * .5, .22, 1 + i * .8, ST2, 0, .75 - i * .22, 7 + i * .1, 0, false);
+    b.box(6.4, 2.2, 1.2, "#8f8a7e", -8.5, .7, 13).box(6.4, 2.2, 1.2, "#8f8a7e", 8.5, .7, 13); for (const s of [-1, 1]) b.box(12, 1.9, 1.6, "#3f7a3c", s * 18, .25, 13);
+    setzen(b, x, z, ry, .05, {y: y - .25}); kasten(x, z, ry, 0, 0, 15.6, 3.3, 8); kasten(x, z, ry, 0, 3, 4.4, 3.2, 8); for (const s of [-1, 1]) kasten(x, z, ry, s * 14, 13, 10.5, .9, 3);
+    const U = W.besonders["Universitätsbibliothek"]; if (U) { const [ux, uz, ub, ut, uw, uo] = U, d = new Bau(); for (let i = 0; i < 9; i++) d.teil(new T.CylinderGeometry(1.5, 1.5, 17, 3, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 2 * 0), "#8fc3c6", 0, .9, -13 + i * 2.7, 0, 0, 0, false); d.box(18.4, .8, 26.5, "#59636b", 0, .3, -2.2); setzen(d, ux, uz, -uw, .05, {y: uo});
+      const t = new Bau(), [tx, tz] = [336.5, -626.5], ty = gelaende(tx, tz); for (let i = 0; i < 14; i++) t.box(6, .98, 8, ["#d94f2b", "#7fbf2f", "#c0392b", "#a6d14a"][(i * 3 + (i >> 2)) % 4], 0, .3 + i, 0, 0, i === 13); setzen(t, tx, tz, -uw, .05, {y: ty - .3}); box(tx, tz, 3, 4, -uw, 13); }
+  }
+  // ----- Kunsthalle: gezackte Sheddächer aus Zinkblech und gläsernes Eingangsdach -----
+  if (W.besonders.Kunsthalle) { const [kx, kz, kb, kt, kw, ko] = W.besonders.Kunsthalle, b = new Bau(), ZK = ["#8f9da6", "#7f8d97", "#9fabb2"], keil = (u, y, v, w, h, t, sd, f) => { const a = w / 2, c = t / 2 * sd, P = [[u - a, y, v - c], [u + a, y, v - c], [u + a, y, v + c], [u - a, y, v + c], [u - a, y + h, v - c], [u + a, y + h, v - c]], m = [u, y + h * .25, v - c * .3]; viereck(b, [P[4], P[5], P[2], P[3]], f, m); viereck(b, [P[0], P[1], P[5], P[4]], "#6f7d87", m); viereck(b, [P[0], P[4], P[3], P[3]], "#b3bec5", m); viereck(b, [P[1], P[5], P[2], P[2]], "#a4b0b8", m); };
+    b.box(kb + .8, 1.7, kt + .8, ZK[0], 0, .2, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const w = kb / 3 - .8, t = kt / 2 - .6, h = 3.4 + ((i * 2 + j) % 3) * .9, u = (i - 1) * kb / 3, v = (j - .5) * kt / 2; keil(u, 1.05, v, w, h, t, (i + j) % 2 ? -1 : 1, ZK[(i + j) % 3]); b.box(w - 1.2, h * .62, .1, "#2f4456", u, 1.05 + h * .45, v + ((i + j) % 2 ? 1 : -1) * (t / 2 + .03), 0, false); }
+    setzen(b, kx, kz, -kw, .06, {y: ko - .3});
+    const e = new Bau(), [ex, ez, er] = [-703.2, -2503.2, -.381]; e.teil(satteldach(12.4, 3.8, 1.2), "#a9d2de", 0, 3.1, 0).box(12.6, .16, .16, "#39536a", 0, 3.05, 1.8, 0, false).box(12.6, .16, .16, "#39536a", 0, 3.05, -1.8, 0, false); for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) e.box(.16, 3.2, .16, "#39536a", -5.8 + i * 2.9, 1.5, sd * 1.75, 0, false);   // Glasgang zwischen den beiden Häusern
+    setzen(e, ex, ez, er, .04); for (let i = 0; i < 5; i += 2) for (const sd of [-1, 1]) { const [px, pz] = lokal(ex, ez, er, -5.8 + i * 2.9, sd * 1.75); kollKreis(px, pz, .15, gelaende(px, pz) - 1, gelaende(px, pz) + 3.2); }
+  }
   // ----- Alter Botanischer Garten: Pavillon; Pippin sitzt davor auf einem Kissen -----
   { const [x, z] = O["Alter Botanischer Garten"], b = new Bau();
     b.zyl(3, 3, .5, 8, "#c9c0ae", 0, .25, 0).teil(new T.ConeGeometry(3.8, 2.2, 8), "#4f7a66", 0, 4.6, 0); for (let i = 0; i < 8; i++) { const w = i / 8 * Math.PI * 2 + .39; b.zyl(.14, .16, 3.2, 6, "#f1ece0", Math.cos(w) * 2.7, 2, Math.sin(w) * 2.7); }
@@ -1605,6 +1788,7 @@ function physikSchritt(a, ein, dt, ereignis, fx_ = {}) {
     }
   } else {
     a.y += a.vy * dt; a.luft += dt;
+    { const t = TUNNEL.innen; if (t) { const u = tunnelU(t, a.x, a.z), dk = tunnelY(t, u) + t.h - 1.75; if (u > 0 && u < t.L && a.y > dk && a.y < dk + 2.5) { a.y = dk; a.vy = Math.min(a.vy, 0); } } }   // Tunneldecke
     if (a.vy <= 4 && !(a.grindSperre > 0)) {
       const g = grindSuchen(a.x, a.z, a.y);
       if (g) {
@@ -1757,8 +1941,8 @@ const $ = s => document.querySelector(s);
 const UEBERGABE = lsGet("vrUebergabe", null);
 const ZIEL_NAMEN = ["Marktplatz", "Stiftskirche", "Schloss Hohentübingen", "Hölderlinturm", "Neckarinsel", "Hauptbahnhof", "Anlagensee", "Neue Aula", "Mensa Wilhelmstraße", "Morgenstelle",
   "Klinikum Schnarrenberg", "Waldhäuser-Ost", "Sternplatz", "Französisches Viertel", "Loretto", "Österberg", "Alter Botanischer Garten", "Lustnau", "Neckarmüller", "Alte Burse", "Uhlanddenkmal",
-  "Kunsthalle", "Weststadt", "Clubhaus", "Lustnauer Tor", "Nonnenhaus", "Universitätsbibliothek", "Blaue Brücke"];
-const ZIEL_ARTIKEL = n => /^(Marktplatz|Hauptbahnhof|Anlagensee|Hölderlinturm|Österberg|Sternplatz|Neckarmüller|Clubhaus|Klinikum|Alter|Uhlanddenkmal|Lustnau|Loretto|Waldhäuser|Französisches|Schloss|Lustnauer|Nonnenhaus)/.test(n)
+  "Kunsthalle", "Weststadt", "Clubhaus", "Lustnauer Tor", "Nonnenhaus", "Universitätsbibliothek", "Blaue Brücke", "Cyber Valley"];
+const ZIEL_ARTIKEL = n => /^(Marktplatz|Hauptbahnhof|Anlagensee|Hölderlinturm|Österberg|Sternplatz|Neckarmüller|Clubhaus|Klinikum|Alter|Uhlanddenkmal|Lustnau|Loretto|Waldhäuser|Französisches|Schloss|Lustnauer|Nonnenhaus|Cyber Valley)/.test(n)
   ? (/^(Lustnau|Loretto|Waldhäuser-Ost)$/.test(n) ? "nach " : /^(Französisches|Schloss|Alter|Klinikum)/.test(n) ? "zum " : "zum ") : /^(Stiftskirche|Neckarinsel|Neue Aula|Mensa|Morgenstelle|Alte Burse|Kunsthalle|Weststadt|Universitätsbibliothek|Blaue)/.test(n) ? (n === "Weststadt" ? "in die " : "zur ") : "zu ";
 
 // ----- Ton -----
@@ -1936,6 +2120,7 @@ function naviNetz() {
   const h = gr.indexOf(Math.max(...gr)); NAVI.haupt = W.strassen.map((s, i) => teil[NAVI.enden[i][0]] === h);
 }
 function naviStrasse(x, z) {   // nächste Straße des Hauptnetzes (Zufahrten und Gassen nur, wenn man wirklich darauf steht)
+  { const t = TUNNEL.innen; if (t?.seg) { const s = t.seg, u = (x - s.ax) * s.dx + (z - s.az) * s.dz; if (u > 0 && u < s.L && Math.abs(tunnelV(t, x, z)) < t.hw + 1) return {s, t: u / s.L, d: 0}; } }   // im Tunnel zählt der Tunnel, nicht die Straße oben auf dem Berg
   const Z = SEG.zelle, gx = Math.floor(x / Z), gz = Math.floor(z / Z); let best = null, bw = 1e9;
   for (let R = 0; R <= 4 && !best; R += 2) for (let i = -R - 1; i <= R + 1; i++) for (let k = -R - 1; k <= R + 1; k++) { const l = SEG.gs.get(zk(gx + i, gz + k)); if (l) for (const q of l) { const s = SEG.strasse[q]; if (!NAVI.haupt[s.s]) continue; const t = kl(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.L, 0, 1), d = Math.hypot(x - lerp(s.ax, s.bx, t), z - lerp(s.az, s.bz, t)), w = d + (s.z ? 5 : s.k === 4 ? 1.5 : 0); if (w < bw) { bw = w; best = {s, t, d}; } } }
   return best;
@@ -2973,7 +3158,7 @@ function schleife(jetzt) {
   padUpdate(); if (vr.zustand !== "spiel") padMenue();
   const a = vr.auto, zuFuss = vr.zustand === "spiel" && vr.modus === "kampf" && !!window.KAMPF?.zuFuss;
   if (zuFuss) {   // Straßenkampf: die Katze ist zu Fuß unterwegs, der Volvo parkt
-    window.KAMPF.update(echt);
+    window.KAMPF.update(echt); if (vr.fokus) tunnelPruefen(vr.fokus);
     vr.fahrzeit = (vr.fahrzeit || 0) + echt; vr.combo.t -= dt;
     passantenUpdate(dt); gaesteAnimieren(dt);
   } else if (vr.zustand === "spiel") {
@@ -2996,7 +3181,7 @@ function schleife(jetzt) {
       const n = Math.ceil(dtAuto / (1 / 120));
       for (let i = 0; i < n; i++) { if (vr.modus === "parkour" && window.PARKOUR?.schritt(a, vr.ein, dtAuto / n)) continue; physikSchritt(a, vr.ein, dtAuto / n, ereignis, fx_); }
     }
-    tunnelPruefen(a, echt);
+    tunnelPruefen(a);
     // Verlauf für den Zeitsprung
     vr.verlaufT = (vr.verlaufT || 0) + echt;
     if (vr.verlaufT > .1 && !vr.platsch) { vr.verlaufT = 0; vr.verlauf.push({x: a.x, z: a.z, y: a.y, th: a.th, vx: a.vx, vz: a.vz, om: 0}); if (vr.verlauf.length > 80) vr.verlauf.shift(); }
@@ -3053,12 +3238,10 @@ function leistungAnpassen(dt) {
   else if (mittel < 1 / 56 && (vr.sicht ?? 1) < 1 && pr > .85) sichtSetzen(Math.min(1, vr.sicht + .1));
   else if (mittel < 1 / 57 && pr < max) vr.renderer.setPixelRatio(Math.min(max, pr + .1));
 }
-// Schlossbergtunnel: hinter dem Portal kurz dunkel, dann geht es auf der anderen Seite weiter
-function tunnelPruefen(a, dt) {
-  const d = vr.dunkel ??= (() => { const e = document.createElement("div"); e.style.cssText = "position:fixed;inset:0;background:#0b0c10;opacity:0;pointer-events:none;transition:opacity .18s;z-index:3"; $("#taxi3d").after(e); return e; })();
-  if (vr.imTunnel) { const q = vr.imTunnel; q.t -= dt; if (q.t <= 0) { const p = q.p; a.x = p.zx + p.vx * 5; a.z = p.zz + p.vz * 5; a.y = bodenY(a.x, a.z); a.th = Math.atan2(-p.vx, -p.vz); a.vx = p.vx * q.v; a.vz = p.vz * q.v; a.boden = true; a.vy = 0; a.om = 0; a.lp = a.pv = 0; a.grind = a.wand = a.wallrun = null; vr.kamPos = null; vr.kamTh = null; vr.imTunnel = null; vr.tunnelSperre = 1.2; d.style.opacity = 0; } else { a.vx = a.vz = 0; a.vy = 0; } return; }
-  vr.tunnelSperre = Math.max(0, (vr.tunnelSperre || 0) - dt); if (vr.tunnelSperre || a.geist > 0) return;
-  for (const p of vr.welt.tunnel || []) { const dx = a.x - p.x, dz = a.z - p.z, u = dx * p.vx + dz * p.vz; if (u < .2 || u > 7 || Math.abs(dx * -p.vz + dz * p.vx) > 5.2 || Math.abs(a.y - bodenY(a.x, a.z)) > 5) continue; const v = Math.max(14, a.vx * p.vx + a.vz * p.vz); if (a.vx * p.vx + a.vz * p.vz < 1) continue; vr.imTunnel = {p, v, t: Math.min(1.5, p.L / v * .12 + .4)}; d.style.opacity = 1; meldungZeigen("🚇 <b>Schlossbergtunnel</b>", "gelb"); return; }
+// Tunnel: merken, ob wir gerade in einer Röhre stecken (Boden, Decke und Kamera richten sich danach)
+function tunnelPruefen(a) {
+  const alt = TUNNEL.innen, t = tunnelMerken(a.x, a.y, a.z);
+  if (t && t !== alt) { const u = tunnelU(t, a.x, a.z); if (u > -1 && u < t.L + 1 && vr.zustand === "spiel") meldungZeigen(t.art === "rad" ? "🚲 <b>Fuß- und Radtunnel</b>" : "🚇 <b>Schlossbergtunnel</b>", "gelb"); }
 }
 function weltAnimieren(dt) {
   const w = vr.welt;
@@ -3225,6 +3408,7 @@ function kameraUpdate(dt) {
     if (g >= 1) vr.intro = null;
     return;
   }
+  if (TUNNEL.innen) { [px, py, pz] = tunnelKamera([px, py, pz]); }
   k.position.set(px, py, pz); k.lookAt(lx, ly, lz);
   k.fov = lerp(k.fov, fov, Math.min(1, 4 * dt)); k.updateProjectionMatrix();
 }
@@ -3488,13 +3672,13 @@ function padMenue() {
   if (padDruck(KN.LB) || padDruck(KN.RB)) box.dispatchEvent(new CustomEvent("padreiter", {detail: padDruck(KN.RB) ? 1 : -1}));
 }
 // nur für Tests
-window.__taxi = {vr, W, P, kachelnSichtbar, verkehrUpdate, passantenUpdate, tunnelPruefen, fahrgastNeu, get MAT() { return MAT; }, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, PAD, KN, kampfLaden, naechsteStrasse, wasserBei, wasserRoh, deckBei, gelaendeRoh, landBei, LAND, naviStart, naviPfad, NAVI, BODEN, weltNah, kollNahe, dachHoehe, gelaende, dachBei, gehwegZiel, staubPuff, einsteigen, aussteigen, hindernisBei, kamSicht, get T() { return T; }};
+window.__taxi = {vr, W, P, kachelnSichtbar, verkehrUpdate, passantenUpdate, tunnelPruefen, TUNNEL, tunnelBoden, tunnelMerken, tunnelU, tunnelV, naviPfad, naviStart, kameraUpdate, fahrgastNeu, get MAT() { return MAT; }, KOLL, SEG, GRIND, schleife, passantBauen, firstNachbar, linienPunkt, bodenY, autoNeu, physikSchritt, faehigkeitFuer, FAEHIGKEITEN, springen, teleport, strassenPunkt, PAD, KN, kampfLaden, naechsteStrasse, wasserBei, wasserRoh, deckBei, gelaendeRoh, landBei, LAND, naviStart, naviPfad, NAVI, BODEN, weltNah, kollNahe, dachHoehe, gelaende, dachBei, gehwegZiel, staubPuff, einsteigen, aussteigen, hindernisBei, kamSicht, get T() { return T; }};
 taxiStarten();
 
 // ---------- Große Karte (Freie Fahrt): zu wichtigen Orten teleportieren ----------
 const TP_ORTE = [["Marktplatz", "🏛️"], ["Stiftskirche", "⛪"], ["Schloss Hohentübingen", "🏰"], ["Hölderlinturm", "🗼"], ["Neckarinsel", "🌳"], ["Neue Aula", "🎓"],
   ["Mensa Wilhelmstraße", "🍝"], ["Alter Botanischer Garten", "🐈", "Pippin (Botanischer Garten)"], ["Hauptbahnhof", "🚉"], ["Sternplatz", "⭐"], ["Französisches Viertel", "🥐"],
-  ["Loretto", "🎠"], ["Morgenstelle", "🔬"], ["Klinikum Schnarrenberg", "🏥"], ["Waldhäuser-Ost", "🏙️"], ["Neckarbrücke", "🌉"], ["Lustnauer Tor", "🚦"], ["Lustnau", "🌾"], ["Anlagensee", "🦆"], ["Kunsthalle", "🖼️"], ["Clubhaus", "🎸"], ["Uhlanddenkmal", "🗿"], ["Neckarmüller", "🍺"]];
+  ["Loretto", "🎠"], ["Morgenstelle", "🔬"], ["Klinikum Schnarrenberg", "🏥"], ["Waldhäuser-Ost", "🏙️"], ["Neckarbrücke", "🌉"], ["Lustnauer Tor", "🚦"], ["Lustnau", "🌾"], ["Anlagensee", "🦆"], ["Kunsthalle", "🖼️"], ["Cyber Valley", "🤖"], ["Universitätsbibliothek", "📚"], ["Clubhaus", "🎸"], ["Uhlanddenkmal", "🗿"], ["Neckarmüller", "🍺"]];
 function strassenPunkt(x, z, gasse = false) {   // gasse: auch Fußgängerzone (Marktplatz, Holzmarkt …)
   let best = null, bd = 1e9;
   for (const s of SEG.strasse) {
