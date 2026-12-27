@@ -334,7 +334,7 @@ function aufbauen() {
   const s = document.createElement("section"); s.className = "manga-seite"; s.id = "mangaSeite"; s.hidden = true; s.setAttribute("aria-label", "Animanga");
   s.innerHTML = `
     <header class="mg-glas mg-kopf"><div class="mg-logo"><div class="mg-art" role="group" aria-label="Manga oder Anime"><button type="button" data-mg-art="manga">📚 Manga</button><button type="button" data-mg-art="anime">📺 Anime</button></div>
-      <h2 id="mgTitel"></h2><small id="mgSub"></small><div class="mg-kopf-links"><button type="button" class="mg-textknopf" data-mg-quellen id="mgQuellenKnopf"></button><span class="mg-mal-box" id="mgMalBox"></span></div></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
+      <h2 id="mgTitel"></h2><small id="mgSub"></small><div class="mg-kopf-links"><button type="button" class="mg-textknopf" data-mg-quellen id="mgQuellenKnopf"></button><a class="mg-textknopf" id="mgAniCliKnopf" href="anime-app/" target="_blank" rel="noopener" title="Eigene Anime-Browser-Demo (simuliert, kein echtes Streaming)" hidden>▶ ani-cli (Web-Demo)</a><span class="mg-mal-box" id="mgMalBox"></span></div></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
     <nav class="mg-ansichten" id="mgAnsichten" aria-label="Ansicht"></nav>
     <div class="mg-bereich">
     <aside class="mg-regale" aria-label="Deine Regale">
@@ -356,6 +356,7 @@ function aufbauen() {
   let t = 0;
   $("#mgSuche").addEventListener("input", ev => { clearTimeout(t); const v = ev.target.value.trim(); t = setTimeout(() => trefferLaden(v.length >= 2 ? v : ""), 450); });
   $("#mgMehr").addEventListener("click", () => trefferLaden(K().suche, K().seite + 1));
+  $("#mgAniCliKnopf").addEventListener("click", ev => ev.stopPropagation());  // eigener Link: oeffnet /anime-app/ im neuen Tab
   s.addEventListener("click", klick); dlg.addEventListener("click", klick);
   s.addEventListener("change", aenderung); dlg.addEventListener("change", aenderung);
   s.addEventListener("pointerdown", ziehStart);
@@ -365,6 +366,7 @@ function texteSetzen() {   // alles, was sich zwischen Manga und Anime untersche
   const c = C();
   $("#mgTitel").innerHTML = `${c.titel[0]}<span>${c.titel[1]}</span>`; $("#mgSub").textContent = c.sub;
   $("#mgQuellenKnopf").textContent = A === "anime" ? "⚙ Meine Anime-Quellen" : "⚙ Meine Lese-Quellen";
+  $("#mgAniCliKnopf").hidden = A !== "anime";
   $("#mgPlanName").textContent = "📌 " + c.plan; $("#mgRegalName").textContent = c.ri + " " + c.regal;
   $("#mgSuche").placeholder = c.such; $("#mgSuche").value = K().suche;
   $("#mgTipp").innerHTML = `Ziehe eine Serie auf <b>${c.plan}</b> oder <b>${c.regal}</b> – oder tippe sie an.${A === "anime" ? " Beim Antippen wählst du die Folge und schaust sie auf Crunchyroll." : ""}`;

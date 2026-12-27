@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="body" x1=".15" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#c9a2ff"/><stop offset=".42" stop-color="#8b46f5"/><stop offset="1" stop-color="#3f0f9e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".08" r=".8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3d1ff"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#250663" flood-opacity=".55"/>
+    </filter>
+  </defs>
+  <path id="s" fill="url(#body)" d="M512 72C150 72 72 150 72 512s78 440 440 440 440-78 440-440S874 72 512 72Z"/>
+  <path fill="url(#glow)" d="M512 72C150 72 72 150 72 512s78 440 440 440 440-78 440-440S874 72 512 72Z"/>
+  <path fill="none" stroke="url(#rim)" stroke-width="10" d="M512 77C154 77 77 154 77 512s77 435 435 435 435-77 435-435S870 77 512 77Z"/>
+  <g filter="url(#soft)" fill="url(#glyph)">
+    <path stroke="url(#glyph)" stroke-width="96" stroke-linejoin="round" d="M400 388V704L664 546Z"/>
+    <path d="M716 218c12 72 34 94 106 106-72 12-94 34-106 106-12-72-34-94-106-106 72-12 94-34 106-106Z"/>
+  </g>
+</svg>
