@@ -1,16 +1,14 @@
 "use strict";
 /*
- * web-api.js  —  Web-Demo-Backend für ani-cli-gui
+ * web-api.js  —  Web-/Desktop-Backend für ani-cli-gui
  * ------------------------------------------------
  * Die Oberfläche (app.js) spricht normalerweise mit einem Python-Programm
  * über "window.pywebview.api". Im Browser gibt es dieses Python nicht.
  * Diese Datei stellt dasselbe "api"-Objekt nach, aber komplett in JavaScript.
  *
- * Was echt funktioniert:  Ranglisten, Suche, Cover/Beschreibungen (AniList),
- *                         Episodennamen und -bilder (ani.zip).
- * Was nur getan wird als ob: Abspielen und Herunterladen – ein Browser darf
- *                         kein ani-cli ausführen und keine Videos von der
- *                         Streaming-Seite laden. Das ist für eine Demo ok.
+ * Ranglisten, Suche, Cover/Beschreibungen und Episodeninfos kommen aus
+ * AniList/ani.zip. In der Tauri-Desktop-App werden Abspielen und Download
+ * durch echte ani-cli-Prozesse ausgeführt.
  *
  * app.js bleibt dadurch UNVERÄNDERT – nur das Backend wird ausgetauscht.
  */
@@ -45,7 +43,7 @@ const store = {
   },
 };
 
-// ---- Zustand der Demo (Jobs = das, was unten in der Leiste erscheint) -----
+// ---- Browser-Zustand (nur nicht-prozessbezogene Daten) -------------------
 
 let nextId = 1;
 let jobList = [];                 // öffentlich sichtbare Jobs
@@ -60,22 +58,6 @@ function remember_watch(show, episode) {
   hist = hist.filter((h) => h.anilist !== show.anilist);
   hist.unshift({ episode: String(episode), anilist: show.anilist, title: show.name });
   store.set("web-history", hist.slice(0, 60));
-}
-
-// Tut so, als lade eine Datei herunter: zählt den Prozentwert hoch.
-function fake_download(job) {
-  let pct = 0;
-  const timer = setInterval(() => {
-    if (!jobList.includes(job)) return clearInterval(timer);
-    pct = Math.min(100, pct + 7 + Math.random() * 11);
-    if (pct >= 100) {
-      clearInterval(timer);
-      job.text = "Gespeichert (Web-Demo – es wurde keine echte Datei geladen)";
-      job.state = "done";
-    } else {
-      job.text = `${pct.toFixed(0)}%`;
-    }
-  }, 350);
 }
 
 // ---- Das nachgebaute api-Objekt -----------------------------------------
@@ -157,7 +139,7 @@ const api = {
       name: titleOf(m),
       line: "",
       episodes,
-      anilist: m.id,       // Zusatzfelder für die Demo (schaden der Oberfläche nicht)
+      anilist: m.id,
       mal: m.idMal || 0,
     };
   },
@@ -166,32 +148,12 @@ const api = {
   async cached(name) { return store.get("web-cache-" + name, null); },
   async remember(name, data) { store.set("web-cache-" + name, data); },
 
-  // -- Abspielen & Herunterladen (nur simuliert) --
+  // -- Abspielen & Herunterladen (im Browser nicht möglich) --
 
   async play(show, first, last, download) {
-    const id = nextId++;
-    if (download) {
-      const about = first === last ? `Episode ${last}` : `Episodes ${first}–${last}`;
-      const job = { id, kind: "download", title: show.name, about, text: "0%", menu: [], state: "busy" };
-      jobList.push(job);
-      remember_watch(show, last);
-      fake_download(job);
-      return;
-    }
-    // Wie im echten Programm: ein laufendes Abspielen wird zuerst gestoppt.
-    for (const j of jobList.filter((j) => j.kind === "play")) removeJob(j.id);
-    const job = { id, kind: "play", title: show.name, about: `Episode ${first}`, text: "Startet…", menu: [], state: "busy" };
-    jobList.push(job);
-    jobInner.set(id, { eps: show.episodes || [], ep: String(first), show });
-    remember_watch(show, first);
-    // Kurz "lädt", dann so tun, als liefe das Video (mit Menü wie im echten mpv/Soia).
-    setTimeout(() => {
-      const j = jobList.find((x) => x.id === id);
-      if (!j) return;
-      j.text = "Läuft in Soia (Web-Demo – es wird kein echtes Video abgespielt)";
-      j.state = "menu";
-      j.menu = ["previous", "replay", "next"];
-    }, 900);
+    throw new Error(download
+      ? "Downloads funktionieren nur in der Tauri-Desktop-App mit installiertem ani-cli."
+      : "Video-Wiedergabe funktioniert nur in der Tauri-Desktop-App mit installiertem ani-cli.");
   },
 
   async jobs() {
@@ -200,18 +162,7 @@ const api = {
   },
 
   async reply(jobId, choice) {
-    const j = jobList.find((x) => x.id === jobId);
-    const d = jobInner.get(jobId);
-    if (!j || !d) return;
-    const i = d.eps.indexOf(d.ep);
-    if (choice === "next") d.ep = d.eps[Math.min(i + 1, d.eps.length - 1)] || d.ep;
-    else if (choice === "previous") d.ep = d.eps[Math.max(i - 1, 0)] || d.ep;
-    // "replay" lässt die Episode gleich.
-    j.about = `Episode ${d.ep}`;
-    j.text = "Läuft in Soia (Web-Demo – es wird kein echtes Video abgespielt)";
-    j.state = "menu";
-    j.menu = ["previous", "replay", "next"];
-    remember_watch(d.show, d.ep);
+    return;
   },
 
   async stop(jobId) { removeJob(jobId); },
@@ -219,7 +170,7 @@ const api = {
   // -- Einstellungen (im Browser gespeichert) --
 
   async settings() {
-    const defaults = { quality: "best", dub: false, player: "soia-mpv", folder: "~/Downloads (Web-Demo)" };
+    const defaults = { quality: "best", dub: false, player: "mpv", folder: "~/Downloads" };
     return { ...defaults, ...store.get("web-settings", {}) };
   },
   async save(changes) {
@@ -228,7 +179,7 @@ const api = {
     return next;
   },
   async pick_folder() {
-    const folder = window.prompt("Download-Ordner (nur Demo):", (await this.settings()).folder);
+    const folder = window.prompt("Download-Ordner:", (await this.settings()).folder);
     return folder ? this.save({ folder }) : this.settings();
   },
 
@@ -236,7 +187,7 @@ const api = {
 
   async tools() {
     return {
-      version: "3.1 (Web-Demo)",
+      version: "Browser-Modus",
       players: [
         { id: "soia-mpv", name: "Soia", found: true },
         { id: "mpv", name: "mpv", found: false },
@@ -251,22 +202,18 @@ const api = {
 
   async get_soia() {
     const id = nextId++;
-    const job = { id, kind: "soia", title: "Soia", about: "", text: "Soia ist in der Web-Demo schon da", menu: [], state: "done" };
-    jobList.push(job);
+    throw new Error("Soia wird nur in der Desktop-App verwaltet.");
   },
   async update() {
     const id = nextId++;
-    const job = { id, kind: "update", title: "Video-Suche", about: "", text: "In der Web-Demo nicht nötig", menu: [], state: "done" };
-    jobList.push(job);
+    throw new Error("Video-Suche wird nur in der Desktop-App aktualisiert.");
   },
-  async check_update() { /* in der Demo gibt es keine Updates */ },
+  async check_update() { /* keine Browser-Updates */ },
   async install_update() { /* nichts zu tun */ },
 };
 
-// ---- Echtes Backend (optional) ------------------------------------------
-// Laeuft web/server.py, dann kommen Rangliste, Suche, Episodenliste, Verlauf
-// und Einstellungen aus deiner echten Python-Pipeline statt aus AniList.
-// Das Abspielen bleibt in beiden Faellen simuliert (siehe server.py).
+// ---- Lokales HTTP-Backend (optional) ------------------------------------
+// Eine lokale Implementierung kann dieselben Methoden bereitstellen.
 
 function callBackend(name, args) {
   return fetch("/api/" + name, {
@@ -292,6 +239,42 @@ const netApi = Object.assign(Object.create(api), {
   settings: () => callBackend("settings", []),
   save:     (changes) => callBackend("save", [changes]),
   tools:    () => callBackend("tools", []),
+  play:     (show, first, last, download) => callBackend("play", [show, first, last, download]),
+  jobs:     () => callBackend("jobs", []),
+  reply:    (jobId, choice) => callBackend("reply", [jobId, choice]),
+  stop:     (jobId) => callBackend("stop", [jobId]),
+  pick_folder: () => callBackend("pick_folder", []),
+});
+
+async function tauriInvoke(name, args) {
+  return window.__TAURI__.core.invoke(name, args);
+}
+
+const tauriApi = Object.assign(Object.create(api), {
+  play: async (show, first, last, download) => {
+    const saved = await api.settings();
+    await tauriInvoke("anicli_play", {
+      title: show.name || show.query || show.title,
+      first: String(first),
+      last: String(last),
+      download: Boolean(download),
+      quality: saved.quality,
+      dubbed: saved.dub,
+      player: saved.player,
+      folder: saved.folder,
+    });
+    remember_watch(show, last);
+  },
+  jobs: () => tauriInvoke("anicli_jobs", {}),
+  stop: (jobId) => tauriInvoke("anicli_stop", { id: jobId }),
+  reply: async () => {},
+  tools: () => tauriInvoke("anicli_tools", {}),
+  get_soia: async () => {
+    throw new Error("Installiere mpv oder VLC, oder start die Desktop-App nach einer ani-cli-Installation neu.");
+  },
+  update: async () => {
+    throw new Error("Benutze ani-cli -U in Git Bash oder Terminal, um ani-cli zu aktualisieren.");
+  },
 });
 
 async function backendAvailable() {
@@ -306,10 +289,16 @@ async function backendAvailable() {
 // Die Oberflaeche erwartet window.pywebview.api und ein "pywebviewready"-Signal.
 // Wir entscheiden zuerst, welches Backend wir nehmen, und melden dann fertig.
 (async () => {
+  if (window.__TAURI__?.core) {
+    window.pywebview = { api: tauriApi };
+    console.log("ani-cli Web: echte Desktop-Ausführung über ani-cli");
+    window.dispatchEvent(new Event("pywebviewready"));
+    return;
+  }
   const useBackend = await backendAvailable();
   window.pywebview = { api: useBackend ? netApi : api };
   console.log(useBackend
-    ? "ani-cli Web: echtes Backend (lokaler Server)"
-    : "ani-cli Web: simuliertes Backend (AniList direkt im Browser)");
+    ? "ani-cli Web: lokales HTTP-Backend"
+    : "ani-cli Web: Browser-Modus (Wiedergabe nur in der Desktop-App)");
   window.dispatchEvent(new Event("pywebviewready"));
 })();

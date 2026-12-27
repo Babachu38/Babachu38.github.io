@@ -334,7 +334,7 @@ function aufbauen() {
   const s = document.createElement("section"); s.className = "manga-seite"; s.id = "mangaSeite"; s.hidden = true; s.setAttribute("aria-label", "Animanga");
   s.innerHTML = `
     <header class="mg-glas mg-kopf"><div class="mg-logo"><div class="mg-art" role="group" aria-label="Manga oder Anime"><button type="button" data-mg-art="manga">📚 Manga</button><button type="button" data-mg-art="anime">📺 Anime</button></div>
-      <h2 id="mgTitel"></h2><small id="mgSub"></small><div class="mg-kopf-links"><button type="button" class="mg-textknopf" data-mg-quellen id="mgQuellenKnopf"></button><a class="mg-textknopf" id="mgAniCliKnopf" href="anime-app/" target="_blank" rel="noopener" title="Eigene Anime-Browser-Demo (simuliert, kein echtes Streaming)" hidden>▶ ani-cli (Web-Demo)</a><span class="mg-mal-box" id="mgMalBox"></span></div></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
+      <h2 id="mgTitel"></h2><small id="mgSub"></small><div class="mg-kopf-links"><button type="button" class="mg-textknopf" data-mg-quellen id="mgQuellenKnopf"></button>      <a class="mg-textknopf" id="mgAniCliKnopf" href="anime-app/" target="_blank" rel="noopener" title="Anime mit ani-cli suchen und abspielen" hidden>▶ ani-cli</a><span class="mg-mal-box" id="mgMalBox"></span></div></div><div class="mg-zuletzt" id="mgZuletzt"></div></header>
     <nav class="mg-ansichten" id="mgAnsichten" aria-label="Ansicht"></nav>
     <div class="mg-bereich">
     <aside class="mg-regale" aria-label="Deine Regale">
