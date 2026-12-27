@@ -71,7 +71,7 @@ function rlReiheZeigen() {
     <article class="sr-karte sr-song"><div class="sr-kopf"><i>♪</i><h3>Song-Quiz</h3></div>
       <div class="sr-werte"><div><b>${bester ? bester[1] : 0}</b><small>${bester ? "Rekord · " + esc(kat?.[bester[0]]?.name || (bester[0] === "alle" ? "Alle Songs" : bester[0])) : "Bester Rekord"}</small></div><div><b>${songs.length}</b><small>Artists gespielt</small></div></div>
       <div class="sr-knoepfe"><button type="button" class="sr-los" data-sr-spiel="song">Spielen</button><button type="button" data-sr-rang="song">Rangliste</button></div></article>
-    ${volvoKarte()}${angelKarte()}`;
+    ${volvoKarte()}${angelKarte()}${konsolenKarte()}`;
   if (!rl.kat && songs.length) rlKategorien().then(rlReiheZeigen);
 }
 // Volvo-Taxi (eigene Seite) und Angeln: Werte direkt aus dem Spielstand im Browser
@@ -82,6 +82,13 @@ function volvoKarte() {
       <div class="sr-werte"><div><b>${rek.toLocaleString("de-DE")} €</b><small>Rekord (Arcade)</small></div><div><b>${pk}/34</b><small>Parkour-Level</small></div><div><b>${+k.siege || 0}</b><small>Kämpfe gewonnen</small></div><div><b>${br}</b><small>Bossrush</small></div></div>
       <div class="sr-chips"><button type="button" data-volvo="lang">⏱ 3-Minuten-Fahrt</button><button type="button" data-volvo="kampf">🥊 Straßenkampf</button><button type="button" data-volvo="bossrush">👑 Bossrush</button><button type="button" data-volvo="parkour">🏁 Parkour</button><button type="button" data-volvo="frei">🗺 Freie Fahrt</button></div>
       <div class="sr-knoepfe"><button type="button" class="sr-los" data-volvo>Spielen</button></div></article>`;
+}
+// Retro-Konsole (eigene Seite konsole.html); die Werte legt sie selbst ab
+function konsolenKarte() {
+  const k = lsGet("kontoKonsole", null) || {}, m = Math.round((+k.dauer || 0) / 60), zeit = m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
+  return `<article class="sr-karte sr-konsole"><div class="sr-kopf"><i>🕹</i><h3>Retro-Konsole</h3><small class="sr-unter">NES und SNES mit Zurückspulen</small></div>
+      <div class="sr-werte"><div><b>${+k.spiele || 2}</b><small>Spiele im Regal</small></div><div><b>${zeit}</b><small>gespielt</small></div>${k.zuletzt ? `<div class="sr-breit"><b>${esc(k.zuletzt)}</b><small>zuletzt</small></div>` : ""}</div>
+      <div class="sr-knoepfe"><button type="button" class="sr-los" data-konsole>Einschalten</button></div></article>`;
 }
 function angelKarte() {
   const a = lsGet("angeln", {}) || {}, arten = Object.keys(a.gefangen || {}).length, eimer = Object.values(a.eimer || {}).reduce((x, y) => x + (+y || 0), 0);

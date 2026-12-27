@@ -1,0 +1,13 @@
+Spiele von Babachu
+==================
+
+Leg deine Spiele in diesen Ordner, committe und pushe sie.
+Nach ein bis zwei Minuten kann sie jeder auf konsole.html spielen.
+
+- Es gehen .nes, .sfc und .smc. Zip-Dateien vorher entpacken.
+- Der Dateiname ist der Name im Regal: "Mein Spiel.nes" heisst dort "Mein Spiel".
+- Ein Bild mit demselben Namen wird das Cover: "Mein Spiel.png" (auch .jpg, .webp, .gif).
+- Neue Version: Datei einfach ersetzen. Datei loeschen nimmt das Spiel aus dem Regal.
+
+Das Repo ist oeffentlich. Hier gehoeren nur Spiele hinein, die du selbst gemacht hast
+oder weitergeben darfst.

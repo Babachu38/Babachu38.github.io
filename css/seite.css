@@ -1508,6 +1508,8 @@ small.r-episch{color:#ffab2e}small.r-legendaer{color:#ffe27a}small.r-mythisch{co
 .sr-unter{margin-left:auto;font-size:12px;color:#99a;text-align:right}
 .sr-volvo::before{background:linear-gradient(90deg,#ffd23f,#ff2e88)}.sr-angeln::before{background:linear-gradient(90deg,#7fc8ff,#1a5a9a)}
 .sr-volvo .sr-kopf i{background:linear-gradient(135deg,#ffd23f,#f5a623);color:#3a2200}.sr-angeln .sr-kopf i{background:linear-gradient(180deg,#7fc8ff,#1a5a9a)}
+.spiele-reihe>.sr-konsole{grid-column:1/-1}.sr-konsole::before{background:linear-gradient(90deg,#8d8a9c,#6b5bd6,#d8434f)}.sr-konsole .sr-kopf i{background:linear-gradient(180deg,#d9d7e2,#8d8a9c);color:#22202c}
+.sr-konsole .sr-breit{flex:2}.sr-konsole .sr-werte b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .sr-chips button{padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#dde;font:600 12px system-ui;cursor:pointer}
 .sr-chips button:hover{background:rgba(255,255,255,.12);color:#fff}

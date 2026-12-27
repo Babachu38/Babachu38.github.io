@@ -1,0 +1,137 @@
+/* ===== Retro-Konsole: Regal, Spielbild, Filmstreifen, Touch-Tasten. Farben und Formen kommen aus dem gewählten Stil der Seite ===== */
+body.konsole{display:block;padding:0;gap:0;min-height:100dvh;overflow-x:hidden}
+.konsole [hidden]{display:none!important}
+.k-knopf{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:var(--knopf-r,10px);border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.08);color:#fff;font:700 15px system-ui;text-decoration:none;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.k-knopf i{font-style:normal;font-size:12px;letter-spacing:-.1em}
+.k-knopf.haupt{background:var(--knopf-haupt);border-color:var(--knopf-haupt-rand)}
+.k-knopf:active,.k-knopf.an{filter:brightness(1.35)}
+@media(hover:hover){.k-knopf:hover{filter:brightness(1.18)}}
+.konsole :is(button,a,input,select,.k-film,.k-schacht):focus-visible,.k-schacht:has(input:focus-visible){outline:2px solid var(--akzent);outline-offset:3px}
+
+.k-spiel .k-knopf:not(.haupt){background:rgba(16,16,26,.66)}
+
+/* ---------- Regal ---------- */
+.k-regal-seite{box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:16px clamp(16px,3vw,28px) 64px;display:flex;flex-direction:column;gap:26px}
+.k-kopf{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.k-kopf>:first-child{justify-self:start}.k-kopf>:last-child{justify-self:end}
+.k-kopf h1{margin:0;font-family:var(--titel-font,inherit);font-size:clamp(24px,4.6vw,44px);line-height:1.05;text-align:center;color:#fff}
+.k-schacht{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 20px 24px;border-radius:var(--box-r,18px);background:var(--box-bg);border:var(--box-randb,1px) solid var(--box-rand);box-shadow:var(--box-schatten);color:#fff;text-align:center;cursor:pointer}
+.k-schacht input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.k-schacht b{font:800 20px var(--titel-font,system-ui)}
+.k-schacht span:last-child{max-width:52ch;font-size:15px;color:rgba(255,255,255,.78)}
+.k-klappe{width:min(420px,82%);height:34px;margin-bottom:12px;border-radius:5px;background:linear-gradient(#000 0 40%,#15161c 40% 46%,#2a2c36 46% 92%,#101116 92%);box-shadow:inset 0 4px 10px #000,0 1px 0 rgba(255,255,255,.22);transition:background-position .25s,box-shadow .25s;background-size:100% 100%}
+.k-schacht.drueber{border-color:var(--akzent)}
+.k-schacht.drueber .k-klappe{background-size:100% 240%;box-shadow:inset 0 6px 16px #000,0 0 26px var(--akzent-glanz)}
+.k-meldung{margin:0;padding:12px 16px;border-radius:var(--knopf-r,10px);background:rgba(120,20,30,.75);border:1px solid rgba(255,140,140,.6);color:#fff;font-size:15px}
+.k-regal{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:26px 22px}
+.k-reihe{margin:0 0 14px;font:800 22px var(--titel-font,system-ui);color:#fff}
+.k-modul{position:relative;display:flex;flex-direction:column}
+/* Ein Modul: Gehäuse mit Griffrillen oben, Etikett ist das letzte Bild aus dem Spiel */
+.k-modul>button:first-child{position:relative;flex:1;display:flex;flex-direction:column;gap:10px;padding:20px 14px 14px;border:0;border-radius:10px 10px 4px 4px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,transparent 3px 9px) 50% 6px/54% 8px no-repeat,linear-gradient(180deg,#73747f,#4d4e59 60%,#3c3d47);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.3),0 10px 22px rgba(0,0,0,.45);color:#fff;text-align:left;cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.k-modul.snes>button:first-child{border-radius:16px 16px 6px 6px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.24) 0 3px,transparent 3px 9px) 50% 6px/30% 8px no-repeat,linear-gradient(180deg,#a9a6b8,#7d7a90 60%,#5f5c72)}
+@media(hover:hover){.k-modul>button:first-child:hover{transform:translateY(-5px)}}
+.k-etikett{position:relative;display:block;aspect-ratio:4/3;border-radius:4px;overflow:hidden;background:#0c0d14;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.k-etikett img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated}
+.k-etikett img.k-cover,.k-einladung img{image-rendering:auto}
+.k-einladung{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}.k-einladung img{max-width:100%;max-height:44dvh;border-radius:8px}.k-einladung p{margin:0}.k-einladung .k-knopf{min-width:200px}
+.k-etikett em{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;font:800 19px/1.2 var(--titel-font,system-ui);color:rgba(255,255,255,.88);overflow-wrap:anywhere}
+.k-modul b{font:700 16px/1.25 system-ui;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.k-modul small{display:block;margin-top:-6px;font:600 13px system-ui;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.k-modul :is(b,small){padding-right:46px}
+.k-mehr{position:absolute;bottom:12px;right:10px;width:44px;height:44px;border:0;border-radius:8px;background:rgba(0,0,0,.36);color:#fff;font:800 20px/1 system-ui;cursor:pointer}
+.k-klein{margin:0;max-width:75ch;font-size:14px;line-height:1.55;color:rgba(255,255,255,.75)}.k-klein a{color:inherit}
+
+/* ---------- Spiel ---------- */
+.k-spiel{position:relative;height:100dvh;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;overflow:hidden;background:rgba(3,3,8,.86);padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.k-glanz{position:absolute;inset:-8%;width:116%;height:116%;filter:blur(60px) saturate(1.5);opacity:.5;pointer-events:none}
+.k-spiel>:not(.k-glanz,.k-toast){position:relative}
+.k-spielkopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding-bottom:10px}
+.k-spielkopf h2{margin:0;text-align:center;font:700 17px system-ui;color:#fff;text-shadow:0 1px 4px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-buehne{display:grid;place-items:center;min-height:0;min-width:0;overflow:hidden}
+.k-buehne canvas{display:block;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 60px rgba(0,0,0,.6);touch-action:none}
+.k-anzeige{position:absolute;top:12px;left:50%;translate:-50% 0;padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font:800 18px ui-monospace,monospace;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;white-space:nowrap}
+.k-anzeige.da{opacity:1}
+.k-halt{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;display:flex;align-items:center;gap:12px;padding:16px 26px;border-radius:var(--knopf-r,12px);border:1px solid var(--knopf-haupt-rand);background:var(--knopf-haupt);color:#fff;font:800 18px system-ui;cursor:pointer;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.k-halt i{font-style:normal}
+.k-pult{display:flex;flex-direction:column;gap:10px;padding-top:12px;width:100%;max-width:1100px;margin:0 auto}
+.k-film{position:relative;height:56px;border-radius:6px;background:#08080d;border:1px solid rgba(255,255,255,.2);overflow:hidden;cursor:ew-resize;touch-action:none}
+.k-film canvas{display:block;width:100%;height:100%}
+.k-film>i{position:absolute;top:0;bottom:0;left:0;width:3px;margin-left:-1px;background:var(--akzent);box-shadow:0 0 10px var(--akzent-glanz);pointer-events:none}
+.k-film span{position:absolute;right:8px;bottom:4px;padding:1px 7px;border-radius:4px;background:rgba(0,0,0,.78);color:#fff;font:700 13px system-ui;font-variant-numeric:tabular-nums;pointer-events:none}
+.k-tasten{display:flex;flex-wrap:wrap;gap:8px}
+.k-luecke{flex:1}
+.k-rueck,#vorKnopf{touch-action:none}
+/* Beim Zurückspulen: laufende Bandstreifen über dem Bild */
+.k-buehne.rueck::after{content:"";position:absolute;inset:0;margin:auto;width:var(--b,100%);height:var(--h,100%);pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 4px),linear-gradient(0deg,transparent 0 44%,rgba(255,255,255,.2) 47% 48%,transparent 52%) 0 0/100% 220%;animation:kBand .7s linear infinite reverse}
+@keyframes kBand{to{background-position:0 0,0 220%}}
+
+/* ---------- Touch-Tasten: --g ist die Größe von Kreuz und Knopffeld ---------- */
+.k-touch{--g:clamp(116px,21dvh,164px);display:none;grid-template:"s s" auto "k a" auto/1fr 1fr;gap:12px 8px;align-items:center;padding-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.k-touch b{display:grid;place-items:center;box-sizing:border-box;font:800 17px system-ui;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.34)}
+.k-touch b.an{background:var(--akzent);color:#111}
+.k-schulter{grid-area:s;display:flex;justify-content:space-between}.k-schulter b{width:23%;height:44px;border-radius:12px}
+.k-mitte{grid-area:s;justify-self:center;display:flex;gap:8px}.k-mitte b{min-width:74px;height:44px;border-radius:999px;font-size:14px}
+.k-kreuz{grid-area:k;justify-self:start;position:relative;width:var(--g);height:var(--g);border-radius:50%;background:rgba(255,255,255,.06)}
+.k-kreuz::before,.k-kreuz::after{content:"";position:absolute;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:10px;box-sizing:border-box}
+.k-kreuz::before{inset:5% 33.5%}.k-kreuz::after{inset:33.5% 5%}
+.k-kreuz i{position:absolute;z-index:1;left:50%;top:50%;width:30%;height:30%;margin:-15%;border-radius:50%;background:rgba(255,255,255,.26);translate:calc(var(--x,0)*var(--g)*.27) calc(var(--y,0)*var(--g)*.27)}
+.k-kreuz.an i{background:var(--akzent)}
+.k-aktion{grid-area:a;justify-self:end;position:relative;width:calc(var(--g)*1.06);height:var(--g)}
+.k-aktion b{position:absolute;width:calc(var(--g)*.39);height:calc(var(--g)*.39);border-radius:50%}
+.k-aktion [data-b=x]{left:calc(var(--g)*.335);top:0}.k-aktion [data-b=y]{left:0;top:calc(var(--g)*.305)}.k-aktion [data-b=a]{right:0;top:calc(var(--g)*.305)}.k-aktion [data-b=b]{left:calc(var(--g)*.335);bottom:0}
+.k-spiel.nes :is(.k-schulter,[data-b=x],[data-b=y]){display:none}
+.k-spiel.nes .k-aktion b{width:calc(var(--g)*.46);height:calc(var(--g)*.46)}.k-spiel.nes .k-aktion [data-b=b]{left:0;bottom:12%}.k-spiel.nes .k-aktion [data-b=a]{top:12%}
+.k-spiel.finger .k-touch{display:grid}
+@media(max-width:720px){
+  .k-tasten{display:grid;grid-template-columns:repeat(6,1fr)}.k-luecke{display:none}.k-tasten .k-knopf{grid-column:span 2;padding:0 6px;font-size:14px;gap:6px}.k-tasten #rueckKnopf{grid-column:span 3}.k-tasten #pauseKnopf{grid-column:span 2}.k-tasten #vorKnopf{grid-column:span 1;font-size:0}.k-knopf i{letter-spacing:0}
+  .k-film{height:44px}.k-pult{gap:8px;padding-top:8px}
+  .k-kopf{grid-template-columns:auto auto;justify-content:space-between}.k-kopf h1{grid-column:1/-1;grid-row:2}
+  .k-regal{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}.k-modul>button:first-child{padding:18px 10px 12px}.k-mehr{right:6px;bottom:10px}
+}
+/* niedriges Handy: eine Reihe weniger, Speichern und Laden stehen dann in den Einstellungen */
+@media(max-width:720px) and (max-height:720px){.k-spiel.finger .k-tasten :is([data-k=speichern],[data-k=laden],[data-k=vollbild]){display:none}.k-spiel.finger .k-film{height:36px}}
+/* Handy quer: Tasten links und rechts neben dem Bild */
+@media(orientation:landscape) and (max-height:560px){
+  .k-spiel.finger{grid-template-rows:auto minmax(0,1fr) auto}
+  .k-spiel.finger .k-spielkopf{padding-bottom:4px}
+  .k-spiel.finger .k-pult{flex-direction:row;align-items:center;padding-top:6px;max-width:none}.k-spiel.finger .k-film{flex:1;height:44px}
+  .k-spiel.finger .k-tasten{display:flex;flex-wrap:nowrap}.k-spiel.finger .k-tasten :is(#vorKnopf,.k-luecke){display:none}
+  .k-spiel.finger .k-touch{--g:min(150px,37dvh);position:absolute;inset:0;padding:58px max(14px,env(safe-area-inset-right)) 64px max(14px,env(safe-area-inset-left));pointer-events:none;grid-template:"s s" auto "m m" auto "k a" 1fr/1fr 1fr;gap:6px 8px}
+  .k-spiel.finger .k-touch :is(b,.k-kreuz,.k-aktion){pointer-events:auto}.k-spiel.finger .k-schulter b{width:110px;height:40px}
+  .k-spiel.finger .k-mitte{grid-area:m;justify-self:stretch;justify-content:space-between}.k-spiel.finger .k-mitte b{width:110px;height:36px}
+  .k-spiel.finger :is(.k-kreuz,.k-aktion){align-self:end}
+}
+/* Vollbild: nur Bild, Pult blendet sich bei Bewegung ein */
+.k-spiel:fullscreen{grid-template-rows:minmax(0,1fr);background:#000;padding:0}
+.k-spiel:fullscreen .k-spielkopf{display:none}
+.k-spiel:fullscreen .k-pult{position:absolute;left:50%;bottom:0;translate:-50% 0;padding:14px 16px 16px;box-sizing:border-box;background:linear-gradient(transparent,rgba(0,0,0,.82) 30%);transition:opacity .25s}
+.k-spiel:fullscreen.ruhig:not(.steht) .k-pult{opacity:0;pointer-events:none}
+.k-spiel:fullscreen.ruhig{cursor:none}
+.k-spiel:fullscreen .k-buehne canvas{border-radius:0}
+
+/* ---------- Dialog und Hinweis ---------- */
+.k-dialog{box-sizing:border-box;width:min(680px,calc(100vw - 24px));max-height:min(86dvh,820px);padding:20px;border-radius:var(--box-r,18px);border:var(--box-randb,1px) solid var(--box-rand);background:#12131d;color:#fff;box-shadow:0 30px 90px #000;overflow:auto;overscroll-behavior:contain}
+.k-dialog::backdrop{background:rgba(0,0,0,.66)}
+.k-dialog form{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.k-dialog h2{margin:0;font:800 22px var(--titel-font,system-ui);color:#fff}
+.k-dialog h3{margin:22px 0 8px;font:700 16px system-ui}
+.k-dialog p{margin:0 0 12px;line-height:1.5;color:rgba(255,255,255,.8)}
+.k-zeile{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;border-top:1px solid rgba(255,255,255,.12)}
+.k-zeile select,.k-zeile input[type=range]{min-width:190px;height:44px}
+.k-zeile select{box-sizing:border-box;padding:0 10px;border-radius:var(--knopf-r,10px);border:1px solid rgba(255,255,255,.28);background:#1d1f2e;color:#fff;font:600 15px system-ui}
+.k-zeile input[type=range],.k-zeile input[type=checkbox]{accent-color:var(--akzent)}.k-zeile input[type=checkbox]{width:24px;height:24px}
+.k-wahl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.k-wahl [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--akzent)}
+.k-tab{width:100%;border-collapse:collapse;font-size:15px}
+.k-tab th{padding:6px 4px;text-align:left;font-weight:600;color:rgba(255,255,255,.72)}
+.k-tab td{padding:4px;border-top:1px solid rgba(255,255,255,.1)}
+.k-tab .k-knopf{width:100%;min-height:44px;padding:0 8px;font-size:14px}.k-tab .k-knopf.wartet{border-color:var(--akzent);color:var(--akzent)}
+.k-staende{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.k-staende li{position:relative}.k-staende li>button:first-child{width:100%;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:8px;overflow:hidden;background:#000;color:#fff;font:600 13px system-ui;text-align:left;cursor:pointer}
+.k-staende img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;image-rendering:pixelated}.k-staende span{display:block;padding:8px}
+.k-staende .k-mehr{top:4px;right:4px;bottom:auto;background:rgba(0,0,0,.66)}
+.k-liste{display:flex;flex-direction:column;gap:8px}.k-liste .k-knopf{justify-content:flex-start}
+.k-liste .weg{border-color:rgba(255,120,120,.6);color:#ffc1c1}
+.k-toast{position:fixed;left:50%;top:70px;z-index:20;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 16px;border-radius:var(--knopf-r,10px);background:rgba(10,10,18,.94);border:1px solid rgba(255,255,255,.28);color:#fff;font:600 15px system-ui;translate:-50% -20px;opacity:0;visibility:hidden;transition:translate .25s,opacity .25s,visibility .25s}
+.k-toast.da{translate:-50% 0;opacity:1;visibility:visible}
+@media(prefers-reduced-motion:reduce){.k-buehne.rueck::after{animation:none}.k-toast,.k-modul>button:first-child,.k-klappe{transition:none}}
