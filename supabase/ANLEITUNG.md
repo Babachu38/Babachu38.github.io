@@ -59,3 +59,9 @@ Bis das passiert ist, zeigt die Bestenliste im Taxi nur „konnte nicht geladen 
 - **Bossrush in der Bestenliste:** Die drei Taxi-Funktionen kennen jetzt die Kategorie `kampf:bossrush` (Bestzeit, kleiner ist besser). Dafür `einrichtung.sql` noch einmal komplett im **SQL Editor** ausführen.
 - **Online in Freier Fahrt und Straßenkampf:** braucht nichts Neues in der Datenbank. Wer gerade da ist, läuft über Supabase Realtime (Kanal `taxi-welt`, Presence). Die Positionen gehen direkt von Browser zu Browser (PeerJS/WebRTC) und zählen deshalb nicht gegen das Supabase-Kontingent. Nur wenn eine direkte Verbindung nicht klappt (strenge Firewall), springt Supabase Broadcast mit höchstens 4 Nachrichten pro Sekunde ein.
 - Kostenloses Supabase-Kontingent: 200 gleichzeitige Verbindungen und 2 Millionen Realtime-Nachrichten im Monat – für die Seite mehr als genug.
+
+## Update Dezember 2026 (3): Memo Awards
+- Im **SQL Editor** eine neue Abfrage öffnen, den kompletten Inhalt von `supabase/awards.sql` einfügen und auf **Run** klicken. Bestehende Daten bleiben erhalten. (Der gleiche Teil steht auch am Ende von `einrichtung.sql`.)
+- Die Nominierten stehen in `awards.json` im Hauptordner.
+- Die Abstimmung endet am 3. Januar 2027 um 23:59 Uhr, danach zeigt die Seite die Gewinner. Ende ändern: `update public.award_jahre set ende = '2027-01-10 20:00 Europe/Berlin' where jahr = 2026;`
+- Bilder für YouTuber und Artists legst du selbst in den Ordner `awards/` (siehe `awards/LIESMICH.txt`).

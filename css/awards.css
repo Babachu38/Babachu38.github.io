@@ -1,0 +1,49 @@
+/* ===== Memo Awards ===== */
+.awards{width:100%;max-width:1120px;display:grid;gap:18px;color:#fff}
+.awards[hidden]{display:none}
+@media(min-width:1001px){.awards{margin-top:78px}}
+.aw-kopf,.aw-kat{padding:22px;border-radius:var(--box-r,18px);background:var(--box-bg);border:var(--box-randb,1px) solid var(--box-rand);box-shadow:var(--box-schatten)}
+.aw-kopf h2{margin:0;color:#fff;font-size:clamp(28px,5vw,44px);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.aw-kopf h2 span{color:var(--akzent)}
+.aw-kopf>p{margin:10px 0 0;max-width:62ch;color:#cfd3ea;line-height:1.5}
+.aw-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px;font-size:15px;color:#cfd3ea}
+.aw-status b{color:#fff}
+.aw-zahl{color:#a9aec9}
+.aw-fort{width:120px;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+.aw-fort i,.aw-stand i{display:block;height:100%;width:100%;background:var(--akzent);transform:scaleX(var(--f));transform-origin:left;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.aw-knopf{min-height:46px;padding:0 18px;border-radius:var(--knopf-r,10px);border:1px solid var(--knopf-haupt-rand);background:var(--knopf-haupt);color:#fff;font:700 15px system-ui;cursor:pointer}
+.awards .aw-fehler{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:rgba(255,93,122,.16);border:1px solid rgba(255,93,122,.5);color:#ffd5dc}
+.aw-kat h3{margin:0;font-size:22px;line-height:1.2;text-wrap:balance}
+.aw-kat>p{margin:6px 0 0;color:#a9aec9;font-size:14px}
+.aw-kat .aw-leer{margin-top:12px;font-size:15px}
+.aw-kat ul{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.aw-kat li{display:flex;flex-direction:column}
+.aw-kat li .aw-karte{flex:1}
+.aw-kat li a{padding:9px 4px;color:#c3c8e6;font-size:13.5px;text-align:center;text-decoration:none}
+.aw-kat li a:hover{color:#fff;text-decoration:underline}
+.aw-karte{position:relative;display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:12px;border:2px solid rgba(255,255,255,.12);background:rgba(8,9,20,.6);color:#fff;font:inherit;text-align:left;cursor:pointer;transition:transform .18s,border-color .18s}
+.aw-karte:not(:disabled):hover{transform:translateY(-3px);border-color:rgba(255,255,255,.4)}
+.aw-karte:focus-visible,.aw-knopf:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.aw-karte:disabled{cursor:default}
+.aw-karte.meine,.aw-karte.sieg{border-color:var(--akzent)}
+.aw-bild{position:relative;display:block;aspect-ratio:2/3;background:#1d2040;overflow:hidden}
+.aw-kat.rund .aw-bild{aspect-ratio:1}
+.aw-bild img{position:relative;width:100%;height:100%;object-fit:cover;display:block}
+.aw-bild>i{position:absolute;inset:0;display:grid;place-items:center;padding:10px;font:800 23px/1.15 system-ui;text-align:center;overflow-wrap:anywhere;color:rgba(255,255,255,.62)}
+.aw-bild em{position:absolute;left:0;right:0;bottom:0;padding:7px 8px;background:var(--akzent);color:#14110a;font:800 13px system-ui;text-align:center}
+.aw-name{display:block;flex:1;padding:10px 10px 12px}
+.aw-name b{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.aw-name small{display:block;margin-top:3px;color:#a9aec9;font-size:12.5px;line-height:1.35}
+.aw-stand{position:relative;display:block;height:26px;background:rgba(255,255,255,.08)}
+.aw-stand i{position:absolute;inset:0;opacity:.42}
+.aw-stand span{position:relative;display:block;padding:0 10px;font:700 13px/26px system-ui;font-variant-numeric:tabular-nums}
+.aw-bild img.ganz{object-fit:contain;padding:10px;background:#1d2040}
+.aw-kat{scroll-margin-top:72px}
+.aw-sprung{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.aw-sprung button{min-height:36px;padding:0 13px;border-radius:18px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:600 13.5px system-ui;cursor:pointer}
+.aw-sprung button:hover{background:rgba(255,255,255,.14)}
+.aw-sprung button:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.aw-sprung .da{border-color:var(--akzent);color:var(--akzent)}
+@media(max-width:900px){.aw-kat ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.aw-kopf,.aw-kat{padding:16px}.aw-kat ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(prefers-reduced-motion:reduce){.aw-karte,.aw-fort i,.aw-stand i{transition:none}}

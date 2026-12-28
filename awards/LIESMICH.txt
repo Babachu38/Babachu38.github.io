@@ -1,0 +1,14 @@
+Bilder für die Memo Awards (YouTuber, Music Artists und ein Filmposter)
+
+Leg hier quadratische Bilder mit genau diesen Namen rein (.jpg, .png oder .webp, etwa 400 x 400 Pixel):
+
+niekbeats        testkanal        momo-chahine
+zworu            trash-taste      marvin-wildhage
+
+muse             leftovers        denkare
+mitski           mor-ve-oetesi    the-strokes
+
+one-piece-god-valley   (hier Hochformat, etwa 400 x 600 Pixel)
+
+Beispiel: awards/muse.jpg
+Fehlt ein Bild, steht stattdessen der Name groß auf der Karte. Abstimmen geht trotzdem.

@@ -5,8 +5,8 @@
 .haupt-tabs button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 .haupt-schieber{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px var(--akzent);transition:transform .34s cubic-bezier(.2,.8,.2,1),width .34s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 @media(max-width:1000px){.haupt-tabs{position:relative;z-index:0;top:auto;left:auto;margin:-6px auto 0}}
-body.tab-konsole :is(.kopf-reihe,.haupt-gacha,.spiele-reihe,.aufgaben-box,.haupt-zeile,.feeds-klapp,.top,.rechte-spalte){display:none!important}
-html:has(body.tab-konsole){overflow-x:clip}
+body:is(.tab-konsole,.tab-awards) :is(.kopf-reihe,.haupt-gacha,.spiele-reihe,.aufgaben-box,.haupt-zeile,.feeds-klapp,.top,.rechte-spalte){display:none!important}
+html:has(body:is(.tab-konsole,.tab-awards)){overflow-x:clip}
 .konsole-tab{width:100%;max-width:1000px}
 .konsole-tab[hidden]{display:none}
 @media(min-width:1001px){.konsole-tab{margin-top:78px}}
@@ -14,3 +14,4 @@ html:has(body.tab-konsole){overflow-x:clip}
 .konsole-laedt{margin:0;padding:22px;border-radius:var(--box-r,18px);background:var(--box-bg,rgba(20,22,40,.8));border:var(--box-randb,1px) solid var(--box-rand,rgba(255,255,255,.1));color:#fff;font-size:16px;text-align:center}
 .konsole-laedt button{margin-left:12px;min-height:44px;padding:0 16px;border-radius:var(--knopf-r,10px);border:1px solid var(--knopf-haupt-rand);background:var(--knopf-haupt);color:#fff;font:700 15px system-ui;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.haupt-schieber{transition:none}}
+@media(max-width:430px){.haupt-tabs button{padding:0 11px;font-size:13px}}

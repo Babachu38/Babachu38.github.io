@@ -13,7 +13,16 @@ const g = { el: document.getElementById("gacha"), inhalt: document.getElementByI
 const gStand = () => ({karten: {}, staub: 0, letzterPack: "", eingeloest: [], shiny: {}, sets: {}, vitrine: [], ...lsGet("gacha", {})});
 const SHINY_CHANCE = 0.01;   // 1 %
 const normal = (s, id) => (s.karten[id] || 0) - (s.shiny[id] || 0) - (s.halde?.team?.includes(id) ? 1 : 0);   // Exemplare ohne Shiny (und ohne die auf der Müllhalde)
-const gSpeichern = s => lsSet("gacha", s);
+const gSpeichern = s => { gErstMerken(s); lsSet("gacha", s); };
+// Wann kam eine Karte zum ersten Mal in die Sammlung? s.erst = {Kurz-Hash der Karte: Minuten seit 1970}, 0 = schon da, bevor das gespeichert wurde.
+// Läuft bei jedem Speichern, darum zählen Packs, Tausch, Geschenke und alles andere automatisch mit.
+const G_ERST_AB = "28.12.2026", gErstKey = id => hash(id).toString(36);
+function gErstMerken(s) {
+  const jetzt = Math.floor(Date.now() / 6e4), vorher = s.erst ? null : lsGet("gacha", {}).karten || {}, e = s.erst ||= {};
+  for (const id of Object.keys(s.karten || {})) if (s.karten[id] > 0) { const k = gErstKey(id); if (!(k in e)) e[k] = vorher?.[id] ? 0 : jetzt; }
+}
+const gErst = (s, id) => { const m = s.erst?.[gErstKey(id)]; return s.karten[id] > 0 ? m || 0 : null; };   // null = nicht in der Sammlung
+const gErstText = (m, lang) => m ? new Date(m * 6e4).toLocaleString("de-DE", lang ? {day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"} : {day: "2-digit", month: "2-digit", year: "numeric"}) : `vor dem ${G_ERST_AB}`;
 
 
 // ===== Anime-Franchises: Staffeln, Filme, OVAs zu einer Karte zusammenfassen =====
@@ -77,6 +86,22 @@ const SERIEN_REGELN = [
   [/^hollow knight/i, "Hollow Knight"], [/^castlevania/i, "Castlevania"], [/^uncharted/i, "Uncharted"], [/^danganronpa/i, "Danganronpa"],
   [/^splatoon/i, "Splatoon"], [/^portal\b/i, "Portal"], [/^bioshock/i, "BioShock"], [/^nintendo labo/i, "Nintendo Labo"], [/^fire emblem/i, "Fire Emblem"]
 ];
+// Filmreihen für automatische Sets. Ein Film kann in mehreren Reihen sein (Spider-Man und Marvel)
+const FILM_REIHEN = [
+  [/^star wars/i, "Star Wars"], [/^harry potter|^fantastic beasts/i, "Harry Potter"], [/^twilight|^the twilight saga/i, "Twilight"], [/^saw\b/i, "Saw"],
+  [/^spider-man/i, "Spider-Man"], [/^spider-man: (?:homecoming|far from home|no way home|brand new day)|^the avengers$|^avengers|^iron man|^thor\b|^captain america|^the incredible hulk$|^guardians of the galaxy|^deadpool & wolverine|^the fantastic 4: first steps|^black panther|^doctor strange|^ant-man|^captain marvel|^eternals|^shang-chi|^black widow|^the marvels|^thunderbolts/i, "Marvel Cinematic Universe"],
+  [/gundam/i, "Gundam"], [/^mobile suit gundam: the origin/i, "Gundam: The Origin"], [/^code geass/i, "Code Geass"], [/naruto/i, "Naruto"], [/^my hero academia/i, "My Hero Academia"],
+  [/^rascal does not dream/i, "Rascal Does Not Dream"], [/^sword art online/i, "Sword Art Online"], [/^given\b/i, "Given"], [/^demon slayer/i, "Demon Slayer"], [/^attack on titan/i, "Attack on Titan"],
+  [/^psycho-pass/i, "Psycho-Pass"], [/^hunter x hunter/i, "Hunter x Hunter"], [/^fairy tail/i, "Fairy Tail"], [/^persona ?3/i, "Persona 3"], [/^date a live/i, "Date A Live"], [/^black lagoon/i, "Black Lagoon"],
+  [/^fighting spirit/i, "Hajime no Ippo"], [/^one piece/i, "One Piece"], [/^black mirror/i, "Black Mirror"], [/^inside out/i, "Alles steht Kopf"], [/^frozen/i, "Die Eiskönigin"], [/^cars\b/i, "Cars"],
+  [/^avatar\b/i, "Avatar"], [/texas chain ?saw/i, "Texas Chainsaw"], [/spongebob/i, "SpongeBob"], [/^to (?:me, the one who|every you i)/i, "To Me & To Every You"], [/^chainsaw man/i, "Chainsaw Man"],
+  [/^jujutsu kaisen/i, "Jujutsu Kaisen"], [/^resident evil/i, "Resident Evil"], [/^despicable me|^minions/i, "Minions"], [/^the super mario/i, "Super Mario"], [/^five nights at freddy/i, "Five Nights at Freddy's"]
+];
+// Unbekannte Reihen: gleicher Titel vor dem Doppelpunkt oder vor der Nummer („Toy Story“, „Toy Story 4“, „John Wick: Chapter 2“)
+function filmReihen(titel) {
+  const fest = FILM_REIHEN.filter(([re]) => re.test(titel)).map(([, n]) => n); if (fest.length) return fest;
+  return [String(titel).replace(/^(.{3,}?):\s.*$/, "$1").replace(/\s+(?:part|chapter|vol\.?|volume)?\s*(?:\d{1,2}|[IVX]+)$/i, "").trim()];
+}
 function spielSerie(titel) {
   const roh = String(titel).replace(/[™®©]/g, "");
   for (const [re, name] of SERIEN_REGELN) if (re.test(roh)) return name;
@@ -153,6 +178,10 @@ async function gLadenIntern() {
     reihen.get(key).karten.push(k);
   }
   for (const s of reihen.values()) if (s.karten.length >= 3) g.sets.push({...s, text: "Spielreihe", belohnung: 0});
+  // Filmreihen: ab 2 Filmen ein Set, neue Teile kommen von selbst dazu
+  const filmSets = new Map();
+  for (const k of g.karten.filter(k => k.quelle === "LB")) for (const n of filmReihen(k.titel)) { const key = n.toLowerCase(); if (!filmSets.has(key)) filmSets.set(key, {name: n, karten: []}); filmSets.get(key).karten.push(k); }
+  for (const s of filmSets.values()) if (s.karten.length >= 2) g.sets.push({...s, name: s.name + " (Filme)", karten: s.karten.sort((a, b) => (a.jahr || 0) - (b.jahr || 0)), text: "Filmreihe", film: true, belohnung: 0});
   // Automatische Sets, die von selbst mitwachsen (neue Karten kommen dazu)
   const mal = await fetch("data/dle-mal.json?t=" + Math.floor(Date.now() / 3.6e6)).then(r => r.ok ? r.json() : []).catch(() => []);
   const shounen = new Set(mal.filter(a => (a.genres || []).includes("Shounen")).map(a => String(a.id)));
@@ -311,7 +340,7 @@ function gKennungenAngleichen(st) {
   let geaendert = false;
   for (const feld of ["karten", "shiny"]) {
     const m = st[feld]; if (!m || typeof m !== "object") continue;
-    for (const id of Object.keys(m)) { const neu = heute(id); if (!neu) continue; m[neu] = (+m[neu] || 0) + (+m[id] || 0); delete m[id]; geaendert = true; }
+    for (const id of Object.keys(m)) { const neu = heute(id); if (!neu) continue; m[neu] = (+m[neu] || 0) + (+m[id] || 0); delete m[id]; { const e = st.erst, a = e?.[gErstKey(id)]; if (a != null && e[gErstKey(neu)] == null) e[gErstKey(neu)] = a; } geaendert = true; }
   }
   if (Array.isArray(st.vitrine)) for (const e of st.vitrine) { const neu = e && heute(e.id); if (neu) { e.id = neu; geaendert = true; } }
   return geaendert;
@@ -319,7 +348,7 @@ function gKennungenAngleichen(st) {
 const gSuchText = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 function gAlbumZeigen() {
   const s = gStand(); if (gKennungenAngleichen(s)) gSpeichern(s);
-  const f = {r: "", q: "", nur: "", typ: "", attr: "", fx: "", sort: "", such: "", ...(g.filter || {})};
+  const f = {r: "", q: "", nur: "", typ: "", attr: "", fx: "", sort: "", zeit: "", such: "", ...(g.filter || {})};
   const such = gSuchText(f.such);
   const duellBereit = typeof duell !== "undefined" && duell.genres;
   if (!duellBereit && typeof dDatenLaden === "function") dDatenLaden().then(() => { if (g.tab === "album" && g.el.classList.contains("offen")) gAlbumZeigen(); });
@@ -332,20 +361,25 @@ function gAlbumZeigen() {
   g.inhalt.innerHTML = `<div class="al-ringe">${ringe}</div>
     <div class="al-suche"><span aria-hidden="true">🔍</span><input type="search" id="alSuche" placeholder="In deinen Karten suchen …" value="${esc(f.such)}" aria-label="Karte im Album suchen" autocomplete="off">${f.such ? '<button type="button" id="alSucheWeg" aria-label="Suche leeren">✕</button>' : ""}</div>
     <div class="al-chips" role="group" aria-label="Filter">${chip("q", "", "Alle")}${chip("q", "MAL", "📺 Anime")}${chip("q", "GG", "🎮 Games")}${g.karten.some(k => k.quelle === "LB") ? chip("q", "LB", "🎬 Filme") : ""}${g.karten.some(k => k.quelle === "ORIG") ? chip("q", "ORIG", "★ " + esc(g.setName || "Originals")) : ""}
-      <span class="al-trenner"></span>${chip("nur", "", "Alle Karten")}${chip("nur", "ja", "✓ Gesammelt")}${chip("nur", "nein", "? Fehlend")}${chip("nur", "shiny", "✦ Shiny")}</div>
+      <span class="al-trenner"></span>${chip("nur", "", "Alle Karten")}${chip("nur", "ja", "✓ Gesammelt")}${chip("nur", "nein", "? Fehlend")}${chip("nur", "shiny", "✦ Shiny")}
+      <select id="alZeit" class="al-zeit" aria-label="Nach Datum sortieren">${[["", "🕒 Bekommen: egal"], ["neu", "🕒 Zuletzt bekommen zuerst"], ["alt", "🕒 Zuerst bekommen zuerst"]].map(([v, n]) => `<option value="${v}"${f.zeit === v ? " selected" : ""}>${n}</option>`).join("")}</select></div>
     ${duellBereit ? `<div class="g-filter g-filter-duell"><span>⚔ Duell:</span>${dFilterHTML(f, "gf")}</div>` : ""}
     <div class="g-album${duellAn ? " mit-duell" : ""}">${(() => {
       let liste = g.karten.filter(k => (!such || (s.karten[k.id] > 0 && gSuchText(k.titel).includes(such))) &&   // Suche nur in eigenen Karten – fehlende bleiben ein Geheimnis
         (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
         (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id])));
       if (duellAn) liste = dSortFilter(liste.filter(k => dDef(k.id)), f, k => dDef(k.id));
+      // Nach „zum ersten Mal bekommen“: fehlende Karten ans Ende, Karten ohne bekanntes Datum gelten als die ältesten
+      if (f.zeit) { const r = f.zeit === "neu" ? -1 : 1, z = new Map(liste.map(k => [k, gErst(s, k.id)])); liste = [...liste].sort((a, b) => (z.get(a) == null) - (z.get(b) == null) || r * ((z.get(a) || 0) - (z.get(b) || 0)) || a.nr - b.nr); }
       return liste.map(k => { const h = karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0});
+        if (f.zeit && s.karten[k.id]) return `<div class="g-album-zelle">${h}<span class="g-duell-werte">${gErstText(gErst(s, k.id))}</span></div>`;
         if (!duellAn) return h; const d = dDef(k.id);
         return `<div class="g-album-zelle">${h}<span class="g-duell-werte" title="${esc(`${D_TYPEN[d.typ].n} · ${D_ATTR[d.attr].n}${d.fxName ? " · " + d.fxName : ""}`)}">${D_ATTR[d.attr].s} Lv${d.lvl} · ⚔${d.atk} · ♥${d.leben}${d.fxName ? " · ✦" : ""}</span></div>`; }).join("") || '<p class="info">Keine Karten für diesen Filter.</p>';
     })()}</div>`;
   const lies = () => { g.filter = {...f, ...(duellBereit ? dFilterLesen("gf") : {})}; gAlbumZeigen(); };
   g.inhalt.querySelectorAll(".g-filter select").forEach(x => x.addEventListener("change", lies));
   g.inhalt.querySelectorAll("[data-al]").forEach(b => b.addEventListener("click", () => { g.filter = {...f, [b.dataset.al]: b.dataset.v}; gAlbumZeigen(); }));
+  g.inhalt.querySelector("#alZeit").addEventListener("change", e => { g.filter = {...f, zeit: e.target.value}; gAlbumZeigen(); });
   const sf = g.inhalt.querySelector("#alSuche"); let st;
   sf.addEventListener("input", () => { clearTimeout(st); st = setTimeout(() => { g.filter = {...f, ...(duellBereit ? dFilterLesen("gf") : {}), such: sf.value}; const pos = sf.selectionStart; gAlbumZeigen(); const neu = g.inhalt.querySelector("#alSuche"); neu.focus(); try { neu.setSelectionRange(pos, pos); } catch {} }, 160); });
   g.inhalt.querySelector("#alSucheWeg")?.addEventListener("click", () => { g.filter = {...f, such: ""}; gAlbumZeigen(); g.inhalt.querySelector("#alSuche").focus(); });
@@ -488,13 +522,13 @@ function gSetsZeigen() {
     const fertig = hat === set.karten.length, belohnt = !!s.sets[set.name];
     return {set, hat, fertig, belohnt, abholbar: fertig && !belohnt, erledigt: fertig && belohnt, orig: istOrig(set)};
   });
-  const liste = alle.filter(x => (!sf.art || (sf.art === "orig") === x.orig)
+  const liste = alle.filter(x => (!sf.art || (sf.art === "film" ? !!x.set.film : (sf.art === "orig") === x.orig))
       && (!sf.status || (sf.status === "offen" ? !x.fertig : sf.status === "abholbar" ? x.abholbar : sf.status === "fertig" ? x.erledigt : sf.status === "fast" ? !x.fertig && x.hat / x.set.karten.length >= .75 : true))
       && (!such || x.set.name.toLowerCase().includes(such) || x.set.karten.some(k => s.karten[k.id] && k.titel.toLowerCase().includes(such))))
     .sort((a, b) => (b.abholbar - a.abholbar) || (a.erledigt - b.erledigt) || (b.hat / b.set.karten.length - a.hat / a.set.karten.length));
-  g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spielreihen erkennt die Seite selbst.</p>
+  g.inhalt.innerHTML = `<p class="g-ergebnis">Sammle alle Karten eines Sets und hol dir die Belohnung ab. Eigene Sets stehen in <code>gacha/sets.json</code>, Spiel- und Filmreihen erkennt die Seite selbst.</p>
     <div class="g-filter g-set-filter"><input id="gsSuche" type="search" placeholder="Set oder Karte suchen …" value="${esc(sf.suche)}" aria-label="Sets durchsuchen">
-      <div class="g-set-art" role="group" aria-label="Art">${[["", `Alle (${alle.length})`], ["orig", `Originals (${alle.filter(x => x.orig).length})`], ["franchise", `Franchises (${alle.filter(x => !x.orig).length})`]].map(([v, n]) => `<button type="button" data-gs-art="${v}" class="${sf.art === v ? "an" : ""}" aria-pressed="${sf.art === v}">${n}</button>`).join("")}</div>
+      <div class="g-set-art" role="group" aria-label="Art">${[["", `Alle (${alle.length})`], ["orig", `Originals (${alle.filter(x => x.orig).length})`], ["franchise", `Franchises (${alle.filter(x => !x.orig).length})`], ["film", `🎬 Filmreihen (${alle.filter(x => x.set.film).length})`]].map(([v, n]) => `<button type="button" data-gs-art="${v}" class="${sf.art === v ? "an" : ""}" aria-pressed="${sf.art === v}">${n}</button>`).join("")}</div>
       <select id="gsStatus" aria-label="Fortschritt"><option value="">Jeder Fortschritt</option><option value="offen"${sf.status === "offen" ? " selected" : ""}>Noch offen</option><option value="fast"${sf.status === "fast" ? " selected" : ""}>Fast fertig (ab 75 %)</option><option value="abholbar"${sf.status === "abholbar" ? " selected" : ""}>Belohnung abholbar</option><option value="fertig"${sf.status === "fertig" ? " selected" : ""}>Vervollständigt</option></select></div>
     ${liste.length ? "" : '<p class="info" style="text-align:center">Keine Sets für diesen Filter.</p>'}
     <div class="g-sets">${liste.map(({set, hat, belohnt, abholbar, erledigt}, i) => `<section class="g-set${erledigt ? " abgeholt" : abholbar ? " fertig" : ""}">
@@ -1217,6 +1251,7 @@ g.el.addEventListener("click", e => {
     ${k.text ? `<p>${esc(k.text)}</p>` : ""}
     ${k.staffeln ? `<ul class="g-staffeln">${k.staffeln.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titel)}</a><span>${s.wert}/10</span></li>`).join("")}</ul>`
       : k.url ? `<a href="${esc(k.url)}" target="_blank" rel="noopener">Ansehen ↗</a>` : ""}
+    ${(() => { const st = gStand(), m = karte.closest(".f-vitrine") ? null : gErst(st, k.id); return m == null ? "" : `<span class="g-gross-erst">📅 Zum ersten Mal bekommen: <b>${m ? gErstText(m, true) + " Uhr" : gErstText(0)}</b></span>`; })()}
     <div class="g-gross-duell" id="gGrossDuell"></div>
     <small>Tippen zum Schließen</small></div></div>`;
   gGross.hidden = false;

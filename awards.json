@@ -1,0 +1,532 @@
+{
+ "titel": "Memo Awards",
+ "jahr": 2026,
+ "kategorien": [
+  {
+   "id": "game",
+   "titel": "Memos New Game of the Year",
+   "kurz": "New Game",
+   "nominierte": [
+    {
+     "id": "resident-evil-requiem",
+     "name": "Resident Evil Requiem",
+     "text": "2026",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL09Va3dtby8xMWViOTRjZi0zYmMxLTQ5MTgtODBmMC0xNTdmNDZkMjc2MzcuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "dragon-quest-xi-s",
+     "name": "Dragon Quest XI S",
+     "text": "2019",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0NEbThyTi9kMjJhNTQxNC0xYTFiLTQ2ZmQtOWRmOC04ZGFmNTYyMTBjZjMuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "devil-may-cry-3",
+     "name": "Devil May Cry 3",
+     "text": "2006",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL3IwSjMwaS8zZjg2ZGJmMC1mMjAxLTQxYzktYTVmMi02Mzc1MDc5NDI4YjIuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "fire-emblem-path-of-radiance",
+     "name": "Fire Emblem: Path of Radiance",
+     "text": "2005",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0lZekFhQi9jN2U1ZDVmNC1kYWQwLTQ5MzEtOTUyNi0xOTY5Y2VlZmU1MDAuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "final-fantasy-vii-rebirth",
+     "name": "Final Fantasy VII Rebirth",
+     "text": "2024",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL29TUG93Ti83YWE3MDNjMi1lYWRkLTRiZjMtYmE0Zi0xOWQ2YTA2MzdlNjguanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "max-payne-3",
+     "name": "Max Payne 3",
+     "text": "2012",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2V6SlA3eC85NjdhMDhhYy0wY2M4LTQyOWUtOTBjZi03YWJmOWVhODI0NzQuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    }
+   ]
+  },
+  {
+   "id": "multiplayer",
+   "titel": "Memos Multiplayer Game of the Year",
+   "kurz": "Multiplayer",
+   "hinweis": "Muss nicht erst dieses Jahr rausgekommen sein.",
+   "nominierte": [
+    {
+     "id": "helldivers-2",
+     "name": "Helldivers II",
+     "text": "2024",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL2NEbnJWTy85NTY4MGVhNy1hYWRjLTRhYWEtYWY2Zi0zNWE3NGNmNDAxMDYuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "smash-ultimate",
+     "name": "Super Smash Bros. Ultimate",
+     "text": "2018",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL1ZXNEdiay8wNmE1NjI4Zi00OTBhLTRiZTEtYmQyNS1kNjZjYTFlMTY5ZGYucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "peak",
+     "name": "PEAK",
+     "text": "2025",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0treEtVZy9lMWJhODljNS1lODQ0LTRlY2EtYTYwZC1mZjhjN2Q4OTVjZGMuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "overwatch-2",
+     "name": "Overwatch 2",
+     "text": "2022",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL0lWMnROSi83ZWM4OWRiOC1jNWM4LTRlZmEtODYyYy1jNmQ1MDU0ZWY5YmYuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    },
+    {
+     "id": "monster-hunter-rise",
+     "name": "Monster Hunter Rise",
+     "text": "2021",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL3hmYllZNy9mYmI2NDBhYy02MGZmLTQwYWUtYTMyOC1lNzRjMjA0ZTAyZTIucG5nIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkyLCJoZWlnaHQiOjI4OH19fQ=="
+    },
+    {
+     "id": "counter-strike-2",
+     "name": "Counter-Strike 2",
+     "text": "2023",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzL25EVHJyYi9hNTM4NWUwMS1mMTJhLTQ1YzMtYmZkYy0yZGE0YjQ5ZTFmNDcuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkyLCJoZWlnaHQiOjI4OH19fQ=="
+    }
+   ]
+  },
+  {
+   "id": "film",
+   "titel": "Memo Film of the Year",
+   "kurz": "Film",
+   "nominierte": [
+    {
+     "id": "spider-man-brand-new-day",
+     "name": "Spider-Man: Brand New Day",
+     "text": "2026",
+     "bild": "https://a.ltrbxd.com/resized/film-poster/8/7/2/8/7/1/872871-spider-man-brand-new-day-0-600-0-900-crop.jpg?v=ebe6beb4fc"
+    },
+    {
+     "id": "resident-evil-2026",
+     "name": "Resident Evil",
+     "text": "2026",
+     "bild": "https://a.ltrbxd.com/resized/film-poster/1/3/0/2/7/1/7/1302717-untitled-resident-evil-reboot-0-600-0-900-crop.jpg?v=a688bf1bc7"
+    },
+    {
+     "id": "the-matrix",
+     "name": "The Matrix",
+     "text": "1999",
+     "bild": "https://a.ltrbxd.com/resized/film-poster/5/1/5/1/8/51518-the-matrix-0-600-0-900-crop.jpg?v=fc7c366afe"
+    },
+    {
+     "id": "madoka-magica-rebellion",
+     "name": "Madoka Magica: Rebellion",
+     "text": "2013",
+     "bild": "https://cdn.myanimelist.net/images/anime/5/54231.jpg"
+    },
+    {
+     "id": "zombieland-saga-movie",
+     "name": "Zombieland Saga: Yumeginga Paradise",
+     "text": "2025",
+     "bild": "https://cdn.myanimelist.net/images/anime/1552/151187.jpg"
+    },
+    {
+     "id": "postal",
+     "name": "Postal",
+     "text": "2007",
+     "bild": "https://a.ltrbxd.com/resized/film-poster/5/0/1/3/1/50131-postal-0-600-0-900-crop.jpg?v=19b926e09d"
+    }
+   ]
+  },
+  {
+   "id": "anime",
+   "titel": "Memo Anime of the Year",
+   "kurz": "Anime",
+   "nominierte": [
+    {
+     "id": "witch-hat-atelier",
+     "name": "Witch Hat Atelier",
+     "text": "2026",
+     "bild": "https://cdn.myanimelist.net/images/anime/1726/155542.jpg"
+    },
+    {
+     "id": "slime-4",
+     "name": "That Time I Got Reincarnated as a Slime",
+     "text": "Season 4",
+     "bild": "https://cdn.myanimelist.net/images/anime/1695/156389.jpg"
+    },
+    {
+     "id": "black-clover-2",
+     "name": "Black Clover",
+     "text": "2nd Season",
+     "bild": "https://cdn.myanimelist.net/images/anime/1857/160133.jpg"
+    },
+    {
+     "id": "edgerunners-2",
+     "name": "Cyberpunk: Edgerunners 2",
+     "text": "2026",
+     "bild": "https://cdn.myanimelist.net/images/anime/1431/160542.jpg"
+    },
+    {
+     "id": "mushoku-tensei-3",
+     "name": "Mushoku Tensei III",
+     "text": "2026",
+     "bild": "https://cdn.myanimelist.net/images/anime/1527/158340.jpg"
+    },
+    {
+     "id": "oshi-no-ko-3",
+     "name": "Oshi no Ko",
+     "text": "Season 3",
+     "bild": "https://cdn.myanimelist.net/images/anime/1979/153329.jpg"
+    }
+   ]
+  },
+  {
+   "id": "romance",
+   "titel": "Memo Romance of the Year",
+   "kurz": "Romance",
+   "nominierte": [
+    {
+     "id": "polar-opposites",
+     "name": "You and I Are Polar Opposites",
+     "text": "Anime",
+     "bild": "https://cdn.myanimelist.net/images/anime/1140/154457.jpg"
+    },
+    {
+     "id": "kaguya-sama-ultra-romantic",
+     "name": "Kaguya-sama: Ultra Romantic",
+     "text": "Anime",
+     "bild": "https://cdn.myanimelist.net/images/anime/1160/122627.jpg"
+    },
+    {
+     "id": "more-than-a-married-couple",
+     "name": "More than a Married Couple, but Not Lovers",
+     "text": "Anime",
+     "bild": "https://cdn.myanimelist.net/images/anime/1713/126442.jpg"
+    },
+    {
+     "id": "yuri-on-ice",
+     "name": "Yuri!!! on Ice",
+     "text": "Anime",
+     "bild": "https://cdn.myanimelist.net/images/anime/6/81149.jpg"
+    },
+    {
+     "id": "quintuplets-movie",
+     "name": "The Quintessential Quintuplets Movie",
+     "text": "Film",
+     "bild": "https://cdn.myanimelist.net/images/anime/1037/122516.jpg"
+    },
+    {
+     "id": "date-everything",
+     "name": "Date Everything!",
+     "text": "Game",
+     "bild": "https://d2d2z3qzqjizpf.cloudfront.net/eyJidWNrZXQiOiJnZ2FwcCIsImtleSI6Im1lZGlhL2dhbWVzLzlGZnhOTS8wYWM4OTU2ZS0wNTY3LTRkNzktOGQ4ZC03OGVhNWNmODJiN2QuanBnIiwiZWRpdHMiOnsidG9Gb3JtYXQiOiJqcGciLCJqcGVnIjp7InF1YWxpdHkiOjgwLCJjaHJvbWFTdWJzYW1wbGluZyI6IjQ6NDo0In0sInJlc2l6ZSI6eyJ3aWR0aCI6MTkzLCJoZWlnaHQiOjI4OS41fX19"
+    }
+   ]
+  },
+  {
+   "id": "opening",
+   "titel": "Memo Opening of the Year",
+   "kurz": "Opening",
+   "link_text": "Anhören",
+   "nominierte": [
+    {
+     "id": "op-witch-hat",
+     "name": "Kaze no Anthem",
+     "text": "Witch Hat Atelier · Eve feat. suis",
+     "bild": "https://cdn.myanimelist.net/images/anime/1726/155542.jpg",
+     "link": "https://www.youtube.com/results?search_query=Witch+Hat+Atelier+Kaze+no+Anthem+opening+Eve+feat.+suis"
+    },
+    {
+     "id": "op-steel-ball-run",
+     "name": "SPIN",
+     "text": "Steel Ball Run · Kroi",
+     "bild": "https://cdn.myanimelist.net/images/anime/1065/158884.jpg",
+     "link": "https://www.youtube.com/results?search_query=Steel+Ball+Run+SPIN+opening+Kroi"
+    },
+    {
+     "id": "op-oshi-no-ko",
+     "name": "TEST ME",
+     "text": "Oshi no Ko S3 · CHANMINA",
+     "bild": "https://cdn.myanimelist.net/images/anime/1979/153329.jpg",
+     "link": "https://www.youtube.com/results?search_query=Oshi+no+Ko+S3+TEST+ME+opening+CHANMINA"
+    },
+    {
+     "id": "op-slime",
+     "name": "TACTIC",
+     "text": "Slime S4 · Daoko",
+     "bild": "https://cdn.myanimelist.net/images/anime/1695/156389.jpg",
+     "link": "https://www.youtube.com/results?search_query=Slime+S4+TACTIC+opening+Daoko"
+    },
+    {
+     "id": "op-black-clover",
+     "name": "Kienai Riyuu",
+     "text": "Black Clover S2 · WANIMA",
+     "bild": "https://cdn.myanimelist.net/images/anime/1857/160133.jpg",
+     "link": "https://www.youtube.com/results?search_query=Black+Clover+S2+Kienai+Riyuu+opening+WANIMA"
+    },
+    {
+     "id": "op-edgerunners",
+     "name": "10:15 Saturday Night",
+     "text": "Edgerunners 2 · The Cure",
+     "bild": "https://cdn.myanimelist.net/images/anime/1431/160542.jpg",
+     "link": "https://www.youtube.com/results?search_query=Edgerunners+2+10%3A15+Saturday+Night+opening+The+Cure"
+    }
+   ]
+  },
+  {
+   "id": "musik",
+   "titel": "Memos Music Artist of the Year",
+   "kurz": "Music",
+   "form": "rund",
+   "link_text": "Anhören",
+   "nominierte": [
+    {
+     "id": "muse",
+     "name": "Muse",
+     "bild": "awards/muse.jpg",
+     "link": "https://open.spotify.com/artist/12Chz98pHFMPJEknJQMWvI"
+    },
+    {
+     "id": "leftovers",
+     "name": "Leftovers",
+     "bild": "awards/leftovers.jpg",
+     "link": "https://open.spotify.com/artist/05iAz0MsD0BryYptGXyzqI"
+    },
+    {
+     "id": "denkare",
+     "name": "Denkare",
+     "bild": "awards/denkare.jpg",
+     "link": "https://open.spotify.com/artist/4mLALBmPZV5KQBip48mtgK"
+    },
+    {
+     "id": "mitski",
+     "name": "Mitski",
+     "bild": "awards/mitski.jpg",
+     "link": "https://open.spotify.com/artist/2uYWxilOVlUdk4oV9DvwqK"
+    },
+    {
+     "id": "mor-ve-oetesi",
+     "name": "mor ve ötesi",
+     "bild": "awards/mor-ve-oetesi.jpg",
+     "link": "https://open.spotify.com/artist/5ixQSDvAMa5O758xG8MWXT"
+    },
+    {
+     "id": "the-strokes",
+     "name": "The Strokes",
+     "bild": "awards/the-strokes.jpg",
+     "link": "https://open.spotify.com/artist/0epOFNiUfyON9EYx7Tpr6V"
+    }
+   ]
+  },
+  {
+   "id": "youtuber",
+   "titel": "Memos Youtuber of the Year",
+   "kurz": "Youtuber",
+   "form": "rund",
+   "link_text": "Kanal ansehen",
+   "nominierte": [
+    {
+     "id": "niekbeats",
+     "name": "Niekbeats",
+     "bild": "awards/niekbeats.jpg",
+     "link": "https://www.youtube.com/@niekbeatslive"
+    },
+    {
+     "id": "testkanal",
+     "name": "Testkanal",
+     "bild": "awards/testkanal.jpg",
+     "link": "https://www.youtube.com/@Testkanal.v1"
+    },
+    {
+     "id": "momo-chahine",
+     "name": "Momo Chahine Show",
+     "bild": "awards/momo-chahine.jpg",
+     "link": "https://www.youtube.com/@MomoChahineShow"
+    },
+    {
+     "id": "zworu",
+     "name": "Zworu",
+     "bild": "awards/zworu.jpg",
+     "link": "https://www.youtube.com/@Zworu",
+     "text": "Oru's Gaming Journal"
+    },
+    {
+     "id": "trash-taste",
+     "name": "Trash Taste",
+     "bild": "awards/trash-taste.jpg",
+     "link": "https://www.youtube.com/@TrashTaste"
+    },
+    {
+     "id": "marvin-wildhage",
+     "name": "Marvin Wildhage",
+     "bild": "awards/marvin-wildhage.jpg",
+     "link": "https://www.youtube.com/@MarvinWildhage"
+    }
+   ]
+  },
+  {
+   "id": "backlog-games",
+   "titel": "Memos Backlog of Shame: Games",
+   "kurz": "Backlog Games",
+   "hinweis": "Was muss Memo 2027 endlich durchspielen?",
+   "nominierte": [
+    {
+     "id": "cyberpunk-2077",
+     "name": "Cyberpunk 2077",
+     "text": "2020",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/9/9f/Cyberpunk_2077_box_art.jpg"
+    },
+    {
+     "id": "metaphor-refantazio",
+     "name": "Metaphor: ReFantazio",
+     "text": "2024",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/4/4d/Metaphor_Refantazio_Cover_Art.png"
+    },
+    {
+     "id": "pragmata",
+     "name": "Pragmata",
+     "text": "2026",
+     "bild": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Pragmata_cover.jpg"
+    },
+    {
+     "id": "elden-ring",
+     "name": "Elden Ring",
+     "text": "2022",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/b/b9/Elden_Ring_Box_art.jpg"
+    },
+    {
+     "id": "ocarina-of-time-remake",
+     "name": "Zelda: Ocarina of Time",
+     "text": "Remake, 2026",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/7/7a/OcarinaofTime2026.jpeg"
+    },
+    {
+     "id": "gta-6",
+     "name": "Grand Theft Auto VI",
+     "text": "2026",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/4/46/Grand_Theft_Auto_VI.png"
+    }
+   ]
+  },
+  {
+   "id": "backlog-anime",
+   "titel": "Memos Backlog of Shame: Anime",
+   "kurz": "Backlog Anime",
+   "hinweis": "Was muss Memo 2027 endlich schauen?",
+   "nominierte": [
+    {
+     "id": "gintama",
+     "name": "Gintama",
+     "bild": "https://cdn.myanimelist.net/images/anime/10/73274.jpg"
+    },
+    {
+     "id": "bakemonogatari",
+     "name": "Bakemonogatari",
+     "bild": "https://cdn.myanimelist.net/images/anime/11/75274.jpg"
+    },
+    {
+     "id": "clannad",
+     "name": "Clannad",
+     "bild": "https://cdn.myanimelist.net/images/anime/1804/95033.jpg"
+    },
+    {
+     "id": "gurren-lagann",
+     "name": "Gurren Lagann",
+     "bild": "https://cdn.myanimelist.net/images/anime/4/5123.jpg"
+    },
+    {
+     "id": "made-in-abyss",
+     "name": "Made in Abyss",
+     "bild": "https://cdn.myanimelist.net/images/anime/6/86733.jpg"
+    },
+    {
+     "id": "nana",
+     "name": "Nana",
+     "bild": "https://cdn.myanimelist.net/images/anime/2/11232.jpg"
+    }
+   ]
+  },
+  {
+   "id": "anticipated-game",
+   "titel": "Most Anticipated Game 2027",
+   "kurz": "2027 Games",
+   "nominierte": [
+    {
+     "id": "final-fantasy-vii-revelation",
+     "name": "Final Fantasy VII Revelation",
+     "text": "8. April 2027",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/4/47/Final_Fantasy_VII_Revelation_cover_art.png"
+    },
+    {
+     "id": "persona-4-revival",
+     "name": "Persona 4 Revival",
+     "text": "18. Februar 2027",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/c/c3/Persona_4_Revival_-_Official_Key_Art.png"
+    },
+    {
+     "id": "resident-evil-veronica",
+     "name": "Resident Evil Veronica",
+     "text": "Herbst 2027",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/9/92/Resident_Evil_Veronica_cover_art.jpg"
+    },
+    {
+     "id": "the-duskbloods",
+     "name": "The Duskbloods",
+     "text": "18. März 2027",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/b/b4/The_Duskbloods_logo.png"
+    },
+    {
+     "id": "ace-attorney-next-chapter",
+     "name": "Ace Attorney: Next Chapter",
+     "text": "noch kein Datum",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/9/99/Ace_Attorney_Logo.png",
+     "ganz": true
+    },
+    {
+     "id": "kirby-world-beyond",
+     "name": "Kirby and the World Beyond",
+     "text": "4. März 2027",
+     "bild": "https://upload.wikimedia.org/wikipedia/en/6/6a/Kirby_and_the_World_Beyond_banner.png"
+    }
+   ]
+  },
+  {
+   "id": "anticipated-anime",
+   "titel": "Most Anticipated Anime 2027",
+   "kurz": "2027 Anime",
+   "nominierte": [
+    {
+     "id": "slime-4-part-2",
+     "name": "Slime Season 4 Part 2",
+     "text": "Juli 2027",
+     "bild": "https://cdn.myanimelist.net/images/anime/1905/162288.jpg"
+    },
+    {
+     "id": "mushoku-tensei-3-part-2",
+     "name": "Mushoku Tensei III Part 2",
+     "text": "2027",
+     "bild": "https://cdn.myanimelist.net/images/anime/1216/160273.jpg"
+    },
+    {
+     "id": "one-piece-god-valley",
+     "name": "One Piece Film: God Valley",
+     "text": "Sommer 2027",
+     "bild": "awards/one-piece-god-valley.jpg"
+    },
+    {
+     "id": "dandadan-3",
+     "name": "Dandadan Season 3",
+     "text": "Juli 2027",
+     "bild": "https://cdn.myanimelist.net/images/anime/1152/162224.jpg"
+    },
+    {
+     "id": "witch-hat-atelier-2",
+     "name": "Witch Hat Atelier Season 2",
+     "text": "noch kein Datum",
+     "bild": "https://cdn.myanimelist.net/images/anime/1928/158795.jpg"
+    },
+    {
+     "id": "oshi-no-ko-4",
+     "name": "Oshi no Ko Season 4",
+     "text": "noch kein Datum",
+     "bild": "https://cdn.myanimelist.net/images/anime/1052/159561.jpg"
+    }
+   ]
+  }
+ ]
+}
