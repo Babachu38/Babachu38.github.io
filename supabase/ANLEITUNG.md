@@ -65,3 +65,4 @@ Bis das passiert ist, zeigt die Bestenliste im Taxi nur „konnte nicht geladen 
 - Die Nominierten stehen in `awards.json` im Hauptordner.
 - Die Abstimmung endet am 3. Januar 2027 um 23:59 Uhr, danach zeigt die Seite die Gewinner. Ende ändern: `update public.award_jahre set ende = '2027-01-10 20:00 Europe/Berlin' where jahr = 2026;`
 - Bilder für YouTuber und Artists legst du selbst in den Ordner `awards/` (siehe `awards/LIESMICH.txt`).
+- **Neu:** Bei „Zitat“ und „Babachu-Karte“ sind bis zu 3 Stimmen erlaubt. Dafür `supabase/awards.sql` noch einmal komplett ausführen. Vorhandene Stimmen bleiben erhalten.

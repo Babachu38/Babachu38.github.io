@@ -314,6 +314,57 @@
    ]
   },
   {
+   "id": "album",
+   "titel": "Memos Album of the Year",
+   "kurz": "Album",
+   "form": "rund",
+   "link_text": "Anhören",
+   "nominierte": [
+    {
+     "id": "denkis-music-collection-2",
+     "name": "Denki's Music Collection II",
+     "text": "Denkare · 2018",
+     "bild": "https://i.scdn.co/image/ab67616d00001e026c6b66e5d35f32d7a20df954",
+     "link": "https://open.spotify.com/album/0XxFvsKFoGbgEhlGjyD8wq"
+    },
+    {
+     "id": "worst-girl-in-america",
+     "name": "WOR$T GIRL IN AMERICA",
+     "text": "Slayyyter · 2026",
+     "bild": "https://i.scdn.co/image/ab67616d00001e024c6a0c9499470002aa8ba96f",
+     "link": "https://open.spotify.com/album/5siV9C6eK0NpAqER2FfCVA"
+    },
+    {
+     "id": "hayat",
+     "name": "Hayat",
+     "text": "Sakin · 2008",
+     "bild": "https://i.scdn.co/image/ab67616d00001e02325fbc7e5c11de6503eb54a5",
+     "link": "https://open.spotify.com/album/2UU0byg7ixOnleTAnbpOgs"
+    },
+    {
+     "id": "nothings-about-to-happen-to-me",
+     "name": "Nothing's About to Happen to Me",
+     "text": "Mitski · 2026",
+     "bild": "https://i.scdn.co/image/ab67616d00001e02be1cdc30c83c5822adac15a9",
+     "link": "https://open.spotify.com/album/2M9F3AsbWy7n4LwmJ8pqEu"
+    },
+    {
+     "id": "music-fashion-film",
+     "name": "Music, Fashion, Film",
+     "text": "Charli xcx · 2026",
+     "bild": "https://i.scdn.co/image/ab67616d00001e02238e2ff91714a8db91b8a64d",
+     "link": "https://open.spotify.com/album/4bR7pd6TVS53l24qFV4wI8"
+    },
+    {
+     "id": "remains",
+     "name": "Remains",
+     "text": "Tokyo Shoegazer · 2026",
+     "bild": "https://i.scdn.co/image/ab67616d00001e02e26a82c1ac6c38ad52fab189",
+     "link": "https://open.spotify.com/album/7lTUctoVU6VuJj0jvk3n7F"
+    }
+   ]
+  },
+  {
    "id": "youtuber",
    "titel": "Memos Youtuber of the Year",
    "kurz": "Youtuber",
@@ -527,6 +578,242 @@
      "bild": "https://cdn.myanimelist.net/images/anime/1052/159561.jpg"
     }
    ]
+  },
+  {
+   "id": "zitat",
+   "titel": "Memos Zitat of the Year",
+   "kurz": "Zitat",
+   "form": "zitat",
+   "max": 3,
+   "warnung": "Achtung: Alles hier ist komplett aus dem Zusammenhang gerissen und nicht ernst gemeint.",
+   "hinweis": "Du darfst bis zu 3 Zitate auswählen.",
+   "nominierte": [
+    {
+     "id": "mandi-gandhi",
+     "name": "mandi gandhi, wie heißt er denn",
+     "zeilen": [
+      [
+       "mandi gandhi, wie heißt er denn"
+      ]
+     ]
+    },
+    {
+     "id": "levy-aus-schach",
+     "name": "levy aus schach",
+     "zeilen": [
+      [
+       "levy aus schach"
+      ]
+     ]
+    },
+    {
+     "id": "viel-frass",
+     "name": "ich bin erstmal essen viel fraß",
+     "zeilen": [
+      [
+       "ich bin erstmal essen",
+       "Sinan"
+      ],
+      [
+       "viel fraß",
+       "Mehmet"
+      ]
+     ]
+    },
+    {
+     "id": "diddy-der-rapper",
+     "name": "ich dachte grade was wenn statt dk so diddy der rapper wäre",
+     "zeilen": [
+      [
+       "ich dachte grade was wenn statt dk so diddy der rapper wäre"
+      ]
+     ]
+    },
+    {
+     "id": "freimaurer",
+     "name": "die freimaurer",
+     "zeilen": [
+      [
+       "die freimaurer"
+      ]
+     ]
+    },
+    {
+     "id": "ganz-lieb-von-mir",
+     "name": "och fick deine mutter ganz lieb von mir",
+     "zeilen": [
+      [
+       "och fick deine mutter ganz lieb von mir"
+      ]
+     ]
+    },
+    {
+     "id": "pascha-israel",
+     "name": "pascha israel",
+     "zeilen": [
+      [
+       "pascha israel"
+      ]
+     ]
+    },
+    {
+     "id": "domtendo",
+     "name": "domtendo ist so ein eunuch",
+     "zeilen": [
+      [
+       "domtendo ist so ein eunuch"
+      ]
+     ]
+    },
+    {
+     "id": "popo-arsch",
+     "name": "Hört ihr meinen fruchtig furzenden Popo-Arsch?",
+     "zeilen": [
+      [
+       "Hört ihr meinen fruchtig furzenden Popo-Arsch?"
+      ]
+     ]
+    },
+    {
+     "id": "straight-icon",
+     "name": "Happy wegen dir ist Lady Gaga zum straight icon geworden, wie hast du das geschafft",
+     "zeilen": [
+      [
+       "Happy wegen dir ist Lady Gaga zum straight icon geworden, wie hast du das geschafft"
+      ]
+     ]
+    },
+    {
+     "id": "auduell",
+     "name": "auduell",
+     "zeilen": [
+      [
+       "auduell"
+      ]
+     ]
+    },
+    {
+     "id": "joybait",
+     "name": "ich hab honkai star rail runtergeladen wirklich??? ne war nur joybait",
+     "zeilen": [
+      [
+       "ich hab honkai star rail runtergeladen",
+       "Mehmet"
+      ],
+      [
+       "wirklich???",
+       "Matteo"
+      ],
+      [
+       "ne war nur joybait",
+       "Mehmet"
+      ]
+     ]
+    },
+    {
+     "id": "genshin-trainiert",
+     "name": "mein schwanz is genshin trainiert",
+     "zeilen": [
+      [
+       "mein schwanz is genshin trainiert"
+      ]
+     ]
+    },
+    {
+     "id": "fuenf-keys",
+     "name": "Du hast schon 5 keys das ist ein precum wert",
+     "zeilen": [
+      [
+       "Du hast schon 5 keys das ist ein precum wert"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fight",
+   "titel": "Fight of the Year",
+   "kurz": "Fight",
+   "form": "zeichen",
+   "nominierte": [
+    {
+     "id": "bafoeg",
+     "name": "Gegen BAföG",
+     "zeichen": "📄"
+    },
+    {
+     "id": "onkel-okey",
+     "name": "Gegen meinen betrunkenen Onkel in Okey",
+     "zeichen": "🍻"
+    },
+    {
+     "id": "streunender-hund",
+     "name": "Gegen einen streunenden Hund in den Bergen",
+     "zeichen": "🐕"
+    },
+    {
+     "id": "whatnot",
+     "name": "Gegen Whatnot",
+     "zeichen": "📦"
+    },
+    {
+     "id": "salamburger",
+     "name": "Gegen SalamBurger Sucht",
+     "zeichen": "🍔"
+    },
+    {
+     "id": "mueller-app",
+     "name": "Gegen Kunden, die die Müller App nicht haben",
+     "zeichen": "📱"
+    }
+   ]
+  },
+  {
+   "id": "minispiel",
+   "titel": "Minispiel of the Year",
+   "kurz": "Minispiel",
+   "form": "zeichen",
+   "hinweis": "Alle Spiele findest du im Gacha-Tab.",
+   "nominierte": [
+    {
+     "id": "schach",
+     "name": "Schach",
+     "zeichen": "♞︎"
+    },
+    {
+     "id": "song-quiz",
+     "name": "Song-Quiz",
+     "zeichen": "♪"
+    },
+    {
+     "id": "volvo-taxi",
+     "name": "Volvo-Taxi",
+     "zeichen": "🚕"
+    },
+    {
+     "id": "angeln",
+     "name": "Angeln",
+     "zeichen": "🎣"
+    },
+    {
+     "id": "kartenduell",
+     "name": "Kartenduell",
+     "zeichen": "⚔️"
+    },
+    {
+     "id": "solitaer",
+     "name": "Solitär",
+     "zeichen": "♠︎"
+    }
+   ]
+  },
+  {
+   "id": "karte",
+   "titel": "Babachu-Karte of the Year",
+   "kurz": "Babachu-Karte",
+   "form": "karten",
+   "max": 3,
+   "hinweis": "Reich bis zu 3 Original-Karten aus deiner Sammlung ein."
   }
  ]
 }

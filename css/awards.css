@@ -44,6 +44,44 @@
 .aw-sprung button:hover{background:rgba(255,255,255,.14)}
 .aw-sprung button:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
 .aw-sprung .da{border-color:var(--akzent);color:var(--akzent)}
+.aw-kat .aw-warnung{margin:12px 0 10px;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,214,93,.5);background:rgba(255,214,93,.12);color:#ffe9a8;font-size:15px;font-weight:600;line-height:1.45}
+.aw-kat .aw-anzahl{color:#fff;font-weight:600}
+.aw-kat .aw-anzahl.voll,.aw-fenster p.voll{color:#ffb3c0}
+.aw-kat h4{margin:22px 0 0;font-size:17px}
+/* Fight und Minispiel: großes Zeichen statt Bild */
+.aw-kat.zeichen .aw-bild{aspect-ratio:1}
+.aw-bild>.aw-zeichen{font-size:clamp(48px,6vw,72px);line-height:1;color:#fff}
+/* Zitate */
+.aw-kat.zitat ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+.aw-zitat .aw-zeilen{flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px 18px}
+.aw-zitat .aw-zeilen span{display:block}
+.aw-zitat q{font-size:17px;font-weight:600;line-height:1.4;quotes:"„" "“";overflow-wrap:anywhere}
+.aw-zitat small{margin-left:8px;color:#a9aec9;font-size:13.5px;white-space:nowrap}
+.aw-zitat em,.aw-top em,.aw-auswahl em{padding:6px 8px;background:var(--akzent);color:#14110a;font:800 13px system-ui;text-align:center}
+/* Babachu-Karten einreichen */
+.aw-plaetze{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px}
+.aw-platz{display:flex;flex-direction:column;gap:8px;width:150px}
+.aw-platz>button{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:600 13.5px system-ui;cursor:pointer}
+.aw-platz.leer{height:226px;align-items:center;justify-content:center;border-radius:12px;border:2px dashed rgba(255,255,255,.35);background:none;color:#cfd3ea;font:600 14.5px system-ui;cursor:pointer}
+.aw-platz.leer b{font-size:38px;line-height:1;color:var(--akzent)}
+.aw-platz.leer:hover{border-color:var(--akzent);color:#fff}
+.aw-kat .aw-top{display:flex;flex-wrap:wrap;gap:16px}
+.aw-kat .aw-top li{width:150px;gap:6px}
+.aw-top em{border-radius:8px}.aw-top .aw-stand{border-radius:8px;overflow:hidden}
+.aw-fenster{width:min(1000px,calc(100vw - 24px));height:min(860px,calc(100dvh - 24px));padding:20px;border:1px solid rgba(255,255,255,.2);border-radius:18px;background:#101226;color:#fff}
+.aw-fenster[open]{display:flex;flex-direction:column;gap:12px}
+.aw-fenster::backdrop{background:rgba(3,4,12,.75)}
+.aw-fenster header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.aw-fenster h3{margin:0;font-size:22px}
+.aw-fenster p{margin:0;color:#cfd3ea}
+.aw-fenster header button{min-height:42px;padding:0 18px;border-radius:10px;border:1px solid var(--knopf-haupt-rand);background:var(--knopf-haupt);color:#fff;font:700 15px system-ui;cursor:pointer}
+.aw-fenster input{height:46px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#080a18;color:#fff;font:16px system-ui}
+.aw-auswahl{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(154px,1fr));gap:16px 10px;justify-items:center;align-content:start;padding:4px}
+.aw-auswahl button{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:12px}
+.aw-auswahl .meine{outline:3px solid var(--akzent);outline-offset:2px}
+.aw-auswahl em{position:absolute;left:3px;right:3px;top:112px}
+.aw-platz button:focus-visible,.aw-platz.leer:focus-visible,.aw-fenster button:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.aw-platz .gk:hover,.aw-top .gk:hover{transform:none}
 @media(max-width:900px){.aw-kat ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.aw-kopf,.aw-kat{padding:16px}.aw-kat ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:520px){.aw-kopf,.aw-kat{padding:16px}.aw-kat ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.aw-kat.zitat ul{grid-template-columns:1fr}.aw-fenster{padding:14px}.aw-auswahl{gap:12px 4px}}
 @media(prefers-reduced-motion:reduce){.aw-karte,.aw-fort i,.aw-stand i{transition:none}}
