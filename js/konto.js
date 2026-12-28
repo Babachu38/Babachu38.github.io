@@ -4,7 +4,8 @@
 // Der "anon"-Key ist öffentlich – geschützt wird alles durch die Regeln in supabase/einrichtung.sql.
 const KONTO_URL = "https://ksxzqxwqgzwxijpgshaw.supabase.co";   // z. B. "https://abcdefghijkl.supabase.co"
 const KONTO_KEY = "sb_publishable_cF220DBbkKYpUmHP-HV1VA_yYOpd_9h";   // Project Settings → API → "anon public"
-const KONTO_LIB = {src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
+// Eigene Kopie der Bibliothek; nur wenn die nicht lädt, kommt sie vom CDN
+const KONTO_LIB = {eigen: "js/lib/supabase.js?v=2.121.0", src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js", sri: "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"};
 const KONTO_SEITE = "https://babachu38.github.io/";
 // Das Volvo-Taxi (eigene Seite ohne dieses Skript) liest Adresse und öffentlichen Schlüssel von hier, um die Bestenliste zu laden
 if (KONTO_URL && KONTO_KEY) try { localStorage.setItem("kontoZugang", JSON.stringify({url: KONTO_URL, key: KONTO_KEY})); } catch {}
@@ -31,10 +32,11 @@ function kontoLaden() {
   if (ko.laden) return ko.laden;
   ko.laden = new Promise((ok, nein) => {
     if (window.supabase?.createClient) return ok();
-    const s = document.createElement("script");
-    s.src = KONTO_LIB.src; s.integrity = KONTO_LIB.sri; s.crossOrigin = "anonymous";
-    s.onload = () => ok(); s.onerror = () => { ko.laden = null; nein(new Error("Die Anmelde-Bibliothek konnte nicht geladen werden.")); };
-    document.head.append(s);
+    const holen = (src, sri, sonst) => {
+      const s = document.createElement("script"); s.src = src; if (sri) { s.integrity = sri; s.crossOrigin = "anonymous"; }
+      s.onload = () => window.supabase?.createClient ? ok() : sonst(); s.onerror = () => { s.remove(); sonst(); }; document.head.append(s);
+    };
+    holen(KONTO_LIB.eigen, "", () => holen(KONTO_LIB.src, KONTO_LIB.sri, () => { ko.laden = null; nein(new Error("Die Anmelde-Bibliothek konnte nicht geladen werden.")); }));
   }).then(() => {
     ko.client = window.supabase.createClient(KONTO_URL, KONTO_KEY, {auth: {flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true}});
     ko.client.auth.onAuthStateChange((ev, session) => {

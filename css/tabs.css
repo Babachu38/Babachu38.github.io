@@ -1,0 +1,16 @@
+/* ===== Tabs oben (Gacha | Konsole) mit Schieber ===== */
+.haupt-tabs{position:fixed;top:12px;left:168px;z-index:8;display:flex;height:44px;box-sizing:border-box;padding:3px;border-radius:12px;background:rgba(20,22,40,.8);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.haupt-tabs button{position:relative;border:0;padding:0 16px;background:none;color:rgba(255,255,255,.72);font:700 14px system-ui;cursor:pointer;white-space:nowrap;border-radius:9px;transition:color .2s}
+.haupt-tabs button:hover,.haupt-tabs button[aria-pressed=true]{color:#fff}
+.haupt-tabs button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+.haupt-schieber{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px var(--akzent);transition:transform .34s cubic-bezier(.2,.8,.2,1),width .34s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+@media(max-width:1000px){.haupt-tabs{position:relative;z-index:0;top:auto;left:auto;margin:-6px auto 0}}
+body.tab-konsole :is(.kopf-reihe,.haupt-gacha,.spiele-reihe,.aufgaben-box,.haupt-zeile,.feeds-klapp,.top,.rechte-spalte){display:none!important}
+html:has(body.tab-konsole){overflow-x:clip}
+.konsole-tab{width:100%;max-width:1000px}
+.konsole-tab[hidden]{display:none}
+@media(min-width:1001px){.konsole-tab{margin-top:78px}}
+@media(min-width:1001px) and (max-width:1400px){.kopf-reihe{margin-top:30px}}   /* schmale Fenster: Bild und Vitrine rutschen unter die Tabs */
+.konsole-laedt{margin:0;padding:22px;border-radius:var(--box-r,18px);background:var(--box-bg,rgba(20,22,40,.8));border:var(--box-randb,1px) solid var(--box-rand,rgba(255,255,255,.1));color:#fff;font-size:16px;text-align:center}
+.konsole-laedt button{margin-left:12px;min-height:44px;padding:0 16px;border-radius:var(--knopf-r,10px);border:1px solid var(--knopf-haupt-rand);background:var(--knopf-haupt);color:#fff;font:700 15px system-ui;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.haupt-schieber{transition:none}}

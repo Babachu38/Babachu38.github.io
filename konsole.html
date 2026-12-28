@@ -2,26 +2,22 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05060f">
-<meta name="description" content="NES- und SNES-Spiele im Browser spielen, mit Zurückspulen.">
-<link rel="icon" href="data:,">
 <title>Retro-Konsole</title>
-<link rel="stylesheet" href="css/seite.css?v=20261228-0015">
-<link rel="stylesheet" href="konsole/konsole.css?v=20261228-0015">
+<!-- Vorlage für den Tab „Konsole“ auf der Startseite (js/tabs.js holt sich den Inhalt hier). Direkt aufgerufen geht es zum Tab. -->
+<script>location.replace("./" + location.search + "#konsole");</script>
 </head>
-<body class="konsole">
-<script>try { document.body.dataset.design = JSON.parse(localStorage.getItem("design")) || "weltall"; } catch { document.body.dataset.design = "weltall"; }</script>
-
-<main class="k-regal-seite" id="regalSeite">
-  <header class="k-kopf"><a class="k-knopf" href="index.html">← Zur Seite</a><h1>Retro-Konsole</h1><button type="button" class="k-knopf" data-k="belegung">Steuerung</button></header>
-  <section id="vonBereich" aria-labelledby="vonTitel" hidden><h2 class="k-reihe" id="vonTitel">Spiele von Babachu</h2><ul class="k-regal" id="von"></ul></section>
-  <label class="k-schacht" id="schacht"><input type="file" id="datei" multiple accept=".nes,.unf,.unif,.sfc,.smc,.fig,.swc,.zip">
-    <span class="k-klappe" aria-hidden="true"></span><b>Spiel einlegen</b><span>Zieh eine Datei hierher oder tippe zum Auswählen. NES (.nes), SNES (.sfc, .smc) oder beides als .zip.</span></label>
+<body>
+<div class="k-regal-seite" id="regalSeite">
+  <header class="k-kopf"><h2>Retro-Konsole</h2><button type="button" class="k-knopf" data-k="belegung">Steuerung</button></header>
+  <section class="k-kasten" id="vonBereich" aria-labelledby="vonTitel" hidden><h3 id="vonTitel">Spiele von Babachu</h3><ul class="k-regal" id="von"></ul></section>
+  <div class="k-kasten">
+    <label class="k-schacht" id="schacht"><input type="file" id="datei" multiple accept=".nes,.unf,.unif,.sfc,.smc,.fig,.swc,.zip">
+      <span class="k-klappe" aria-hidden="true"></span><b>Spiel einlegen</b><span>Zieh eine Datei hierher oder tippe zum Auswählen. NES (.nes), SNES (.sfc, .smc) oder beides als .zip.</span></label>
+    <p class="k-klein">Spiele, die du einlegst, und alle Spielstände bleiben in diesem Browser und werden nirgends hochgeladen. Nimm nur Spiele, die dir gehören, oder freie Homebrew-Spiele. <a href="konsole/LIZENZEN.txt">Verwendete Programme und Lizenzen</a></p>
+  </div>
   <p class="k-meldung" id="regalMeldung" role="status" hidden></p>
-  <div><h2 class="k-reihe" id="regalTitel" hidden>Dein Regal</h2><ul class="k-regal" id="regal" aria-label="Deine Spiele"></ul></div>
-  <p class="k-klein">Spiele, die du einlegst, und alle Spielstände bleiben in diesem Browser und werden nirgends hochgeladen. Nimm nur Spiele, die dir gehören, oder freie Homebrew-Spiele. <a href="konsole/LIZENZEN.txt">Verwendete Programme und Lizenzen</a></p>
-</main>
+  <section class="k-kasten" id="deinBereich" aria-labelledby="deinTitel" hidden><h3 id="deinTitel">Von dir eingelegt</h3><ul class="k-regal" id="regal"></ul></section>
+</div>
 
 <section class="k-spiel" id="spielSeite" hidden aria-label="Spiel">
   <canvas class="k-glanz" id="glanz" width="24" height="18" aria-hidden="true"></canvas>
@@ -52,8 +48,6 @@
 </section>
 
 <dialog class="k-dialog" id="dialog" aria-labelledby="dialogTitel"><form method="dialog"><h2 id="dialogTitel"></h2><button class="k-knopf" value="zu">Fertig</button></form><div id="dialogInhalt"></div></dialog>
-<div class="k-toast" id="toast" role="status"></div>
-<script src="konsole/kern.js?v=20261228-0015" defer></script>
-<script src="konsole/konsole.js?v=20261228-0015" defer></script>
+<div class="k-toast" id="konsoleToast" role="status"></div>
 </body>
 </html>

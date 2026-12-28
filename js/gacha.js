@@ -89,6 +89,8 @@ function spielSerie(titel) {
   return t;
 }
 
+// Karte über ihren Titel finden. Filme heißen oft wie der Anime oder das Spiel dazu, darum kommen sie zuletzt dran
+const gNachTitel = x => { const t = String(x).toLowerCase(), l = g.karten.filter(k => k.titel.toLowerCase() === t); return l.find(k => k.quelle !== "LB") || l[0]; };
 function gLaden() {
   if (!g.ladeVersprechen) g.ladeVersprechen = gLadenIntern().catch(e => { g.ladeVersprechen = null; throw e; });
   return g.ladeVersprechen;
@@ -97,15 +99,16 @@ async function gLadenIntern() {
   if (g.karten) return;
   const hol = async (datei, quelle, faktor) => {
     try { const r = await fetch(datei + "?t=" + Date.now()); if (!r.ok) return [];
-      return (await r.json()).filter(x => x.titel && x.wert).map(x => ({ ...x, quelle, note: x.wert * faktor })); }
+      return (await r.json()).filter(x => x.titel && (x.wert || quelle === "LB")).map(x => ({ ...x, quelle, note: x.wert * faktor })); }
     catch { return []; }
   };
   let regeln = {};
   try { const r = await fetch("gacha/franchise.json?t=" + Date.now()); if (r.ok) regeln = await r.json(); } catch {}
   const {karten: anime, alias} = franchisesBilden(await hol("data/hl-mal.json", "MAL", 1), regeln);
   g.alias = alias;
-  const alle = [...anime, ...await hol("data/hl-ggapp.json", "GG", 2)];
-  alle.forEach(k => { k.r = seltenheit(k.note); k.id = k.quelle + ":" + k.url; });
+  // Filme von Letterboxd: jeder Film ist eine eigene Karte (nicht zu Reihen zusammengefasst)
+  const alle = [...anime, ...await hol("data/hl-ggapp.json", "GG", 2), ...await hol("data/letterboxd-filme.json", "LB", 2)];
+  alle.forEach(k => { k.r = k.wert ? seltenheit(k.note) : "gewoehnlich"; k.id = k.quelle + ":" + k.url; });
   // Eigene Karten aus gacha/karten.json
   try {
     const r = await fetch("gacha/karten.json?t=" + Date.now());
@@ -139,7 +142,7 @@ async function gLadenIntern() {
     const r = await fetch("gacha/sets.json?t=" + Date.now());
     if (r.ok) for (const s of (await r.json()).sets || []) {
       const karten = (s.karten || []).map(x => g.nachId["ORIG:" + x] || g.nachId[x] ||
-        g.karten.find(k => k.titel.toLowerCase() === String(x).toLowerCase())).filter(Boolean);
+        gNachTitel(x)).filter(Boolean);
       if (s.name && karten.length >= 2) g.sets.push({name: s.name, text: s.text || "", karten: [...new Set(karten)], belohnung: +s.belohnung || 0, eigen: true});
     }
   } catch {}
@@ -166,11 +169,11 @@ async function gLadenIntern() {
 }
 
 function karteHTML(k, {anzahl = 0, fehlt = false, shiny = false} = {}) {
-  const wert = k.quelle === "ORIG" ? "Original" : k.staffeln ? "bis " + k.wert + "/10" : k.quelle === "MAL" ? k.wert + "/10" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
+  const wert = k.quelle === "ORIG" ? "Original" : k.staffeln ? "bis " + k.wert + "/10" : k.quelle === "MAL" ? k.wert + "/10" : !k.wert ? "ohne Wertung" : "★".repeat(Math.floor(k.wert)) + (k.wert % 1 ? "½" : "");
   return `<div class="gk r-${k.r}${k.quelle === "ORIG" ? " orig" : ""}${fehlt ? " fehlt" : ""}${shiny && !fehlt ? " shiny" : ""}" data-id="${esc(k.id)}" title="${esc(fehlt ? "Noch nicht gesammelt" : k.titel)}">
     ${shiny && !fehlt ? '<span class="gk-shiny">✦ SHINY</span><i class="funken" aria-hidden="true"></i>' : ""}
     ${k.bild && !fehlt ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : `<div class="gk-ohne">${fehlt ? "?" : esc(k.titel)}</div>`}
-    <span class="gk-q">${k.quelle === "ORIG" ? "★ ORIGINAL" : k.quelle === "MAL" ? (k.staffeln ? "ANIME · " + k.staffeln.length + " Teile" : "ANIME") : "GAME"}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
+    <span class="gk-q">${k.quelle === "ORIG" ? "★ ORIGINAL" : k.quelle === "MAL" ? (k.staffeln ? "ANIME · " + k.staffeln.length + " Teile" : "ANIME") : k.quelle === "LB" ? "FILM" + (k.jahr ? " · " + k.jahr : "") : "GAME"}</span>${anzahl > 1 ? `<span class="gk-anz">×${anzahl}</span>` : ""}
     <b>${esc(k.titel)}</b>
     <div class="gk-fuss"><span class="gk-r">${R[k.r].n}</span><span>${fehlt ? "" : esc(wert)}</span></div>
     <div class="gk-fuss" style="margin-top:0;color:#889"><span>#${String(k.nr).padStart(3, "0")}</span><span>/${g.karten.length}</span></div>
@@ -328,11 +331,12 @@ function gAlbumZeigen() {
   const chip = (feld, wert, text) => `<button type="button" data-al="${feld}" data-v="${wert}" class="${f[feld] === wert ? "an" : ""}">${text}</button>`;
   g.inhalt.innerHTML = `<div class="al-ringe">${ringe}</div>
     <div class="al-suche"><span aria-hidden="true">🔍</span><input type="search" id="alSuche" placeholder="In deinen Karten suchen …" value="${esc(f.such)}" aria-label="Karte im Album suchen" autocomplete="off">${f.such ? '<button type="button" id="alSucheWeg" aria-label="Suche leeren">✕</button>' : ""}</div>
-    <div class="al-chips" role="group" aria-label="Filter">${chip("q", "", "Alle")}${chip("q", "MAL", "📺 Anime")}${chip("q", "GG", "🎮 Games")}${g.karten.some(k => k.quelle === "ORIG") ? chip("q", "ORIG", "★ " + esc(g.setName || "Originals")) : ""}
+    <div class="al-chips" role="group" aria-label="Filter">${chip("q", "", "Alle")}${chip("q", "MAL", "📺 Anime")}${chip("q", "GG", "🎮 Games")}${g.karten.some(k => k.quelle === "LB") ? chip("q", "LB", "🎬 Filme") : ""}${g.karten.some(k => k.quelle === "ORIG") ? chip("q", "ORIG", "★ " + esc(g.setName || "Originals")) : ""}
       <span class="al-trenner"></span>${chip("nur", "", "Alle Karten")}${chip("nur", "ja", "✓ Gesammelt")}${chip("nur", "nein", "? Fehlend")}${chip("nur", "shiny", "✦ Shiny")}</div>
     ${duellBereit ? `<div class="g-filter g-filter-duell"><span>⚔ Duell:</span>${dFilterHTML(f, "gf")}</div>` : ""}
     <div class="g-album${duellAn ? " mit-duell" : ""}">${(() => {
-      let liste = g.karten.filter(k => (!such || (s.karten[k.id] > 0 && gSuchText(k.titel).includes(such))) &&   // Suche nur in eigenen Karten – fehlende bleiben ein Geheimnis (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
+      let liste = g.karten.filter(k => (!such || (s.karten[k.id] > 0 && gSuchText(k.titel).includes(such))) &&   // Suche nur in eigenen Karten – fehlende bleiben ein Geheimnis
+        (!f.r || k.r === f.r) && (!f.q || k.quelle === f.q) &&
         (!f.nur || (f.nur === "shiny" ? s.shiny[k.id] > 0 : (f.nur === "ja") === !!s.karten[k.id])));
       if (duellAn) liste = dSortFilter(liste.filter(k => dDef(k.id)), f, k => dDef(k.id));
       return liste.map(k => { const h = karteHTML(k, {anzahl: s.karten[k.id] || 0, fehlt: !s.karten[k.id], shiny: s.shiny[k.id] > 0});
@@ -386,7 +390,7 @@ function gTauschZeigen() {
       ${hatKarten ? `<div class="g-ablage" id="gtAblage"></div>
       <div class="g-filter" style="margin:10px 0 0"><input id="gtSuche" placeholder="Karte suchen …" value="${esc(g.tSuche || "")}" aria-label="Karte suchen" style="min-width:200px">
         <select id="gtR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${tf.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
-        <select id="gtQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${tf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${tf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="ORIG"${tf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
+        <select id="gtQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${tf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${tf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="LB"${tf.q === "LB" ? " selected" : ""}>Nur Filme</option><option value="ORIG"${tf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
         <select id="gtSort" aria-label="Sortierung"><option value="selten"${tf.sort === "selten" ? " selected" : ""}>Nach Seltenheit</option><option value="name"${tf.sort === "name" ? " selected" : ""}>Nach Name</option><option value="anzahl"${tf.sort === "anzahl" ? " selected" : ""}>Meiste zuerst</option></select>
         <label class="g-check"><input type="checkbox" id="gtDoppelt"${tf.doppelt ? " checked" : ""}> nur doppelte</label></div>
       <div class="g-tausch-karten" id="gtKarten">${tauschbar.filter(k => !g.tSuche || k.titel.toLowerCase().includes(g.tSuche.toLowerCase())).map(k =>
@@ -683,7 +687,7 @@ function gVitrineZeigen() {
     </div>
     <div class="g-filter"><input id="gvSuche" placeholder="Karte suchen …" value="${esc(g.vSuche || "")}" aria-label="Karte suchen" style="min-width:200px">
       <select id="gvR" aria-label="Seltenheit"><option value="">Alle Seltenheiten</option>${SELTENHEIT.map(([k, n]) => `<option value="${k}"${vf.r === k ? " selected" : ""}>${n}</option>`).join("")}</select>
-      <select id="gvQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${vf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${vf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="ORIG"${vf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
+      <select id="gvQ" aria-label="Quelle"><option value="">Alle Sets</option><option value="MAL"${vf.q === "MAL" ? " selected" : ""}>Nur Anime</option><option value="GG"${vf.q === "GG" ? " selected" : ""}>Nur Games</option><option value="LB"${vf.q === "LB" ? " selected" : ""}>Nur Filme</option><option value="ORIG"${vf.q === "ORIG" ? " selected" : ""}>Nur ${esc(g.setName || "Originale")}</option></select>
       <select id="gvSort" aria-label="Sortierung"><option value="selten"${vf.sort === "selten" ? " selected" : ""}>Nach Seltenheit</option><option value="name"${vf.sort === "name" ? " selected" : ""}>Nach Name</option><option value="anzahl"${vf.sort === "anzahl" ? " selected" : ""}>Meiste zuerst</option></select>
       <label class="g-check"><input type="checkbox" id="gvShiny"${vf.shiny ? " checked" : ""}> nur Shiny</label></div>
     <div class="g-album">${besitz.flatMap(k => [...(vf.shiny ? [] : [{k, shiny: false}]), ...(s.shiny[k.id] > 0 ? [{k, shiny: true}] : [])]).map(({k, shiny}) =>

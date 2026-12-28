@@ -163,7 +163,14 @@ const D_FX_EIGEN = {
   "GG:https://ggapp.io/games/VW4Gbk/super-smash-bros-ultimate": ["Smash-Angriff", ["durchschlag"], ["ueberflieger", 40]],
   "MAL:https://myanimelist.net/anime/7311/Suzumiya_Haruhi_no_Shoushitsu": ["Neue Welt", ["halbieren"], ["gift", 200]],
   "GG:https://ggapp.io/games/LqZ4xo/yakuza-0": ["Heat-Aktion", ["siegesrausch", 400], ["lebensraub"]],
-  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", ["riese", 500], ["standhaft"]]
+  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", ["riese", 500], ["standhaft"]],
+  "LB:https://letterboxd.com/film/parasite-2019/": ["Im Keller versteckt", ["lebensraub"], ["stehlen", 400]],
+  "LB:https://letterboxd.com/film/a-silent-voice-the-movie/": ["Endlich zuhören", ["heil", 800], ["bann"]],
+  "LB:https://letterboxd.com/film/scott-pilgrim-vs-the-world/": ["Sieben böse Ex", ["siegesrausch", 400], ["riese", 400]],
+  "LB:https://letterboxd.com/film/the-disappearance-of-haruhi-suzumiya/": ["18. Dezember", ["halbieren"], ["beleben"]],
+  "LB:https://letterboxd.com/film/fight-club/": ["Die erste Regel", ["steigern"], ["rache", 600]],
+  "LB:https://letterboxd.com/film/perfect-blue/": ["Doppelgängerin", ["tauschen"], ["gift", 300]],
+  "LB:https://letterboxd.com/film/neon-genesis-evangelion-the-end-of-evangelion/": ["Third Impact", ["alleSchwaechen", 400], ["rache", 800]]
 };
 // Epische Karten: ein Effekt aus diesem Pool, fest pro Karte (Name, Mechanik, Wert)
 const D_FX_POOL = [
@@ -250,7 +257,7 @@ function dDef(id) {
   if (katze) typ = "katze";
   if (k.r === "mythisch" && !katze && h % 3 === 0) typ = "drache";
   const lvl = Math.min(10, b.lvl + (h >>> 3) % 2 + (k.r === "mythisch" && (h >>> 5) % 3 === 0 ? 1 : 0));
-  const atk = r50(b.atk + ((h >>> 6) % 11) * 50 + (lvl - b.lvl) * 150 + (k.quelle === "MAL" ? (k.wert - 8) * 50 : k.quelle === "GG" ? (k.wert - 4) * 100 : 0));
+  const atk = r50(b.atk + ((h >>> 6) % 11) * 50 + (lvl - b.lvl) * 150 + (k.quelle === "MAL" ? (k.wert - 8) * 50 : k.quelle === "GG" || k.quelle === "LB" ? (k.wert - 4) * 100 : 0));
   const lp = r50(b.lp + ((h >>> 10) % 5) * 50);
   const leben = r50(b.hp + ((h >>> 23) % 11) * 50 + (lvl - b.lvl) * 150 + (typ === "maschine" ? 200 : 0));
   const fx = dFxFuer(k, h);
@@ -900,9 +907,13 @@ function dAufgeben() {
 // ===== Live-Duelle (PeerJS: direkte Verbindung zwischen zwei Browsern) =====
 // Der Host rechnet das Spiel, der Gast schickt nur seine Züge.
 const D_PEER_PREFIX = "babachu38-duell-";
-function dPeerLaden() {
-  if (window.Peer) return Promise.resolve();
-  return new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; s.onload = ok; s.onerror = () => fehler(new Error("PeerJS konnte nicht geladen werden")); document.head.append(s); });
+let dPeerLadung = null;
+function dPeerLaden() {   // PeerJS holen und mit dem Umweg über Supabase umhüllen (netz.js)
+  if (window.Peer?.netz) return Promise.resolve();
+  const skript = url => new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = url; s.onload = ok; s.onerror = () => { s.remove(); fehler(new Error("PeerJS konnte nicht geladen werden")); }; document.head.append(s); });
+  return dPeerLadung ??= skript("js/lib/peerjs.min.js?v=1.5.5").catch(() => skript("https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"))
+    .then(() => { window.Peer = netzPeer(window.Peer); }, e => { if (typeof kontoAktiv !== "function" || !kontoAktiv()) throw e; window.Peer = netzPeer(null); })   // PeerJS gesperrt: dann nur über Supabase
+    .catch(e => { dPeerLadung = null; throw e; });
 }
 function dVerbindungTrennen() { clearInterval(du.neuTimer); du.getrennt = false; du.fortsetzen = false; try { du.conn?.close(); } catch {} try { du.peer?.destroy(); } catch {} du.conn = null; du.peer = null; }
 function dWarteZeigen(html) {
@@ -997,7 +1008,7 @@ async function dBeitreten(code) {
 function dGastVerbinden() {
   if (!du.peer || du.peer.destroyed) return;
   if (du.peer.disconnected) { try { du.peer.reconnect(); } catch {} return; }
-  try { if (du.conn && !du.conn.open) du.conn.close(); } catch {}
+  if (du.conn && !du.conn.open && !du.conn.zu) return;   // ein Versuch läuft noch (der Umweg über den Server braucht ein paar Sekunden)
   const conn = du.peer.connect(D_PEER_PREFIX + du.code, {reliable: true}); du.conn = conn; dVerbindungEinrichten(conn, "gast");
 }
 // ----- Verbindung weg: Duell anhalten und immer wieder neu verbinden -----

@@ -2,7 +2,7 @@ Spiele von Babachu
 ==================
 
 Leg deine Spiele in diesen Ordner, committe und pushe sie.
-Nach ein bis zwei Minuten kann sie jeder auf konsole.html spielen.
+Nach ein bis zwei Minuten kann sie jeder im Tab "Konsole" spielen.
 
 - Es gehen .nes, .sfc und .smc. Zip-Dateien vorher entpacken.
 - Der Dateiname ist der Name im Regal: "Mein Spiel.nes" heisst dort "Mein Spiel".

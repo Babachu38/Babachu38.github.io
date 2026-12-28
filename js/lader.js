@@ -244,7 +244,6 @@ async function vrStarten(modus = null) {
   location.href = "taxi.html" + (LADER_V ? "?v=" + LADER_V : "");
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-volvo]"); if (b) { e.preventDefault(); vrStarten(b.dataset.volvo || null); } });
-document.addEventListener("click", e => { if (e.target.closest("[data-konsole]")) { e.preventDefault(); try { menuZu(); } catch {} location.href = "konsole.html" + (LADER_V ? "?v=" + LADER_V : ""); } });   // Retro-Konsole: eigene Seite
 // Sternenstaub aus dem Taxi gutschreiben (die Spielseite legt ihn als „Gutschrift“ ab)
 function vrGutschriftEinloesen() {
   const gs = lsGet("vrGutschrift", null); if (!gs || !(gs.staub > 0) || typeof gStand !== "function") return;

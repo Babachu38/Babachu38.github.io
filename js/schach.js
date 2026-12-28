@@ -840,7 +840,7 @@ async function scBeitreten(code) {
 function scGastVerbinden() {
   if (!sc.peer || sc.peer.destroyed) return;
   if (sc.peer.disconnected) { try { sc.peer.reconnect(); } catch {} return; }
-  try { if (sc.conn && !sc.conn.open) sc.conn.close(); } catch {}
+  if (sc.conn && !sc.conn.open && !sc.conn.zu) return;   // ein Versuch läuft noch (der Umweg über den Server braucht ein paar Sekunden)
   const conn = sc.peer.connect(SCH_PEER + sc.code, {reliable: true}); sc.conn = conn; scVerbindung(conn, "gast");
 }
 function scHostStart(gast) {
@@ -968,8 +968,13 @@ setInterval(() => {
   if (sc.laeuft && sc.zuletztDaten && Date.now() - sc.zuletztDaten > 20000) { const c = sc.conn; scVerbindungWeg(); try { c.close(); } catch {} }
 }, 4000);
 // Einladung über Freunde (freunde.js)
-async function scEinladen(sende) { await schachOeffnen(); if (!sc.laeuft) scHosten(sende); }
-async function scAnnehmen(code) { await schachOeffnen(); if (!sc.laeuft) scBeitreten(code); }
+function scPlatzMachen() {   // läuft noch eine Partie, würde die Einladung sonst einfach verpuffen
+  if (!sc.laeuft) return true;
+  if (!confirm("Du bist noch mitten in einer Partie. Beenden und die neue starten?")) return false;
+  if (sc.modus !== "ki") scAufgeben(true); sc.laeuft = false; clearInterval(sc.uhrTimer); lsSet("schachLive", null); scTrennen(); return true;
+}
+async function scEinladen(sende) { if (!scPlatzMachen()) return; await schachOeffnen(); scHosten(sende); }
+async function scAnnehmen(code) { if (!scPlatzMachen()) return; await schachOeffnen(); scBeitreten(code); }
 
 
 // ===== Freunde direkt herausfordern =====

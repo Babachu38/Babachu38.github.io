@@ -1,5 +1,5 @@
-Retro-Konsole: verwendete Programme und Spiele
-==============================================
+Retro-Konsole: verwendete Programme
+===================================
 
 NES-Kern (nes.wasm)
   FCEUmm (libretro), GPL-2.0
@@ -12,17 +12,9 @@ SNES-Kern (snes.wasm)
   Unveraendert, dazu quellen/rahmen.c (MIT-Lizenz). Snes9x darf nur kostenlos und nicht-kommerziell
   weitergegeben werden. Der vollstaendige Lizenztext steht unten.
 
-Ralph 4 (spiele/ralph4.nes)
-  (c) 2016 pubby, MIT-Lizenz
-
-Horizontal Shooter (spiele/horizontal-shooter.sfc)
-  (c) 2016 The UnDisbeliever, Code MIT-Lizenz, Bilder CC0
-  Quelltext: https://github.com/undisbeliever/horizontal-shooter
-
 NES und SNES sind Marken von Nintendo. Dieses Projekt gehoert nicht zu Nintendo.
-Es liegen keine kommerziellen Spiele bei.
 
----------- MIT-Lizenz (Ralph 4, Horizontal Shooter, rahmen.c) ----------
+---------- MIT-Lizenz (rahmen.c) ----------
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

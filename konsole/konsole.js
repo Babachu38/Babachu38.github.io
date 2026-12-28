@@ -33,16 +33,14 @@ const packen = d => strom(d, new CompressionStream("gzip")), auspacken = d => st
 
 // ---------- Meldungen ----------
 let toastUhr = 0;
-function toast(text, knopf, tu) { const t = $("#toast"); t.textContent = text; if (knopf) { const b = el("button", "k-knopf", knopf); b.type = "button"; b.onclick = () => { t.classList.remove("da"); tu(); }; t.append(b); } t.classList.add("da"); clearTimeout(toastUhr); toastUhr = setTimeout(() => t.classList.remove("da"), knopf ? 6000 : 2200); }
+function toast(text, knopf, tu) { const t = $("#konsoleToast"); t.textContent = text; if (knopf) { const b = el("button", "k-knopf", knopf); b.type = "button"; b.onclick = () => { t.classList.remove("da"); tu(); }; t.append(b); } t.classList.add("da"); clearTimeout(toastUhr); toastUhr = setTimeout(() => t.classList.remove("da"), knopf ? 6000 : 2200); }
 function regalFehler(t) { const m = $("#regalMeldung"); m.textContent = t || ""; m.hidden = !t; }
 const zeit = s => { s = Math.max(0, Math.round(s)); return s >= 3600 ? `${Math.floor(s / 3600)} Std. ${Math.floor(s % 3600 / 60)} Min.` : s >= 60 ? `${Math.floor(s / 60)} Min.` : `${s} Sek.`; };
 
 // ---------- Spiele hinzufügen ----------
 const NES_END = /\.(nes|unf|unif)$/i, SNES_END = /\.(sfc|smc|fig|swc)$/i;
-const FREI = [{id: "frei-ralph4", name: "Ralph 4", art: "nes", datei: "konsole/spiele/ralph4.nes", info: "Freies Spiel von pubby"}, {id: "frei-hshooter", name: "Horizontal Shooter", art: "snes", datei: "konsole/spiele/horizontal-shooter.sfc", info: "Freies Spiel von The UnDisbeliever"}];
 // ----- Ordner konsole/roms im Repo: was dort liegt, steht für alle im Regal. Die Liste kommt direkt von GitHub, es muss also nichts eingetragen werden -----
 const REPO = "Babachu38/Babachu38.github.io", ORDNER = "konsole/roms"; let VON = [];
-const feste = () => [...VON, ...FREI];
 async function ordnerLesen() {   // true, wenn sich etwas geändert hat
   let alt = null; try { alt = JSON.parse(localStorage.getItem("kontoKonsoleRoms")); } catch {} if (Array.isArray(alt?.liste)) VON = alt.liste;
   if (alt && Date.now() - alt.zeit < 120000) return false;   // GitHub erlaubt nur 60 Abfragen pro Stunde
@@ -94,17 +92,16 @@ function modul(s) {
   const m = el("button", "k-mehr", "⋯"); m.type = "button"; m.setAttribute("aria-label", `Mehr zu ${s.name}`); m.onclick = () => spielMenue(s); li.append(b, m); return li;
 }
 async function regalZeigen() {
-  let eigene = []; try { eigene = await alle("spiele"); } catch { regalFehler("Dein Browser gibt keinen Speicher frei (privates Fenster?). Die freien Spiele gehen, eigene kannst du hier nicht ablegen."); }
+  let eigene = []; try { eigene = await alle("spiele"); } catch { regalFehler("Dein Browser gibt keinen Speicher frei (privates Fenster?). Eigene Spiele kannst du hier nicht einlegen."); }
   const da = new Map(eigene.map(s => [s.id, s])), mit = f => ({...da.get(f.id), ...f}), neueste = (a, b) => (b.zuletzt || b.dazu || 0) - (a.zuletzt || a.dazu || 0);
-  const von = VON.map(mit), dein = [...eigene.filter(s => !s.datei), ...FREI.map(mit)].sort(neueste), liste = [...von, ...dein].sort(neueste);
+  const von = VON.map(mit), dein = eigene.filter(s => !s.datei).sort(neueste);
   for (const u of bildUrls) URL.revokeObjectURL(u); bildUrls.clear();
-  $("#von").replaceChildren(...von.map(modul)); $("#vonBereich").hidden = !von.length; $("#regalTitel").hidden = !von.length; $("#regal").replaceChildren(...dein.map(modul));
-  try { const z = liste.find(s => s.zuletzt); localStorage.setItem("kontoKonsole", JSON.stringify({spiele: liste.length, dauer: liste.reduce((a, s) => a + (s.dauer || 0), 0), zuletzt: z?.name || null, art: z?.art})); } catch {}   // für die Kachel auf der Startseite; „konto…“ bleibt auf diesem Gerät
+  $("#von").replaceChildren(...von.map(modul)); $("#vonBereich").hidden = !von.length; $("#deinBereich").hidden = !dein.length; $("#regal").replaceChildren(...dein.map(modul));
 }
 async function spielMenue(s) {
   const d = el("div", "k-liste"), eigen = !s.datei, punkt = (t, tu, k = "") => { const b = el("button", "k-knopf " + k, t); b.type = "button"; b.onclick = tu; d.append(b); };
   punkt("Von vorn starten", () => { zu(); starten(s, true); });
-  if (s.id.startsWith("babachu-")) punkt("Link zum Spiel kopieren", async () => { const u = new URL("konsole.html", location.href); u.searchParams.set("spiel", s.id.slice(8)); zu(); try { await navigator.clipboard.writeText(u.href); toast("Link kopiert"); } catch { prompt("Link zum Spiel:", u.href); } });
+  if (s.id.startsWith("babachu-")) punkt("Link zum Spiel kopieren", async () => { const u = new URL("./", location.href); u.searchParams.set("spiel", s.id.slice(8)); u.hash = "konsole"; zu(); try { await navigator.clipboard.writeText(u.href); toast("Link kopiert"); } catch { prompt("Link zum Spiel:", u.href); } });
   if (eigen) punkt("Umbenennen", async () => { const f = el("form", "k-liste"), i = el("input"); i.value = s.name; i.maxLength = 80; i.setAttribute("aria-label", "Name"); i.style.cssText = "height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#1d1f2e;color:#fff;font:600 16px system-ui"; const b = el("button", "k-knopf haupt", "Umbenennen"); f.append(i, b); f.onsubmit = async ev => { ev.preventDefault(); if (i.value.trim()) await spielAendern(s.id, {name: i.value.trim()}); zu(); regalZeigen(); }; dialog("Umbenennen", f); i.select(); });
   const bat = await lesen("batterie", s.id).catch(() => null);
   if (bat) punkt("Spielstand als .srm sichern", () => { const a = el("a"); a.href = URL.createObjectURL(new Blob([bat])); a.download = s.name.replace(/[^\p{L}\p{N} ._-]/gu, "") + ".srm"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
@@ -112,7 +109,7 @@ async function spielMenue(s) {
   punkt(eigen ? "Spiel und Spielstände löschen" : "Spielstände löschen", () => { const w = el("div", "k-liste"); w.append(el("p", "", eigen ? `„${s.name}“ und alle Spielstände dazu verschwinden aus diesem Browser. Das lässt sich nicht rückgängig machen.` : `Alle Spielstände von „${s.name}“ verschwinden aus diesem Browser. Das lässt sich nicht rückgängig machen.`)); const j = el("button", "k-knopf weg", "Endgültig löschen"); j.type = "button"; j.onclick = async () => { for (const x of await staendeVon(s.id)) await loeschen("staende", x.id); await loeschen("batterie", s.id); await loeschen("roms", s.id); await loeschen("spiele", s.id); zu(); regalZeigen(); }; w.append(j); dialog("Wirklich löschen?", w); }, "weg");
   dialog(s.name, d);
 }
-const spielAendern = async (id, mehr) => { const a = await lesen("spiele", id), f = feste().find(f => f.id === id); if (a || f) await schreiben("spiele", {...a, ...f, ...mehr}); };
+const spielAendern = async (id, mehr) => { const a = await lesen("spiele", id), f = VON.find(f => f.id === id); if (a || f) await schreiben("spiele", {...a, ...f, ...mehr}); };
 
 // ---------- Dialog ----------
 const D = $("#dialog"); let dialogDanach = null;
@@ -191,6 +188,7 @@ const spielTaste = c => ["", "2"].some(n => Object.values(E.tasten[S.spiel.art +
 addEventListener("keydown", ev => {
   if (faengt?.art === "taste") { ev.preventDefault(); ev.stopPropagation(); faengt.fertig(ev.code === "Escape" ? undefined : ev.code === "Backspace" || ev.code === "Delete" ? null : ev.code); return; }
   if (!S.kern || D.open || ev.ctrlKey || ev.metaKey || ev.altKey) return; const c = ev.code, sys = systemTaste(c);
+  if (c === "Escape" || sys || spielTaste(c)) ev.stopPropagation();   // die Tasten der Startseite sollen dabei nichts auslösen
   if (S.modus === "pause") { if (c === "Escape" || sys === "pause") { ev.preventDefault(); weiter(); } else if (sys && !(document.activeElement?.closest("button") && c === "Space")) { ev.preventDefault(); if (!ev.repeat) { gedrueckt.add(c); befehl(sys); } } return; }
   if (c === "Escape" && !document.fullscreenElement) { ev.preventDefault(); pause(); return; }
   if (sys || spielTaste(c)) { ev.preventDefault(); if (!ev.repeat) { gedrueckt.add(c); if (sys) befehl(sys); } }
@@ -300,19 +298,20 @@ async function starten(s, vonVorn = false) {
     const rom = s.datei ? new Uint8Array(await fetch(s.datei + (s.fassung ? "?v=" + s.fassung : V)).then(r => { if (!r.ok) throw Error(r.status === 404 && s.fassung ? "Wartet" : "Netz"); return r.arrayBuffer(); })) : await lesen("roms", s.id); if (!rom) throw Error("ROM");
     const bat = await lesen("batterie", s.id).catch(() => null), klein = (navigator.deviceMemory || 8) <= 3;
     const k = await Kern.starten(s.art, rom, {batterie: bat, puffer: klein ? 32 : 64, version: V}); S.kern = k; S.spiel = s; batterieVor = bat ? summe(bat) : ""; dauer = 0; F.bilder = []; F.nr = 0; groesse = bildMass = "";
-    $("#spielName").textContent = s.name; $("#regalSeite").hidden = true; const sp = $("#spielSeite"); sp.hidden = false; sp.classList.toggle("nes", s.art === "nes"); if (matchMedia("(pointer:coarse)").matches) fingerModus(true); sp.append($("#toast")); if (!gl && !zeichner2d) glAn(); glanz.clearRect(0, 0, 24, 18); $("#glanz").hidden = !E.glanz; scrollTo(0, 0);
+    $("#spielName").textContent = s.name; $("#regalSeite").hidden = true; const sp = $("#spielSeite"); sp.hidden = false; sp.classList.toggle("nes", s.art === "nes"); if (matchMedia("(pointer:coarse)").matches) fingerModus(true); sp.append($("#konsoleToast")); if (!gl && !zeichner2d) glAn(); glanz.clearRect(0, 0, 24, 18); $("#glanz").hidden = !E.glanz; 
     await tonBereit; tonAn(k.rate); const auto = vonVorn ? null : await lesen("staende", s.id + ":auto").catch(() => null); const fort = auto && (auto.fassung || null) === (s.fassung || null) && await standLaden(auto, true);   // nach einem Update des Spiels passt der alte Stand nicht mehr if (!fort) { k.bild(0, 0); k.merken(); filmMerken(); }
-    S.modus = "pause"; weiter(); cancelAnimationFrame(schleifeId); schleifeId = requestAnimationFrame(schleife); history.pushState({spiel: 1}, "", "#spiel");
+    S.modus = "pause"; weiter(); cancelAnimationFrame(schleifeId); schleifeId = requestAnimationFrame(schleife); history.pushState(null, "", "#konsole-spiel"); document.body.style.overflow = "hidden";   // hält auch den Hintergrund der Seite an
+    try { if (!pl.audio.paused) pl.play.click(); } catch {}   // Musik der Seite aus
     if (fort) toast("Weiter, wo du aufgehört hast", "Von vorn", neuStarten); else tippZeigen();
-  } catch (e) { console.error(e); S.kern = S.spiel = null; S.modus = "regal"; $("#spielSeite").hidden = true; $("#regalSeite").hidden = false; regalFehler(e.message === "Wartet" ? `„${s.name}“ ist noch nicht online. Nach dem Hochladen braucht GitHub ein bis zwei Minuten.` : e.message === "Netz" || e instanceof TypeError ? "Der Emulator konnte nicht geladen werden. Prüf deine Internetverbindung." : `„${s.name}“ lässt sich nicht starten. Die Datei ist vielleicht beschädigt.`); if (knopf) knopf.textContent = alt; }
+  } catch (e) { console.error(e); S.kern = S.spiel = null; S.modus = "regal"; $("#spielSeite").hidden = true; $("#regalSeite").hidden = false; document.body.style.overflow = ""; regalFehler(e.message === "Wartet" ? `„${s.name}“ ist noch nicht online. Nach dem Hochladen braucht GitHub ein bis zwei Minuten.` : e.message === "Netz" || e instanceof TypeError ? "Der Emulator konnte nicht geladen werden. Prüf deine Internetverbindung." : `„${s.name}“ lässt sich nicht starten. Die Datei ist vielleicht beschädigt.`); if (knopf) knopf.textContent = alt; }
   startet = false;
 }
 function tippZeigen() { let n = 0; try { n = +localStorage.getItem("konsoleTipp") || 0; if (n < 3) localStorage.setItem("konsoleTipp", n + 1); } catch {} if (n < 3) toast($("#spielSeite").classList.contains("finger") ? "Zurückspulen: Knopf gedrückt halten" : `Zurückspulen: ${tastenName(E.tasten.system.rueck)} gedrückt halten`); }
 async function beenden(ausVerlauf) {
-  if (!S.kern) return; if (S.modus !== "pause") pause(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); zu(); await sichernStill(); cancelAnimationFrame(schleifeId); S.kern = S.spiel = null; S.modus = "regal"; T.ctx?.suspend().catch(() => {}); document.body.append($("#toast")); $("#toast").classList.remove("da");
-  $("#spielSeite").hidden = true; $("#regalSeite").hidden = false; if (!ausVerlauf && location.hash === "#spiel") history.back(); await regalZeigen();
+  if (!S.kern) return; if (S.modus !== "pause") pause(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); zu(); await sichernStill(); cancelAnimationFrame(schleifeId); S.kern = S.spiel = null; S.modus = "regal"; T.ctx?.suspend().catch(() => {}); $("#konsoleTab").append($("#konsoleToast")); $("#konsoleToast").classList.remove("da");
+  $("#spielSeite").hidden = true; $("#regalSeite").hidden = false; document.body.style.overflow = ""; if (!ausVerlauf && location.hash === "#konsole-spiel") history.back(); await regalZeigen();
 }
-addEventListener("popstate", () => { if (location.hash !== "#spiel") beenden(true); }); addEventListener("pagehide", () => { if (S.kern) sichernStill(); });
+addEventListener("popstate", () => { if (location.hash !== "#konsole-spiel") beenden(true); }); addEventListener("pagehide", () => { if (S.kern) sichernStill(); });
 
 // ---------- Einstellungen und Belegung ----------
 let tastaturPlan = null; navigator.keyboard?.getLayoutMap?.().then(m => tastaturPlan = m).catch(() => {});
@@ -348,21 +347,21 @@ document.addEventListener("fullscreenchange", () => { groesse = ""; $("#vollKnop
 let ruheUhr = 0; $("#spielSeite").addEventListener("pointermove", () => { const s = $("#spielSeite"); s.classList.remove("ruhig"); clearTimeout(ruheUhr); ruheUhr = setTimeout(() => s.classList.add("ruhig"), 2200); });
 
 // ---------- Knöpfe ----------
-document.addEventListener("click", ev => { const k = ev.target.closest("[data-k]")?.dataset.k; if (!k) return; ({regal: () => beenden(), weiter, pause: () => befehl("pause"), speichern, laden: staendeZeigen, vollbild, einstellungen: einstellungenZeigen, belegung: () => belegungZeigen()})[k]?.(); if (["speichern", "vollbild"].includes(k)) document.activeElement?.blur?.(); });
+document.addEventListener("click", ev => { const k = ev.target.closest("#konsoleTab [data-k]")?.dataset.k; if (!k) return; ({regal: () => beenden(), weiter, pause: () => befehl("pause"), speichern, laden: staendeZeigen, vollbild, einstellungen: einstellungenZeigen, belegung: () => belegungZeigen()})[k]?.(); if (["speichern", "vollbild"].includes(k)) document.activeElement?.blur?.(); });
 leinwand.addEventListener("click", () => { if (S.modus === "pause") weiter(); });
 for (const [q, setzen] of [["#rueckKnopf", w => rueckMaus = w], ["#vorKnopf", w => { vorMaus = w; if (w && S.modus === "pause") weiter(); }]]) {
   const b = $(q); b.addEventListener("pointerdown", ev => { if (ev.button) return; ev.preventDefault(); b.setPointerCapture(ev.pointerId); setzen(true); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, () => setzen(false)); b.addEventListener("contextmenu", ev => ev.preventDefault());
   b.addEventListener("keydown", ev => { if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) setzen(true); }); b.addEventListener("keyup", () => setzen(false)); b.addEventListener("blur", () => setzen(false));
 }
 $("#datei").addEventListener("change", ev => { hinzufuegen([...ev.target.files]); ev.target.value = ""; });
-const schacht = $("#schacht"); for (const n of ["dragenter", "dragover"]) addEventListener(n, ev => { if (S.kern || !ev.dataTransfer?.types.includes("Files")) return; ev.preventDefault(); schacht.classList.add("drueber"); });
-addEventListener("dragleave", ev => { if (!ev.relatedTarget) schacht.classList.remove("drueber"); }); addEventListener("drop", ev => { ev.preventDefault(); schacht.classList.remove("drueber"); if (!S.kern && ev.dataTransfer?.files.length) hinzufuegen([...ev.dataTransfer.files]); });
-if (location.hash === "#spiel") history.replaceState(null, "", location.pathname + location.search);
+const offen = () => document.body.classList.contains("tab-konsole"), schacht = $("#schacht"); for (const n of ["dragenter", "dragover"]) addEventListener(n, ev => { if (!offen() || S.kern || !ev.dataTransfer?.types.includes("Files")) return; ev.preventDefault(); schacht.classList.add("drueber"); });
+addEventListener("dragleave", ev => { if (!ev.relatedTarget) schacht.classList.remove("drueber"); }); addEventListener("drop", ev => { if (!offen()) return; ev.preventDefault(); schacht.classList.remove("drueber"); if (!S.kern && ev.dataTransfer?.files.length) hinzufuegen([...ev.dataTransfer.files]); });
+if (location.hash === "#konsole-spiel") history.replaceState(null, "", "#konsole");
 (async () => {
   const neu = ordnerLesen(); await regalZeigen(); if (await neu && !S.kern) await regalZeigen();
-  const p = new URLSearchParams(location.search).get("spiel"); if (!p || S.kern) return; history.replaceState(null, "", location.pathname);   // geteilter Link: erst ein Klick, sonst bliebe der Ton stumm
+  const p = new URLSearchParams(location.search).get("spiel"); if (!p || S.kern) return; history.replaceState(null, "", location.pathname + "#konsole");   // geteilter Link: erst ein Klick, sonst bliebe der Ton stumm
   const s = VON.find(x => x.id === "babachu-" + p); if (!s) { regalFehler("Das Spiel aus dem Link gibt es hier nicht (mehr)."); return; }
   const d = el("div", "k-einladung"), b = el("button", "k-knopf haupt", "Spielen"); b.type = "button"; b.onclick = () => { zu(); starten(s); }; if (s.cover) { const i = el("img"); i.alt = ""; i.src = s.cover; i.onerror = () => i.remove(); d.append(i); } d.append(el("p", "", `${s.art.toUpperCase()}-Spiel von Babachu`), b); dialog(s.name, d); b.focus();
 })();
-window.Konsole = {S, E, F, T, starten, feste};
+window.Konsole = {S, E, F, T, starten};
 })();

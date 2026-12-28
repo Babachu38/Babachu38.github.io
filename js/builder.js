@@ -83,7 +83,7 @@
 
   // Set-Einträge: eigene Karten per Kurz-ID, alle anderen per voller ID
   const setEintrag = k => k.quelle === "ORIG" ? k.id.slice(5) : k.id;
-  const setKarte = x => g.nachId["ORIG:" + x] || g.nachId[x] || g.karten.find(k => k.titel.toLowerCase() === String(x).toLowerCase());
+  const setKarte = x => g.nachId["ORIG:" + x] || g.nachId[x] || gNachTitel(x);
   const imSet = (s, k) => (s.karten || []).some(x => setKarte(x)?.id === k.id);
 
   // ----- Ansicht -----
@@ -140,7 +140,7 @@
   function suchListe(q, attr, extra = () => "") {
     const n = s => s.toLowerCase();
     const l = q.trim() ? g.karten.filter(k => n(k.titel).includes(n(q.trim()))).slice(0, 40) : [];
-    return l.map(k => `<button type="button" class="bd-treffer" ${attr}="${esc(k.id)}">${k.bild ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "<i>?</i>"}<span><b>${esc(k.titel)}</b><small>${R[k.r].n} · ${k.quelle === "ORIG" ? "Original" : k.quelle === "MAL" ? "Anime" : "Game"}${B.anp.karten[k.id] ? " · ✎ angepasst" : ""}</small></span>${extra(k)}</button>`).join("")
+    return l.map(k => `<button type="button" class="bd-treffer" ${attr}="${esc(k.id)}">${k.bild ? `<img src="${esc(k.bild)}" alt="" loading="lazy">` : "<i>?</i>"}<span><b>${esc(k.titel)}</b><small>${R[k.r].n} · ${k.quelle === "ORIG" ? "Original" : k.quelle === "MAL" ? "Anime" : k.quelle === "LB" ? "Film" : "Game"}${B.anp.karten[k.id] ? " · ✎ angepasst" : ""}</small></span>${extra(k)}</button>`).join("")
       || `<p class="info-text">${q.trim() ? "Nichts gefunden." : "Tipp einen Namen ein."}</p>`;
   }
 
@@ -245,7 +245,7 @@
 
   // ----- Tab: Sets -----
   // Karten des Sets und Karten zum Hinzufügen als echte Karten mit Bild, mit Filtern
-  const QUELLEN = {"": "Alle Quellen", ORIG: "★ Originale", MAL: "Anime", GG: "Games"};
+  const QUELLEN = {"": "Alle Quellen", ORIG: "★ Originale", MAL: "Anime", GG: "Games", LB: "Filme"};
   B.filter = {q: "", r: "", quelle: "", nurNeu: true, sort: "r", zeig: 60};
   function setsTab() {
     const box = $("bdTab"), sets = B.sets.sets, s = sets[B.set], f = B.filter;

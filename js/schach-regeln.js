@@ -746,7 +746,14 @@ const SCH_EIGEN = {
   "GG:https://ggapp.io/games/VW4Gbk/super-smash-bros-ultimate": ["Smash-Angriff", "N", ["druck"]],
   "MAL:https://myanimelist.net/anime/7311/Suzumiya_Haruhi_no_Shoushitsu": ["Neue Welt", "K", ["rufen", "B"]],
   "GG:https://ggapp.io/games/LqZ4xo/yakuza-0": ["Heat-Aktion", "R", ["z", "F"]],
-  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", "Q", ["fest"]]
+  "GG:https://ggapp.io/games/2SO5Rs/yakuza-kiwami-2": ["Drache von Dojima", "Q", ["fest"]],
+  "LB:https://letterboxd.com/film/parasite-2019/": ["Im Keller versteckt", "P", ["kleben"], ["z", "dr", "s"]],
+  "LB:https://letterboxd.com/film/a-silent-voice-the-movie/": ["Endlich zuhören", "B", ["frieden"]],
+  "LB:https://letterboxd.com/film/scott-pilgrim-vs-the-world/": ["Extra-Leben", "N", ["rk"], ["z", "W", "z"]],
+  "LB:https://letterboxd.com/film/the-disappearance-of-haruhi-suzumiya/": ["18. Dezember", "K", ["tausch"], ["schutz"]],
+  "LB:https://letterboxd.com/film/fight-club/": ["Die erste Regel", "R", ["rache"], ["z", "F"]],
+  "LB:https://letterboxd.com/film/perfect-blue/": ["Doppelgängerin", "Q", ["erbe"]],
+  "LB:https://letterboxd.com/film/neon-genesis-evangelion-the-end-of-evangelion/": ["AT-Feld", "R", ["mauer"], ["bfest", 2]]
 };
 // Epische Karten: eine Fähigkeit passend zur Figur (fest pro Karte)
 const SCH_POOL = {

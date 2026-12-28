@@ -30,11 +30,14 @@ async function fStarten() {
   fn.status = "laedt"; fNeu();
   try { await dPeerLaden(); } catch { fn.status = "fehler"; fNeu(); return; }
   const me = fStand(), peer = new Peer(F_PREFIX + me.id); fn.peer = peer;
-  peer.on("open", () => { fn.status = "an"; fVerbindeAlle(); clearInterval(fn.timer); fn.timer = setInterval(fVerbindeAlle, 30000); fNeu(); });
+  peer.on("open", () => { fn.status = "an"; fn.belegt = 0; fVerbindeAlle(); clearInterval(fn.timer); fn.timer = setInterval(fVerbindeAlle, 30000); fNeu(); });
   peer.on("connection", c => fConnEinrichten(c));
   peer.on("disconnected", () => { try { peer.reconnect(); } catch {} });
   peer.on("error", e => {
-    if (e.type === "unavailable-id") { fn.status = "doppelt"; try { peer.destroy(); } catch {} fn.peer = null; fNeu(); }
+    if (e.type === "unavailable-id") {   // nach dem Neuladen hält der Dienst den alten Eintrag manchmal noch kurz fest, also ein paar Mal nachfassen
+      try { peer.destroy(); } catch {} fn.peer = null; fn.belegt = (fn.belegt || 0) + 1; fn.status = fn.belegt > 3 ? "doppelt" : "laedt"; fNeu();
+      setTimeout(() => { if (fn.peer) return; const z = fn.status; fn.status = "aus"; fStarten(); if (z === "doppelt") { fn.status = "doppelt"; fNeu(); } }, fn.belegt > 3 ? 30000 : 4000);
+    }
     else if (e.type === "peer-unavailable") { /* Freund ist offline */ }
     else if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) { fn.status = "fehler"; fNeu(); }
   });
@@ -51,7 +54,7 @@ function fVerbindeAlle() {
 function fSenden(id, d) { const c = fn.conns[id]; if (c?.open) { c.send(d); return true; } return false; }
 function fConnEinrichten(c) {
   c.on("open", () => c.send({t: "hallo", id: fStand().id, name: fName(), tun: fTaetigkeit(), bild: fStand().bild || null}));
-  c.on("data", d => { try { fNachricht(c, d); } catch (e) { console.warn(e); } });
+  c.on("data", d => { c._letzt = Date.now(); if (d?.t === "ping") { c._ping = true; return; } try { fNachricht(c, d); } catch (e) { console.warn(e); } });
   c.on("close", () => {
     if (!c._fid || fn.conns[c._fid] !== c) return;
     delete fn.conns[c._fid]; delete fn.versuch[c._fid]; delete fn.tun[c._fid];
@@ -60,6 +63,8 @@ function fConnEinrichten(c) {
     fNeu();
   });
 }
+// Herzschlag: ist ein Freund weg, ohne sich abzumelden, soll er nicht weiter als „online“ dastehen (Einladungen gingen sonst ins Leere)
+setInterval(() => { for (const c of Object.values(fn.conns)) { if (!c.open) continue; if (c._ping && Date.now() - c._letzt > 150000) { c.close(); continue; } try { c.send({t: "ping"}); } catch {} } }, 20000);
 function fNachricht(c, d) {
   if (!d || typeof d !== "object") return;
   const me = fStand();
@@ -138,10 +143,9 @@ async function fVerbindungTesten() {
   const tipp = opera
     ? "In <b>Opera</b>: das eingebaute <b>VPN ausschalten</b> und unter Einstellungen → Datenschutz und Sicherheit → <b>WebRTC</b> die erste Option („Standard …“) wählen. Danach die Seite neu laden."
     : "Schalte VPN, Proxy oder Erweiterungen wie „WebRTC-Schutz“ aus und lade die Seite neu. In manchen Firmen- oder Schulnetzen ist es auch gesperrt.";
-  try { await dPeerLaden(); } catch { zeig("✗ Der Verbindungsdienst (PeerJS) konnte nicht geladen werden. Vermutlich blockiert ein Werbeblocker <b>unpkg.com</b> – nimm die Seite dort bitte aus."); return; }
-  if (typeof RTCPeerConnection !== "function") { zeig("✗ Dein Browser erlaubt keine direkten Verbindungen (WebRTC ist aus). " + tipp); return; }
-  const arten = new Set();
-  try {
+  try { await dPeerLaden(); } catch { zeig("✗ Der Verbindungsdienst konnte nicht geladen werden. Vermutlich blockiert ihn ein Werbeblocker, nimm die Seite dort bitte aus."); return; }
+  const arten = new Set(), umweg = netzTest();
+  if (typeof RTCPeerConnection === "function") try {
     const pc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
     pc.createDataChannel("test");
     pc.onicecandidate = e => { if (e.candidate?.candidate) arten.add((e.candidate.candidate.match(/ typ (\w+)/) || [])[1] || "?"); };
@@ -150,9 +154,10 @@ async function fVerbindungTesten() {
     pc.close();
   } catch { arten.clear(); }
   const server = fn.status === "an" ? "✓ Verbindungsdienst erreichbar." : fn.status === "doppelt" ? "⚠ Die Seite ist in einem anderen Tab schon offen – nutz nur einen Tab." : fn.status === "fehler" ? "✗ Verbindungsdienst gerade nicht erreichbar." : "";
-  if (!arten.size) zeig(`✗ Dein Browser blockiert direkte Verbindungen (WebRTC). Darum seht ihr euch nicht online und Namen kommen nicht an. ${tipp} ${server}`);
-  else if (!arten.has("srflx") && !arten.has("relay")) zeig(`⚠ Direkte Verbindungen gehen nur eingeschränkt – vermutlich klappt es nur im selben WLAN. ${tipp} ${server}`);
-  else zeig(`✓ Direkte Verbindungen funktionieren bei dir. ${server} Wenn ihr euch trotzdem nicht seht: Habt ihr beide den Code des anderen eingetragen und ist die Seite bei euch beiden gleichzeitig offen? Den Test sollte auch dein Freund machen.`);
+  const direkt = arten.has("srflx") || arten.has("relay"), fehlt = "Wenn ihr euch trotzdem nicht seht: Habt ihr beide den Code des anderen eingetragen und ist die Seite bei euch beiden gleichzeitig offen? Den Test sollte auch dein Freund machen.";
+  if (direkt) zeig(`✓ Direkte Verbindungen sind bei dir möglich. ${await umweg ? "✓ Der Umweg über den Server klappt auch, falls es direkt mal nicht geht." : "⚠ Der Umweg über den Server klappt gerade nicht. Mit manchen Freunden kommt dann keine Verbindung zustande."} ${server} ${fehlt}`);
+  else if (await umweg) zeig(`✓ Direkte Verbindungen gehen bei dir nicht, aber der Umweg über den Server klappt. Du kannst also mit Freunden spielen, das Verbinden dauert nur ein paar Sekunden länger. ${server} ${fehlt}`);
+  else zeig(`✗ ${arten.size ? "Direkte Verbindungen gehen vermutlich nur im selben WLAN" : "Dein Browser blockiert direkte Verbindungen (WebRTC)"} und auch der Umweg über den Server ist nicht erreichbar. ${tipp} ${server}`);
 }
 
 // ----- Profil -----
@@ -224,9 +229,10 @@ function fTauschPruefen() {
   try { gLeisteZeigen(); } catch {}
 }
 
+const fNichtDa = id => fHinweis(`<b>${esc(fFreund(id)?.name || "Dein Freund")}</b> ist gerade nicht erreichbar. Lasst beide die Seite offen und versucht es gleich noch einmal.`);
 // ----- Duell-Einladung -----
 async function fDuellEinladen(id) {
-  if (!fOnline(id)) return;
+  if (!fOnline(id)) return fNichtDa(id);
   gZu(); await duellOeffnen();
   dHosten(code => fSenden(id, {t: "duell", code}));
 }
@@ -237,13 +243,13 @@ async function fDuellAnnehmen(code) {
 
 // ----- Schach-Einladung -----
 async function fSchachEinladen(id) {
-  if (!fOnline(id) || typeof scEinladen !== "function") return;
+  if (!fOnline(id)) return fNichtDa(id);
   try { gZu(); } catch {}
   scEinladen((code, modus, zeit) => fSenden(id, {t: "schach", code, modus, zeit}));
 }
 // ----- Song-Quiz-Einladung -----
 async function fSongEinladen(id) {
-  if (!fOnline(id) || typeof slEinladen !== "function") return;
+  if (!fOnline(id)) return fNichtDa(id);
   try { gZu(); } catch {}
   slEinladen((code, kat) => fSenden(id, {t: "song", code, kat}));
 }
